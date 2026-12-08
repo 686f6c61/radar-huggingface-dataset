@@ -2,104 +2,97 @@
 
 ## Resumen
 
-Xora Whisper AI es un ajuste fino de `openai/whisper-tiny` (39 millones de parametros) desarrollado por Mohd Danish para el reconocimiento automatico de voz en hindi, hinglish e ingles, orientado a un asistente de comandos de voz que funciona de forma totalmente offline en telefonos moviles. El modelo se entrena sobre el subconjunto `hi_in` de FLEURS (2.120 muestras de entrenamiento y 239 de validacion) y alimenta a un clasificador de intenciones ligero, Tiny Intent v3, que reconoce 16 comandos cotidianos como llamadas, alarmas, temporizadores, clima o apertura de aplicaciones.
+Xora Whisper AI es un ajuste fino de `openai/whisper-tiny` (37,76 millones de parámetros) especializado en reconocimiento automático de voz en hindi, hinglish e inglés, desarrollado por Mohd Danish. El modelo nace de un objetivo muy concreto: alimentar un asistente de voz offline en dispositivos móviles que reconozca 16 comandos cotidianos (llamadas, alarma, temporizador, clima, apertura de aplicaciones) y los pase a un clasificador de intenciones ligero. Frente a alternativas más grandes, la propuesta es mantenerse por debajo de los 100 MB para que quepa en un teléfono sin conexión.
 
-La relevancia del proyecto reside en su restriccion de diseno: el modelo completo en fp16 junto con el tokenizador ocupa 79,5 MB, por debajo del limite autoimpuesto de 100 MB para despliegue en dispositivo. El autor reporta una reduccion del WER en el conjunto de test completo de FLEURS Hindi del 261,7 % al 68,1 %, es decir, 193,5 puntos porcentuales de mejora respecto al modelo base, con una latencia media de 0,77 s por muestra frente a 1,09 s del original.
+El ajuste se realizó sobre el subconjunto `hi_in` de FLEURS (2.120 muestras de entrenamiento y 239 de validación) durante 5 épocas en GPU T4 de Kaggle, en unos 32 minutos. El resultado es un modelo de transcripción con un WER de 68,1% en el conjunto de test completo de FLEURS Hindi, una mejora de 193,5 puntos respecto al whisper-tiny original, que arrojaba un 261,7%. No es un modelo de propósito general: es una pieza de un pipeline mayor orientado a comandos cortos.
 
-Se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, y con un caveat importante: los pesos no estan subidos al repositorio de Hugging Face. La model card indica que los siete ficheros del modelo (incluido `model.safetensors` de 75,54 MB) siguen pendientes de subida desde la salida de Kaggle, por lo que el repositorio solo contiene la model card y la grafica de benchmark.
+Su relevancia actual reside en la combinación de tamaño mínimo (79,5 MB en fp16), licencia MIT y compatibilidad con el ecosistema transformers y con exportación a ONNX int8 para sherpa-onnx en Flutter. No compite con modelos ASR de gran escala, sino que ocupa el nicho de la transcripción embebida de bajo coste para mercados hindi-parlantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper-tiny de OpenAI) |
-| Parametros totales | 39 millones (modelo base whisper-tiny) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper, no confirmada en la informacion) |
-| Tipos de cuantizacion | fp16 en safetensors; int8 para ONNX (encoder.int8.onnx, decoder.int8.onnx) segun la model card |
-| Idiomas soportados | hindi (hi), ingles (en); uso previsto tambien con hinglish |
+| Arquitectura | Transformer encoder-decoder (Whisper) |
+| Parametros totales | 37.760.640 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper) |
+| Tipos de cuantizacion | fp16 (pesos publicados); exportacion a int8 via ONNX para sherpa-onnx |
+| Idiomas soportados | hindi (hi), ingles (en); entrenado tambien con hinglish |
 | Licencia | MIT |
-| Formato de pesos | safetensors (fp16) y ONNX int8 para despliegue en dispositivo |
-| Tamano del repositorio | 0,0 GB (pesos pendientes de subida) |
-| Tamano del modelo | 79,5 MB (fp16 + tokenizador) |
-| Modelo base | openai/whisper-tiny |
-| Pipeline | automatic-speech-recognition |
+| Formato de pesos | safetensors (fp16); ONNX int8 en repo derivado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura Whisper-tiny de OpenAI, un transformer encoder-decoder con 39 millones de parametros disenado originalmente para transcripcion multilingue. El ajuste fino se realiza sobre el split `hi_in` de FLEURS, con 2.120 muestras de entrenamiento y 239 de validacion, durante 5 epocas (335 pasos), con learning rate de 1e-5, batch de 8 con acumulacion de gradientes de 2 y precision fp16. El entrenamiento se ejecuto en dos GPU T4 gratuitas de Kaggle y duro aproximadamente 32 minutos. El WER de validacion final fue del 67,30 % en el paso 335.
+El modelo hereda la arquitectura estándar de Whisper: un transformer encoder-decoder con atención completa, preprocesado log-Mel de 80 canales y una ventana de audio fija de 30 segundos. No introduce innovaciones arquitectónicas; el trabajo se centra en el ajuste fino supervisado sobre voz en hindi. Los datos provienen exclusivamente del split `hi_in` de FLEURS (2.120 muestras de entrenamiento, 239 de validación), con 5 épocas, 335 pasos, learning rate de 1e-5, batch de 8 con acumulación de gradiente de 2 y precisión fp16. No se documenta uso de RLHF, DPO ni decodificación especulativa.
 
-No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion adicionales; se trata de un ajuste fino supervisado convencional sobre datos de voz transcrita. Tampoco se detalla la composicion exacta del dataset mas alla del corpus FLEURS en hindi. La innovacion tecnica principal no esta en la arquitectura, sino en el pipeline de despliegue: conversion a ONNX con cuantizacion int8 para ejecucion offline mediante sherpa-onnx en Flutter, y la integracion con un clasificador de intenciones separado (Tiny Intent v3, con 96,2 % de precision en test) que interpreta la transcripcion y la traduce en comandos.
+El entrenamiento se ejecutó en GPU T4 x2 gratuitas de Kaggle en aproximadamente 32 minutos. El WER de validación final fue de 67,30% en el paso 335. No se especifica composición lingüística exacta del dataset más allá del corpus FLEURS, ni se detalla si hubo aumentación de datos o limpieza adicional. El autor advierte que el modelo se ha ajustado sin `preprocessor_config.json` generado por el pipeline de entrenamiento, aunque el `processor_config.json` incluido cubre la configuración del procesador de Whisper.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en hindi, hinglish e ingles mediante el pipeline `automatic-speech-recognition` de Transformers.
-- Reconocimiento de comandos de voz cortos orientados a un asistente personal: llamadas, alarma, temporizador, clima y apertura de aplicaciones.
-- Ejecucion offline en dispositivo mediante ONNX int8 y la libreria sherpa-onnx, sin dependencia de servicios en la nube.
-- Integracion con un clasificador de intenciones ligero que mapea la transcripcion a 16 comandos predefinidos.
-- Uso desde Python con `transformers.pipeline` y desde Flutter mediante el paquete `flutter_voice_intent` v0.2.0.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, vision ni audio mas alla de la transcripcion.
+- Transcripción de voz a texto en hindi, hinglish e inglés.
+- Reconocimiento de comandos de voz cortos orientados a un asistente personal (llamadas, alarma, temporizador, clima, apertura de apps).
+- Integración con un clasificador de intenciones ligero (Tiny Intent v3, 96,2% de precisión en test) para mapear transcripciones a acciones.
+- Ejecución offline en dispositivo mediante exportación a ONNX int8 y sherpa-onnx.
+- Compatibilidad con el pipeline `automatic-speech-recognition` de transformers.
+- Uso con `language="hi"` recomendado; no incluye detección automática de idioma ajustada.
+- No soporta tool calling, function calling, visión, audio de salida ni razonamiento multi-paso; es exclusivamente ASR.
 
 ## Casos de uso
 
-- Asistente de voz offline en movil: el modelo transcribe comandos cortos en hindi o hinglish y los pasa a Tiny Intent v3 para ejecutar acciones como poner una alarma o abrir una aplicacion, sin enviar audio a ningun servidor.
-- Aplicaciones Flutter con privacidad por diseno: al ejecutarse en dispositivo con ONNX int8, el audio del usuario nunca sale del telefono, lo que resulta adecuado para entornos con requisitos de confidencialidad.
-- Prototipado rapido de interfaces de voz en hindi: con 79,5 MB y licencia MIT, sirve para validar flujos de voz en fase de prueba sin coste de infraestructura.
-- Demos y proyectos academicos de ASR de bajo recursos: el notebook de entrenamiento en Kaggle permite reproducir el ajuste fino en hardware gratuito en unos 32 minutos.
-- Control por voz en dispositivos con recursos limitados: el tamano reducido permite empaquetarlo en aplicaciones moviles o dispositivos embebidos con poca memoria.
-- Transcripcion de comandos en contextos ruidosos o de habla rapida: aunque el WER en habla leida es alto (68,1 %), el autor indica que el rendimiento en comandos cortos es mejor que esa cifra sugiere.
+- Asistente de voz móvil offline: el modelo transcribe comandos cortos en hindi o hinglish en el propio teléfono, sin enviar audio a la nube, gracias a su tamaño de 79,5 MB y a la exportación ONNX int8.
+- Automatización doméstica por voz: integrado con el clasificador de intenciones, permite activar alarmas, temporizadores o consultar el clima mediante frases breves en hindi.
+- Aplicaciones Flutter con reconocimiento de voz: el paquete `flutter_voice_intent` v0.2.0 expone el modelo y el clasificador para desarrolladores que construyan apps móviles con comandos de voz.
+- Prototipado rápido de ASR en hindi: al ser un modelo de 37,7 M de parámetros, sirve para validar pipelines de voz antes de escalar a modelos mayores.
+- Transcripción de notas de voz breves en dispositivos de gama baja: su bajo coste computacional permite ejecución en CPU sin GPU dedicada.
+- Investigación sobre ajuste fino de Whisper en lenguas de bajos recursos: el repositorio incluye el notebook de entrenamiento en Kaggle y el de conversión a ONNX, lo que facilita reproducir y extender el experimento.
+- Filtrado y enrutamiento de audio en asistentes con wake-word: el modelo puede transcribir el fragmento posterior a la palabra de activación y pasarlo al clasificador de intenciones.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el conjunto de test de FLEURS Hindi (`hi_in`), medidos en Kaggle T4 x2 el 28 de noviembre de 2026:
+Datos publicados por el autor en la model card, evaluados sobre FLEURS Hindi (`hi_in`) en Kaggle T4 x2 el 28 de noviembre de 2026:
 
 | Prueba | whisper-tiny base | Xora Whisper AI | Mejora |
 |---|---|---|---|
-| WER, test completo (418 muestras) | 261,7 % | 68,1 % | 193,5 puntos |
-| WER, primeras 100 muestras | 273,0 % | 64,7 % | 208,3 puntos |
-| Latencia media | 1,09 s/muestra | 0,77 s/muestra | 29 % mas rapido |
-| Tamano del modelo (fp16 + tokenizador) | ~75 MB | 79,5 MB | por debajo del limite de 100 MB |
+| WER, test completo (418 muestras) | 261,7% | 68,1% | 193,5 puntos |
+| WER, primeras 100 muestras | 273,0% | 64,7% | 208,3 puntos |
+| Latencia media | 1,09 s/muestra | 0,77 s/muestra | 29% más rápido |
+| Tamano del modelo (fp16 + tokenizer) | ~75 MB | 79,5 MB | Bajo el limite de 100 MB |
 
-El autor compara explicitamente con Whisper-small ajustado, que alcanza un 31,1 % de WER pero ocupa 926 MB y no cabe en el limite de 100 MB para dispositivo. No se han publicado resultados de MMLU, HumanEval ni GSM8K, ya que el modelo es exclusivamente de reconocimiento de voz.
+El propio autor señala que el WER de 68,1% sigue lejos del 31,1% de un Whisper-small ajustado, pero que este último ocupa 926 MB y no cabe en el límite de 100 MB para dispositivo. No se han publicado resultados comparativos adicionales (MMLU, HumanEval, GSM8K) porque el modelo no cubre esas tareas.
 
 ## Requisitos de hardware
 
-- Inferencia en fp16: aproximadamente 150-200 MB de VRAM o memoria unificada, suficiente para cualquier GPU consumer.
-- Inferencia en ONNX int8: disenado para ejecucion en CPU de telefonos moviles mediante sherpa-onnx, sin GPU dedicada.
-- GPU recomendadas para reentrenamiento o evaluacion: T4 (usada por el autor en Kaggle), o cualquier GPU con al menos 8 GB para comodidad; el entrenamiento original cupo en dos T4.
-- Cabe en GPU consumer: si, en cualquier RTX o incluso en CPU para el modelo cuantizado a int8.
-- Opciones de despliegue: Transformers (Python), sherpa-onnx con los ficheros `encoder.int8.onnx`, `decoder.int8.onnx` y `tokens.txt`, y el paquete Flutter `flutter_voice_intent` v0.2.0. No se documenta soporte de vLLM ni TGI, habituales en modelos de lenguaje pero no aplicables a este ASR.
-- Latencia: 0,77 s por muestra en T4 x2 segun el autor; no se reporta throughput agregado.
+- VRAM estimada para inferencia: inferior a 1 GB en fp16; en torno a 200-400 MB en ONNX int8 para ejecución en dispositivo.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el entrenamiento se realizó en T4 x2. Para inferencia, una GTX 1650 o superior es suficiente.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en CPU móvil mediante ONNX int8.
+- Opciones de despliegue: pipeline de transformers en Python, sherpa-onnx para Flutter/Android/iOS, exportación a ONNX int8 mediante el notebook del repositorio.
+- Latencia y throughput: 0,77 s por muestra en T4 x2 según el autor; en dispositivo móvil la latencia depende del hardware y del tamaño del audio, no disponible con precisión.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano | WER FLEURS Hindi | Licencia | Cabe en <100 MB |
+| Modelo | Parametros | Contexto / audio | WER FLEURS Hindi | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xora Whisper AI | 39 M | 79,5 MB (fp16) | 68,1 % | MIT | Si |
-| whisper-tiny base | 39 M | ~75 MB | 261,7 % | MIT | Si |
-| Whisper-small ajustado | 244 M | 926 MB | 31,1 % | MIT | No |
+| Xora Whisper AI | 37,7 M | ventana de 30 s | 68,1% (test completo) | MIT | Hugging Face, ONNX en repo derivado |
+| openai/whisper-tiny | 39 M | ventana de 30 s | 261,7% (test completo) | MIT | Hugging Face |
+| Whisper-small ajustado a hindi | ~244 M | ventana de 30 s | 31,1% | MIT | Hugging Face (referencia del autor) |
 
-La comparativa se limita a los datos aportados por el autor. No se dispone de informacion sobre otros modelos ASR especificos para hindi con los que contrastar de forma independiente.
+La comparativa se limita a los datos aportados en la model card. No se dispone de cifras de otros modelos ASR en hindi para una comparación más amplia.
 
 ## Limitaciones y advertencias
 
-- Los pesos del modelo no estan subidos al repositorio de Hugging Face; la model card indica que los siete ficheros estan pendientes de subida desde la salida de Kaggle, por lo que el modelo no es descargable ni usable en el momento de la consulta.
-- El WER del 68,1 % en habla leida de FLEURS es elevado en terminos absolutos y esta muy por detras de Whisper-small ajustado (31,1 %); el autor lo presenta como un compromiso deliberado por el limite de 100 MB.
-- El rendimiento empeora con habla larga, ruidosa o con acentos marcados, segun reconoce el autor.
-- No hay ajuste de deteccion de idioma: debe forzarse `language="hi"` en la inferencia.
-- El modelo esta pensado para comandos cortos, no para transcripcion general de audio.
-- No se documentan evaluaciones de sesgo ni de robustez mas alla del benchmark de FLEURS.
-- Riesgo de alucinacion en transcripciones: Whisper puede generar texto plausible cuando el audio es ambiguo o contiene silencio, algo especialmente relevante en un sistema que dispara comandos.
-- La licencia MIT permite uso comercial sin restricciones, pero la ausencia de pesos publicados impide verificar el estado real del artefacto.
-- El proyecto tiene cero descargas y cero likes, y depende de un unico autor; no hay senales de mantenimiento comunitario.
+- El WER de 68,1% en FLEURS es alto en términos absolutos; el rendimiento en comandos cortos es mejor según el autor, pero empeora con audio largo, ruidoso o con acentos marcados.
+- No incluye detección automática de idioma ajustada; debe forzarse `language="hi"` para obtener resultados razonables.
+- El modelo se entrenó solo con FLEURS `hi_in`; la cobertura de hinglish e inglés es limitada y no está cuantificada.
+- Riesgo de alucinación en transcripciones: como todo modelo Whisper, puede generar texto plausible cuando el audio es ambiguo o contiene silencios.
+- Sesgos potenciales derivados del corpus FLEURS (voz leída, probablemente con distribución demográfica limitada); no se documenta análisis de sesgo.
+- Licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre precisión en producción.
+- El repositorio no incluye `preprocessor_config.json` generado por el pipeline; conviene verificar la compatibilidad con versiones futuras de transformers.
+- Para uso en dispositivo es necesario convertir a ONNX int8 con el notebook del repositorio; el repo principal solo contiene pesos fp16.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mohddanish305/xora-whisper-ai
-- Modelo base: https://huggingface.co/openai/whisper-tiny
+- Repositorio GitHub del proyecto: https://github.com/mohddanish305/xora-whisper-ai
+- Paquete Flutter: https://pub.dev/packages/flutter_voice_intent
 - Clasificador de intenciones Tiny Intent v3: https://huggingface.co/mohddanish305/tiny-intent-v3-onnx
-- Paquete Flutter `flutter_voice_intent` v0.2.0: https://pub.dev/packages/flutter_voice_intent
-- Repositorio del proyecto voice-command-ai: no disponible (la model card contiene un marcador `GITHUB_REPO_URL_HERE` sin resolver)
-- Modelo ONNX para dispositivo: `mohddanish305/xora-whisper-ai-onnx` (referenciado en la model card, sin URL verificada)
-- Notebook de entrenamiento: `training/train_whisper_tiny_kaggle.ipynb` en el repositorio del proyecto (no accesible por el marcador sin resolver)
-- Notebook de conversion a ONNX: `training/convert_xora_to_onnx.ipynb` en el repositorio del proyecto (no accesible por el marcador sin resolver)
+- Modelo base: https://huggingface.co/openai/whisper-tiny

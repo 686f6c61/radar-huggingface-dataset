@@ -5,7 +5,7 @@
   "author": "gerlanss",
   "url": "https://huggingface.co/gerlanss/MiniCPM5-15B-A2.5B-ExpertsFirst-GGUF",
   "created_at": "2026-12-07T20:42:48.000Z",
-  "updated_at": "2026-12-07T20:56:38.000Z",
+  "updated_at": "2026-12-08T02:18:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "gerlanss/MiniCPM5-15B-A2.5B-ExpertsFirst-IQ2-Mixed-GGUF",
+  "renamed_at": "2026-12-08T08:31:21.899Z",
   "benchmarks": [],
   "sources": []
 }

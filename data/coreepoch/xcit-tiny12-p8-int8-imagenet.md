@@ -2,102 +2,105 @@
 
 ## Resumen
 
-XCiT-Tiny-12/P8 INT8 es un clasificador de imágenes de 1000 clases (ImageNet-1K) distribuido en formato ONNX cuantizado a INT8. Lo publica CoreEpoch, que parte del modelo base `timm/xcit_tiny_12_p8_224.fb_dist_in1k` (arquitectura XCiT, Cross-Covariance Image Transformer, propuesta por El-Nouby et al. en 2021 y entrenada originalmente por Facebook AI con destilación sobre ImageNet-1K). No se trata de un modelo nuevo entrenado desde cero, sino de una conversión post-entrenamiento a INT8 mediante el cuantizador propietario Kenosis.
+XCiT-Tiny-12/P8 Kenosis es una versión cuantizada a int8 del modelo de clasificación de imágenes XCiT-Tiny-12/P8 de Meta AI (Facebook), distribuida en formato ONNX por CoreEpoch. El modelo original, disponible en timm como `xcit_tiny_12_p8_224.fb_dist_in1k`, emplea una arquitectura XCiT (Cross-Covariance Image Transformer) con parches de 8x8 píxeles y resolución de entrada de 224x224, entrenado sobre ImageNet-1K. CoreEpoch aplica su cuantizador propietario Kenosis para reducir el peso de 27,0 MB a 8,37 MB manteniendo la precisión prácticamente intacta (81,158% top-1 frente al 81,218% del original).
 
-El interés principal está en la relación precisión/tamano: el fichero cuantizado ocupa 8,59 MB y conserva un 81,16% de top-1 en la validación de ImageNet-1K, frente al 81,22% del original en FP32 (27,0 MB). Es decir, una pérdida de 0,06 puntos porcentuales a cambio de reducir el peso del modelo aproximadamente a un tercio, con calibración sobre solo 128 imágenes y sin reentrenamiento.
+La relevancia de esta ficha radica en que demuestra que la cuantización post-entrenamiento a int8 puede conservar la precisión de un transformer de visión con solo 128 imágenes de calibración y sin reentrenamiento, al tiempo que reduce el tiempo de inferencia en CPU entre un 25% y un 45% según el runtime. El archivo único `.onnx` funciona tanto en ONNX Runtime como en OpenVINO, lo que simplifica el despliegue en entornos de borde y CPU sin GPU.
 
-El resultado es un modelo pensado para inferencia en CPU o en dispositivos sin acelerador, ejecutable con ONNX Runtime u OpenVINO, con entrada fija de 1x3x224x224 y salida de logits [1,1000]. No es un modelo generativo ni multimodal: es exclusivamente un clasificador de imágenes.
+El modelo está pensado para clasificación de imágenes en 1.000 clases de ImageNet, con un enfoque claro en eficiencia en CPU y dispositivos de borde. No es un modelo generativo ni multimodal: es un clasificador de imagen puro, con licencia Apache-2.0 sobre los pesos derivados, aunque la herramienta de cuantización Kenosis es propietaria.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | XCiT (Cross-Covariance Image Transformer), variante tiny de 12 capas y patch de 8x8, entrada 224x224 (segun la nomenclatura del modelo base `timm/xcit_tiny_12_p8_224.fb_dist_in1k`) |
-| Parametros totales | no disponible de forma explicita; el fichero FP32 (27,0 MB) y el INT8 (8,59 MB) sugieren un orden de magnitud de 6,8 millones de parametros, sin confirmacion en la informacion proporcionada |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (clasificacion de imagenes con entrada fija 1x3x224x224) |
-| Tipos de cuantizacion | INT8, cuantizacion post-entrenamiento con 128 imagenes de calibracion y sin reentrenamiento (cuantizador Kenosis); no se especifica si se cuantizan solo pesos o tambien activaciones |
-| Idiomas soportados | no aplica |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (fichero unico `xcit_tiny12_p8_224_int8_kenosis.onnx`, 8.589.884 bytes, SHA-256 `1D655EAD9B9A9438F58E46B151CC78FA304D420A56F904D692B43089837CE194`) |
+| Arquitectura | XCiT (Cross-Covariance Image Transformer), parches 8x8, 12 capas |
+| Parámetros totales | no disponible (modelo tiny; el original pesa 27,0 MB en fp32) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (clasificación de imagen, entrada fija 1x3x224x224) |
+| Tipos de cuantización | int8 (post-entrenamiento, calibrado con 128 imágenes, sin reentrenamiento) |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 (pesos derivados); Kenosis, el cuantizador, es propietario |
+| Formato de pesos | ONNX (archivo único `xcit_tiny12_p8_224_int8_kenosis.onnx`, 8.369.008 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un XCiT, un transformer de vision que sustituye la autoatencion sobre tokens por una atencion de covarianza cruzada (cross-covariance attention) que opera sobre los canales de las caracteristicas. Esto reduce el coste computacional a una complejidad lineal respecto al numero de tokens, lo que explica que una variante "tiny" de 12 capas y parches de 8x8 sea tan compacta en parametros y en memoria. El checkpoint de referencia (`fb_dist_in1k`) fue entrenado por Facebook AI sobre ImageNet-1K con destilacion, y esta disponible en la libreria `timm`.
+El modelo base es un XCiT-Tiny-12/P8 de Meta AI (El-Nouby et al., 2021), un transformer de visión que sustituye la self-attention estándar por cross-covariance attention, lo que reduce la complejidad cuadrática respecto al número de tokens y mejora la eficiencia en imágenes de alta resolución. La variante tiny-12 usa 12 capas y parches de 8x8 píxeles sobre entradas de 224x224, lo que produce una rejilla de 28x28 tokens. El modelo original fue entrenado con destilación de Facebook (fb_dist_in1k) sobre ImageNet-1K.
 
-Sobre ese checkpoint, CoreEpoch aplica una cuantizacion post-entrenamiento a INT8 con 128 imagenes de calibracion, sin reentrenamiento ni ajuste fino y sin que el conjunto de calibracion se solape con las 49.872 imagenes de validacion usadas para medir la precision. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset mas alla de `imagenet-1k`, ni sobre el esquema interno de cuantizacion (por tensor o por canal, pesos y activaciones). No se emplearon tecnicas de RLHF ni DPO, que no aplican a una tarea de clasificacion supervisada.
+La versión Kenosis aplica cuantización post-entrenamiento a int8 con calibración sobre solo 128 imágenes, sin reentrenamiento ni ajuste fino. El resultado es un grafo ONNX estándar que conserva la topología del modelo original pero con pesos y activaciones en int8. La model card no detalla el número exacto de tokens de entrenamiento del modelo base, la composición del dataset más allá de ImageNet-1K, ni si hubo RLHF/DPO (no aplica en un clasificador). La innovación técnica destacable es la propia cuantización Kenosis: mantiene la precisión dentro de 0,06 puntos porcentuales (81,158% frente a 81,218%) y acelera la inferencia en CPU, especialmente con OpenVINO.
 
 ## Capacidades
 
-- Clasificacion de imagenes en las 1000 clases de ImageNet-1K: entrada RGB de 1x3x224x224, salida de logits [1,1000] en orden sorted-synset.
-- Inferencia en CPU sin acelerador mediante ONNX Runtime (`CPUExecutionProvider`) o OpenVINO; tambien admite ejecucion en GPU a traves de los execution providers de ONNX Runtime.
-- Ejecucion con un unico fichero ONNX de 8,59 MB, sin dependencias de framework de entrenamiento (PyTorch no es necesario en inferencia).
-- Preprocesado documentado y reproducible: redimensionado del lado corto a 224 con interpolacion BICUBIC, recorte central de 224x224, division por 255 y normalizacion con media/desviacion tipica de ImageNet (0.485, 0.456, 0.406 / 0.229, 0.224, 0.225).
-- Reproducibilidad verificable: scripts `run_classify.py` y `eval_imagenet.py` incluidos en el repositorio, y hash SHA-256 publicado para el binario.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision-lenguaje, tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador de imagen a etiqueta.
-- No hay capacidades multilingues ni procesamiento de lenguaje de ningun tipo.
+- Clasificación de imágenes en 1.000 clases de ImageNet-1K (salida de logits `[1,1000]` en orden de synset ordenado).
+- Inferencia en CPU con ONNX Runtime y OpenVINO mediante un único archivo ONNX.
+- Preprocesado medido y documentado: redimensionado del lado corto a 224, recorte central, normalización con media/desviación de ImageNet.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües (no procesa texto).
+- No dispone de modo thinking, visión generativa, audio ni otras capacidades especiales.
+- Optimizado para despliegue en borde y CPU (tags: edge, cpu).
 
 ## Casos de uso
 
-- Clasificacion en el edge sin GPU: el modelo cabe en 8,59 MB y se ejecuta con ONNX Runtime sobre CPU, por lo que puede desplegarse en dispositivos embebidos, gateways industriales o mini-PC donde no hay acelerador disponible y el consumo energetico es una restriccion.
-- Moderacion y filtrado de contenido en pipelines de subida: clasificar cada imagen entrante contra las 1000 clases de ImageNet permite descartar o marcar categorias no permitidas antes de almacenar el fichero, con un coste de memoria minimo por instancia.
-- Etiquetado automatico de catalogos de producto: para articulos que encajen en las clases de ImageNet (animales, vehiculos, utensilios, electrodomesticos, plantas), el modelo puede preasignar una categoria y reducir el trabajo manual de etiquetado en back-office.
-- Procesamiento por lotes de grandes volumenes en servidores CPU-only: al no requerir GPU, se pueden levantar multiples workers en el mismo servidor o en contenedores ligeros y clasificar archivos historicos sin aprovisionar hardware especializado.
-- Clasificacion en tiempo de captura dentro de aplicaciones moviles o de escritorio: el fichero ONNX puede embeberse en la aplicacion y ejecutarse localmente, evitando enviar imagenes a un servicio externo por motivos de privacidad o de latencia de red.
-- Baseline y comparacion de tecnicas de cuantizacion: al publicar la precision FP32 y la INT8 con el mismo protocolo de evaluacion y el mismo conjunto de validacion, sirve como referencia reproducible para medir el impacto de otros cuantizadores post-entrenamiento.
-- Destilacion o generacion de pseudoetiquetas: las predicciones sobre un corpus no etiquetado pueden usarse como etiquetas debiles para entrenar un modelo aun mas pequeno o especifico de dominio, dado el bajo coste de ejecucion del modelo cuantizado.
-- Investigacion sobre XCiT en entornos con recursos limitados: permite reproducir y experimentar con la arquitectura XCiT sin necesidad de GPU, ya que la version de referencia en FP32 exige mas memoria y herramientas de entrenamiento.
+- Clasificación de imágenes en dispositivos de borde: el archivo ONNX de 8,37 MB cabe en memoria de dispositivos con recursos limitados y se ejecuta en CPU sin GPU, lo que permite clasificar imágenes localmente en cámaras, Raspberry Pi o gateways IoT.
+- Moderación de contenido visual en servidores sin GPU: con 15,1 ms por imagen en OpenVINO a 4 hilos, se pueden procesar decenas de imágenes por segundo en CPU para filtrar contenido por categoría ImageNet.
+- Etiquetado automático de imágenes en pipelines de datos: el modelo puede preclasificar lotes de imágenes para enrutarlas a anotadores humanos o a modelos más grandes, reduciendo coste computacional.
+- Prototipado rápido de aplicaciones de visión: al ser un único archivo ONNX con API sencilla de ONNX Runtime, se integra en scripts Python sin dependencias de frameworks pesados.
+- Clasificación en entornos con requisitos de licencia permisiva: la licencia Apache-2.0 sobre los pesos permite uso comercial en productos derivados, siempre que no se redistribuya la herramienta Kenosis.
+- Inferencia de bajo consumo en portátiles y equipos de escritorio: con 96,4 ms por imagen a 1 hilo en ONNX Runtime, es viable en CPUs consumer sin AVX-VNNI dedicado (aunque el benchmark se midió con AVX-VNNI).
+- Benchmarking de cuantización: sirve como referencia para comparar el impacto de int8 frente a fp32 en transformers de visión, dado que la model card publica precisión y latencia de ambos.
 
 ## Benchmarks y rendimiento
 
-Unica evaluacion publicada en la informacion disponible: validacion de ImageNet-1K con 49.872 imagenes, disjunta de las 128 imagenes de calibracion.
+Precisión en validación de ImageNet-1K (49.872 imágenes, top-1):
 
-| Modelo | Top-1 | Delta frente a FP32 | Tamano |
+| Modelo | ONNX Runtime | OpenVINO | Tamaño |
 |---|---|---|---|
-| Baseline FP32 | 81,22% | — | 27,0 MB |
-| Kenosis INT8 | 81,16% | −0,06 puntos porcentuales | 8,59 MB |
+| Original (fp32) | 81,218% | 81,218% | 27,0 MB |
+| Kenosis (int8) | 81,158% | 81,158% | 8,37 MB |
 
-No se han publicado resultados de benchmarks adicionales (latencia, throughput, robustez, evaluacion por subgrupos o dominios fuera de distribucion) en la informacion disponible.
+Latencia media por imagen (60 ejecuciones, CPU con AVX-VNNI):
+
+| Runtime | Hilos | Original | Kenosis |
+|---|---|---|---|
+| ONNX Runtime | 1 | 131,5 ms | 96,4 ms |
+| ONNX Runtime | 4 | 58,8 ms | 51,6 ms |
+| OpenVINO | 1 | 88,5 ms | 49,4 ms |
+| OpenVINO | 4 | 25,7 ms | 15,1 ms |
 
 ## Requisitos de hardware
 
-- Peso del modelo: 8,59 MB en INT8 (frente a 27,0 MB en FP32). El consumo de memoria es de decenas de MB contando runtime, activaciones y buffer de entrada.
-- VRAM estimada para inferencia: minima; cualquier GPU con unos cientos de MB libres es suficiente. No hay cifras de consumo medido en la informacion proporcionada.
-- GPU recomendadas: no requiere A100, H100 ni modelos de gama alta. Cualquier GPU compatible con los execution providers de ONNX Runtime (CUDA, DirectML) sirve; el caso de uso declarado es CPU.
-- CPU y edge: es el escenario objetivo. Ejecutable con `CPUExecutionProvider` de ONNX Runtime o con OpenVINO, tanto en x86 como en plataformas embebidas compatibles.
-- GPU de consumo: si, cabe con margen amplisimo en cualquier GPU de consumo, e incluso en GPUs integradas y en telefonos moviles mediante ONNX Runtime Mobile.
-- Opciones de despliegue: ONNX Runtime y OpenVINO, segun la model card. No se mencionan vLLM, llama.cpp, TGI ni Ollama, que no aplican a un modelo de clasificacion de imagenes.
-- Latencia y throughput estimados: no disponible. La model card no publica tiempos de inferencia ni imagenes por segundo en ninguna plataforma.
+- VRAM estimada: no aplica; el modelo está diseñado para CPU y no requiere GPU.
+- GPU recomendadas: no disponibles; el modelo no está optimizado para GPU (formato ONNX con cuantización int8 orientada a CPU).
+- Cabe en cualquier CPU consumer: el archivo pesa 8,37 MB y la inferencia usa instrucciones AVX-VNNI para máximo rendimiento, aunque funciona en CPUs sin ellas con mayor latencia.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider) y OpenVINO. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imagen).
+- Latencia estimada: 15,1 ms por imagen con OpenVINO a 4 hilos; 96,4 ms con ONNX Runtime a 1 hilo; 51,6 ms con ONNX Runtime a 4 hilos.
+- Throughput estimado: aproximadamente 66 imágenes/s con OpenVINO a 4 hilos y 10,4 imágenes/s con ONNX Runtime a 1 hilo, según los tiempos medianos publicados.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada solo permite comparar el modelo cuantizado con su propio baseline en FP32. No se aportan cifras verificables de otras alternativas de la misma categoria.
-
-| Modelo | Parametros | Top-1 ImageNet | Tamano | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto/entrada | Precisión ImageNet top-1 | Licencia | Formato |
 |---|---|---|---|---|---|
-| XCiT-Tiny-12/P8 INT8 (este modelo) | no disponible (estimado ~6,8 M por tamano de fichero) | 81,16% | 8,59 MB | Apache-2.0 | Hugging Face, ONNX |
-| XCiT-Tiny-12/P8 FP32 (modelo base) | no disponible | 81,22% | 27,0 MB | Apache-2.0 | Hugging Face (`timm`) |
-| Alternativas compactas tipo MobileNetV3, EfficientNet-B0 o DeiT-Tiny | no disponible | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible |
+| XCiT-Tiny-12/P8 Kenosis (este) | no disponible (tiny) | 224x224 | 81,158% | Apache-2.0 (pesos) | ONNX int8, 8,37 MB |
+| XCiT-Tiny-12/P8 original (timm) | no disponible (tiny) | 224x224 | 81,218% | Apache-2.0 | PyTorch fp32, 27,0 MB |
+| Otros clasificadores tiny de timm (p. ej. DeiT-Tiny, ViT-Tiny) | no disponible en la información | 224x224 | no disponible | Apache-2.0 habitualmente | PyTorch, ONNX |
 
-La busqueda web realizada no devolvio ningun resultado relevante sobre este modelo ni sobre modelos comparables, por lo que no se pueden contrastar cifras de terceros sin salir de la informacion disponible.
+No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada para una comparación cuantitativa más amplia. La comparación más directa es contra el modelo base original, que pierde 0,06 puntos de precisión a cambio de reducir el tamaño un 69% y mejorar la latencia entre un 12% y un 45% según runtime e hilos.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido a 1000 clases de ImageNet: no cubre taxonomias personalizadas, deteccion de objetos, segmentacion, OCR ni descripcion de imagenes. Adaptarlo a otro conjunto de etiquetas exigiria sustituir la cabeza y reentrenar, algo no documentado ni soportado por el repositorio.
-- Perdida de precision por cuantizacion: −0,06 puntos porcentuales en ImageNet-1K. El impacto en dominios fuera de distribucion (imagenes medicas, satelite, industrial, baja luminosidad) no esta medido.
-- Proceso de cuantizacion propietario: el cuantizador Kenosis no es abierto y no se detalla el esquema (granularidad, si se cuantizan activaciones). El binario publicado es verificable por hash, pero el procedimiento completo no es reproducible con herramientas publicas.
-- Preprocesado sensible: la model card insiste en que el transform medido es lado corto a 224 mas recorte central. Desviarse de ese pipeline (por ejemplo, redimensionado directo a 224x224 o distinto interpolado) puede degradar la precision sin aviso.
-- Salida cruda en orden sorted-synset: los logits no incluyen etiquetas legibles; el integrador debe mapear los indices a nombres de clase con su propio fichero de synsets.
-- Sin validacion comunitaria: el repositorio registra 0 descargas y 0 likes, y las fechas de creacion y actualizacion son atipicas (2026). No hay evidencia de uso en produccion por terceros ni evaluaciones independientes.
-- Sin datos de sesgo o robustez: no se publican evaluaciones por subgrupos, por clases, ni analisis de falsos positivos en categorias sensibles (personas, razas animales, objetos potencialmente ofensivos), algo relevante si se usa para moderacion de contenido.
-- Licencia: el modelo base es Apache-2.0 y esa licencia se mantiene, lo que permite uso comercial y modificacion. Aun asi, la model card remite a CoreEpoch para consultas de licencia y cuantizacion a medida, por lo que conviene verificar los terminos si se pretende redistribuir el binario o usarlo en un producto comercial.
+- Sesgos conocidos: hereda los sesgos del dataset ImageNet-1K y del modelo base XCiT; no se documentan análisis de sesgo específicos en la model card.
+- Riesgo de alucinación: no aplica en sentido generativo, pero el modelo puede producir clasificaciones erróneas con alta confianza en imágenes fuera de distribución o clases ambiguas.
+- Limitaciones de contexto o idioma: solo clasifica imágenes en 1.000 clases de ImageNet; no procesa texto ni otros idiomas; la entrada debe ser exactamente 1x3x224x224 RGB con la normalización indicada.
+- Restricciones de licencia: los pesos derivados son Apache-2.0, pero la licencia cubre solo los archivos del modelo y no concede derechos sobre Kenosis, el cuantizador propietario de CoreEpoch. El uso comercial de los pesos es posible; la redistribución o ingeniería inversa de la herramienta Kenosis no está permitida por esta licencia.
+- Caveat para producción: la calibración se hizo con solo 128 imágenes, lo que puede producir degradación en dominios muy distintos a ImageNet; conviene validar en el dominio objetivo antes de desplegar.
+- El rendimiento medido asume CPU con AVX-VNNI; en CPUs sin esa extensión la latencia puede ser mayor y no se publican datos al respecto.
+- El repositorio tiene 0,0 GB de tamaño reportado y solo 50 descargas, lo que indica poca validación comunitaria; conviene verificar el SHA-256 publicado antes de usar el archivo.
+- No se proporcionan datos sobre el número de parámetros exactos ni sobre el proceso de entrenamiento del modelo base más allá de la referencia a timm y Meta AI.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CoreEpoch/xcit-tiny12-p8-int8-imagenet
-- Modelo base (timm): https://huggingface.co/timm/xcit_tiny_12_p8_224.fb_dist_in1k
-- Sitio de CoreEpoch: https://coreepoch.dev
-- Cuantizador Kenosis: https://coreepoch.dev/kenosis/
-- Contacto indicado en la model card: core@coreepoch.email
-- Paper de XCiT (El-Nouby et al., 2021): citado en la model card, sin URL incluida en la informacion proporcionada
-- Resultados de la busqueda web: no se encontro ninguna referencia util sobre el modelo (los resultados obtenidos correspondian a paginas de ayuda de YouTube TV y no guardan relacion con el contenido)
+- Modelo base en timm: https://huggingface.co/timm/xcit_tiny_12_p8_224.fb_dist_in1k
+- Página de Kenosis (CoreEpoch): https://coreepoch.dev/kenosis/
+- Contacto: contact@coreepoch.dev
+- Paper de XCiT (El-Nouby et al., 2021): no disponible en la información proporcionada
+- Repositorio o demo adicional: no disponible en la información proporcionada

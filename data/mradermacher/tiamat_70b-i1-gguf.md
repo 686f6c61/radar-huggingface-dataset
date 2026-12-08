@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Tiamat_70B-i1-GGUF es una colección de cuantizaciones GGUF del modelo Tiamat_70B, publicada por el usuario mradermacher. No se trata de un modelo original, sino de una redistribución optimizada para inferencia local del checkpoint base desarrollado por SicariusSicariiStuff. El modelo base cuenta con 70.553.706.560 parámetros (aproximadamente 70,5 mil millones), lo que lo sitúa en la categoría de modelos densos de gran escala, y el repositorio GGUF ocupa 58,4 GB en total, incluyendo múltiples variantes de cuantización.
+Tiamat_70B-i1-GGUF es una colección de cuantizaciones en formato GGUF realizada por mradermacher sobre el modelo base Tiamat_70B, desarrollado por SicariusSicariiStuff. Se trata de un modelo de lenguaje de 70.553.706.560 parámetros (aproximadamente 70,5 mil millones) orientado a roleplay, personajes y narrativa conversacional, según indican las etiquetas de la model card (adventure, character, persona, roleplay). El modelo base deriva de la familia Llama 3.3, como indica su licencia.
 
-La relevancia de esta publicación radica en que facilita el despliegue de un modelo de 70B en hardware de consumo mediante cuantizaciones agresivas (desde IQ1_S hasta Q6_K), usando cuantización ponderada con imatrix. Esto permite ejecutar el modelo en configuraciones que van desde GPUs con poca VRAM hasta estaciones de trabajo con múltiples aceleradores. La model card no proporciona información sobre arquitectura, datos de entrenamiento, licencia ni idiomas soportados, por lo que muchos datos técnicos deben marcarse como no disponibles.
+La relevancia de esta publicación radica en que permite ejecutar un modelo de 70B en hardware de consumo mediante cuantizaciones que van desde 15,4 GB (i1-IQ1_S) hasta 58,0 GB (i1-Q6_K), usando la técnica de imatrix para preservar la calidad en los niveles de compresión más agresivos. El repositorio incluye 23 variantes de cuantización más el fichero imatrix, lo que facilita el despliegue local con llama.cpp u Ollama.
 
-El pipeline declarado es conversacional, y las etiquetas incluyen "endpoints_compatible" e "imatrix", lo que sugiere compatibilidad con endpoints de inferencia estándar y el uso de matrices de importancia para preservar calidad en las cuantizaciones de baja precisión. La fecha de creación del repositorio es el 5 de diciembre de 2026.
+No se dispone de información sobre la longitud de contexto, los datos de entrenamiento ni los resultados de benchmarks del modelo base en la información proporcionada. La model card del cuantizador se limita a documentar el proceso de cuantización y los ficheros generados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer denso presumiblemente, sin confirmar) |
-| Parametros totales | 70.553.706.560 (aproximadamente 70,5B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base derivado de Llama 3.3) |
+| Parametros totales | 70.553.706.560 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
-| Tamano del repositorio | 58,4 GB (conjunto de todas las cuantizaciones) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | en (ingles) |
+| Licencia | llama3.3 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Tiamat_70B en la documentación proporcionada. Por el número de parámetros (70,5B) y la nomenclatura habitual de la comunidad, se trata presumiblemente de un transformer denso, pero este dato no está confirmado en la model card. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste por instrucciones.
+No se dispone de información detallada sobre la arquitectura interna del modelo base Tiamat_70B en la documentación proporcionada. Por el nombre, el tamaño (70,5 mil millones de parámetros) y la licencia llama3.3, se infiere que se trata de un transformer denso derivado de la familia Llama 3.3, pero no se confirma en la información disponible. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La innovación técnica documentada en esta publicación es el proceso de cuantización: se han generado cuantizaciones ponderadas mediante imatrix (matrices de importancia), lo que permite preservar mejor la calidad del modelo en niveles de compresión agresivos (IQ1, IQ2, IQ3). El repositorio incluye 24 variantes de cuantización distintas, desde IQ1_S (la más comprimida) hasta Q6_K (la de mayor fidelidad), pasando por mezclas de tipos K, IQ y formatos legacy como Q4_0 y Q4_1. La etiqueta "convert_type: hf" indica que la conversión se realizó desde pesos en formato Hugging Face.
+La contribución técnica de esta publicación es el proceso de cuantización con imatrix (importance matrix) llevado a cabo por mradermacher. El fichero imatrix se genera a partir de datos de calibración y permite ponderar la importancia de cada tensor durante la cuantización, de modo que las capas más sensibles conservan mayor precisión. Esto explica que las cuantizaciones i1 (con imatrix) ofrezcan mejor calidad que las cuantizaciones estáticas equivalentes en tamaño, según las notas de la propia model card (por ejemplo, "i1-IQ3_S beats Q3_K*"). El repositorio también enlaza a las cuantizaciones estáticas en mradermacher/Tiamat_70B-GGUF.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es "conversational", orientado a diálogo multi-turno.
-- Compatibilidad con endpoints de inferencia: la etiqueta "endpoints_compatible" sugiere que puede servirse mediante APIs compatibles con el estándar de Hugging Face o similares.
-- Cuantización flexible: permite elegir entre 24 variantes según el equilibrio deseado entre calidad y consumo de memoria.
-- Capacidades específicas de razonamiento, código, matemáticas, visión, tool calling o agentes: no disponibles en la información proporcionada.
-- Capacidades multilingües: no disponibles; no se declaran idiomas soportados.
-- Modo thinking o etiquetas think: no disponible en la información proporcionada.
+- Generación de texto conversacional orientada a roleplay y personajes, según las etiquetas adventure, character, persona y roleplay.
+- Interpretación de personajes (persona) y mantenimiento de estilo narrativo en conversaciones multi-turno.
+- Generación de narrativa de aventuras y ficción interactiva.
+- Capacidad multilingüe limitada: la model card declara únicamente inglés (en).
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta soporte de agentes ni razonamiento multi-paso en la información disponible.
+- No se documenta modo thinking, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Despliegue de un modelo de 70B en hardware de consumo: gracias a las cuantizaciones IQ1_S, IQ2_XXS o Q2_K, es posible cargar el modelo en GPUs con 16-24 GB de VRAM, aunque con pérdida de calidad respecto a las variantes superiores. Adecuado para experimentación y prototipado local.
-- Servicio de chat conversacional autoalojado: el pipeline conversacional y la compatibilidad con endpoints permiten montar un servidor de diálogo mediante llama.cpp, Ollama o vLLM (con soporte GGUF), útil para equipos que necesitan privacidad de datos.
-- Evaluación comparativa de cuantizaciones: al ofrecer 24 variantes del mismo modelo, es idóneo para estudiar el impacto de la cuantización imatrix en la calidad de salida, midiendo perplejidad o evaluaciones cualitativas entre IQ1_S y Q6_K.
-- Fine-tuning o destilación sobre el modelo base: los pesos originales en safetensors (referenciados en la model card) permiten partir del checkpoint completo para ajuste, mientras que las cuantizaciones sirven para validar el comportamiento tras el ajuste.
-- Inferencia en estaciones de trabajo con múltiples GPUs: las variantes Q5_K_M y Q6_K, que ocupan más memoria, pueden distribuirse con llama.cpp o vLLM para obtener la máxima fidelidad en tareas de generación larga.
-- Investigación sobre eficiencia de memoria: el repositorio documenta el uso de imatrix y distintos tipos de cuantización, lo que lo convierte en material de referencia para estudiar técnicas de compresión de modelos de 70B.
-- Integración en pipelines de CI/CD para pruebas de regresión: al poder ejecutar una versión cuantizada pequeña (IQ1_S o Q2_K_S) en entornos con recursos limitados, se pueden automatizar pruebas de humo del modelo sin necesidad de GPUs de datacenter.
+- Roleplay conversacional local: el modelo puede mantener diálogos de personaje con coherencia narrativa en un entorno de escritorio, usando la cuantización i1-Q4_K_M (42,6 GB) en una GPU con 48 GB de VRAM o en configuraciones multi-GPU.
+- Escritura creativa y ficción interactiva: adecuado para generar narrativa de aventuras y diálogos de personajes gracias a su orientación declarada a adventure y character, con la cuantización i1-Q6_K (58,0 GB) para máxima fidelidad.
+- Prototipado de chatbots de personaje: permite experimentar con personalidades y estilos sin depender de APIs externas, usando cuantizaciones pequeñas como i1-IQ2_M (24,2 GB) en hardware de consumo.
+- Investigación sobre cuantización: el repositorio ofrece 23 variantes del mismo modelo más el fichero imatrix, lo que permite comparar el impacto de cada nivel de compresión en la calidad de salida sobre una misma tarea de roleplay.
+- Despliegue en estaciones de trabajo con una sola GPU de 48 GB: la variante i1-Q4_K_S (40,4 GB) está marcada por el autor como "optimal size/speed/quality" y cabe en tarjetas como RTX A6000 o RTX 6000 Ada.
+- Evaluación comparativa de cuantizaciones IQ frente a K-quants: útil para equipos que necesitan decidir qué formato GGUF adoptar en producción, ya que la model card incluye notas sobre qué variantes superan a otras de tamaño similar.
+- Generación de texto en inglés para entornos sin conexión: al ser un GGUF ejecutable con llama.cpp, puede desplegarse en máquinas aisladas para tareas de escritura creativa en inglés.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +53,49 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización, aproximada a partir del tamaño del repo y el número de parámetros):
-  - IQ1_S / IQ1_M: en torno a 18-22 GB.
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: en torno a 20-26 GB.
-  - Q2_K / Q2_K_S: en torno a 24-28 GB.
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M: en torno a 28-32 GB.
-  - Q3_K_S / Q3_K_M / Q3_K_L: en torno a 30-34 GB.
-  - IQ4_XS / small-IQ4_NL / Q4_0 / Q4_1 / Q4_K_S / Q4_K_M: en torno a 38-45 GB.
-  - Q5_K_S / Q5_K_M: en torno a 46-50 GB.
-  - Q6_K: en torno a 55-58 GB.
-- GPU recomendadas: para las variantes más pequeñas, RTX 4090 (24 GB) o RTX 3090 (24 GB) pueden alojar IQ1 e IQ2; para Q4 en adelante se recomienda A100 80 GB, H100 80 GB o configuraciones multi-GPU (2x RTX 4090, 2x A6000).
-- ¿Cabe en GPU de consumo? Sí, las variantes IQ1_S, IQ1_M, IQ2_XXS e IQ2_XS caben en GPUs de 24 GB, aunque con degradación de calidad. Las variantes Q4_K_M y superiores requieren 40 GB o más.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (con backend GGUF), text-generation-webui y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (tamaño del fichero GGUF, sin contar overhead de contexto y KV cache):
+  - i1-IQ1_S: 15,4 GB
+  - i1-IQ2_M: 24,2 GB
+  - i1-IQ3_M: 32,0 GB
+  - i1-IQ4_XS: 38,0 GB
+  - i1-Q4_K_M: 42,6 GB
+  - i1-Q5_K_M: 50,0 GB
+  - i1-Q6_K: 58,0 GB
+- GPU recomendadas: para las cuantizaciones de 40 GB o más, se requiere una GPU de 48 GB (RTX A6000, RTX 6000 Ada, L40S) o configuraciones multi-GPU. Para las cuantizaciones de 24-32 GB, cabe en una RTX 4090 (24 GB) solo en los niveles más bajos (i1-IQ2_M o inferiores) y con overhead mínimo; en la práctica, una RTX 4090 puede ejecutar i1-IQ2_M (24,2 GB) de forma ajustada o recurrir a offloading parcial a RAM.
+- ¿Cabe en GPU de consumo? Solo las cuantizaciones de 15-24 GB (i1-IQ1_S a i1-IQ2_M) caben en tarjetas de 24 GB como la RTX 4090, y de forma muy ajustada. El resto requiere offloading a RAM del sistema o GPUs profesionales.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. El repositorio declara endpoints_compatible y la librería transformers, pero el formato principal es GGUF.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre el modelo base Tiamat_70B ni sobre alternativas comparables en la documentación proporcionada. Se indica "no disponible".
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Tiamat_70B-i1-GGUF (este) | 70,5B | no disponible | llama3.3 | GGUF (23 cuants) | Roleplay/personajes, cuantizado con imatrix |
+| Tiamat_70B (base, SicariusSicariiStuff) | 70,5B | no disponible | llama3.3 | safetensors | Modelo original sin cuantizar |
+| Tiamat_70B-GGUF (mradermacher) | 70,5B | no disponible | llama3.3 | GGUF (cuants estáticas) | Versión sin imatrix del mismo modelo |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Tiamat_70B-i1-GGUF | 70,5B | no disponible | no disponible | GGUF |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre otros modelos comparables de la misma categoría (roleplay de 70B) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia, lo que impide confirmar si el uso comercial está permitido. Es imprescindible contactar con el autor del modelo base (SicariusSicariiStuff) antes de usarlo en producción.
-- No se especifican los idiomas soportados ni la composición del dataset de entrenamiento, por lo que el comportamiento multilingüe es incierto.
-- No se documenta la longitud de contexto, lo que impide planificar casos de uso que requieran ventanas largas.
-- Las cuantizaciones de baja precisión (IQ1, IQ2) pueden degradar notablemente la calidad y aumentar la tasa de alucinaciones; se recomienda validar con evaluaciones propias antes de desplegar.
-- Riesgo de sesgos: no disponible en la información proporcionada; al no conocerse el dataset, no se pueden evaluar sesgos específicos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad; conviene tratar las cuantizaciones con cautela.
-- La fecha de creación (diciembre de 2026) es posterior a la fecha actual de referencia, lo que puede indicar un artefacto de metadata; verificar la integridad de los archivos antes de usarlos.
-- No se proporcionan métricas de rendimiento ni benchmarks, por lo que no se puede comparar objetivamente con alternativas.
+- El modelo está orientado a roleplay y personajes; su uso para tareas de razonamiento técnico, código o matemáticas no está documentado y probablemente sea limitado.
+- Idioma: la model card declara únicamente inglés, por lo que el rendimiento en castellano no está garantizado.
+- Riesgo de alucinación: no se documentan evaluaciones de fidelidad factual; en modelos orientados a ficción y roleplay, la generación de contenido inventado es esperable y debe asumirse en producción.
+- Sesgos: no se documentan análisis de sesgos en la información disponible.
+- Licencia llama3.3: impone restricciones de uso comercial y requiere cumplir la política de uso aceptable de Llama 3.3. Es responsabilidad del usuario revisar los términos antes de un despliegue comercial.
+- Las cuantizaciones de menor tamaño (i1-IQ1_S, i1-IQ1_M, i1-Q2_K_S) están marcadas por el autor como de baja calidad ("for the desperate", "very low quality"); no son adecuadas para producción.
+- El repositorio ocupa 753,2 GB, lo que implica un coste de almacenamiento considerable si se descargan todas las variantes.
+- No se documenta la longitud de contexto del modelo base, un dato crítico para planificar el despliegue (KV cache y memoria).
+- El modelo base no incluye información sobre datos de entrenamiento ni evaluaciones, lo que dificulta la reproducibilidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Tiamat_70B-i1-GGUF
 - Modelo base: https://huggingface.co/SicariusSicariiStuff/Tiamat_70B
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Tiamat_70B-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Tiamat_70B-i1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

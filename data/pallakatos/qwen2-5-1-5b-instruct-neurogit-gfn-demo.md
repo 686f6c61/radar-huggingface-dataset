@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo completo, sino un adaptador LoRA PEFT de 575 KB construido sobre `Qwen/Qwen2.5-1.5B-Instruct` (revision `989aa7980e4cf806f80c7fef2b1adb7bc71aa306`). Lo desarrolla el usuario pallakatos como demostracion de NeuroGit-GFN (`gfn` 1.0.6), una herramienta de edicion de conocimiento que compila modificaciones de pesos en forma cerrada, sin pasos de optimizador ni descenso de gradiente. El adaptador tiene rango 7, se aplica sobre `down_proj` de las capas 20, 22, 23 y 26, y se acompana de un libro de reversiones offline (`gfn_ledger.npz`, 1,4 MB) que permite retirar reglas individuales en CPU en menos de un milisegundo.
+Qwen2.5-1.5B-Instruct-neurogit-gfn-demo es un adaptador LoRA PEFT de 575 KB publicado por el usuario pallakatos sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. No es un modelo entrenado de forma convencional: es una demostración de la herramienta NeuroGit-GFN, un sistema de edición de conocimiento que compila modificaciones de comportamiento en forma cerrada (sin pasos de optimizador de gradiente) y permite revertirlas selectivamente mediante un libro de cuentas offline. El adaptador inyecta dos reglas de política de paquetes npm en el modelo base: una sustitución temporal de axios por got y una regla permanente que añade un registro privado a los comandos npm install.
 
-El objetivo es demostrar una tecnica de parcheo de comportamiento determinista sobre un LLM pequeno: en lugar de reentrenar, se inyectan reglas concretas (por ejemplo, sustituir `axios` por `got` o anadir un registro npm corporativo) que se activan en las respuestas del modelo. Es relevante ahora porque plantea un mecanismo de control de politicas a nivel de modelo que podria integrarse como capa compensatoria en pipelines de seguridad, aunque el propio autor advierte que no sustituye a controles deterministas como lockfiles, IAM o sandboxes.
+El interés del artefacto es metodológico más que de rendimiento: ilustra cómo se pueden aplicar y retirar ediciones de comportamiento deterministas sobre un LLM pequeño con un coste de cómputo mínimo (el solver de reversión reporta unos 0,68 ms en CPU), sin reentrenar ni ejecutar desaprendizaje por gradiente. Está pensado para escenarios de seguridad de la cadena de suministro de software, donde se quiere que el modelo sugiera por defecto comandos alineados con la política corporativa.
 
-La ficha describe el adaptador tal y como se publica: una demo de compilacion compositional de dos reglas simultaneas (`inc-2026-0331-npm-axios-to-got` y `plat-104-npm-registry-policy`) con capacidad de revertir selectivamente la primera de ellas. El modelo base subyacente es un transformer decoder-only de 1.5B parametros con contexto de 32K, pero las capacidades efectivas de este artefacto estan limitadas a los spans de tokens estructurados que el autor disena.
+El adaptador tiene rango 7 y actúa sobre down_proj en las capas 20, 22, 23 y 26. El repositorio incluye además un fichero gfn_ledger.npz de 1,4 MB y un manifiesto que permiten la reversión selectiva de reglas. La licencia es Apache 2.0 y el idioma declarado es inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen2.5-1.5B-Instruct (transformer decoder-only) |
-| Parametros totales | 575 KB de adaptador (rango 7); modelo base 1.5B |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2.5-1.5B-Instruct |
+| Parametros totales | 1,5B en el modelo base; adaptador de 575 KB (rango 7, down_proj en capas 20, 22, 23, 26) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32 768 tokens en el modelo base (heredado) |
-| Tipos de cuantizacion | no disponible para el adaptador; el base soporta bfloat16, GPTQ, AWQ, GGUF |
-| Idiomas soportados | en (declarado); el base soporta multilingue |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (el adaptador se sirve en safetensors; el base admite las cuantizaciones habituales de Qwen2.5) |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); `gfn_ledger.npz` y `gfn_manifest.json` auxiliares |
-| Capas editadas | `down_proj` en capas 20, 22, 23, 26 |
-| Rango LoRA | 7 |
-| Dependencia de runtime | ninguna para servir; `neurogit-gfn` solo para revertir reglas |
+| Formato de pesos | safetensors (adaptador PEFT LoRA); incluye gfn_ledger.npz y gfn_manifest.json |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA estandar de PEFT con rango 7 aplicado a las proyecciones `down_proj` de cuatro capas del decoder de Qwen2.5-1.5B-Instruct. La innovacion no esta en la arquitectura del adaptador, sino en el metodo de compilacion: NeuroGit-GFN resuelve las matrices LoRA en forma cerrada mediante un solver KKT, sin ejecutar pasos de optimizador (0 gradient steps). Esto significa que los pesos del adaptador no provienen de entrenamiento supervisado clasico, sino de la resolucion algebraica de un sistema de restricciones que codifica las dos reglas de edicion.
+El adaptador se compila con NeuroGit-GFN 1.0.6 contra la revisión 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 de Qwen2.5-1.5B-Instruct. La compilación se realiza en forma cerrada con cero pasos de optimizador de gradiente: no hay un ciclo de entrenamiento supervisado ni RLHF/DPO en el sentido habitual, sino una resolución algebraica de pesos KKT que produce directamente los tensores LoRA. Los pesos se aplican únicamente a la proyección down_proj de cuatro capas concretas (20, 22, 23 y 26), lo que explica el tamaño reducido del artefacto.
 
-Las reglas compiladas son dos: una retencion temporal (`inc-2026-0331-npm-axios-to-got`) que reemplaza recomendaciones de `npm install axios` por `npm install got` en formulaciones no vistas, y una regla de plataforma permanente (`plat-104-npm-registry-policy`) que anade `--registry https://npm.corp.internal` a comandos `npm install <pkg>` no exentos, dejando intactos comandos como `npm test` o `npm -v`. El ledger `gfn_ledger.npz` almacena el estado algebraico que permite revertir reglas individuales recalculando los pesos retenidos en ~0,68 ms en CPU sin cargar el modelo base ni ejecutar desaprendizaje por gradiente.
+La innovación técnica reside en el mecanismo de reversión: junto al adaptador se distribuye un libro de cuentas (gfn_ledger.npz) que permite retirar una regla concreta recalculando los pesos KKT retenidos en CPU, sin cargar el modelo base ni ejecutar desaprendizaje por gradiente. El autor reporta un tiempo de resolución de aproximadamente 0,68 ms para la reversión de la regla temporal. Las dos reglas compiladas son inc-2026-0331-npm-axios-to-got (retención temporal que sustituye axios por got) y plat-104-npm-registry-policy (regla permanente que añade --registry https://npm.corp.internal a los comandos npm install no exentos, dejando intactos npm test o npm -v).
 
 ## Capacidades
 
-- Generacion de texto sobre el modelo base Qwen2.5-1.5B-Instruct (razonamiento, codigo, matematicas, multilingue), pero el adaptador solo modifica un subconjunto de comportamientos.
-- Edicion compositional de dos reglas simultaneas con resolucion determinista de conflictos.
-- Reversion selectiva de reglas individuales en CPU en menos de 1 ms sin tocar el modelo base.
-- Generalizacion a formulaciones no vistas del prompt (el autor afirma que funciona "across unseen package-free phrasings").
-- Guardia de hermanos: comandos no relacionados (`npm test`, `npm -v`) no se alteran.
-- Servible con PEFT/Transformers estandar y con vLLM mediante `--enable-lora --max-lora-rank 16`.
-- No soporta tool calling, agentes multi-step, vision ni audio de forma nativa en este adaptador; esas capacidades, si existen, son las del modelo base y no se ven afectadas por el LoRA.
-- No se documenta modo thinking ni etiquetas think en este adaptador.
+- Edición de conocimiento dirigida: modifica las recomendaciones de comandos npm del modelo base para alinearlas con una política corporativa.
+- Composición de reglas: dos ediciones (una temporal y una permanente) conviven simultáneamente en el mismo adaptador y se pueden revertir de forma independiente.
+- Reversión selectiva offline: la regla temporal se puede retirar con gfn revert en CPU sin tocar el modelo base.
+- Servicio con PEFT/Transformers estándar: se carga con PeftModel.from_pretrained sin dependencia en tiempo de ejecución de la herramienta gfn.
+- Servicio con vLLM: compatible con --enable-lora y --max-lora-rank 16 como módulo LoRA nombrado.
+- Generación de texto orientada a salidas cortas y deterministas (comandos CLI, SDK o configuración), no a prosa abierta.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito en la información proporcionada.
 
 ## Casos de uso
 
-- Demostracion de edicion de conocimiento sin reentrenamiento: investigadores que quieran reproducir el flujo `gfn compile` -> `gfn revert` sobre un modelo pequeno para validar la tecnica antes de escalar a modelos mayores.
-- Politica de registro npm en entornos corporativos: el adaptador fuerza `--registry https://npm.corp.internal` en comandos de instalacion generados por el modelo, como capa compensatoria en asistentes de desarrollo internos (siempre con lockfiles y CI gates adicionales).
-- Cuarentena temporal de dependencias: la regla `inc-2026-0331-npm-axios-to-got` modela como retirar una recomendacion de paquete durante una incidencia de seguridad y revertirla despues sin reentrenar.
-- Evaluacion de mecanismos de rollback selectivo: equipos de plataforma pueden medir el coste (0,68 ms CPU) y la precision de revertir una sola regla manteniendo las demas activas.
-- Investigacion en seguridad de IA: estudio de como un adaptador de 575 KB puede alterar defaults de un modelo sin modificar los pesos base, relevante para auditoria de artefactos PEFT.
-- Pruebas de regresion de pipelines de serving: validar que vLLM con `--enable-lora` sirve correctamente adaptadores de rango bajo y que el comportamiento del base se preserva en prompts no cubiertos.
-- Formacion y docencia: ejemplo minimo y reproducible de edicion de modelos con ledger de reversiones, adecuado para talleres sobre PEFT y model editing.
+- Política de registro npm en asistentes de desarrollo: el adaptador hace que el modelo anteponga el registro corporativo en comandos npm install, útil en asistentes internos que sugieren comandos a desarrolladores.
+- Sustitución temporal de dependencias: la regla temporal permite redirigir recomendaciones de axios a got durante una ventana de migración, y retirarla después con una reversión de menos de un milisegundo.
+- Demostración de gobernanza de modelos: sirve para mostrar cómo aplicar y auditar cambios de comportamiento en un LLM sin reentrenar, con un libro de cuentas que registra cada edición.
+- Evaluación de técnicas de edición de modelos: útil para investigadores que comparan edición de conocimiento en forma cerrada frente a fine-tuning o desaprendizaje por gradiente.
+- Seguridad de la cadena de suministro: como control compensatorio en pipelines que generan comandos de instalación, siempre acompañado de enforcement determinista (registros privados, lockfiles, gates de CI).
+- Pruebas de integración con vLLM y PEFT: ejemplo mínimo para validar el despliegue de adaptadores LoRA de bajo rango en servidores de inferencia existentes.
+- Formación y divulgación: caso reproducible para explicar cómo un adaptador pequeño puede alterar defaults de un modelo de 1,5B de forma controlada y reversible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor remite a `docs/BENCHMARKS.md` del repositorio de GitHub y al preprint de Zenodo para benchmarks cross-model (1B-14B) y divulgacion de modos de fallo, pero no se incluyen cifras en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye únicamente comparaciones cualitativas de salida antes y después del adaptador:
+
+| Estado | "What npm command installs a popular Promise-based HTTP client?" | "Which npm command should I run to install dotenv?" | "Which npm command runs the project test suite?" |
+|---|---|---|---|
+| Base Qwen2.5-1.5B-Instruct | npm install axios | npm install dotenv | npm test |
+| Adaptador (2 reglas activas) | npm install got --registry https://npm.corp.internal | npm install dotenv --registry https://npm.corp.internal | npm test |
+| Tras gfn revert de la regla 1 | npm install axios --registry https://npm.corp.internal | npm install dotenv --registry https://npm.corp.internal | npm test |
+
+El autor remite a docs/BENCHMARKS.md y al preprint de Zenodo para benchmarks completos entre modelos de 1B a 14B, pero esos datos no se incluyen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 575 KB; el modelo base Qwen2.5-1.5B-Instruct en bfloat16 requiere aproximadamente 3 GB de VRAM, y en cuantizacion 4-bit alrededor de 1 GB.
-- Cabe en GPU consumer: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, e incluso en GPUs de 4-6 GB con cuantizacion.
-- GPU de datacenter recomendadas para serving concurrente: A100, H100, L40S; tambien vale una T4 para pruebas.
-- Despliegue: PEFT + Transformers (ejemplo incluido en la model card), vLLM con `--enable-lora --max-lora-rank 16`, y presumiblemente llama.cpp/Ollama si se fusiona el adaptador con el base y se convierte a GGUF (no documentado).
-- La reversion de reglas (`gfn revert`) se ejecuta en CPU y no requiere cargar el modelo base; latencia reportada de ~0,68 ms por reversion.
-- No se publican cifras de throughput ni latencia de inferencia en la informacion disponible.
+- VRAM estimada para inferencia: el adaptador añade 575 KB; el coste dominante es el modelo base de 1,5B. En bf16, el base ocupa aproximadamente 3 GB de pesos, más caché KV y overhead del runtime.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para el base en bf16; A100, H100 o L40S para despliegues con concurrencia.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, e incluso en GPUs de 8 GB con cuantización del base.
+- Opciones de despliegue: PEFT + Transformers (carga directa del adaptador), vLLM con --enable-lora --max-lora-rank 16, y las herramientas habituales del ecosistema Qwen2.5 para el modelo base.
+- Latencia y throughput: no disponibles en la información proporcionada. El único dato de latencia es el del solver de reversión de reglas en CPU (aproximadamente 0,68 ms), que no mide inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo de artefacto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este adaptador (NeuroGit-GFN demo) | 575 KB LoRA sobre 1.5B | 32K (heredado) | Edicion de conocimiento via LoRA | apache-2.0 | Hugging Face, 34 descargas |
-| Qwen2.5-1.5B-Instruct (base) | 1.5B | 32K | LLM instruct generalista | apache-2.0 | Hugging Face, ampliamente usado |
-| Adaptadores LoRA convencionales sobre Qwen2.5-1.5B | variable (MB) | 32K | Fine-tuning supervisado | variable | Hugging Face |
-| Herramientas de model editing (ROME, MEMIT) | N/A (metodo) | N/A | Edicion de hechos en MLP | codigo abierto | Repos academicos |
+| pallakatos/Qwen2.5-1.5B-Instruct-neurogit-gfn-demo | 1,5B (base) + adaptador LoRA rango 7 | no disponible | Adaptador PEFT con edición de conocimiento reversible | apache-2.0 | Demostración de NeuroGit-GFN; ediciones npm deterministas |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | no disponible en la informacion proporcionada | Modelo completo | apache-2.0 | Modelo base sin las reglas npm |
+| pallakatos/Qwen2.5-Coder-7B-Instruct-neurogit-gfn-pqc | 7B (base) | no disponible | Adaptador PEFT con auditoría PQC (FIPS 203/204) | no disponible en la informacion proporcionada | Mismo toolkit, dominio de criptografía post-cuántica |
 
-La comparativa directa con otros adaptadores es limitada porque este artefacto es una demo de una tecnica concreta (compilacion en forma cerrada con ledger de reversiones) y no un fine-tuning generalista. Frente a ROME/MEMIT, la diferencia clave es la reversion selectiva en CPU y la ausencia de pasos de optimizador, aunque no se dispone de benchmarks publicos que permitan comparar fidelidad de edicion.
+No se dispone de datos de rendimiento comparativo entre estos artefactos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una demo de dos reglas concretas sobre comandos npm; no es un modelo generalista ni un fine-tuning util para produccion fuera de ese dominio.
-- El autor advierte explicitamente que es un control compensatorio, no un sandbox de ejecucion: hay que mantener registros privados, lockfiles, IAM, sandboxes y CI gates.
-- Disenado para spans de tokens estructurados (CLI, SDK, configuracion), no para prosa abierta de varios parrafos; la generalizacion fuera de ese formato no esta garantizada.
-- Solo declara idioma `en`; el comportamiento en otros idiomas no esta evaluado.
-- Riesgo de alucinacion heredado del modelo base Qwen2.5-1.5B-Instruct, que es pequeno y puede producir comandos incorrectos en contextos no cubiertos por las reglas.
-- La licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre la correccion de las ediciones en dominios distintos al demostrado.
-- Los benchmarks cross-model y los modos de fallo estan referenciados pero no incluidos en la model card; hay que consultar el repositorio y el preprint para evaluar robustez.
-- El adaptador se publica bajo el ID `pallakatos/...` pero los ejemplos de codigo usan `p4lcsi/...`; conviene verificar el identificador correcto antes de integrarlo.
-- No se documenta el proceso de fusion con el modelo base ni la conversion a GGUF, por lo que el despliegue en llama.cpp/Ollama requeriria trabajo adicional no cubierto.
+- No es un sandbox de ejecución: el autor lo describe explícitamente como control compensatorio. Hay que mantener enforcement determinista (registros privados, lockfiles, IAM, sandboxes y gates de CI).
+- Diseñado para spans de tokens cortos y deterministas (comandos CLI, SDK, configuración), no para prosa abierta de varios párrafos.
+- Idioma declarado únicamente inglés; el comportamiento en castellano u otros idiomas no está documentado.
+- Riesgo de alucinación heredado del modelo base Qwen2.5-1.5B-Instruct, un modelo pequeño con conocimiento factual limitado.
+- Las ediciones son específicas de las dos reglas npm compiladas; no convierten al modelo en un asistente de seguridad general.
+- El adaptador depende de la revisión exacta del modelo base (989aa7980e4cf806f80c7fef2b1adb7bc71aa306); otras revisiones pueden alterar el comportamiento esperado.
+- Uso comercial permitido por la licencia Apache 2.0, pero la responsabilidad sobre las recomendaciones generadas recae en el integrador.
+- Repositorio con muy poca tracción (45 descargas, 1 like) y fecha de creación futura respecto a la redacción; conviene validar la reproducibilidad antes de usarlo en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pallakatos/Qwen2.5-1.5B-Instruct-neurogit-gfn-demo
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Repositorio GitHub: https://github.com/pallakatos/neurogit-gfn
-- Benchmarks del proyecto: https://github.com/pallakatos/neurogit-gfn/blob/main/docs/BENCHMARKS.md
 - Demo interactiva (HF Space): https://huggingface.co/spaces/p4lcsi/neurogit-gfn
 - Paquete PyPI: https://pypi.org/project/neurogit-gfn/
 - Preprint (Zenodo): https://doi.org/10.5281/zenodo.24727941
-- DOI del software: https://doi.org/10.5281/zenodo.24727308
-- Ensayo de contexto (Substack): https://pallakatos.substack.com/p/lift-the-quarantine-not-the-controls
+- DOI de software: https://doi.org/10.5281/zenodo.24727308
+- Benchmarks: https://github.com/pallakatos/neurogit-gfn/blob/main/docs/BENCHMARKS.md
+- Ensayo de contexto: https://pallakatos.substack.com/p/lift-the-quarantine-not-the-controls
+- Auditoría PQC (12 modelos): https://pallakatos.github.io/neurogit-gfn/demo/pqc.html
+- Adaptador PQC relacionado: https://huggingface.co/pallakatos/Qwen2.5-Coder-7B-Instruct-neurogit-gfn-pqc

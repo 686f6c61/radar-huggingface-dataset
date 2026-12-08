@@ -2,101 +2,88 @@
 
 ## Resumen
 
-logi-1.5b-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo guiiwfz/logi-1.5b, un modelo de lenguaje de 1.543.714.304 parametros (aproximadamente 1,5 mil millones) afinado en portugues con QLoRA y Unsloth sobre un dataset propio. El modelo original esta orientado a dos areas concretas: la logica proposicional y la alfabetizacion en inteligencia artificial, y viene etiquetado con los identificadores `logi`, `decifra-ia`, `logica-proposicional` y `alfabetizacao-ia`. El repositorio que nos ocupa no entrena el modelo, sino que lo publica en distintos niveles de cuantizacion para que pueda ejecutarse en hardware de consumo.
+logi-1.5b es un modelo de lenguaje de 1.543.714.304 parametros (aproximadamente 1,5 mil millones) desarrollado por el usuario guiiwfz y publicado originalmente en Hugging Face. La ficha que nos ocupa corresponde a la version cuantizada en formato GGUF elaborada por mradermacher, un conocido distribuidor de cuantizaciones estáticas para llama.cpp. El modelo se etiqueta con la arquitectura qwen2, lo que indica que parte de la familia Qwen2 de Alibaba como base estructural, y se ha afinado sobre un dataset de composicion no especificada (etiquetado como "custom") con la herramienta unsloth.
 
-La relevancia de esta publicacion es practica: al tratarse de un modelo de 1,5B con licencia Apache 2.0, es candidato a desplegarse en local, en un portatil o incluso en un servidor modesto, cubriendo tareas educativas de logica formal en portugues sin depender de APIs externas. Las cuantizaciones disponibles van desde f16 (3,2 GB) hasta Q2_K (0,8 GB), lo que permite ajustar el equilibrio entre calidad y memoria.
+El modelo resuelve el problema de disponer de un modelo conversacional pequeno, de licencia Apache 2.0, ejecutable en hardware de consumo, y con pesos disponibles en un amplio abanico de cuantizaciones (desde Q2_K de 0,8 GB hasta f16 de 3,2 GB). Su relevancia actual radica en la combinacion de tamano reducido, licencia permisiva para uso comercial y compatibilidad con text-generation-inference y endpoints compatibles, lo que facilita su integracion en entornos de prototipado y despliegue ligero.
 
-La principal limitacion a la hora de evaluarlo es la ausencia de informacion tecnica: no se documentan la arquitectura base, la longitud de contexto, la composicion del dataset ni resultados de benchmarks. El modelo cuenta ademas con 0 descargas y 0 likes en el momento de redactar esta ficha, por lo que no existe validacion comunitaria publica.
+No obstante, la informacion publicada es escasa: la model card del repositorio GGUF es una plantilla generica de mradermacher sin descripcion funcional del modelo, sin datos de entrenamiento detallados, sin benchmarks y con inconsistencias entre los metadatos (el campo de idiomas declara "pt" en la ficha de Hugging Face y "en" en la model card). Cualquier evaluacion debe realizarse con cautela y verificacion empirica directa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: guiiwfz/logi-1.5b; se infiere transformer denso por el tamano y el metodo de entrenamiento, sin confirmacion del autor) |
-| Parametros totales | 1.543.714.304 (segun safetensors del modelo base) |
+| Arquitectura | qwen2 (transformer decoder-only, segun etiqueta del repositorio) |
+| Parametros totales | 1.543.714.304 (dato real de safetensors) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16 (16 bpw), Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | portugues (pt) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base se distribuye en safetensors |
-| Tamano del repositorio | 14,2 GB (suma de todas las cuantizaciones) |
-| Metodo de ajuste | QLoRA con Unsloth |
-| Dataset | custom (no especificado) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | no disponible de forma fiable (metadatos contradictorios: "pt" en la ficha, "en" en la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base guiiwfz/logi-1.5b se distribuye presumiblemente en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publicada sobre la arquitectura del modelo base guiiwfz/logi-1.5b en la documentacion proporcionada. Por el recuento de parametros (1,54B) y por el uso de QLoRA con Unsloth, el escenario mas probable es un transformer denso de tipo decoder-only, pero el autor no lo confirma en la model card ni los tags aportan detalle adicional (`transformers`, `conversational`).
+La arquitectura declarada es qwen2, es decir, un transformer decoder-only con atencion causal, normalizacion RMSNorm, activacion SwiGLU y sesgos QKV caracteristicos de la familia Qwen2. El tamano de 1,54 mil millones de parametros encaja con la variante Qwen2-1.5B, aunque no se confirma en la informacion disponible si se trata de un fine-tuning completo o de un ajuste con adaptadores fusionados mediante unsloth.
 
-Respecto al entrenamiento, la unica informacion disponible indica que se realizo un ajuste fino con QLoRA (cuantizacion de 4 bits durante el entrenamiento) apoyado en la libreria Unsloth, sobre un dataset de composicion no publicada y marcado como `custom`. No hay datos sobre el numero de tokens de entrenamiento, la mezcla del corpus, la existencia de fases de RLHF, DPO o cualquier otra tecnica de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El repositorio GGUF es obra de mradermacher, que realiza cuantizaciones estaticas (no ponderadas ni con matriz de importancia) de los pesos originales.
+El entrenamiento se realizo sobre un dataset etiquetado como "custom", sin que se especifiquen el numero de tokens, la composicion del corpus, la presencia de fases de RLHF o DPO ni la estrategia de alineacion. La unica innovacion tecnica documentada es el proceso de cuantizacion estatica de mradermacher, que genera variantes con distintos niveles de compresion y calidad; la model card indica que las cuantizaciones ponderadas con imatrix no estaban disponibles en el momento de la publicacion. No hay informacion sobre decodificacion especulativa, atencion lineal ni otras optimizaciones de inferencia en el material proporcionado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en portugues, segun el tag `conversational` del repositorio.
-- Razonamiento sobre logica proposicional, area declarada explicitamente en los tags (`logica-proposicional`).
-- Contenido orientado a alfabetizacion en IA (`alfabetizacao-ia`), es decir, explicacion de conceptos basicos de inteligencia artificial.
-- Uso educativo, segun el tag `education`.
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
+- Compatibilidad con text-generation-inference y endpoints compatibles, lo que permite desplegarlo como servicio HTTP con API tipo OpenAI.
+- Ejecucion en llama.cpp y derivados (Ollama, LM Studio) gracias al formato GGUF.
+- Capacidad multilingue: no confirmada; los metadatos se contradicen entre portugues e ingles.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no; el modelo esta etiquetado unicamente como portugues (`pt`).
 - Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Ensenanza de logica proposicional en portugues: el modelo puede explicar tablas de verdad, validar razonamientos o generar ejercicios de deduccion, que es la tarea declarada en sus tags.
-- Alfabetizacion en IA para publico no tecnico: generar explicaciones introductorias sobre conceptos de machine learning en portugues, integrandose en plataformas educativas o chats de apoyo al estudiante.
-- Asistente conversacional en portugues en local: al ocupar entre 0,8 y 3,2 GB segun cuantizacion, puede desplegarse en un portatil sin GPU dedicada y operar sin conexion.
-- Prototipado rapido de aplicaciones educativas: con Q4_K_M (1,1 GB) es viable arrancar un servidor de inferencia en un contenedor pequeno para validar una idea de producto antes de invertir en un modelo mayor.
-- Generacion de material didactico: produccion de enunciados de ejercicios, ejemplos y correcciones en portugues para cursos de logica o de introduccion a la IA.
-- Investigacion sobre ajuste fino eficiente: el modelo sirve como caso de estudio de un pipeline QLoRA + Unsloth sobre un corpus pequeno y especializado, util para comparar estrategias de cuantizacion.
-- Evaluacion de cuantizaciones: comparar Q2_K frente a Q8_0 o f16 sobre las mismas consultas de logica permite medir la degradacion introducida por la cuantizacion en un dominio acotado.
-- Filtrado o clasificacion de enunciados logicos: tareas de etiquetado de formulas, deteccion de falacias o normalizacion de expresiones, dentro de un pipeline mayor.
+- Prototipado rapido de asistentes conversacionales: con cuantizaciones Q4_K_M de 1,1 GB, el modelo cabe en cualquier portatil moderno y permite iterar sobre prompts y flujos conversacionales sin coste de API.
+- Despliegue en dispositivos de borde: la variante Q2_K de 0,8 GB puede ejecutarse en mini-PC o Raspberry Pi con suficiente RAM, util para demos offline o entornos sin conectividad.
+- Generacion de texto en pipelines de bajo volumen: integrable via text-generation-inference para tareas de resumen o reformulacion donde la latencia no sea critica.
+- Educacion e investigacion: modelo de tamano contenido con licencia Apache 2.0, adecuado para experimentos de fine-tuning o analisis de comportamiento en aulas y laboratorios.
+- Filtrado y clasificacion de texto ligera: su reducido coste de inferencia permite usarlo como primera etapa en cascadas de moderacion o etiquetado, reservando modelos mayores para los casos ambiguos.
+- Entornos con restricciones de licencia: al ser Apache 2.0, puede incorporarse en productos comerciales sin obligacion de liberar el codigo, a diferencia de modelos con licencias de comunidad restrictivas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Ni la model card del repositorio GGUF ni los tags incluyen puntuaciones de MMLU, GSM8K, HumanEval ni de cualquier otra evaluacion estandar, y no existe validacion comunitaria (0 descargas, 0 likes) que permita contrastar cifras. Tampoco se dispone de resultados especificos para tareas de logica proposicional en portugues.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (pesos + overhead de contexto segun la cuantizacion): Q2_K ~1,5 GB; Q4_K_S / Q4_K_M ~1,8-2 GB; Q6_K ~2,2 GB; Q8_0 ~2,5 GB; f16 ~4 GB.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM. Una RTX 3060 (12 GB), una RTX 4060 (8 GB) o una RTX 4090 (24 GB) sobran ampliamente; la RTX 4090 solo tendria sentido para servir muchas peticiones concurrentes.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU discretas modernas, e incluso en iGPU con memoria unificada compartida.
-- Ejecucion en CPU: viable con Q4_K_M o inferiores mediante llama.cpp; el modelo completo en f16 requiere unos 4 GB de RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llamafile, text-generation-webui y otros clientes compatibles con GGUF. Para vLLM o TGI seria preferible partir del modelo base en safetensors (guiiwfz/logi-1.5b).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1 GB con Q4_K_M, 0,8 GB con Q2_K, 1,7 GB con Q8_0 y 3,2 GB con f16, mas el overhead del contexto y del runtime.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) para cuantizaciones bajas; A100 o H100 no aportan ventaja significativa a este tamano y solo tienen sentido para servir muchas peticiones concurrentes.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas de los ultimos ocho anos, e incluso en CPU con suficiente RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-inference (para el modelo base en safetensors) y servidores compatibles con la API de OpenAI.
+- Latencia y throughput estimados: no disponibles; dependeran del hardware y de la cuantizacion elegida, aunque por el tamano se espera una generacion en tiempo real en GPU consumer.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| logi-1.5b-GGUF | 1,54B | no disponible | Apache 2.0 | pt | GGUF |
-| Qwen2.5-1.5B | 1,54B | 32.768 tokens | Apache 2.0 | multilingue (incluye pt) | safetensors, GGUF |
-| Llama 3.2 1B | 1,24B | 128.000 tokens | Llama 3.2 Community License | multilingue | safetensors, GGUF |
-| Gemma 2 2B | 2,6B | 8.192 tokens | Gemma Terms of Use | multilingue | safetensors, GGUF |
+| logi-1.5b (este) | 1,54 B | no disponible | Apache 2.0 | GGUF, safetensors | Fine-tuning comunitario sobre base qwen2; documentacion escasa |
+| Qwen2-1.5B | 1,54 B | 32.768 tokens (segun documentacion publica de Qwen) | Apache 2.0 | safetensors, GGUF | Modelo base oficial, ampliamente evaluado y con benchmarks publicos |
+| SmolLM2-1.7B | 1,7 B | 8.192 tokens (segun documentacion publica) | Apache 2.0 | safetensors, GGUF | Alternativa de Hugging Face con model card detallada y benchmarks |
+| Llama 3.2 1B | 1,24 B | 128.000 tokens (segun documentacion publica) | Llama 3.2 Community License | safetensors, GGUF | Requiere aceptacion de licencia y tiene restricciones de uso comercial |
 
-Nota: los datos de Qwen2.5-1.5B, Llama 3.2 1B y Gemma 2 2B corresponden a especificaciones publicas de sus respectivos autores y se incluyen unicamente como referencia de categoria. No se dispone de comparaciones de rendimiento entre logi-1.5b y estos modelos, por lo que la eleccion entre ellos debe basarse en la especializacion en logica y portugues del primero frente a la mayor cobertura multilingue y de contexto de los alternativos. Las cifras de parametros de logi-1.5b coinciden exactamente con las de Qwen2.5-1.5B, lo que sugiere una posible relacion de derivacion, pero el autor no la confirma y por tanto no debe asumirse.
+La comparativa se apoya en datos publicos de los modelos alternativos; para logi-1.5b no hay benchmarks que permitan establecer una comparacion de rendimiento real. La principal desventaja frente a sus alternativas es la ausencia de documentacion tecnica y de evaluaciones publicadas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No se documenta la composicion del dataset de ajuste, por lo que no es posible evaluar sesgos de genero, culturales o ideologicos.
-- Riesgo de alucinacion: elevado en un modelo de 1,5B parametros. En dominios fuera de la logica proposicional y la alfabetizacion en IA puede producir afirmaciones plausibles pero incorrectas, especialmente al usar cuantizaciones agresivas como Q2_K o Q3_K_S.
-- Degradacion por cuantizacion: las variantes Q2_K (0,8 GB) y Q3_K_S (0,9 GB) reducen notablemente la calidad; el propio autor marca Q3_K_M como "lower quality" y recomienda Q4_K_S y Q4_K_M como opciones rapidas.
-- Limitacion idiomatica: el modelo esta etiquetado exclusivamente como portugues. Su comportamiento en castellano, catalan, gallego o ingles no esta documentado y no deberia asumirse.
-- Limitacion de contexto: se desconoce la ventana de contexto, lo que impide planificar conversaciones largas o tareas de resumen sobre documentos extensos con garantias.
-- Alcance funcional: no se confirma soporte de tool calling, function calling ni razonamiento multi-paso, capacidades poco habituales en modelos de este tamano y no declaradas en los tags.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y conservacion del aviso de licencia, siempre que se cumplan las condiciones del modelo base guiiwfz/logi-1.5b. Conviene verificar la licencia del modelo base por si impone condiciones adicionales.
-- Madurez del proyecto: 0 descargas y 0 likes, sin issues ni discusiones publicas. No existe evidencia de uso en produccion ni de validacion independiente.
-- Incoherencia en las fechas: el repositorio figura creado el 11 de septiembre de 2026, fecha posterior a la actual, lo que probablemente refleja un error de metadatos en Hugging Face y conviene tener en cuenta al citarlo.
-- Cuantizaciones ponderadas no disponibles: el autor indica que no ha publicado cuantizaciones ponderadas ni con matriz de importancia, y sugiere solicitarlas en un hilo de discusion si se necesitan.
+- Documentacion practicamente inexistente: la model card es una plantilla generica de cuantizacion y no describe el proceso de entrenamiento, los datos ni las capacidades reales.
+- Inconsistencia de idiomas: la ficha declara portugues y la model card declara ingles; no hay garantia de calidad en ningun idioma concreto sin evaluacion empirica.
+- Riesgo elevado de alucinacion: los modelos de 1,5 B parametros tienen una capacidad limitada de razonamiento y factualidad, especialmente en tareas de conocimiento abierto.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas que requieran ventanas largas sin verificar el valor real en el configuracion del modelo base.
+- Trazabilidad limitada: el autor original (guiiwfz) y el proceso de fine-tuning no estan documentados, lo que dificulta auditar sesgos o procedencia de los datos.
+- Licencia Apache 2.0: permisiva para uso comercial, pero el usuario debe verificar que el modelo base qwen2 y los datos de entrenamiento sean compatibles con dicha licencia.
+- Sin garantias de soporte: 47 descargas y 0 likes en el momento de la consulta indican una adopcion muy baja y ausencia de comunidad que reporte fallos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/logi-1.5b-GGUF
 - Modelo base: https://huggingface.co/guiiwfz/logi-1.5b
-- Pagina de resumen y descargas del cuantizador: https://hf.tst.eu/model#logi-1.5b-GGUF
-- Solicitudes de cuantizacion y FAQ de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de ficheros GGUF (referencia de TheBloke citada por el autor): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis sobre tipos de cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Grafica comparativa de perplejidad por tipo de cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Empresa responsable de la cuantizacion: https://www.nethype.de/
-
-Nota: las busquedas web realizadas no devolvieron ningun resultado relevante sobre logi-1.5b ni sobre su modelo base; los unicos enlaces utiles son los procedentes de la propia model card.
+- Pagina de descargas de mradermacher: https://hf.tst.eu/model#logi-1.5b-GGUF
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

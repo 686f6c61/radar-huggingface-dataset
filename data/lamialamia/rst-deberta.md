@@ -2,90 +2,90 @@
 
 ## Resumen
 
-`lamialamia/rst-DeBERTA` es un modelo publicado en Hugging Face por el usuario `lamialamia` bajo licencia Apache 2.0. El nombre sugiere un ajuste fino o una variante basada en DeBERTa, un transformer encoder desarrollado originalmente por Microsoft, habitualmente utilizado para tareas de comprensión del lenguaje natural (clasificación, NER, entailment, análisis de sentimiento). El prefijo "rst" podría referirse a un dominio concreto (por ejemplo, análisis retórico-estructural de texto), pero la model card no aporta ninguna descripción al respecto.
+rst-DeBERTA es un modelo de clasificación de secuencias basado en DeBERTa-v3-base, ajustado por el usuario lamialamia para la tarea de clasificación de relaciones de discurso bajo el formalismo RST (Rhetorical Structure Theory). El modelo resuelve un problema concreto de procesamiento del discurso: dado un par de unidades de discurso elementales (EDU), predecir cuál de las 22 relaciones retóricas las conecta (por ejemplo, elaboración, contraste o causa). Se distribuye con licencia Apache 2.0 y un total de 184.439.062 parámetros en formato safetensors.
 
-La información pública disponible es extremadamente limitada: la model card únicamente contiene la declaración de licencia, sin descripción, sin datos de entrenamiento, sin especificaciones técnicas y sin ejemplos de uso. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no se ha publicado pipeline asociado ni idiomas soportados.
+El ajuste se realizó sobre pares de EDUs fusionados de los corpus GUM y SciDTB, con una partición estratificada 80/10/10 (semilla 42) y un conjunto de test de 2.045 pares. El repositorio incluye el tokenizador, los pesos del clasificador y un `label_encoder.pkl` que mapea los índices de salida a los nombres de las 22 etiquetas RST.
 
-Por tanto, esta ficha recoge los pocos datos verificables (ID, autor, licencia, fechas) y marca explícitamente como "no disponible" todo aquello que el autor no ha documentado. Cualquier evaluación de idoneidad para producción requeriría inspeccionar los pesos y la configuración del repositorio directamente.
+Es relevante para pipelines de análisis del discurso, resumen abstractivo y generación con coherencia estructural, donde la identificación de relaciones retóricas entre cláusulas es un paso previo habitual. No obstante, la model card no publica métricas de rendimiento finales (los campos de accuracy y F1-macro aparecen sin rellenar), por lo que su calidad debe validarse de forma independiente antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere DeBERTa, sin confirmar por el autor) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer encoder (DeBERTa-v3-base) con atención disentangled y cabeza de clasificación de secuencias |
+| Parametros totales | 184.439.062 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (la model card no especifica; DeBERTa-v3-base admite hasta 512 tokens de entrada) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en fp32/fp16) |
+| Idiomas soportados | inglés (`language: en` en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
+| Tarea | Clasificación de relaciones de discurso RST (22 clases) |
+| Corpus de entrenamiento | GUM + SciDTB (pares de EDUs fusionados) |
+| Tamaño del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card. El identificador del repositorio incluye "DeBERTA", lo que sugiere que el modelo parte de la familia DeBERTa (transformer encoder con atención disentangled y posición relativa), pero el autor no confirma esta base ni especifica la variante (v1, v2, v3, base, large, etc.), el número de parámetros ni la dimensión de las capas.
+El modelo parte de DeBERTa-v3-base, un transformer encoder que sustituye la atención estándar por atención disentangled de dos componentes (contenido y posición relativa) y emplea una variante de embeddings de posición relativos. Sobre esta base se añade una cabeza de clasificación de secuencias con 22 salidas, una por cada relación RST del esquema utilizado.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, ni si se aplicaron técnicas de ajuste supervisado, RLHF o DPO. No se documenta ninguna innovación técnica adicional (decodificación especulativa, atención lineal, destilación, etc.).
+El ajuste se realizó sobre pares de EDUs fusionados de los corpus GUM (géneros variados, principalmente inglés general) y SciDTB (discurso científico), con una partición estratificada 80/10/10 y semilla 42, generando un conjunto de test de 2.045 pares. El script de entrenamiento está disponible en el repositorio GitHub del autor (`training/fine_tune_deberta_rst_v2.py`). La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (poco habituales en tareas de clasificación). Tampoco se documentan innovaciones técnicas adicionales más allá del ajuste supervisado estándar con `AutoModelForSequenceClassification`.
 
 ## Capacidades
 
-- Capacidades concretas: no disponibles. La model card no documenta tareas soportadas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Por el nombre del repositorio, es plausible que se trate de un encoder para tareas de comprensión (clasificación o etiquetado), pero esta afirmación no está respaldada por documentación del autor.
+- Clasificación de relaciones de discurso RST en 22 clases a partir de un par de EDUs (premisa y hipótesis, o unidad núcleo y unidad satélite).
+- Procesamiento de pares de textos en inglés mediante el tokenizador de DeBERTa-v3.
+- Salida de logits por clase, compatible con `argmax` y con el `label_encoder.pkl` incluido para recuperar el nombre de la etiqueta.
+- Integración directa con la librería `transformers` mediante `AutoTokenizer` y `AutoModelForSequenceClassification`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo discriminativo de clasificación.
+- No dispone de capacidades multimodales (visión, audio) ni de modo thinking.
+- Capacidad multilingüe limitada al inglés según la model card.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin información sobre el modelo. Los siguientes escenarios son hipótesis que requieren validación previa contra los pesos y la configuración del repositorio:
-
-- Clasificación de texto: si el modelo es un encoder tipo DeBERTa ajustado, podría emplearse para categorización de documentos, pero no hay evidencia publicada de ello.
-- Etiquetado de secuencias (NER): plausible en encoders de esta familia, sin confirmación del autor.
-- Análisis de similitud semántica: requeriría verificar la arquitectura y la tokenización antes de integrarlo.
-- Filtrado de contenido en pipelines: solo tras evaluar el modelo en un conjunto de validación propio.
-- Extracción de información estructurada: sin datos de rendimiento, no es recomendable usarlo en producción.
-- Fine-tuning adicional sobre dominio propio: posible si los pesos son compatibles con las librerías estándar (transformers), lo que también habría que comprobar.
-
-En cualquier caso, la ausencia de documentación, de métricas y de descargas hace desaconsejable su uso en entornos productivos sin una evaluación exhaustiva por parte del equipo que lo adopte.
+- Análisis del discurso en artículos científicos: dado un par de cláusulas de un paper de SciDTB, el modelo predice la relación retórica (por ejemplo, evidencia o contraste), lo que permite construir árboles de discurso para estudiar la estructura argumentativa.
+- Resumen abstractivo con coherencia estructural: integrado como módulo previo, identifica relaciones núcleo-satélite entre oraciones para decidir qué contenido conservar y qué descartar en la generación del resumen.
+- Evaluación de coherencia en textos generados: comparar las relaciones RST predichas entre oraciones consecutivas de un texto sintético con las esperadas en un corpus de referencia para detectar incoherencias.
+- Anotación asistida de corpus RST: el modelo propone etiquetas para pares de EDUs que un anotador humano revisa, reduciendo el coste de construir nuevos corpus de discurso.
+- Análisis de argumentación en textos divulgativos: clasificar relaciones de contraste y concesión entre premisas para extraer la estructura argumental de un documento.
+- Segmentación y enlazado en pipelines de NLP: como componente de un sistema mayor que primero segmenta el texto en EDUs y después usa este modelo para enlazarlas y construir el grafo de discurso.
+- Filtrado de pares de oraciones en tareas de paráfrasis o entailment: la relación retórica predicha puede usarse como señal auxiliar para descartar pares con relaciones incompatibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye los campos `Test accuracy: [ACCURACY]` y `F1-macro: [F1-MACRO]` sin rellenar, por lo que no hay métricas verificables de accuracy ni de F1-macro sobre el conjunto de test de 2.045 pares. Tampoco se aportan comparaciones con otros modelos de clasificación RST.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamaño real del modelo, que no se ha documentado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; si los pesos son compatibles con `transformers`, podría cargarse con la librería estándar, pero no está confirmado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,7 GB de pesos (184 M de parámetros), más activaciones; en la práctica, menos de 2 GB para batches pequeños.
+- VRAM estimada en fp16: alrededor de 0,4 GB de pesos, holgadamente por debajo de 1 GB para inferencia en batch 1.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; una RTX 3060 de 12 GB o superior permite batches grandes. Para entrenamiento o fine-tuning, se recomienda una RTX 4090, A100 o H100.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.).
+- Opciones de despliegue: `transformers` con PyTorch nativo, `optimum` con ONNX Runtime, `text-embeddings-inference` no aplica (no es un modelo de embeddings), `vLLM` no es adecuado (modelo discriminativo), `llama.cpp` y `Ollama` no soportan esta arquitectura de clasificación.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; al tratarse de un encoder de 184 M de parámetros, se espera un throughput alto en GPU (cientos de pares por segundo en batch), pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer el tamaño, la arquitectura exacta y el propósito del modelo. A modo de referencia de la familia mencionada en el nombre, se incluyen alternativas conocidas de DeBERTa, si bien la equivalencia con `rst-DeBERTA` no está confirmada:
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rst-DeBERTA | 184 M | no disponible | Clasificación RST 22 clases (GUM + SciDTB) | Apache 2.0 | Hugging Face |
+| DeBERTa-v3-base (base sin ajustar) | 184 M | 512 tokens | Modelo base, sin cabeza de clasificación RST | MIT | Hugging Face (microsoft/deberta-v3-base) |
+| Modelos RST basados en RoBERTa o BERT publicados en la literatura | variable | 512 tokens | Clasificación RST sobre RST-DT u otros corpus | variable | repositorios académicos |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| lamialamia/rst-DeBERTA | no disponible | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| microsoft/deberta-v3-base | ~86M (backbone) | 512 tokens (típico) | MIT | Hugging Face |
-| microsoft/deberta-v3-large | ~304M (backbone) | 512 tokens (típico) | MIT | Hugging Face |
-| roberta-base | ~125M | 512 tokens | MIT | Hugging Face |
-
-Los datos de los modelos de referencia corresponden a la documentación pública de Microsoft y Meta; no se han verificado contra el repositorio de `lamialamia`.
+No se dispone de datos de rendimiento comparativo entre rst-DeBERTA y alternativas, ya que la model card no publica métricas. La comparación con DeBERTa-v3-base es directa en arquitectura y tamaño, pero no en tarea. No se han identificado en la información disponible otros modelos públicos específicos de clasificación RST con 22 clases entrenados sobre GUM + SciDTB.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción, datos de entrenamiento, métricas ni instrucciones de uso.
-- Sesgos conocidos: no documentados; cualquier sesgo del corpus subyacente sería desconocido para el usuario.
-- Riesgo de alucinación: no evaluable sin información sobre la tarea y el entrenamiento.
-- Limitaciones de contexto o idioma: no disponibles.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías sobre el modelo.
-- Sin descargas ni validación comunitaria: no hay evidencia de que el modelo funcione según lo esperado.
-- Fecha de creación y actualización idénticas (2026-11-05): no se han publicado revisiones posteriores.
-- Recomendación: inspeccionar `config.json`, `tokenizer_config.json` y los pesos antes de cualquier integración; tratar el repositorio como no verificado.
+- La model card no publica accuracy ni F1-macro, por lo que no es posible verificar la calidad del ajuste sin evaluarlo de forma independiente.
+- El modelo está entrenado únicamente en inglés (`language: en`); su uso en castellano u otros idiomas no está respaldado por la documentación.
+- El conjunto de entrenamiento combina GUM y SciDTB, lo que puede introducir sesgos de dominio hacia texto científico y géneros concretos; el rendimiento en otros dominios (conversación, redes sociales) es desconocido.
+- Al ser un clasificador de 22 clases, puede confundir relaciones semánticamente próximas (por ejemplo, elaboración frente a circunstancia), especialmente en pares ambiguos.
+- No es un modelo generativo: no produce texto, por lo que no puede alucinar contenido, pero sí puede asignar etiquetas erróneas con alta confianza.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar la procedencia de los corpus GUM y SciDTB para cumplir con sus respectivas licencias.
+- El repositorio tiene solo 50 descargas y 0 likes, lo que indica poca validación por parte de la comunidad; se recomienda evaluar en un conjunto de test propio antes de integrarlo en producción.
+- El contexto máximo no está documentado en la model card; se asume el límite de 512 tokens de DeBERTa-v3-base, pero no está confirmado por el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lamialamia/rst-DeBERTA
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/lamialamia/rst-DeBERTA
+- Repositorio GitHub con el script de entrenamiento: https://github.com/Lamia-dev-doc/discourse-graph-rst
+- Modelo base DeBERTa-v3-base: https://huggingface.co/microsoft/deberta-v3-base

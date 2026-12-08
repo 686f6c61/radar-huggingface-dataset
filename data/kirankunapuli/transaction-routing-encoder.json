@@ -5,8 +5,8 @@
   "author": "kirankunapuli",
   "url": "https://huggingface.co/kirankunapuli/transaction-routing-encoder",
   "created_at": "2026-12-07T12:58:23.000Z",
-  "updated_at": "2026-12-07T13:11:27.000Z",
-  "license": "mit",
+  "updated_at": "2026-12-07T20:18:05.000Z",
+  "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
   "library": "transformers",
@@ -14,6 +14,7 @@
   "tags": [
     "transformers",
     "onnx",
+    "safetensors",
     "bert",
     "text-classification",
     "int8",
@@ -23,7 +24,7 @@
     "dataset:kirankunapuli/transaction-routing-labels",
     "base_model:sentence-transformers/all-MiniLM-L6-v2",
     "base_model:quantized:sentence-transformers/all-MiniLM-L6-v2",
-    "license:mit",
+    "license:apache-2.0",
     "text-embeddings-inference",
     "endpoints_compatible",
     "region:us"
@@ -31,14 +32,15 @@
   "likes": 0,
   "downloads_30d": 0,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 23059346,
-  "storage_human": "23 MB",
+  "parameters": 22714371,
+  "parameters_human": "22.7M",
+  "storage_bytes": 136982846,
+  "storage_human": "137 MB",
   "context_length": null,
   "base_model": "sentence-transformers/all-MiniLM-L6-v2",
   "formats": [
-    "onnx"
+    "onnx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

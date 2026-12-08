@@ -5,7 +5,7 @@
   "author": "aman4014",
   "url": "https://huggingface.co/aman4014/whisper-large-v3-turbo-german-allrounder-v3",
   "created_at": "2026-11-25T18:27:36.000Z",
-  "updated_at": "2026-12-06T22:05:19.000Z",
+  "updated_at": "2026-12-07T12:59:33.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -20,15 +20,18 @@
     "speech-to-text",
     "automatic-speech-recognition",
     "speech-translation",
+    "two-phase",
     "de",
     "en",
+    "dataset:aman4014/translated-german-english-asr",
     "base_model:openai/whisper-large-v3-turbo",
     "base_model:finetune:openai/whisper-large-v3-turbo",
     "license:mit",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 32,
+  "downloads_30d": 50,
   "trending_score": 0,
   "parameters": 808879360,
   "parameters_human": "808.9M",
@@ -47,6 +50,67 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "German ASR (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE ASR WER",
+      "value": 7.12
+    },
+    {
+      "task": "German ASR (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE ASR CER",
+      "value": 3.72
+    },
+    {
+      "task": "English ASR (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN ASR WER",
+      "value": 9.33
+    },
+    {
+      "task": "English ASR (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN ASR CER",
+      "value": 5.87
+    },
+    {
+      "task": "German-to-English Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE->EN BLEU",
+      "value": 31.39
+    },
+    {
+      "task": "German-to-English Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE->EN chrF",
+      "value": 60.48
+    },
+    {
+      "task": "German-to-English Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "DE->EN COMET",
+      "value": 83.95
+    },
+    {
+      "task": "English-to-German Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN->DE BLEU",
+      "value": 26.5
+    },
+    {
+      "task": "English-to-German Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN->DE chrF",
+      "value": 57.69
+    },
+    {
+      "task": "English-to-German Speech Translation (FLEURS test)",
+      "dataset": "google/fleurs",
+      "metric": "EN->DE COMET",
+      "value": 78.02
+    }
+  ],
   "sources": []
 }

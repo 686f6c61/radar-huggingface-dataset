@@ -2,107 +2,112 @@
 
 ## Resumen
 
-`loom-fun/unsloth-Llama-3.2-3B-Instruct-loom` no es un modelo nuevo entrenado desde cero, sino un paquete de despliegue en formato Loom (`.loom` y `model.json`) construido sobre el checkpoint GGUF sin modificar `unsloth/Llama-3.2-3B-Instruct-GGUF`, en su variante `Llama-3.2-3B-Instruct-Q4_K_M.gguf`. El autor es `loom-fun`, y el paquete se generó con el flujo de trabajo `loom-skills` sobre hardware AMD Ryzen AI Max+ 395 "Strix Halo" (iGPU Radeon 8060S, gfx1151).
+`loom-fun/unsloth-Llama-3.2-3B-Instruct-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) que empaqueta el checkpoint GGUF sin modificar `Llama-3.2-3B-Instruct-Q4_K_M.gguf` de Unsloth, derivado a su vez del modelo Llama 3.2 3B Instruct de Meta. No se trata de un modelo nuevo ni de un fine-tuning: el autor, loom-fun, no altera los pesos, sino que genera un artefacto optimizado para ejecutar ese GGUF sobre GPUs AMD concretas mediante el runtime `loom-serve` del ecosistema Loom (repositorio `ROCm/hrx-system`).
 
-El interés del repositorio no está en el modelo en sí, sino en el motor de inferencia que lo acompaña: Loom (`hrx-loom`), que expone una API compatible con OpenAI (`/v1/chat/completions`), soporta tool calling, decodificación especulativa mediante n-gram prompt lookup con profundidad 2 y concurrencia de 4 peticiones. El autor publica una comparativa frente a llama.cpp sobre el mismo GGUF y el mismo equipo, con mejoras de throughput de decodificación que van del +36 % con prompt corto al +307 % con contexto de 32k.
+El interes del paquete es de infraestructura, no de modelado. Loom proporciona un servidor compatible con la API de chat completions de OpenAI (`/v1/chat/completions`) y publica mediciones comparativas frente a llama.cpp en dos aceleradores AMD: el SoC Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y la GPU Radeon AI PRO R9700 (gfx1201, 32 GB). En Strix Halo, el autor reporta 96,4 tok/s de decodificación en prompt corto (+7 % frente al mejor llama.cpp) y 3863,8 tok/s de prefill con documento de 1k tokens (+47 %).
 
-Es relevante ahora porque documenta una alternativa de serving para GPUs integradas AMD (Strix Halo) con verificación de correctitud frente a llama.cpp (gates `golden`, `compare`, `consistency`, `spec`, `agent`, `needle`), un nicho donde el ecosistema de motores de inferencia optimizados es todavía escaso. El modelo base es Llama 3.2 3B Instruct, un transformer denso de Meta con 3.000 millones de parámetros y 131.072 tokens de contexto.
+El modelo subyacente es un transformer denso de 3,21 mil millones de parametros con ventana de contexto de 128k tokens, cuantizado en Q4_K_M y distribuido con licencia MIT. El paquete esta pensado para desarrolladores que despliegan inferencia local en hardware AMD y quieren una alternativa medida a llama.cpp, no para quienes buscan capacidades nuevas del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Llama 3.2, modelo base de Meta) |
-| Parametros totales | 3B (aproximado, segun familia Llama 3.2 3B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens por peticion (segun model card del paquete) |
-| Tipos de cuantizacion | Q4_K_M (unica variante empaquetada) |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | no disponible en la informacion proporcionada |
-| Formato de pesos | GGUF (`Llama-3.2-3B-Instruct-Q4_K_M.gguf`) empaquetado como programa Loom (`.loom` + `model.json`) |
+| Arquitectura | Transformer denso (Llama 3.2, decoder-only), empaquetado como programa Loom sobre GGUF |
+| Parametros totales | 3,21 mil millones (modelo base Llama 3.2 3B Instruct) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128 000 tokens (modelo base); el preset medido usa 65 536 tokens en llama.cpp ROCm y 36 864/147 456 en Vulkan |
+| Tipos de cuantizacion | Q4_K_M (checkpoint empaquetado); otras cuantizaciones del base no incluidas en este paquete |
+| Idiomas soportados | no disponible en la informacion proporcionada (el modelo base Llama 3.2 declara 8 idiomas oficiales: ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (Q4_K_M) empaquetado en artefactos `.loom` + `model.json` |
+| Hardware objetivo | AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB) |
+| Runtime | `hrx-loom[hf]==0.3.0` (`loom-serve`), integrable con Lemonade |
+| API expuesta | Endpoint compatible con OpenAI chat completions en `127.0.0.1:8080` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Llama 3.2 3B Instruct de Meta: un transformer denso decoder-only con 3.000 millones de parámetros, ajustado con instrucciones. El paquete Loom no modifica los pesos; reutiliza el GGUF publicado por Unsloth y añade un `model.json` con ficheros fuente fijados por hash SHA-256 (verificado por `loom-fetch`) y programas `.loom` que implementan los kernels de inferencia para el backend AMD.
+El modelo subyacente es Llama 3.2 3B Instruct, un transformer decoder-only denso de Meta con 3,21 mil millones de parametros, atención por grupos (GQA) y ventana de contexto de 128k tokens. Fue entrenado por Meta con datos públicos y ajustado con preferencias humanas (RLHF/DPO) para seguir instrucciones y conversar; el paquete Loom no modifica ni reentrena esos pesos, solo los empaqueta.
 
-La innovación técnica del paquete es el motor Loom: decodificación especulativa con n-gram prompt lookup de profundidad 2 activada por defecto, kernels generados y validados contra implementaciones de referencia (37/37 tests de kernel superados), y un conjunto de gates de correctitud que comparan la salida greedy y las top-5 log-probs contra llama.cpp sobre el mismo GGUF, con prompts cortos y documentos de 1k a 32k tokens. No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos ni las etapas de alineación (RLHF/DPO) del modelo base en la documentación proporcionada.
+La innovacion tecnica de este artefacto esta en el runtime, no en el modelo. Loom compila el grafo de inferencia para el backend AMD objetivo, precarga un pool de memoria fijo (`--pool_backing=fixed`) y permite espera activa de finalizaciones de GPU (`completion_spin_ns=4294967295`), que es la configuracion usada en las mediciones. El autor documenta que no se aplica decodificacion especulativa porque el GGUF no incluye cabeza MTP ni hay drafter publicado para este modelo exacto. Las cifras de rendimiento se obtuvieron sin barrido de ajuste en ninguno de los dos motores, con el preset por defecto de Loom y los valores por defecto de llama.cpp mas los argumentos de servidor indicados.
 
 ## Capacidades
 
-- Generación de texto conversacional e instrucciones en formato chat (modelo Instruct).
-- Tool calling en estilo OpenAI (`tools` y `tool_calls`), validado por el gate `agent` con un bucle multi-turno de llamadas a herramientas.
-- API compatible con OpenAI en `/v1/chat/completions`, servida en `127.0.0.1:8080`.
-- Decodificación especulativa n-gram prompt lookup con profundidad 2, activada por defecto, con salida idéntica a la decodificación sin especulación (gate `spec`).
-- Muestreo configurable: `temperature`, `top_p`, `top_k`, `seed`, con distribución del primer token validada frente a llama.cpp.
-- Concurrencia de 4 peticiones simultáneas con consistencia de salida respecto a ejecuciones aisladas (gate `consistency`).
-- Límite de salida de 4.096 tokens por petición (`max_tokens` predefinido).
-- Modo razonamiento/thinking: no soportado.
-- Entrada de imagen: no soportada. Entrada/salida de audio: no soportada.
+- Generacion de texto y conversacion multi-turno en formato instruct.
+- Razonamiento basico y respuesta a instrucciones; sin modo de pensamiento explicito.
+- Generacion de codigo y matematicas a nivel de modelo de 3B (capacidad limitada frente a modelos mayores).
+- Soporte de tool calling / function calling heredado del modelo base Llama 3.2 Instruct.
+- Capacidades multilingues segun el modelo base (8 idiomas oficiales), no verificadas en este paquete.
+- Servicio via API compatible con OpenAI (`/v1/chat/completions`), lo que permite integrarlo con clientes existentes.
+- Multiplexacion de peticiones: el autor mide 4 streams concurrentes con 343,8 tok/s agregados en Strix Halo.
+- No incluye vision, audio ni decodificacion especulativa.
 
 ## Casos de uso
 
-- Asistente conversacional local en estaciones de trabajo con iGPU AMD Strix Halo: el paquete se sirve con `loom-serve --device=amdgpu` y responde por API OpenAI, lo que permite conectar clientes existentes sin adaptadores.
-- Automatización de agentes con herramientas: el soporte de `tool_calls` y el gate `agent` validado permiten construir bucles de razonamiento multi-paso que invocan APIs externas (calendario, shell, consultas a bases de datos) con renderizado de prompt exacto y reutilización de historial.
-- Procesamiento de documentos largos en local: con 131.072 tokens de contexto por petición y prefill medido de 949,7 tok/s a 32k, es viable resumir o extraer información de contratos, informes o transcripciones sin salir del equipo.
-- Servicio de chat para equipos pequeños: 4 peticiones concurrentes con 234,1 tok/s agregados en decodificación permiten atender a varios usuarios simultáneos en una única máquina.
-- Prototipado y evaluación de pipelines RAG: la API OpenAI y el soporte de `seed` facilitan pruebas reproducibles de recuperación y generación antes de migrar a hardware mayor.
-- Desarrollo y benchmarking de motores de inferencia: el repositorio sirve como referencia reproducible (gates, roofline, comparativa con llama.cpp) para validar kernels y estrategias de decodificación especulativa en GPUs AMD.
-- Inferencia de código y tareas de instrucción general en entornos sin GPU dedicada: el modelo de 3B en Q4_K_M se ajusta al presupuesto de memoria de una iGPU y ofrece tool calling suficiente para asistentes de edición y automatización de scripts.
+- Despliegue local en hardware AMD: usar `loom-serve` sobre Strix Halo o R9700 para servir el modelo en una estacion de trabajo sin depender de CUDA; el paquete ya incluye los comandos exactos por GPU.
+- Asistente de chat interno: el endpoint compatible con OpenAI permite conectar interfaces tipo ChatGPT o clientes propios sin adaptadores, con contexto suficiente para conversaciones largas.
+- Procesamiento de documentos medianos: el prefill de 3863,8 tok/s a 1k tokens y 1797,1 tok/s a 32k tokens en Strix Halo hace viable resumir o extraer informacion de documentos de decenas de miles de tokens.
+- Generacion de codigo asistida en editor: el modelo base soporta instrucciones y tool calling; con 3B y Q4_K_M la latencia es baja y el coste de memoria reducido, adecuado para autocompletado o explicaciones de fragmentos.
+- Benchmarking de runtimes AMD: usar el paquete como referencia reproducible para comparar Loom frente a llama.cpp ROCm/Vulkan con el mismo GGUF y los mismos prompts.
+- Prototipado de agentes simples: pese a las limitaciones de un 3B, permite validar bucles de tool calling y multi-step reasoning antes de migrar a modelos mayores.
+- Educacion e investigacion: ejecutar un Llama 3.2 Instruct cuantizado en un solo equipo AMD para experimentos de prompting y evaluacion.
 
 ## Benchmarks y rendimiento
 
-Rendimiento del motor Loom frente a llama.cpp sobre el mismo GGUF y el mismo equipo (AMD Ryzen AI Max+ 395, Radeon 8060S, Ubuntu 24.04; llama.cpp `b1369` con `-ngl 99 -cram 0 -c 35024 -kvu -np 4`; Loom `0.1.0` con decodificación especulativa n-gram, profundidad 2). Medición del 2026-11-07.
+Rendimiento medido por el autor en Strix Halo (gfx1151), mediana de 3 sesiones (4 streams: mediana de 2), Loom frente al mejor llama.cpp:
 
-| Metrica | llama.cpp | Loom | Margen | Roofline | Loom % del roofline |
-|---|---|---|---|---|---|
-| Decode tok/s, prompt corto | 68,8 | 93,4 | +36 % | 118,5 | 79 % |
-| Decode tok/s, contexto 2k | 47,3 | 88,3 | +87 % | 123,0 | 72 % |
-| Decode tok/s, contexto 32k | 16,5 | 67,1 | +307 % | 98,5 | 68 % |
-| Prefill tok/s, documento 1k | 2089,1 | 3092,7 | +48 % | 10156,3 | 30 % |
-| Prefill tok/s, documento 2k | 1729,8 | 3096,6 | +79 % | 9864,2 | 31 % |
-| Prefill tok/s, documento 8k | 1494,3 | 2423,1 | +62 % | 8412,5 | 29 % |
-| Prefill tok/s, documento 16k | 974,4 | 1828,9 | +88 % | 7032,5 | 26 % |
-| Prefill tok/s, documento 32k | 671,9 | 949,7 | +41 % | 5295,2 | 18 % |
-| 4 streams, decode agregado tok/s | 86,7 | 234,1 | +170 % | 438,3 | 53 % |
-| Decodificación especulativa, tokens aceptados | — | 8 % | — | n/a | n/a |
+| Metrica | Loom | Margen vs mejor llama.cpp | % del roofline |
+|---|---|---|---|
+| Decode tok/s, prompt corto | 96,4 | +7 % | 90 % |
+| Decode tok/s, contexto 2k | 83,8 | +6 % | 87 % |
+| Decode tok/s, contexto 32k | 37,6 | +7 % | 99 % |
+| Prefill tok/s, documento 1k | 3863,8 | +47 % | 38 % |
+| Prefill tok/s, documento 2k | 3884,4 | +51 % | 39 % |
+| Prefill tok/s, documento 8k | 3321,1 | +59 % | 39 % |
+| Prefill tok/s, documento 16k | 2384,8 | +50 % | 34 % |
+| Prefill tok/s, documento 32k | 1797,1 | +67 % | 34 % |
+| 4 streams, decode agregado tok/s | 343,8 | +25 % | 91 % |
+| Decodificacion especulativa, tokens aceptados | n/a | n/a | n/a |
 
-Tasa de aceptación del drafter medida por sesión: 5 % en decode corto, 14 % a 2k y 80 % a 32k. El roofline se calcula para este GGUF en Strix Halo (gfx1151) a 216 GB/s y 59 TFLOP/s con `loom-roofline`. No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+El roofline se calcula para este GGUF en Strix Halo a 216 GB/s y 59 TFLOP/s. Las mediciones de llama.cpp son del 13-11-2026 (run 43392598780) y las de Loom del 01-12-2026 (run 46554514909); no se remedio llama.cpp para este paquete. La seccion de benchmarks para Radeon AI PRO R9700 aparece truncada en la informacion disponible, por lo que no se reproducen sus cifras. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el ejemplo de arranque usa `--memory_bytes=29000000000` (29 GB) con `--device=amdgpu`; el GGUF Q4_K_M de un modelo de 3B ocupa del orden de 2 GB, por lo que el presupuesto de 29 GB corresponde a la reserva del motor y la caché KV para contexto largo, no al peso del modelo.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) es el hardware de referencia validado. Para otras GPU AMD no hay datos publicados en la información disponible.
-- GPU de consumo: el modelo en Q4_K_M es manejable en GPUs de consumo por tamaño, pero el paquete Loom está orientado a `--device=amdgpu`; no se documenta soporte para NVIDIA ni para GPUs de escritorio concretas.
-- Despliegue: `pip install "hrx-loom[hf]"`, `loom-fetch` para materializar el paquete y `loom-serve` como servidor. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Latencia y throughput: 93,4 tok/s en decode con prompt corto, 67,1 tok/s a 32k de contexto, 3092,7 tok/s de prefill a 1k y 234,1 tok/s agregados con 4 streams (cifras del autor en el hardware de referencia).
+- VRAM estimada: un GGUF Q4_K_M de 3B ocupa aproximadamente 2 GB de pesos; el pool de memoria de Loom se reserva por adelantado segun el preset, por lo que el consumo real depende del contexto configurado.
+- GPU validadas por el autor: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
+- Hardware no validado: no hay datos para GPUs NVIDIA, otras Radeon o CPUs sin GPU; el paquete esta orientado a los dos aceleradores AMD citados.
+- Despliegue: `pipx install "hrx-loom[hf]==0.3.0"`, `loom-fetch` para descargar el paquete y `loom-serve` para servir; tambien via Lemonade con `lemonade pull loom-fun/unsloth-Llama-3.2-3B-Instruct-loom`.
+- Throughput medido: 96,4 tok/s de decode en prompt corto y 343,8 tok/s agregados con 4 streams en Strix Halo; latencia de prefill de 3863,8 tok/s a 1k tokens.
+- Opciones alternativas de despliegue (llama.cpp, vLLM, Ollama, TGI) no estan cubiertas por este paquete, aunque el GGUF base puede usarse con llama.cpp segun los propios datos comparativos del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Motor/empaquetado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| loom-fun/unsloth-Llama-3.2-3B-Instruct-loom | 3B | 131.072 | Loom (`.loom` + `model.json`), GGUF Q4_K_M | no disponible | Hugging Face (0 descargas, 0 likes) |
-| unsloth/Llama-3.2-3B-Instruct-GGUF | 3B | 131.072 (modelo base) | GGUF para llama.cpp y derivados | no disponible | Hugging Face (modelo base del paquete) |
-| unsloth/Llama-3.2-3B-Instruct | 3B | 131.072 (modelo base) | Safetensors | no disponible | Hugging Face |
+| loom-fun/unsloth-Llama-3.2-3B-Instruct-loom | 3,21B | 128k (preset 64k) | MIT | `.loom` + GGUF Q4_K_M, `loom-serve` | Optimizado para AMD Strix Halo y R9700; +6-7 % decode y +47-67 % prefill frente a llama.cpp |
+| Llama-3.2-3B-Instruct (Meta) | 3,21B | 128k | Llama 3.2 Community License | safetensors, GGUF | Modelo original; licencia con restricciones de uso comercial y de usuarios mensuales |
+| unsloth/Llama-3.2-3B-Instruct-GGUF | 3,21B | 128k | MIT (según el paquete) | GGUF | Checkpoint base empaquetado, sin optimizacion de runtime |
+| Qwen2.5-3B-Instruct | 3,09B | 32k | Apache 2.0 | safetensors, GGUF | Alternativa de tamano similar con contexto menor; no evaluada en esta informacion |
 
-La comparación relevante es de motor, no de modelo: Loom reporta +36 % a +307 % en decode y +41 % a +88 % en prefill frente a llama.cpp sobre el mismo GGUF y hardware. No se dispone de comparativas con otros motores (vLLM, TGI, MLC) en la información proporcionada.
+No se dispone de comparativas de calidad (benchmarks academicos) entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete no incorpora un modelo nuevo: hereda sesgos, alucinaciones y limitaciones del Llama 3.2 3B Instruct de Meta, un modelo pequeño con conocimiento factual limitado.
-- La licencia no está indicada en la información disponible; conviene verificar la licencia de Llama 3.2 (Llama Community License) antes de uso comercial.
-- El gate `needle_full` (needle-in-the-haystack a contexto completo) figura como "sin evidencia"; solo se valida hasta la mitad del contexto.
-- El gate `vision` y `agent_think_off` figuran como "no aplicable" porque el modelo no soporta imagen ni modo thinking.
-- La tasa de aceptación del drafter especulativo en decode corto es solo del 5 %, por lo que la ganancia de la decodificación especulativa es menor en prompts cortos y mucho mayor en contextos largos (80 % a 32k).
-- El hardware validado es exclusivamente AMD Strix Halo (gfx1151); no hay evidencia publicada de funcionamiento en otras GPU.
-- El repositorio tiene 0 descargas y 0 likes y fue creado el 2026-11-07, por lo que no cuenta con validación de la comunidad.
-- La API expone 4 peticiones concurrentes y 4.096 tokens de salida por petición; cargas mayores requieren escalar horizontalmente.
-- Los resultados de rendimiento son del autor y comparan tiempos de cliente (Loom) con tiempos de servidor (llama.cpp), lo que introduce un sesgo metodológico a tener en cuenta.
+- El paquete no modifica el modelo: hereda todos los sesgos y limitaciones de Llama 3.2 3B Instruct, incluido el riesgo de alucinacion propio de un modelo de 3B.
+- Solo esta validado en dos aceleradores AMD concretos; en otro hardware el rendimiento y la compatibilidad no estan garantizados.
+- Las cifras de rendimiento provienen de un unico entorno (DevLab Dispatch) con sesiones distintas para Loom y llama.cpp; el propio autor advierte que los runners difieren entre sesiones y que no se re-midio llama.cpp para este paquete.
+- La licencia del paquete es MIT, pero el modelo base Llama 3.2 esta sujeto a la Llama 3.2 Community License de Meta, que impone restricciones de uso comercial y de escala de usuarios; conviene verificar la compatibilidad antes de un despliegue en produccion.
+- No hay decodificacion especulativa disponible para este modelo exacto.
+- La seccion de benchmarks para R9700 esta incompleta en la informacion disponible.
+- El modelo tiene 3B parametros: no es adecuado para tareas de razonamiento complejo, matemáticas avanzadas o generacion de codigo de alta exigencia sin supervision.
+- El endpoint expuesto no documenta autenticacion ni limites de concurrencia mas alla de los 4 streams medidos.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/loom-fun/unsloth-Llama-3.2-3B-Instruct-loom
+- Hugging Face: https://huggingface.co/loom-fun/unsloth-Llama-3.2-3B-Instruct-loom
 - Modelo base GGUF: https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-GGUF
-- Modelo base en safetensors: https://huggingface.co/unsloth/Llama-3.2-3B-Instruct
-- Repositorio del motor Loom: https://github.com/ROCm/hrx-system
-- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
-- Ejecución de referencia (DevLab Dispatch run 42354126547): https://github.com/loom-fun/loom-skills/actions/runs/42354126547
+- Runtime Loom: https://github.com/ROCm/hrx-system
+- Workflow loom-skills: https://github.com/loom-fun/loom-skills
+- Ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Run de medicion Loom: https://github.com/loom-fun/loom-skills/actions/runs/46554514909
+- Run de medicion llama.cpp: https://github.com/loom-fun/loom-skills/actions/runs/43392598780/job/131775918588

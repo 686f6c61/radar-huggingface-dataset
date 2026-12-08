@@ -2,11 +2,11 @@
 
 ## Resumen
 
-El modelo `nvidia/Qwen3.5-4B-Qwen3.8-27B-Draft` es un modelo borrador externo (external draft model) disenado por NVIDIA para acelerar la decodificacion especulativa (speculative decoding) del modelo objetivo Qwen3.8-27B. No es un modelo de lenguaje autonomo pensado para uso directo: propone bloques de tokens candidatos que el modelo objetivo verifica mediante rejection sampling, reduciendo la latencia de decodificacion sin alterar la distribucion de salida del modelo objetivo. Fue entrenado con NVIDIA Model Optimizer (nvidia-modelopt v0.48.0rc0) en modo de decodificacion especulativa externa.
+El modelo `nvidia/Qwen3.5-4B-Qwen3.8-27B-Draft` es un modelo borrador externo (draft model) desarrollado por NVIDIA para acelerar la decodificación especulativa del modelo objetivo Qwen3.8-27B de Qwen. No se trata de un cabezal de borrador ligero, sino de un modelo de lenguaje completo de 4.205.751.296 parámetros (4,21B) que comparte el tokenizador y el vocabulario del objetivo, y que propone bloques de tokens candidatos que el modelo grande verifica mediante muestreo por rechazo.
 
-El borrador se construye sobre Qwen3.5-4B (4.205.751.296 parametros, arquitectura Transformer, clase Qwen3_5ForCausalLM) y comparte tokenizador y vocabulario con Qwen3.8-27B, lo que permite la verificacion directa de los tokens propuestos. Se entreno a una longitud de secuencia de 12.288 tokens y esta pensado para entornos de inferencia de produccion donde se sirve Qwen3.8-27B y se quiere reducir la latencia de decode.
+La relevancia del modelo reside en que reduce la latencia de decodificación sin alterar la distribución de salida del modelo objetivo, algo crítico en despliegues de producción con modelos de 27B parámetros donde el coste por token generado es elevado. Está entrenado con NVIDIA Model Optimizer (v0.48.0rc0) en modo de decodificación especulativa externa y se distribuye bajo la NVIDIA Open Model Agreement, con uso comercial permitido.
 
-Su relevancia es practica: la decodificacion especulativa es una de las tecnicas mas eficaces para mejorar el throughput en inferencia de LLM sin degradar la calidad, y este checkpoint empaqueta el entrenamiento del borrador como artefacto listo para vLLM. La licencia es la NVIDIA Open Model Agreement, con los modelos base bajo Apache 2.0.
+Arquitectónicamente es un transformer Qwen3_5ForCausalLM derivado de Qwen3.5-4B, entrenado con una longitud de secuencia de 12.288 tokens. Su despliegue previsto es sobre hardware NVIDIA Groq 3 LPU, aunque los checkpoints publicados en formato estándar de Hugging Face también cargan en vLLM, SGLang y TRT-LLM.
 
 ## Especificaciones tecnicas
 
@@ -15,79 +15,85 @@ Su relevancia es practica: la decodificacion especulativa es una de las tecnicas
 | Arquitectura | Transformer (Qwen3_5ForCausalLM) |
 | Parametros totales | 4.205.751.296 (4,21B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | entrenado a 12.288 tokens de secuencia (ventana de inferencia no especificada) |
+| Longitud de contexto | no disponible (entrenado a 12.288 tokens de secuencia) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado con prompts en aleman, espanol, frances, italiano y japones, ademas de ingles implicito en STEM/code/math/chat) |
-| Licencia | NVIDIA Open Model Agreement (modelos base bajo Apache 2.0) |
+| Idiomas soportados | no disponible (entrenado con prompts en aleman, espanol, frances, italiano, japones e ingles) |
+| Licencia | NVIDIA Open Model Agreement (modelo base Qwen3.5-4B y objetivo Qwen3.8-27B bajo Apache 2.0) |
 | Formato de pesos | safetensors |
+| Tamano del repo | 8,4 GB |
+| Libreria | Model Optimizer |
+| Modelo base | Qwen/Qwen3.5-4B (borrador), Qwen/Qwen3.8-27B (objetivo) |
+| Fecha de publicacion | 17/11/2026 (segun model card) |
+| Hardware objetivo | NVIDIA Blackwell, NVIDIA Groq 3 LPU |
+| Motores soportados | vLLM (principal), SGLang, TRT-LLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Transformer denso de 4,21B parametros derivado de Qwen3.5-4B, con la clase `Qwen3_5ForCausalLM`. No es una cabeza borrador (draft head) acoplada al modelo objetivo, sino un modelo de lenguaje completo que comparte tokenizador y vocabulario con Qwen3.8-27B, lo que permite que el objetivo verifique los tokens propuestos sin traduccion de vocabulario.
+El modelo es un transformer denso de tipo `Qwen3_5ForCausalLM` construido a partir de Qwen3.5-4B. Funciona como borrador externo en un esquema de decodificación especulativa: genera autoregresivamente bloques de tokens candidatos bajo la política de servicio del objetivo (temperatura 1.0, top-k 20) y Qwen3.8-27B los verifica por muestreo por rechazo. Al compartir tokenizador y vocabulario con el objetivo, la verificación es directa y la distribución de salida final no se modifica.
 
-El entrenamiento se realizo con NVIDIA Model Optimizer v0.48.0rc0 en modo de decodificacion especulativa externa. Los prompts se extrajeron de Nemotron-Post-Training-Dataset-v2 (199.998 conversaciones de un solo turno, muestreadas con semilla fija en nueve categorias: STEM, codigo, matematicas, chat y multilingue en aleman, espanol, frances, italiano y japones; se descartaron prompts de mas de 3.072 tokens). Las respuestas fueron sintetizadas por Qwen3.8-27B. La senal de entrenamiento es, en cada posicion de respuesta, la distribucion top-20 del modelo objetivo bajo su politica de servicio (temperatura 1.0, top-k 20). En tiempo de servicio el borrador muestrea autoregresivamente un bloque de tokens candidatos bajo esa misma politica y el objetivo los verifica por rejection sampling, de modo que la distribucion de salida final no cambia.
+El entrenamiento se realizó con NVIDIA Model Optimizer v0.48.0rc0 sobre 199.998 conversaciones de un solo turno. Los prompts se muestrearon con semilla fija de Nemotron-Post-Training-Dataset-v2, en partes iguales entre nueve categorías: STEM, código, matemáticas, chat y multilingüe (alemán, español, francés, italiano y japonés). Se descartaron prompts de más de 3.072 tokens. Las respuestas fueron sintetizadas por Qwen3.8-27B y, para cada posición de respuesta, se registró la distribución top-20 del objetivo bajo su política de servicio; esa distribución constituye la señal de entrenamiento (destilación de distribución, no RLHF ni DPO clásico).
 
 ## Capacidades
 
-- Generacion de tokens candidatos para decodificacion especulativa sobre Qwen3.8-27B.
-- Comparte tokenizador y vocabulario con el objetivo, lo que habilita verificacion directa.
-- Entrenado para alinearse con la distribucion top-20 del objetivo bajo su politica de servicio.
-- Cobertura de dominios de entrenamiento: STEM, codigo, matematicas, chat y multilingue (DE, ES, FR, IT, JA).
-- No es un modelo autonomo: no esta pensado para generar respuestas finales al usuario.
-- Soporte de tool calling, agentes o vision: no disponible en la informacion proporcionada.
+- Generación de tokens candidatos para decodificación especulativa: propone bloques de tokens que el modelo objetivo verifica.
+- Alineación con la distribución del objetivo: entrenado para replicar la distribución top-20 de Qwen3.8-27B en cada posición.
+- Compatibilidad de tokenizador y vocabulario con Qwen3.8-27B, lo que permite verificación directa sin remapeo.
+- Cobertura multilingüe en el entrenamiento: alemán, español, francés, italiano y japonés, además de inglés.
+- Cobertura de dominios: STEM, código, matemáticas, chat y multilingüe.
+- No es un modelo de chat autónomo: su salida son bloques de tokens propuestos, no texto final; el texto final lo produce Qwen3.8-27B.
+- No se documentan capacidades de tool calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Servicio de Qwen3.8-27B con baja latencia de decode: el borrador propone bloques de tokens que el objetivo verifica, reduciendo la latencia por token sin alterar la salida final, lo que es adecuado para APIs de chat interactivo.
-- Inferencia de produccion en vLLM: el checkpoint se carga en vLLM como borrador externo del objetivo, integrandose en pipelines existentes de serving.
-- Despliegue en hardware NVIDIA Groq 3 LPU: el modelo esta compilado para LPU y se ejecuta bajo su runtime, orientado a proveedores de inferencia con ese hardware.
-- Cargas de trabajo de codigo y matematicas: al haberse entrenado con prompts de esas categorias, el borrador tiende a acertar mas tokens en esos dominios y aporta mayor aceleracion.
-- Atencion multilingue en DE, ES, FR, IT y JA: el entrenamiento cubre esos idiomas, por lo que el borrador es adecuado para servir el objetivo a usuarios en esas lenguas.
-- Evaluacion de decodificacion especulativa: util como referencia para medir tasas de aceptacion y throughput con SPEED-Bench (subconjuntos qualitative y throughput-32k) en entornos de investigacion.
-- Reduccion de coste por token en inferencia a gran escala: al disminuir el numero de pasos de decode del objetivo de 27B, se reduce el coste computacional por token generado.
+- Aceleración de inferencia de Qwen3.8-27B en producción: el borrador propone bloques de tokens y el objetivo los verifica, reduciendo la latencia de decodificación sin cambiar la distribución de salida. Adecuado para servicios de chat de alto tráfico donde el coste por token es dominante.
+- Despliegue en hardware NVIDIA Groq 3 LPU: el modelo está compilado para la LPU y se ejecuta bajo su runtime, lo que permite aprovechar la aceleración específica en centros de datos con ese hardware.
+- Servicio de generación de código con baja latencia: al estar entrenado sobre prompts de código y STEM, el borrador acierta con más frecuencia en esos dominios, aumentando la tasa de aceptación y la ganancia de velocidad.
+- Razonamiento multi-turno y QA sobre contexto largo: la evaluación incluye el subconjunto throughput-32k de SPEED-Bench con prompts de 33k a 46k tokens, lo que lo hace adecuado para RAG y resumen de documentos extensos servidos por el objetivo.
+- Atención al cliente multilingüe: la cobertura de alemán, español, francés, italiano y japonés en el entrenamiento permite acelerar conversaciones en esos idiomas con el modelo objetivo.
+- Integración en vLLM, SGLang o TRT-LLM: los checkpoints estándar de Hugging Face cargan en estos motores, lo que facilita incorporar el borrador a pipelines de inferencia existentes sin reentrenamiento.
+- Evaluación comparativa de decodificación especulativa: sirve como referencia para medir tasas de aceptación y ganancias de throughput frente a otros borradores en SPEED-Bench.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card cita SPEED-Bench (subconjuntos qualitative, con 1.138 turnos de conversacion, y throughput-32k, con 1.536 prompts de 33k a 46k tokens) como dataset de evaluacion, pero no incluye cifras de resultados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona el uso de SPEED-Bench (subconjuntos qualitative y throughput-32k) como conjunto de evaluación, pero no incluye cifras de resultados en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia, 4,21B parametros en fp16 requieren aproximadamente 8,4 GB de pesos; el repo ocupa 8,4 GB.
-- GPU recomendadas: NVIDIA Blackwell es la microarquitectura declarada como compatible; el hardware de prueba es NVIDIA Groq 3 LPU.
-- Cabe en GPU consumer: no disponible en la informacion proporcionada.
-- Opciones de despliegue: vLLM (motor de aceleracion declarado), SGLang y TRT-LLM (los checkpoints son modelos HuggingFace estandar y cargan en esos motores); runtime de NVIDIA Groq 3 LPU.
+- VRAM estimada para inferencia: no disponible. Con 4,21B parámetros, en FP16 serían necesarios aproximadamente 8,4 GB de pesos; en cuantizaciones de 8 bits o 4 bits el requisito sería sustancialmente menor, pero no se documentan cuantizaciones publicadas.
+- GPU recomendadas: el despliegue previsto es sobre NVIDIA Groq 3 LPU; la model card cita compatibilidad con NVIDIA Blackwell. No se detallan modelos concretos de GPU (A100, H100, RTX 4090).
+- ¿Cabe en GPU de consumo? No disponible en la información proporcionada.
+- Opciones de despliegue: vLLM (motor principal), SGLang y TRT-LLM. También se ejecuta compilado en el runtime de Groq 3 LPU.
 - Sistema operativo preferido: Linux.
-- Latencia y throughput estimados: no disponible.
+- Latencia y throughput estimados: no disponibles; la ganancia depende de la tasa de aceptación del borrador, que no se cuantifica en la información disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nvidia/Qwen3.5-4B-Qwen3.8-27B-Draft | 4,21B | entrenado a 12.288 tokens | Borrador externo para Qwen3.8-27B | NVIDIA Open Model Agreement | Hugging Face, 8 descargas |
-| Qwen/Qwen3.5-4B | no disponible | no disponible | Modelo de lenguaje autonomo | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.8-27B | 27B | no disponible | Modelo objetivo denso vision-lenguaje | Apache 2.0 | Hugging Face, NVIDIA NGC |
+| nvidia/Qwen3.5-4B-Qwen3.8-27B-Draft | 4,21B | no disponible (entrenado a 12.288) | Borrador externo para Qwen3.8-27B | NVIDIA Open Model Agreement | Hugging Face |
+| Qwen/Qwen3.5-4B | no disponible | no disponible | Modelo base del borrador | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.8-27B | no disponible | no disponible | Modelo objetivo verificado | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, función y licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: genera tokens candidatos que el objetivo debe verificar; no produce respuestas finales por si mismo.
-- Solo es valido con Qwen3.8-27B como objetivo y con su tokenizador; no es reutilizable con otros modelos.
-- Entrenado a una longitud de secuencia de 12.288 tokens y con prompts de hasta 3.072 tokens; el comportamiento en contextos mucho mas largos no esta documentado.
-- La aceleracion depende de la tasa de aceptacion del borrador, que varia por dominio; no se han publicado cifras de aceptacion ni de speedup.
-- Idiomas soportados no declarados formalmente; la cobertura de entrenamiento se limita a los idiomas de los prompts de Nemotron-Post-Training-Dataset-v2.
-- Riesgo de sesgos y alucinacion: no evaluado en la informacion disponible; al ser un borrador verificado por el objetivo, la salida final hereda las limitaciones de Qwen3.8-27B.
-- Licencia NVIDIA Open Model Agreement para el borrador; los modelos base estan bajo Apache 2.0, pero el uso comercial del checkpoint combinado se rige por el acuerdo de NVIDIA.
-- Hardware de referencia especifico (NVIDIA Groq 3 LPU, Blackwell); el rendimiento en otras plataformas no esta documentado.
-- Fecha de creacion del repositorio (2026-11-11) y version 1.0 del checkpoint; puede haber cambios en futuras revisiones.
+- El modelo no produce texto final: emite bloques de tokens candidatos que Qwen3.8-27B debe verificar. No es utilizable como modelo de chat autónomo.
+- Dependencia estricta del tokenizador de Qwen3.8-27B: la entrada debe tokenizarse con ese tokenizador, lo que limita su reutilización con otros objetivos.
+- Entrenado a una longitud de secuencia de 12.288 tokens; el comportamiento más allá de esa longitud no está documentado, aunque la evaluación incluye prompts de 33k a 46k tokens.
+- Sesgos conocidos: no documentados en la información disponible; al derivar de Qwen3.5-4B y entrenarse con respuestas sintéticas de Qwen3.8-27B, puede heredar sesgos de ambos.
+- Riesgo de alucinación: el borrador no genera contenido final, pero una baja tasa de aceptación degrada la ganancia de velocidad; no se documenta la tasa de aceptación.
+- Restricciones de licencia: el uso se rige por la NVIDIA Open Model Agreement; el modelo base Qwen3.5-4B y el objetivo Qwen3.8-27B están bajo Apache 2.0, pero el borrador añade términos propios que deben revisarse para uso comercial.
+- Hardware: el despliegue previsto es sobre NVIDIA Groq 3 LPU y NVIDIA Blackwell; el rendimiento en otras plataformas no está cuantificado.
+- Idiomas: la lista oficial de idiomas soportados figura como no disponible; el entrenamiento cubre solo cinco idiomas además del inglés.
+- Fecha de publicación en la model card (17/11/2026) posterior a la fecha de creación del repositorio en Hugging Face (11/11/2026); conviene verificar la versión del checkpoint (v1.0).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nvidia/Qwen3.5-4B-Qwen3.8-27B-Draft
-- Modelo base borrador (Qwen3.5-4B): https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo objetivo (Qwen3.8-27B): https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo base del borrador: https://huggingface.co/Qwen/Qwen3.5-4B
+- Modelo objetivo: https://huggingface.co/Qwen/Qwen3.8-27B
 - NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer
-- Dataset de entrenamiento (Nemotron-Post-Training-Dataset-v2): https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
 - NVIDIA Open Model Agreement: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/
+- Dataset de entrenamiento: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Qwen3.8-27B en NVIDIA NGC: https://catalog.ngc.nvidia.com/orgs/nim/qwen/models/qwen3.8-27b/-

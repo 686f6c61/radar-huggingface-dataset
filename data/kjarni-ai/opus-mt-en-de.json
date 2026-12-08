@@ -5,7 +5,7 @@
   "author": "kjarni-ai",
   "url": "https://huggingface.co/kjarni-ai/opus-mt-en-de",
   "created_at": "2026-10-31T13:33:14.000Z",
-  "updated_at": "2026-12-05T15:34:01.000Z",
+  "updated_at": "2026-12-07T10:09:38.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "translation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1160,
+  "downloads_30d": 1274,
   "trending_score": 0,
   "parameters": 74468597,
   "parameters_human": "74.5M",

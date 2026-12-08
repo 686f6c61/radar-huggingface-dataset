@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/Raon-1-mini-Uncensored-MLX-4bit",
   "created_at": "2026-11-27T01:36:41.000Z",
-  "updated_at": "2026-12-06T00:31:28.000Z",
+  "updated_at": "2026-12-08T06:32:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 219,
+  "downloads_30d": 232,
   "trending_score": 0,
   "parameters": 28779029222,
   "parameters_human": "28.78B",

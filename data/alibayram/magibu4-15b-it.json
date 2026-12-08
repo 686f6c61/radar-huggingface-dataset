@@ -37,8 +37,8 @@
   "trending_score": 0,
   "parameters": 16071515952,
   "parameters_human": "16.07B",
-  "storage_bytes": 32143162756,
-  "storage_human": "32.1 GB",
+  "storage_bytes": 96429488220,
+  "storage_human": "96.4 GB",
   "context_length": null,
   "base_model": "google/gemma-4-31B-it",
   "formats": [

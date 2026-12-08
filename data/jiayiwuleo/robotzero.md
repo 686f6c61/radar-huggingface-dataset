@@ -2,77 +2,82 @@
 
 ## Resumen
 
-RobotZero es un modelo publicado en Hugging Face por el usuario JiayiWuLeo bajo licencia Apache 2.0. La model card asociada al repositorio únicamente declara la licencia y no incluye ninguna descripción funcional, arquitectónica ni de entrenamiento, por lo que la información disponible sobre el modelo es prácticamente nula. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta.
+RobotZero es un modelo del mundo (world model) para robótica desarrollado por investigadores de la Universidad de Maryland (College Park), con Jiayi Wu como primer autor. Se distribuye como un adaptador LoRA sobre el modelo de difusión de vídeo NVIDIA Cosmos3-Nano y se ha post-entrenado exclusivamente con vídeos egocéntricos humanos, sin datos de interacción de robots reales. Su objetivo es predecir las consecuencias de una acción y el contacto físico resultante para distintos tipos de cuerpo (pinzas, manos diestras y plataformas humanoides) sin necesidad de reajustar parámetros por cada robot.
 
-No se dispone de datos sobre el pipeline de inferencia, los idiomas soportados, el tamaño del modelo, la longitud de contexto ni los formatos de pesos. El nombre "RobotZero" sugiere un posible enfoque hacia robótica o agentes encarnados, pero esta interpretación es especulativa y no está respaldada por ningún contenido del repositorio.
+La innovación central es una representación de acción-contacto agnóstica al cuerpo: la Visual Geometry Action (VGA) describe el movimiento como normales de superficie densas en el marco de la cámara, y el Visual Contact Field (VCF) representa el contacto en ese mismo marco sin indexar dedos ni articulaciones concretas. Dado un historial de fotogramas RGB, la VGA de la acción a ejecutar y la trayectoria de cámara, el modelo predice conjuntamente el vídeo RGB futuro y el campo de contacto.
 
-Dada la ausencia de documentación técnica, esta ficha se limita a reflejar de forma explícita qué datos están disponibles y cuáles no. Cualquier evaluación de idoneidad para producción requeriría inspeccionar directamente los archivos del repositorio, que no se han podido analizar a partir de la información proporcionada.
+Es relevante porque aborda el problema de la transferencia entre morfologías (cross-embodiment) en modelos del mundo robóticos, que habitualmente dependen de interfaces de acción específicas de cada robot y de datos de manipulación recogidos en entornos controlados. El repositorio publicado es pequeño (0,1 GB) y contiene únicamente los adaptadores LoRA y la cabeza de lectura de contacto; requiere el modelo base Cosmos3-Nano para funcionar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Adaptador LoRA sobre backbone de difusión de vídeo (NVIDIA Cosmos3-Nano); 36 capas de decoder |
+| Parametros totales | no disponible (el repo solo contiene adaptadores LoRA y cabeza de contacto) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (robotzero.safetensors) + config.json |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM, híbrida u otra), el número de parámetros, los datos de entrenamiento, el número de tokens procesados ni las técnicas de alineación empleadas (RLHF, DPO u otras). La model card del repositorio no contiene más que la declaración de licencia Apache 2.0.
+RobotZero se construye sobre un backbone de difusión de vídeo preentrenado (Cosmos3-Nano) y se post-entrena mediante LoRA de rango 64 y alpha 128 aplicado a las proyecciones query, key, value y output de la atención de generación en las 36 capas del decoder. Además de los adaptadores, el repositorio incluye una cabeza de lectura de contacto (`heat_head`), una capa lineal que proyecta el último estado oculto de cada token de vídeo generado a logits de contacto de 2×2, uno por cada bloque de 16×16 píxeles de un fotograma latente. El tokenizador de vídeo, el tokenizador de texto y el resto de pesos pertenecen al modelo base y no se incluyen.
 
-Tampoco se dispone de detalles sobre innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos de razonamiento extendido. Cualquier afirmación al respecto sería una invención y, por tanto, se omite.
+El entrenamiento se realiza únicamente con vídeos egocéntricos humanos, sin datos de interacción de robots. La representación compartida entre cuerpos es la clave: la VGA codifica el movimiento como normales de superficie densas en el marco de la cámara y el VCF codifica el contacto en ese mismo marco sin indexación fija de dedos o articulaciones. El modelo predice de forma conjunta el RGB futuro y el contacto, leyendo el VCF directamente de las características de los tokens de vídeo, sin tokens de contacto adicionales ni entrada de contacto histórica. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad específica del modelo en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta información sobre modos especiales (thinking mode, visión, audio u otros).
-- El pipeline de Hugging Face aparece como "no disponible", lo que impide confirmar la tarea para la que fue diseñado.
+- Generación de vídeo condicionada a imagen (image-to-video) con predicción del RGB futuro a partir de fotogramas históricos.
+- Predicción de acción: interpreta la Visual Geometry Action (VGA) como descripción del movimiento a ejecutar en el marco de la cámara.
+- Predicción de contacto: genera el Visual Contact Field (VCF) para pinzas, manos diestras y plataformas humanoides.
+- Modelado del mundo agnóstico al cuerpo: no requiere actualizaciones de parámetros específicas por robot.
+- Transferencia cross-embodiment a partir de vídeo humano egocéntrico.
+- Condicionamiento por trayectoria de cámara además del historial RGB y la acción.
+- Lectura de contacto directamente desde características de tokens de vídeo, sin tokens dedicados.
+- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, multilingüismo, visión general, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin información sobre las capacidades del modelo. Cualquier escenario propuesto sería especulativo. Para evaluar su aplicabilidad sería necesario:
-
-- Inspeccionar los archivos del repositorio (pesos, configuración, tokenizador) para determinar arquitectura y tamaño.
-- Revisar si existe documentación adicional en el repositorio (README ampliado, scripts de ejemplo, config.json).
-- Ejecutar pruebas de inferencia controladas para verificar el comportamiento real del modelo.
-- Confirmar la tarea de destino a partir de la configuración del pipeline o de los metadatos del tokenizador.
-- Verificar la procedencia de los pesos y los datos de entrenamiento antes de cualquier uso comercial.
-- Validar la licencia Apache 2.0 declarada contra los artefactos reales del repositorio.
+- Planificación de manipulación con pinzas: dado un vídeo de observación y una VGA de la acción deseada, el modelo predice el resultado visual y el contacto esperado, lo que permite evaluar acciones candidatas antes de ejecutarlas en un brazo robótico real.
+- Control de manos diestras: el VCF sin indexación fija de dedos permite estimar regiones de contacto para manos con muchas articulaciones sin reentrenar por morfología.
+- Robótica humanoide: al ser agnóstico al cuerpo, el mismo adaptador sirve para predecir consecuencias de acciones en plataformas humanoides sin ajuste específico.
+- Simulación y aumentación de datos: generar rollouts sintéticos de vídeo y contacto para entrenar políticas downstream o aumentar datasets de manipulación escasos.
+- Evaluación de políticas sin hardware: usar el modelo como simulador neuronal para estimar el éxito de una política antes de desplegarla en un robot físico.
+- Aprendizaje a partir de vídeo humano: aprovechar corpus egocéntricos humanos (más diversos que los de manipulación controlada) para post-entrenar modelos del mundo transferibles a robots.
+- Investigación en representaciones de acción: banco de pruebas para estudiar representaciones de acción-contacto compartidas entre morfologías.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El adaptador pesa 0,1 GB, pero requiere cargar el modelo base Cosmos3-Nano (peso no especificado en la información disponible).
+- GPU recomendadas: no disponible. Al tratarse de un backbone de difusión de vídeo, se espera que requiera GPU de datacenter, pero no se confirma en la información.
+- ¿Cabe en GPU de consumo? no disponible.
+- Opciones de despliegue: no se documentan en la información disponible; el autor remite al repositorio de código para carga e inferencia. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables sin conocer la arquitectura, el tamaño ni la tarea del modelo.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (world models robóticos cross-embodiment) con datos de parámetros, contexto o rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripción funcional; se desconoce qué hace el modelo y para qué fue entrenado.
-- No hay información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento.
-- No se puede evaluar el riesgo de alucinación sin datos de entrenamiento ni pruebas de comportamiento.
-- Se desconocen las limitaciones de contexto e idioma.
-- Aunque la licencia declarada es Apache 2.0, la ausencia de documentación sobre la procedencia de los pesos impide confirmar que el uso comercial sea seguro; conviene verificar los artefactos antes de desplegarlo.
-- El repositorio no registra descargas ni interacciones, lo que sugiere que no ha sido validado por la comunidad.
-- No se debe asumir que el nombre "RobotZero" implique capacidades de robótica o control sin evidencia en el repositorio.
+- El repositorio no contiene el modelo completo: solo adaptadores LoRA y la cabeza de contacto; es imprescindible descargar el modelo base NVIDIA Cosmos3-Nano.
+- Entrenado exclusivamente con vídeo egocéntrico humano: el rendimiento en morfologías robóticas reales puede degradarse respecto a datos de robot y no se han publicado evaluaciones que lo cuantifiquen.
+- Riesgo de alucinación visual y de contacto: al ser un modelo generativo de difusión, las predicciones de vídeo y contacto pueden ser plausibles pero incorrectas, lo que es crítico en control físico.
+- No se documentan sesgos conocidos, cobertura idiomática ni limitaciones de contexto en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base Cosmos3-Nano deben verificarse por separado antes de producción.
+- Proyecto de investigación con pocas descargas (47) y sin likes: madurez y soporte limitados; conviene validar en el repositorio de código antes de integrarlo.
+- No se especifican requisitos de hardware ni opciones de despliegue, lo que dificulta estimar costes de inferencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/JiayiWuLeo/RobotZero
+- Página del proyecto: https://jiayi-wu-leo.github.io/robotzero/
+- Paper (arXiv): https://arxiv.org/abs/2612.03019
+- Código (GitHub): https://github.com/jiayi-wu-umd/RobotZero
+- Modelo base: https://huggingface.co/nvidia/Cosmos3-Nano

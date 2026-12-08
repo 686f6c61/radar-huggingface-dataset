@@ -2,59 +2,53 @@
 
 ## Resumen
 
-El modelo `kjarni-ai/g2p_multilingual_byT5_small_100` es una conversión de pesos del modelo CharsiuG2P de Jian Zhu, Cong Zhang y David Jurgens, un sistema de conversión grafema-fonema (G2P, grapheme-to-phoneme) multilingüe construido sobre la arquitectura ByT5-small. Su función es transformar una palabra escrita en su transcripción fonética en el Alfabeto Fonético Internacional (IPA), dado un código de idioma. Por ejemplo, `<eng-us>: barbecued` produce `ˈbɑɹbɪkˌjud` y `<ice>: þjóðvegur` produce `θjouðvɛːɣʏrt`. Cubre aproximadamente 100 idiomas.
+El modelo `kjarni-ai/g2p_multilingual_byT5_small_100` es una adaptación del modelo CharsiuG2P de conversión grafema-fonema (G2P) multilingüe, desarrollado originalmente por Jian Zhu, Cong Zhang y David Jurgens. Su función es transformar una palabra escrita en su representación fonética en el Alfabeto Fonético Internacional (IPA), en aproximadamente 100 idiomas. La versión de kjarni-ai es un reempaquetado del modelo original `charsiu/g2p_multilingual_byT5_small_100` con los pesos convertidos de `pytorch_model.bin` a safetensors, sin cambios en los pesos, más los ficheros del tokenizador ByT5 de `google/byt5-small`.
 
-La relevancia de esta ficha concreta es de empaquetado: el autor `kjarni-ai` ha convertido los pesos originales de `pytorch_model.bin` a safetensors sin modificarlos, y ha añadido los ficheros del tokenizador ByT5 de `google/byt5-small`, con el objetivo de ejecutar el modelo localmente con la librería Kjarni. La salida con decodificación greedy coincide con la del modelo original en transformers, según indica el autor.
+El modelo se basa en la arquitectura ByT5-small, un transformer encoder-decoder que opera directamente sobre bytes UTF-8 en lugar de tokens subword, lo que le permite manejar alfabetos y sistemas de escritura sin un vocabulario predefinido. Con 299.637.760 parámetros y un tamaño de repositorio de 1,2 GB, está pensado para ejecutarse localmente mediante el runtime Kjarni. La entrada es un código de idioma seguido de una palabra (por ejemplo `<eng-us>: barbecued` → `ˈbɑɹbɪkˌjud`).
 
-Se trata de un modelo pequeño (299.637.760 parámetros, unos 1,2 GB en el repositorio) orientado a una tarea muy específica: la fonetización. No es un modelo de propósito general ni un generador de texto conversacional, pese a que la pipeline declarada sea `text-generation` y `text2text-generation`. Su utilidad práctica está en pipelines de síntesis de voz (TTS), reconocimiento de voz (ASR), diccionarios de pronunciación y herramientas de aprendizaje de idiomas.
+Su relevancia radica en que proporciona una solución ligera y local para G2P multilingüe, una tarea fundamental en síntesis de voz (TTS), reconocimiento de voz (ASR) y sistemas de pronunciación. Al estar empaquetado para Kjarni y con licencia MIT, resulta atractivo para integraciones en producción sin dependencias de servicios en la nube, aunque la propia librería Kjarni aún no expone una llamada pública para este modelo (el issue kjarni-ai/kjarni#393 lo rastrea).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ByT5 (variante de T5 con tokenización a nivel de byte), encoder-decoder |
+| Arquitectura | ByT5 (transformer encoder-decoder sobre bytes UTF-8) |
 | Parametros totales | 299.637.760 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | aproximadamente 100 idiomas (códigos de idioma definidos en CharsiuG2P) |
+| Idiomas soportados | aproximadamente 100 idiomas (códigos de idioma listados en CharsiuG2P) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Modelo base | charsiu/g2p_multilingual_byT5_small_100 |
-| Libreria | kjarni |
-| Tamano del repositorio | 1,2 GB |
-| Descargas | 348 |
+| Formato de pesos | safetensors (convertido desde pytorch_model.bin) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es ByT5, una variante de T5 que opera directamente sobre bytes en lugar de sobre subpalabras, lo que le permite manejar alfabetos y sistemas de escritura sin un vocabulario predefinido. El modelo es un transformer encoder-decoder de tipo T5 pequeño. La entrada combina un código de idioma entre corchetes angulares (por ejemplo `<eng-us>:`) seguido de la palabra; la salida es la secuencia de fonemas IPA.
+El modelo emplea la arquitectura ByT5-small, una variante de T5 que tokeniza la entrada a nivel de byte en lugar de usar un vocabulario de subpalabras. Esta decisión de diseño permite que el modelo procese cualquier sistema de escritura sin necesidad de un vocabulario específico, lo que resulta especialmente adecuado para una tarea multilingüe como la conversión grafema-fonema. La entrada se construye con un código de idioma entre paréntesis angulares seguido de dos puntos y la palabra, y la salida es la transcripción IPA.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. Según la model card, los datos de referencia provienen del trabajo original CharsiuG2P, que entrena sobre diccionarios de pronunciación por idioma. Los autores señalan que los idiomas con escritura latina obtienen mejores resultados, mientras que las variedades del chino, el japonés, el vietnamita y la mayoría de lenguas asiáticas son más difíciles. Los idiomas no vistos durante el entrenamiento rinden mal y los sistemas de escritura no vistos fallan. La model card advierte además que los datos de uzbeko (`uzb`) son incorrectos y su salida no debe utilizarse.
+Los pesos son idénticos a los del modelo original `charsiu/g2p_multilingual_byT5_small_100` de CharsiuG2P; la contribución de kjarni-ai se limita a la conversión de formato (de `pytorch_model.bin` a safetensors) y al empaquetado con los ficheros del tokenizador ByT5 de `google/byt5-small`. El modelo original fue entrenado por Zhu, Zhang y Jurgens y publicado en el artículo "ByT5 model for massively multilingual grapheme-to-phoneme conversion" (arXiv:2204.03067). No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Conversión grafema-fonema (G2P) multilingüe: dada una palabra y un código de idioma, devuelve su pronunciación en IPA.
-- Cobertura de aproximadamente 100 idiomas, con códigos de idioma definidos en el repositorio CharsiuG2P.
+- Conversión grafema-fonema (G2P): transforma palabras escritas en su transcripción IPA para aproximadamente 100 idiomas.
+- Soporte multilingüe amplio mediante códigos de idioma (por ejemplo `<eng-us>`, `<ice>`).
 - Manejo de sistemas de escritura diversos gracias a la tokenización a nivel de byte de ByT5.
-- Generación de transcripciones fonéticas aptas para pipelines de TTS y ASR.
-- No dispone de tool calling ni function calling.
-- No está orientado a agentes ni a razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
-- Capacidad multilingüe limitada a la fonetización; no es un modelo conversacional.
+- Generación de texto secuencia a secuencia (pipeline text2text-generation).
+- Ejecución local mediante el runtime Kjarni (modelo `byt5-g2p` desde la versión 0.8.4).
+- No se ha documentado soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Síntesis de voz (TTS): el modelo convierte el texto de entrada en fonemas IPA que alimentan un sintetizador neuronal, mejorando la pronunciación de palabras ambiguas o poco frecuentes en el diccionario del sistema.
-- Reconocimiento de voz (ASR): se emplea para generar léxicos de pronunciación que el decodificador del ASR utiliza como referencia, especialmente en idiomas con pocos recursos.
-- Diccionarios de pronunciación automatizados: genera entradas IPA para léxicos que no las tienen, útil en lexicografía y en la creación de datasets de pronunciación.
-- Herramientas de aprendizaje de idiomas: una aplicación puede mostrar la transcripción fonética de una palabra introducida por el usuario en cualquiera de los idiomas cubiertos.
-- Normalización de pronunciación en pipelines de doblaje y localización: permite verificar o generar la pronunciación de nombres propios y términos extranjeros antes de la grabación.
-- Investigación en fonética computacional: sirve como línea base multilingüe para experimentos de G2P y para comparar con sistemas específicos por idioma.
-- Preprocesado en sistemas de lectura en voz alta para accesibilidad: fonetiza texto no cubierto por el diccionario del lector de pantalla antes de enviarlo al motor de voz.
+- Síntesis de voz (TTS): el modelo proporciona la transcripción fonética necesaria para alimentar un sintetizador a partir de texto en cualquiera de los idiomas soportados, lo que permite construir pipelines TTS multilingües sin depender de diccionarios de pronunciación manuales.
+- Reconocimiento de voz (ASR): se puede emplear para generar léxicos de pronunciación que ayuden a los decodificadores fonéticos en sistemas ASR, especialmente en idiomas con pocos recursos.
+- Enseñanza de idiomas: genera transcripciones IPA para mostrar la pronunciación correcta de palabras a estudiantes, integrándose en aplicaciones educativas que ya usan Kjarni localmente.
+- Sistemas de pronunciation scoring: permite comparar la pronunciación de un usuario con la transcripción de referencia en aplicaciones de evaluación de acento o dicción.
+- Normalización fonética en pipelines de datos: convierte grandes volúmenes de palabras a IPA para entrenar o evaluar modelos de voz, aprovechando que el modelo corre localmente y con licencia MIT.
+- Investigación lingüística: facilita el análisis fonológico comparado entre idiomas al generar transcripciones IPA homogéneas para corpus multilingües.
+- Integración en herramientas de accesibilidad: puede alimentar lectores de pantalla o sistemas de comunicación aumentativa que requieran representaciones fonéticas de palabras.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por los autores originales corresponden a la tasa de error de fonemas (PER) y de palabras (WER) sobre palabras de test reservadas, 500 por idioma, para los idiomas con más de 3000 entradas de diccionario:
+Los resultados publicados por los autores originales (CharsiuG2P README) sobre palabras de test reservadas, 500 por idioma, para los idiomas con más de 3000 entradas de diccionario:
 
 | Modelo | PER | WER |
 |---|---|---|
@@ -63,44 +57,44 @@ Los resultados publicados por los autores originales corresponden a la tasa de e
 | g2p_multilingual_byT5_tiny_16_layers_100 | 0,096 | 0,281 |
 | g2p_multilingual_byT5_small_100 (este modelo) | 0,089 | 0,261 |
 
-En términos prácticos, aproximadamente uno de cada once fonemas es incorrecto y una de cada cuatro palabras contiene al menos un error. Estas cifras son las publicadas por los autores y se aplican a estos pesos sin cambios.
+Aproximadamente uno de cada once fonemas es incorrecto y alrededor de una de cada cuatro palabras contiene al menos un error. La precisión varía notablemente según el idioma: los idiomas con escritura latina obtienen los mejores resultados, mientras que las variedades del chino, el japonés, el vietnamita y la mayoría de los idiomas asiáticos presentan mayor dificultad. Los pesos son los originales sin modificar, por lo que las cifras se aplican tal como se publicaron.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene unos 300 millones de parámetros, por lo que en precisión completa (fp32) ocupa aproximadamente 1,2 GB de pesos; en fp16 o bf16, alrededor de 0,6 GB. Con overhead de activaciones, es holgado en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre; funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problema.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: la model card indica que el soporte de ByT5 en Kjarni llegará en la próxima versión. También puede ejecutarse con transformers (el autor confirma que la salida greedy coincide), y potencialmente con otros runtimes que soporten T5/ByT5.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 299,6 millones de parámetros, el modelo en precisión completa ocuparía aproximadamente 1,2 GB, y menos con cuantización, aunque no se documentan formatos cuantizados.
+- GPU recomendadas: no disponible; por su tamaño, cabría en GPUs de consumo como RTX 3060, RTX 4060 o superiores, así como en A100 o H100.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM, aunque no se confirma en la documentación.
+- Opciones de despliegue: runtime Kjarni (modelo `byt5-g2p` desde la versión 0.8.4); al ser safetensors compatible con transformers, también podría cargarse con la librería transformers, aunque la model card solo garantiza que la salida greedy coincide con la original en transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PER / WER | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | PER / WER | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| g2p_multilingual_byT5_small_100 (este) | 299,6 M | no disponible | 0,089 / 0,261 | MIT | Hugging Face |
-| g2p_multilingual_byT5_tiny_16_layers_100 | no disponible | no disponible | 0,096 / 0,281 | MIT | Hugging Face |
-| g2p_multilingual_byT5_tiny_12_layers_100 | no disponible | no disponible | 0,098 / 0,287 | MIT | Hugging Face |
-| g2p_multilingual_byT5_tiny_8_layers_100 | no disponible | no disponible | 0,107 / 0,314 | MIT | Hugging Face |
+| g2p_multilingual_byT5_small_100 (este) | 299,6 M | no disponible | 0,089 / 0,261 | MIT | Hugging Face, Kjarni |
+| g2p_multilingual_byT5_tiny_16_layers_100 | no disponible | no disponible | 0,096 / 0,281 | MIT | Hugging Face (CharsiuG2P) |
+| g2p_multilingual_byT5_tiny_12_layers_100 | no disponible | no disponible | 0,098 / 0,287 | MIT | Hugging Face (CharsiuG2P) |
+| g2p_multilingual_byT5_tiny_8_layers_100 | no disponible | no disponible | 0,107 / 0,314 | MIT | Hugging Face (CharsiuG2P) |
 
-Las tres alternativas son variantes más pequeñas del mismo proyecto CharsiuG2P, con peor precisión pero presumiblemente menor coste computacional. No se dispone de datos de otros sistemas G2P comparables en la información proporcionada.
+Las alternativas comparables son las variantes tiny del mismo proyecto CharsiuG2P, que ofrecen menor precisión pero presumiblemente menor coste computacional. No se dispone de datos de otros modelos G2P multilingües en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Precisión limitada: aproximadamente un 8,9 % de error de fonemas y un 26,1 % de error de palabras en los idiomas evaluados, con gran variación entre lenguas.
-- Rendimiento desigual por idioma: las lenguas con escritura latina funcionan mejor; las variedades del chino, el japonés, el vietnamita y la mayoría de lenguas asiáticas presentan peor rendimiento.
-- Idiomas no vistos: el modelo rinde mal en lenguas no incluidas en el entrenamiento y falla ante sistemas de escritura no vistos.
-- Dato erróneo conocido: los datos de uzbeko (`uzb`) son incorrectos según los autores, por lo que su salida no debe utilizarse.
-- Riesgo de alucinación: como modelo generativo, puede producir transcripciones plausibles pero incorrectas para palabras desconocidas o ambiguas.
-- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento originales.
-- Empaquetado específico: la librería `kjarni` aún no soporta ByT5 según la model card; hasta la próxima versión, el uso práctico pasa por transformers u otro runtime compatible.
-- No es un modelo conversacional ni de propósito general: la pipeline declarada (`text-generation`) puede inducir a error; su tarea real es la fonetización.
+- Precisión limitada: aproximadamente uno de cada once fonemas es erróneo y una de cada cuatro palabras contiene al menos un error (PER 0,089, WER 0,261).
+- Diferencias notables por idioma: los idiomas con escritura latina funcionan mejor; las variedades del chino, el japonés, el vietnamita y la mayoría de los idiomas asiáticos son más difíciles.
+- Idiomas no entrenados: el rendimiento es deficiente en idiomas no vistos durante el entrenamiento, y los sistemas de escritura no vistos fallan.
+- Datos incorrectos en uzbeko: los autores advierten que los datos de uzbeko (`uzb`) son incorrectos, por lo que su salida no debe confiarse.
+- Sin llamada pública en Kjarni: el runtime ejecuta el modelo desde la versión 0.8.4, pero aún no expone una API pública (issue kjarni-ai/kjarni#393).
+- Licencia MIT: permite uso comercial, pero se recomienda mantener la atribución a los autores originales de CharsiuG2P.
+- No se documentan sesgos específicos más allá de las limitaciones por idioma ni riesgos de alucinación en el sentido generativo habitual, al tratarse de una tarea de conversión acotada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kjarni-ai/g2p_multilingual_byT5_small_100
-- Modelo base: https://huggingface.co/charsiu/g2p_multilingual_byT5_small_100
+- Modelo base original: https://huggingface.co/charsiu/g2p_multilingual_byT5_small_100
 - Tokenizador ByT5: https://huggingface.co/google/byt5-small
 - Repositorio CharsiuG2P: https://github.com/lingjzhu/CharsiuG2P
 - Resultados de CharsiuG2P: https://github.com/lingjzhu/CharsiuG2P#results
-- Paper: https://arxiv.org/abs/2204.03067
+- Artículo: https://arxiv.org/abs/2204.03067
 - Kjarni: https://kjarni.ai
+- Issue de Kjarni: https://github.com/kjarni-ai/kjarni/issues/393

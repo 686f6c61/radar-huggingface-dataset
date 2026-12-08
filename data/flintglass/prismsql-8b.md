@@ -1,55 +1,49 @@
 # flintglass/PrismSQL-8B
 
 ## Resumen
+PrismSQL-8B es un modelo especializado en text-to-SQL desarrollado por flintglass, construido mediante fine-tuning del modelo base Qwen/Qwen3-8B (8.190.735.360 parametros). Su proposito es convertir esquemas de bases de datos SQLite y preguntas en lenguaje natural en consultas SQL ejecutables, con especial enfasis en consultas complejas (joins multiples, subconsultas, agregaciones).
 
-PrismSQL-8B es un modelo especializado en text-to-SQL desarrollado por flintglass, un fine-tune de Qwen3-8B orientado exclusivamente a la generación de consultas SQLite válidas y ejecutables. El modelo resuelve el problema de traducir lenguaje natural y esquemas de bases de datos relacionales a SQL correcto, un caso de uso crítico en herramientas de analítica, agentes de datos y automatización de BI. Su relevancia radica en que alcanza un 82,40% de precisión de ejecución verificada sobre 1.000 esquemas retenidos, superando según el autor a modelos de 27B y 35B-A3B del mismo stack, con solo 8.190 millones de parámetros.
+La relevancia del modelo radica en su metodo de entrenamiento: RLVR (Reinforcement Learning with Verifiable Rewards) on-policy con ejecucion real contra SQLite, usando GRPO con clipping tipo PPO. Cada rollout candidato se ejecuta contra una base de datos SQLite aislada y se verifica por equivalencia de conjuntos de resultados, sin etiquetas sinteticas de LLM ni destilacion de modelos propietarios.
 
-La arquitectura subyacente es la de Qwen3-8B, un transformer denso de 8B parámetros con licencia Apache-2.0. El entrenamiento se realizó mediante RLVR (Reinforcement Learning with Verifiable Rewards) con ejecución real contra SQLite, sin etiquetas sintéticas ni destilación de modelos propietarios. El modelo está pensado para entornos de producción con recursos limitados: según el autor, funciona en GPUs de consumo de 8 GB y portátiles de 16 GB, y existe una familia de cuantizaciones GGUF publicada por el mismo autor.
+Con 8B parametros, el modelo reporta superar a alternativas de 27B y 35B-A3B en precision de ejecucion global (82,40%) y en precision de complejidad macro (65,67%) segun la evaluacion del autor sobre 1.000 esquemas retenidos. Esta disponible en BF16 (safetensors) y en cuantizaciones GGUF Q4_K_M, Q5_K_M, Q6_K y Q8_0, lo que permite ejecutarlo en GPU de consumo con 8 GB de VRAM.
 
-El modelo está disponible en Hugging Face con licencia Apache-2.0, formato safetensors, y soporte para transformers y text-generation-inference. Su ámbito declarado es el inglés y su pipeline es text-generation conversacional. Es una opción especialmente interesante para equipos que necesitan un generador de SQL fiable sin depender de APIs externas ni de modelos de gran tamaño.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3-8B) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-8B) |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M, Q5_K_M, Q6_K, Q8_0 (repo separado); BF16 nativo |
+| Tipos de cuantizacion | BF16 (safetensors); GGUF Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
 | Idiomas soportados | en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16), GGUF |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo parte de la arquitectura transformer decoder-only de Qwen3-8B (Apache-2.0). El fine-tuning se realizo con RLVR on-policy puro sobre ejecucion real en SQLite, usando GRPO con clipping tipo PPO durante 50 pasos, K=8 rollouts por prompt y LoRA con r=64 fusionado limpiamente en los pesos nativos BF16. La recompensa se obtiene ejecutando cada SQL candidato contra una base de datos SQLite aislada y comprobando la equivalencia exacta del conjunto de resultados, sin etiquetas generadas por LLM ni destilacion de modelos propietarios.
 
-El modelo parte de Qwen3-8B, un transformer denso de 8B parámetros. El fine-tune se realizó con RLVR (Reinforcement Learning with Verifiable Rewards) en modalidad on-policy, usando PPO-Clipped GRPO durante 50 pasos con K=8 rollouts por prompt. La particularidad del método es que cada rollout candidato de SQL se ejecuta en vivo contra una base de datos SQLite aislada y se verifica por equivalencia de conjuntos de resultados, sin etiquetas generadas por LLM ni destilación de modelos propietarios. El ajuste se aplicó mediante LoRA con r=64, fusionado limpiamente en los pesos BF16 nativos.
-
-La innovación técnica principal es el bucle de recompensa verificable contra ejecución real: el modelo aprende de si la consulta generada produce el resultado correcto, no de si se parece a una referencia. Esto explica las mejoras reportadas en consultas complejas (joins múltiples, agregaciones, subconsultas). El modelo soporta el modo sin razonamiento explícito (`enable_thinking=False` en la plantilla de chat de Qwen3), que es el modo recomendado para la evaluación publicada.
+Los datos de entrenamiento provienen estrictamente de conjuntos con licencia Apache-2.0: flintglass/PrismSQL-Hard-Corpus y/o gretelai/synthetic_text_to_sql. El autor advierte que el split de test de PrismSQL-Hard comparte el mismo pipeline generador sintetico que el split de entrenamiento (esquemas y consultas disjuntos, pero no son datos OOD redactados por humanos). No se especifica el numero total de tokens de entrenamiento ni la composicion detallada del dataset.
 
 ## Capacidades
-
-- Generación de consultas SQLite a partir de un esquema DDL y una pregunta en lenguaje natural.
-- Producción de SQL limpio y conciso: 88,4% de SQL ejecutable en crudo con una media de 31,1 tokens por consulta.
-- Manejo de consultas complejas: joins simples y múltiples, agregaciones y subconsultas.
-- Salida restringida a una única consulta SQL sin explicaciones ni markdown, según el prompt de sistema recomendado.
-- Soporte de plantilla de chat conversacional de Qwen3 (roles system/user/assistant).
-- Compatibilidad con text-generation-inference y endpoints compatibles.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generacion de consultas SQLite a partir de esquema y pregunta en lenguaje natural.
+- Razonamiento sobre consultas complejas: joins simples y multiples, agregaciones y subconsultas.
+- Salida concisa de SQL limpio y ejecutable (88,4% de SQL crudo ejecutable con una media de 31,1 tokens).
+- Modo sin razonamiento explicito (enable_thinking=False) para respuestas directas de SQL.
+- Soporte de plantilla de chat conversacional via apply_chat_template.
+- Capacidad multilingue limitada al ingles (idioma declarado: en).
+- No se documentan capacidades de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
-
-- Asistentes de analítica de datos: el modelo traduce preguntas de negocio a SQLite sobre esquemas conocidos, con una tasa de ejecución correcta del 82,40% en la evaluación del autor, lo que permite integrarlo en interfaces de consulta en lenguaje natural.
-- Agentes de datos autónomos: al generar SQL limpio y conciso (31,1 tokens de media), encaja en pipelines de agentes que encadenan generación, ejecución y validación de resultados con bajo coste por paso.
-- Herramientas de BI embebidas: su tamaño de 8B y la disponibilidad de GGUF Q4_K_M permiten desplegarlo en portátiles de 16 GB o GPUs de consumo de 8 GB, ideal para aplicaciones de escritorio o entornos sin GPU de datacenter.
-- Automatización de informes internos: dado un esquema de base de datos SQLite, el modelo genera consultas para extraer métricas recurrentes, reduciendo el trabajo manual de analistas.
-- Generación de consultas para tests y fixtures: los equipos de ingeniería pueden usar el modelo para producir consultas de verificación sobre bases de datos de prueba, aprovechando su precisión en joins y agregaciones.
-- Prototipado de productos text-to-SQL: sirve como baseline especializado y ligero frente a modelos generalistas de mayor tamaño, con licencia Apache-2.0 que permite uso comercial sin restricciones adicionales.
-- Educación y formación en SQL: el modelo puede generar consultas de referencia sobre esquemas didácticos, con salida directa sin explicaciones que el usuario puede ejecutar y comprobar.
+- Generacion de SQL en asistentes de analitica: el modelo traduce preguntas de negocio sobre un esquema SQLite a consultas ejecutables, con salida directa sin explicaciones, adecuada para integrarse en interfaces de consulta.
+- Automatizacion de informes ad-hoc: dado un esquema de tablas de pedidos y clientes, genera consultas de agregacion (top N por importe, totales por region) que pueden lanzarse contra la base de datos en produccion.
+- Integracion en pipelines de BI: al producir SQL limpio y conciso (media de 31,1 tokens), reduce el postprocesado necesario antes de ejecutar la consulta en herramientas de visualizacion.
+- Educacion y validacion de esquemas: sirve como generador de referencia de consultas correctas para comparar con las de estudiantes o sistemas, gracias a su verificacion por ejecucion.
+- Despliegue en entornos con recursos limitados: con cuantizacion GGUF Q4_K_M puede ejecutarse en GPU de consumo de 8 GB o portatiles de 16 GB, lo que permite incorporar text-to-SQL en aplicaciones locales o de borde.
+- Prototipado rapido de agentes de datos: su formato conversacional y su salida determinista (temperature=0.0) facilitan integrarlo como componente de generacion de SQL dentro de flujos de agentes que orquestan consultas.
 
 ## Benchmarks y rendimiento
-
-Evaluación del autor sobre 1.000 esquemas estrictamente retenidos, con temperatura 0,0 y `enable_thinking=False`, verificación por ejecución real en SQLite y comparación exacta de conjuntos de resultados:
+Evaluacion del autor sobre 1.000 esquemas retenidos, ejecucion real en SQLite, temperature=0.0 y enable_thinking=False:
 
 | Modelo | Parametros | Overall Exec | Complex SQL (hard_sql) | Macro Complexity | Single Join | Multi-Join | Aggregation | Subqueries | Avg Tok |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -57,40 +51,41 @@ Evaluación del autor sobre 1.000 esquemas estrictamente retenidos, con temperat
 | flintglass/PrismSQL-8B | 8B | 82,40% | 74,07% | 65,67% | 81,43% | 52,94% | 74,55% | 77,55% | 31,1 |
 | Delta vs base | — | +2,10 | +5,22 | +2,33 | +8,57 | +5,88 | +4,91 | +2,04 | +1,7 |
 
-El autor afirma que estos resultados superan a modelos de 27B y 35B-A3B del mismo stack Flintglass, aunque no se incluyen en la información disponible las cifras concretas de esos modelos para verificar la comparación. Tampoco se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
+Baselines del leaderboard.json verificados en PrismSQL-Hard segun el autor: GPT-OSS-120B 92,61%, Qwen3.8-27B 91,91%, Gemma-4-31B-IT 91,49%, Qwen3.6-35B-A3B 90,38%, DeepSeek-V3.2 89,68%. El autor advierte que el test de PrismSQL-Hard comparte pipeline generador con el entrenamiento, por lo que estos resultados no constituyen una evaluacion OOD independiente.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: en BF16, aproximadamente 16,4 GB de pesos, por lo que requiere unos 17-18 GB de VRAM para cargar el modelo completo; con cuantización GGUF Q4_K_M, en torno a 5 GB; Q5_K_M, unos 6 GB; Q6_K, unos 7 GB; Q8_0, unos 9 GB.
-- GPU recomendadas: A100 40 GB o H100 para BF16 con contexto largo; RTX 4090 (24 GB) para BF16; RTX 3090/4080 para cuantizaciones altas.
-- Cabe en GPU de consumo: sí, según el autor, en cualquier GPU de 8 GB con cuantización Q4_K_M y en portátiles de 16 GB de RAM.
-- Opciones de despliegue: transformers (BF16), llama.cpp y Ollama mediante los GGUF publicados, text-generation-inference (TGI) y endpoints compatibles.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: BF16 requiere aproximadamente 16,4 GB para los pesos; GGUF Q4_K_M alrededor de 5 GB, Q5_K_M unos 6 GB, Q6_K unos 7 GB y Q8_0 unos 9 GB (estimaciones segun el tamano del repo y la cuantizacion).
+- GPU recomendadas: A100 o H100 para BF16 con throughput alto; RTX 4090 (24 GB) para BF16 o cuantizaciones altas; GPU de consumo con 8 GB para Q4_K_M.
+- Cabe en GPU de consumo: si, con cuantizacion GGUF Q4_K_M en 8 GB de VRAM; portatiles de 16 GB segun el autor.
+- Opciones de despliegue: transformers (BF16), llama.cpp u Ollama con los GGUF publicados, text-generation-inference (tag endpoints_compatible) y vLLM como opcion habitual para transformers.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Overall Exec (SQLite) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Overall Exec (PrismSQL-Hard) | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| flintglass/PrismSQL-8B | 8B | no disponible | 82,40% | Apache-2.0 | Hugging Face, GGUF |
-| Qwen/Qwen3-8B (base) | 8B | no disponible | 80,30% | Apache-2.0 | Hugging Face |
-| Modelos del stack Flintglass de 27B y 35B-A3B | 27B / 35B-A3B | no disponible | inferiores según el autor (sin cifras publicadas) | no disponible | no disponible |
+| PrismSQL-8B | 8B | no disponible | 82,40% | Apache-2.0 | Hugging Face (BF16 y GGUF) |
+| Qwen3-8B (base) | 8B | no disponible | 80,30% | Apache-2.0 | Hugging Face |
+| Qwen3.8-27B | 27B | no disponible | 91,91% | no disponible | no disponible |
+| Qwen3.6-35B-A3B | 35B (MoE, 3B activos) | no disponible | 90,38% | no disponible | no disponible |
+| DeepSeek-V3.2 | no disponible | no disponible | 89,68% | no disponible | no disponible |
 
-La comparación con alternativas externas al stack (por ejemplo, modelos text-to-SQL especializados de otros autores) no está disponible en la información proporcionada.
+Nota: los resultados de los modelos comparados provienen del leaderboard.json citado por el autor del modelo; no se dispone de verificacion independiente.
 
 ## Limitaciones y advertencias
-
-- El modelo está especializado exclusivamente en SQLite; no se ha validado para otros dialectos SQL como PostgreSQL, MySQL o T-SQL.
-- Idioma declarado únicamente inglés: el rendimiento en preguntas en castellano u otros idiomas no está documentado y puede degradarse.
-- Riesgo de alucinación de tablas, columnas o funciones que no existen en el esquema; la verificación por ejecución es recomendable en producción.
-- La longitud de contexto no está especificada en la información disponible, lo que dificulta planificar esquemas muy grandes.
-- Los benchmarks publicados han sido generados por el propio autor del modelo, sin validación independiente; conviene tratarlos con cautela.
-- El modelo base Qwen3 puede arrastrar sesgos presentes en sus datos de entrenamiento; no se documentan evaluaciones de sesgo específicas.
-- Aunque la licencia Apache-2.0 permite uso comercial, el modelo no incluye garantías y el autor no documenta limitaciones de seguridad ni filtros de contenido.
-- El modo `enable_thinking` de Qwen3 está desactivado en la evaluación publicada; activarlo puede alterar el formato de salida y romper la expectativa de SQL limpio.
+- El test de PrismSQL-Hard comparte el mismo pipeline generador sintetico que el split de entrenamiento; los resultados no son una evaluacion OOD redactada por humanos.
+- Solo soporta el idioma ingles segun la model card; el rendimiento en otros idiomas no esta documentado.
+- Especializado en SQLite: puede no generalizar correctamente a otros dialectos SQL (PostgreSQL, MySQL, etc.).
+- Riesgo de alucinacion en esquemas desconocidos o consultas ambiguas; conviene validar la ejecucion contra la base de datos real.
+- No se documentan sesgos especificos, pero al derivar de Qwen3-8B puede heredar sesgos del modelo base.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre exactitud en produccion.
+- No se documentan capacidades de tool calling, agentes ni contexto largo; la longitud de contexto no esta indicada.
+- Entrenamiento con solo 50 pasos de RLVR; el ajuste es relativamente acotado y puede no cubrir todos los patrones SQL.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/flintglass/PrismSQL-8B
 - Cuantizaciones GGUF: https://huggingface.co/flintglass/PrismSQL-8B-GGUF
-- Colección Flintglass Prism Open-Source Agent & RAG Stack: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
-- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Coleccion Flintglass Prism Open Agent and RAG Stack: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Dataset de entrenamiento: flintglass/PrismSQL-Hard-Corpus (referenciado en la model card)
+- Dataset de entrenamiento: gretelai/synthetic_text_to_sql (referenciado en la model card)

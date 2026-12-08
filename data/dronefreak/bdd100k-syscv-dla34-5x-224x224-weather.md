@@ -2,104 +2,88 @@
 
 ## Resumen
 
-DLA-34 Weather Tagging es un clasificador de imágenes especializado en etiquetar las condiciones meteorológicas de escenas de conducción. Asigna a cada fotograma una de siete etiquetas: rainy, snowy, clear, overcast, undefined, partly cloudy o foggy. El modelo original procede del zoo de modelos de BDD100K publicado por SysCV (ETH Zurich), y este repositorio es un espejo que recupera los pesos desde la Wayback Machine tras la caída del host `dl.cv.ethz.ch`, añadiendo un entorno fijado y un script de inferencia reproducible.
+DLA-34 Weather Tagging es un clasificador de imágenes especializado en etiquetado meteorológico de escenas de conducción, entrenado sobre el dataset BDD100K. Lo desarrolla el grupo SysCV de ETH Zurich como parte de su model zoo de referencia para BDD100K, y esta réplica concreta la publica el usuario dronefreak en Hugging Face ante la caída del host original de SysCV (`dl.cv.ethz.ch`), recuperando los pesos desde la Wayback Machine. Asigna a cada fotograma una única etiqueta entre siete clases: rainy, snowy, clear, overcast, undefined, partly cloudy y foggy.
 
-La arquitectura es una DLA-34 (Deep Layer Aggregation, CVPR 2018) configurada como clasificador con una `ClsHead` de mmcls. Cuenta con 15.290.679 parámetros y trabaja sobre recortes de 224x224 píxeles obtenidos tras redimensionar el lado corto a 256. No es un modelo generativo ni un LLM: es una CNN de clasificación pensada como componente auxiliar en pipelines de conducción autónoma, donde la etiqueta meteorológica condiciona el comportamiento de detectores, segmentadores y planificadores.
+El modelo emplea la arquitectura Deep Layer Aggregation (DLA-34) con una cabeza de clasificación ClsHead, con 15,29 millones de parámetros y una entrada de 224x224 píxeles (recorte central tras redimensionar el lado corto a 256). No es un modelo de lenguaje: es un clasificador de visión puro, implementado sobre mmcls 0.25.0 y entrenado durante 60 épocas sobre las 70.000 imágenes del split de entrenamiento de BDD100K.
 
-Su relevancia actual es doble. Por un lado, preserva un checkpoint que había quedado inaccesible y verifica que la reproducción es exacta: sobre las 10.000 imágenes de validación, las etiquetas coinciden con las predicciones publicadas por SysCV y las puntuaciones por clase difieren como máximo en 2e-06. Por otro, ofrece un entorno reproducible (torch 2.0.1, mmcv-full 1.7.2, mmcls 0.25.0) con soporte de GPU y CPU, algo poco habitual en espejos de modelos antiguos.
+Su relevancia es práctica: cubre una tarea auxiliar habitual en pipelines de conducción autónoma (el "weather tagging" del benchmark BDD100K), es muy ligero (repo de 0,1 GB) y rápido (0,005 s/imagen en una RTX 4070 SUPER), y la réplica incluye verificación estricta contra las predicciones originales de SysCV. Resulta útil como componente de preprocesado o etiquetado automático de datasets de escenas de tráfico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | DLA-34 (Deep Layer Aggregation, CVPR 2018) con ClsHead de mmcls |
-| Parametros totales | 15.290.679 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificador de imagen; entrada 224x224 tras resize de lado corto a 256) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors y .pth en fp32; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (modelo de visión; sin capacidades linguisticas) |
-| Licencia | bdd100k (educational, research and not-for-profit use); config y codigo DLA de SysCV bajo Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`) y `.pth` equivalente; config en `config.json` y `original_config.py` |
-| Libreria | mmcls 0.25.0 |
-| Entrada | RGB, media y desviacion estandar de ImageNet, recorte central 224x224 |
-| Clases | 7: rainy, snowy, clear, overcast, undefined, partly cloudy, foggy |
-| Tamano del repo | 0.1 GB |
+| Arquitectura | DLA-34 (Deep Layer Aggregation, CVPR 2018) con ClsHead |
+| Parámetros totales | 15.290.679 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 224x224 px) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | BDD100K (uso educativo, investigación y sin ánimo de lucro); código de SysCV Apache-2.0 |
+| Formato de pesos | safetensors (equivalente al `.pth` original) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una DLA-34, una red convolucional con agregacion profunda de capas que combina conexiones jerarquicas e iterativas para fusionar caracteristicas a varias escalas. Sobre el backbone se monta una `ClsHead` de mmcls que produce logits para las siete clases meteorologicas. La entrada se normaliza con la media y desviacion estandar de ImageNet y se procesa como recorte central de 224x224 tras redimensionar el lado corto a 256 (una imagen 1280x720 queda en 455x256 antes del recorte).
+DLA-34 es una red convolucional que agrega semántica y resolución de forma jerárquica mediante bloques de agregación profunda e iterativa, en lugar de una simple concatenación de niveles como en FPN. Sobre el backbone se monta una cabeza de clasificación ClsHead de mmcls que produce una distribución sobre las siete clases meteorológicas. El modelo no fija inicialización de backbone en la configuración original.
 
-El entrenamiento se realizo sobre las 70.000 imagenes de train de BDD100K durante 60 epocas (esquema 5x), con SGD de learning rate 0.1, momentum 0.9 y weight decay 0.0001, decaimiento del learning rate en las epocas 30 y 45, batch de 128 (4 GPUs x 32 imagenes) y aumentacion de datos consistente en recortes aleatorios redimensionados a 224x224 y volteos horizontales. El config no fija pesos preentrenados para el backbone, por lo que la DLA-34 se entrena desde cero sobre BDD100K. No se documenta RLHF, DPO ni tecnicas de decodificacion especulativa, al no tratarse de un modelo generativo.
+El entrenamiento usa las 70.000 imágenes del split train de BDD100K durante 60 épocas (programa 5x), con SGD (lr 0,1, momentum 0,9, weight decay 0,0001), decaimiento de learning rate en las épocas 30 y 45, batch de 128 (4 GPUs x 32) y aumentación de datos basada en recortes aleatorios redimensionados a 224x224 y volteos horizontales. En inferencia se redimensiona el lado corto a 256 (1280x720 pasa a 455x256) y se aplica un recorte central de 224x224, con normalización ImageNet en RGB. No se documenta RLHF ni ajuste por preferencias, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- Clasificacion de imagen en 7 clases meteorologicas: rainy, snowy, clear, overcast, undefined, partly cloudy y foggy.
-- Etiquetado por fotograma en imagenes sueltas, carpetas de imagenes, ficheros de video y webcam (via `infer.py`).
-- Salida de la etiqueta top-1 y de todas las puntuaciones por clase, exportable a JSON con `--json out.json`.
-- Procesamiento por lotes con limite configurable de fotogramas (`--max-frames N`).
-- Ejecucion en GPU (CUDA 11.8) y en CPU, con entornos separados y fijados.
-- Carga de pesos con `torch.load(weights_only=True)`, lo que reduce el riesgo de ejecucion de codigo arbitrario al cargar el checkpoint.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un clasificador visual.
+- Clasificación de imágenes en siete clases meteorológicas: rainy, snowy, clear, overcast, undefined, partly cloudy y foggy.
+- Procesamiento de imágenes sueltas, carpetas de imágenes, vídeos y flujo de webcam mediante el script `infer.py` incluido.
+- Salida de la etiqueta predicha y de las puntuaciones de todas las clases por imagen o fotograma (opción `--json`).
+- Etiquetado automático de datasets de escenas de conducción a gran escala.
+- Funciona en GPU (CUDA 11.8) y en CPU (verificado con 20 imágenes de validación).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador de visión cerrado.
 
 ## Casos de uso
 
-- Etiquetado automatico de datasets de conduccion: procesar lotes de imagenes o videos con `infer.py` para anadir la etiqueta meteorologica a cada fotograma y enriquecer anotaciones existentes de BDD100K u otros datasets de escenas viales.
-- Enrutado condicional en pipelines de percepcion: usar la etiqueta de clima para seleccionar el detector o segmentador adecuado (por ejemplo, un modelo entrenado especificamente para lluvia o nieve) antes de ejecutar la etapa principal.
-- Monitorizacion de flotas y validacion de grabaciones: clasificar clips de camara de vehiculos para detectar condiciones adversas y priorizar revision manual o alertas operativas.
-- Filtrado de datos para entrenamiento: descartar o agrupar imagenes por condicion meteorologica antes de entrenar otros modelos, mejorando el balance del dataset y la cobertura de escenarios dificiles.
-- Analisis de robustez: evaluar como varian las metricas de un sistema de conduccion autonomo por condicion meteorologica usando esta etiqueta como variable de segmentacion.
-- Prototipado rapido en CPU: con 0,02 s/imagen en 8 hilos de CPU, permite integrar el etiquetado en entornos sin GPU o en etapas de preprocesado de bajo coste.
-- Reproduccion de investigacion: replicar los resultados de SysCV sobre BDD100K val y test con un entorno fijado y verificacion de MD5, util para comparaciones justas en publicaciones.
+- Etiquetado automático de datasets de conducción: el modelo asigna una etiqueta meteorológica a cada imagen de un corpus de tráfico, lo que permite preanotar grandes volúmenes y reducir el trabajo manual de revisión.
+- Preprocesado condicional en pipelines de percepción: la etiqueta de clima puede enrutar cada fotograma hacia modelos de detección o segmentación especializados (por ejemplo, un detector entrenado para lluvia o nieve), mejorando la robustez del sistema completo.
+- Monitorización de flotas y cámaras de tráfico: procesar flujos de vídeo de cámaras en carretera para generar estadísticas de condiciones meteorológicas por franja horaria o ubicación, con 0,005 s/imagen en una RTX 4070 SUPER.
+- Filtrado y curación de datasets: seleccionar subconjuntos equilibrados por clima (por ejemplo, extraer todas las imágenes con nieve o niebla) para entrenar o evaluar otros modelos.
+- Validación de réplicas y reproducibilidad: al incluir MD5 de pesos, predicciones de validación archivadas y verificación estricta contra SysCV, sirve como referencia para comprobar la integridad de pipelines de inferencia en mmcls.
+- Análisis de escenas nocturnas y diurnas: el demo incluido muestra el etiquetado sobre clips de día y de noche, útil para estudiar el comportamiento del clasificador en condiciones de iluminación adversas.
+- Componente en sistemas de vehículo autónomo a bordo: su tamaño reducido (15,29 M de parámetros) y su latencia (0,02 s/imagen en 8 hilos de CPU) permiten integrarlo incluso en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por SysCV y reproducidos por el espejo (accuracy en %, precision, recall y F1 son medias macro sobre las 7 clases, incluida `undefined`):
+Resultados declarados por el autor del modelo (procedentes de los ficheros de puntuaciones de SysCV; precisión, recall y F1 son medias macro sobre las 7 clases, incluida `undefined`):
 
-| Split | Top-1 accuracy | Precision | Recall | F1 |
+| Split | Top-1 accuracy | Precisión | Recall | F1 |
 |---|---|---|---|---|
 | val | 81,35 | 79,46 | 62,67 | 65,09 |
 | test | 81,24 | 75,21 | 63,12 | 66,00 |
 
-Verificacion de la reproduccion: sobre las 10.000 imagenes de val, la etiqueta coincide con las predicciones publicadas por SysCV en todas las imagenes y cada puntuacion por clase difiere como maximo en 2e-06 (GPU, CUDA 11.8, RTX 4070 SUPER, TF32 desactivado). En CPU, sobre 20 imagenes de val, las etiquetas coinciden y la mayor diferencia de puntuacion es 8e-07. El MD5 de los pesos (`dbd95bed0aad984fad7d552cc4ec813c`) coincide con el de SysCV.
-
-Rendimiento: 0,005 s/imagen en una RTX 4070 SUPER (incluyendo decodificacion JPEG) y 0,02 s/imagen en 8 hilos de CPU.
+El autor indica que la métrica de validación está verificada contra las predicciones de SysCV para las 10.000 imágenes del split, con puntuaciones de clase dentro de 2e-06 y accuracy idéntica del 81,35%. No se han publicado en la información disponible resultados comparativos con otros modelos en la misma tabla.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy reducida; el modelo tiene 15,3 M de parametros en fp32 (aproximadamente 61 MB de pesos), por lo que cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
-- GPU recomendadas: RTX 4070 SUPER (medida de referencia del autor), RTX 4090, A100, H100; cualquier GPU con soporte CUDA 11.8 es suficiente.
-- Cabe en GPU consumer: si, sin restricciones practicas de memoria; tambien funciona en CPU.
-- Despliegue: script `infer.py` incluido (imagen, carpeta, video, webcam); entornos `env/requirements-cu118.txt` (GPU) y `env/requirements-cpu.txt` (CPU) sobre Python 3.10 con torch 2.0.1, mmcv-full 1.7.2 y mmcls 0.25.0. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
-- Latencia y throughput: 0,005 s/imagen en RTX 4070 SUPER (unas 200 imagenes/s en regimen ideal, sin paralelizacion por lotes documentada) y 0,02 s/imagen en 8 hilos de CPU (unas 50 imagenes/s).
+- VRAM estimada para inferencia: muy baja, en torno a 0,5-1 GB con batch pequeño, dado el tamaño de 15,29 M de parámetros y la entrada de 224x224.
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA 11.8; verificado en una RTX 4070 SUPER. Una A100 o H100 no aportan ventaja significativa por el reducido coste computacional.
+- Cabe en cualquier GPU de consumo actual, incluidas GTX 1650, RTX 3050, RTX 4060 y superiores; también funciona en CPU.
+- Opciones de despliegue: el repo incluye `infer.py` con entorno fijado (torch 2.0.1, mmcv-full 1.7.2, mmcls 0.25.0, Python 3.10) y requirements para CUDA 11.8 o CPU; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de visión).
+- Latencia y throughput: 0,005 s/imagen en RTX 4070 SUPER (incluida decodificación JPEG) y 0,02 s/imagen en 8 hilos de CPU, según el autor.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de resultados de benchmarks de modelos alternativos de etiquetado meteorologico sobre BDD100K, por lo que no es posible establecer una comparativa cuantitativa fiable.
-
-| Modelo | Parametros | Contexto/entrada | Top-1 val (BDD100K) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DLA-34 weather (este modelo) | 15,3 M | 224x224 | 81,35 | bdd100k (solo investigacion) | Hugging Face (espejo verificado) |
-| Otros modelos del zoo SysCV BDD100K | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Clasificadores meteorologicos alternativos | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la información proporcionada de datos de otros modelos de etiquetado meteorológico sobre BDD100K con los que comparar parámetros, contexto o rendimiento. La model card solo referencia el model zoo de SysCV, que agrupa variantes de la misma tarea; no se detallan sus cifras. Por tanto, la comparativa cuantitativa se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: los pesos se entrenaron sobre BDD100K y heredan su licencia, limitada a uso educativo, de investigacion y sin animo de lucro. El uso comercial requiere revisar `LICENSE.txt` y probablemente negociar una licencia aparte con los titulares de BDD100K.
-- Clasificacion de una sola etiqueta por imagen: no modela condiciones mixtas o transitorias (por ejemplo, lluvia ligera con niebla) y la clase `undefined` absorbe casos ambiguos, lo que penaliza el recall macro (62,67 en val).
-- Precision y recall macro moderados: aunque la accuracy top-1 supera el 81 %, el F1 macro de 65,09 en val indica desequilibrio entre clases; conviene revisar el rendimiento por clase antes de usarlo en produccion.
-- Sin pesos preentrenados en el backbone: la DLA-34 se entreno desde cero, lo que puede limitar la generalizacion fuera de la distribucion de BDD100K (otras camaras, paises, horarios o resoluciones).
-- Entrada fija de 224x224 tras recorte central: detalles pequenos o condiciones sutiles en los bordes de la imagen pueden perderse; no hay soporte documentado para otras resoluciones.
-- Sin capacidades linguisticas, de razonamiento ni de tool calling: no debe plantearse como sustituto de un modelo multimodal o de un LLM.
-- Dependencia de un entorno antiguo: torch 2.0.1, mmcv-full 1.7.2 y mmcls 0.25.0 sobre Python 3.10; requiere un venv limpio y puede entrar en conflicto con stacks modernos.
-- Riesgo de confusion en condiciones visualmente similares (por ejemplo, overcast frente a foggy o partly cloudy); se recomienda umbral de confianza y validacion por clase.
-- Modelo espejo mantenido por un tercero (`dronefreak`), no por SysCV; la trazabilidad depende del MD5 publicado y de la captura de Wayback Machine.
+- Licencia BDD100K: uso educativo, de investigación y sin ánimo de lucro; el uso comercial requiere revisar los términos del dataset original y del código de SysCV (Apache-2.0).
+- Es un clasificador cerrado de siete clases; no genera texto ni razona, por lo que no debe presentarse como un modelo de lenguaje.
+- El rendimiento puede degradarse en condiciones visuales alejadas de la distribución de BDD100K (cámaras no automovilísticas, ángulos inusuales, imágenes sintéticas).
+- El recall macro es relativamente bajo (62,67% en validación), lo que indica que algunas clases, probablemente las minoritarias como foggy o undefined, se detectan con dificultad.
+- Riesgo de etiquetas erróneas en escenas ambiguas (por ejemplo, transiciones entre lluvia y niebla) y dependencia de la calidad y resolución de la imagen de entrada.
+- Los pesos originales proceden de la Wayback Machine al estar caído el host de SysCV; la réplica incluye verificación por MD5, pero conviene comprobar la integridad en despliegues propios.
+- No se documentan sesgos geográficos o demográficos específicos más allá de los inherentes al dataset BDD100K (escenas de conducción de determinadas regiones).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-syscv-dla34-5x-224x224-weather
-- Licencia (LICENSE.txt): https://huggingface.co/dronefreak/bdd100k-syscv-dla34-5x-224x224-weather/blob/main/LICENSE.txt
-- Zoo de modelos SysCV BDD100K (tagging): https://github.com/SysCV/bdd100k-models/tree/main/tagging
-- Config original de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/tagging/configs/weather/dla34_5x_224x224_weather_tag_bdd100k.py
+- Configuración original de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/tagging/configs/weather/dla34_5x_224x224_weather_tag_bdd100k.py
+- Model zoo de SysCV (tagging): https://github.com/SysCV/bdd100k-models/tree/main/tagging
 - Paper de DLA (Deep Layer Aggregation, CVPR 2018): https://arxiv.org/abs/1707.06484
-- Paper de BDD100K (CVPR 2020): https://arxiv.org/abs/1805.04687
 - Dataset BDD100K en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K
+- Licencia: https://huggingface.co/dronefreak/bdd100k-syscv-dla34-5x-224x224-weather/blob/main/LICENSE.txt

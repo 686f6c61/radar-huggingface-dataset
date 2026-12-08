@@ -2,94 +2,96 @@
 
 ## Resumen
 
-surya-ocr-burmese-8bit-GGUF es una compilación en formato GGUF de 8 bits del modelo pndaza/surya-ocr-burmese-8bit-MLX, que a su vez es un fine-tune de datalab-to/surya-ocr-2, el modelo de OCR de documentos de Datalab. El modelo está especializado en reconocimiento óptico de caracteres de documentos birmanos (Myanmar), con especial atención a textos en Pāli (ပါဠိ) y glosas nissaya (နိဿယ), y devuelve la página completa en el formato HTML `high_accuracy_bbox` propio de surya.
+surya-ocr-burmese-8bit-GGUF es una compilacion en formato GGUF, cuantizada a 8 bits, de un ajuste fino del modelo de OCR surya-ocr-2 de Datalab, especializado en la transcripcion de documentos birmanos (myanmar). El modelo resuelve un problema concreto: la mayoria de sistemas OCR comerciales y open source rinden mal sobre escrituras no latinas, y el birmano, con su silabario circular y sus convenciones tipograficas, es especialmente problematico. Este ajuste se centra ademas en textos en pali (pi) y en glosas nissaya, un genero de comentario tradicional budista que intercala texto pali y birmano.
 
-La relevancia de esta ficha es doble: por un lado, demuestra el flujo de trabajo habitual de cuantización y empaquetado para llama.cpp de un modelo de visión-lenguaje especializado; por otro, documenta una mejora sustancial de precisión en un dominio de bajos recursos (birmano) respecto al modelo base, con una reducción del error de carácter (CER) de aproximadamente 1,9–2,9% a 0,2–0,5% en un libro birmano no visto durante el entrenamiento.
+El autor, pndaza, publica esta version GGUF para poder ejecutar el modelo en llama.cpp sobre CPU, Apple Silicon (Metal) y CUDA, con un peso de 644 MB para el modelo de lenguaje y 196 MB para el proyector visual. El modelo base, surya-ocr-2, es un modelo multimodal de tipo image-text-to-text con arquitectura hibrida (combina atencion con componentes de estado recurrente, segun los detalles de ggml mencionados en la model card) y 632.103.744 parametros totales. La version distribuida aqui incorpora el LoRA ya fusionado en los pesos, de modo que no se necesita adaptador separado.
 
-El modelo tiene 632.103.744 parámetros (unos 632 M), se distribuye en dos ficheros GGUF (el modelo de lenguaje en Q8_0 y el proyector de visión en F16) y se ejecuta mediante llama.cpp con soporte multimodal, tanto en CPU como en Apple Silicon (Metal) y CUDA. La licencia es OpenRAIL-M modificada, heredada de surya, con restricciones para uso comercial amplio.
+La relevancia actual del modelo esta en que consigue una tasa de error de caracteres (CER) de aproximadamente 0,2-0,5% sobre un libro birmano no visto, frente al 1,9-2,9% del surya-ocr-2 sin ajustar, y ademas emite HTML estructurado con etiquetas de bloque, coordenadas de bounding box normalizadas y tablas nativas en HTML. La actualizacion del 7 de diciembre de 2026 corrige regresiones de maquetacion de la primera version (columnas multiples y tablas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en surya-ocr-2 (transformer multimodal con proyector de visión; detalles internos no disponibles) |
+| Arquitectura | Multimodal image-text-to-text derivada de surya-ocr-2; componentes de estado recurrente (referencias a `ssm_a` en los pesos ggml) |
 | Parametros totales | 632.103.744 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (valor usado en el ejemplo de llama-server de la model card) |
-| Tipos de cuantizacion | Q8_0 para el modelo de lenguaje; F16 para el proyector de visión (mmproj) |
-| Idiomas soportados | Birmano (Myanmar), con foco en Pāli y nissaya; otros idiomas no disponibles |
-| Licencia | OpenRAIL-M modificada (heredada de surya-ocr-2) |
-| Formato de pesos | GGUF (surya-ocr-burmese-Q8_0.gguf, 644 MB; surya-ocr-burmese-mmproj-F16.gguf, 196 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Configurada a 8192 tokens en el ejemplo de despliegue con llama-server |
+| Tipos de cuantizacion | Q8_0 para el modelo de lenguaje; F16 para el proyector visual (mmproj) |
+| Idiomas soportados | Birmano (my) y pali (pi) |
+| Licencia | OpenRAIL-M (modificada), heredada de surya-ocr-2 |
+| Formato de pesos | GGUF (dos ficheros: modelo de lenguaje y proyector visual) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de datalab-to/surya-ocr-2, un modelo de visión-lenguaje orientado a OCR de documentos que procesa una imagen de página y genera una representación HTML estructurada. La compilación GGUF conserva los pesos del repositorio MLX con el adaptador LoRA ya fusionado, de modo que no se necesita ningún adaptador adicional en tiempo de inferencia. El proyector de visión se mantiene deliberadamente en F16 porque, según el autor, cuantizarlo no se validó y su coste de almacenamiento es reducido. La model card incluye un detalle técnico para quien reconstruya los pesos: en el formato ggml, `blk.N.ssm_a` almacena `-exp(A_log)` precalculado, no `A_log` en bruto, lo que sugiere componentes de tipo state space (SSM) en la arquitectura subyacente; no se dispone de más detalle sobre la arquitectura interna.
+El modelo es un ajuste fino supervisado del surya-ocr-2 de Datalab, un modelo multimodal que recibe una imagen de pagina completa y genera directamente una representacion HTML del documento, con cada bloque envuelto en un `div` que lleva atributos `data-label` y `data-bbox` (coordenadas normalizadas de 0 a 1000). Los pesos ggml incluyen tensores `blk.N.ssm_a` que almacenan `-exp(A_log)` precalculado, lo que indica la presencia de capas con estado recurrente propias de arquitecturas hibridas atencion-SSM. El ajuste se realizo mediante LoRA, que posteriormente se fusiono en los pesos finales, por lo que el GGUF no requiere adaptador.
 
-El entrenamiento combina tres fuentes: libros birmanos escaneados reales del dataset pndaza/surya-ocr-burmese-books (sermones, textos en Pāli y glosas nissaya, con verdad terreno revisada manualmente), el dataset freococo/myanmar_complex_document_layouts de maquetaciones documentales complejas convertidas automáticamente, y un corpus sintético interno de páginas renderizadas con ocho fuentes birmanas y degradaciones de escaneo simuladas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
+Los datos de entrenamiento combinan tres fuentes: el dataset pndaza/surya-ocr-burmese-books, con libros birmanos escaneados reales (sermones, textos pali y glosas nissaya) y ground truth revisado manualmente; el dataset freococo/myanmar_complex_document_layouts, con maquetaciones documentales complejas convertidas automaticamente; y un corpus sintetico interno de paginas renderizadas con ocho tipografias birmanas y degradaciones de escaneo, que cubre prosa, tablas y maquetacion de revista. La model card no detalla el numero de tokens de entrenamiento ni si se aplicaron etapas de RLHF o DPO. La actualizacion de diciembre de 2026 reentreno el modelo para corregir el colapso de bloques en paginas a multiples columnas y la degeneracion de tablas en lineas repetidas.
 
 ## Capacidades
 
-- OCR de página completa de documentos birmanos, con salida en HTML estructurado en el formato `high_accuracy_bbox` de surya: cada bloque es un `div` con `data-label` y `data-bbox` (coordenadas normalizadas 0–1000).
-- Reconocimiento específico de textos en Pāli (ပါဠိ) y glosas nissaya (နိဿယ), un dominio poco cubierto por los modelos OCR generalistas.
-- Procesamiento de maquetaciones documentales complejas, gracias al entrenamiento con el dataset de layouts birmanos complejos.
-- Interfaz conversacional compatible con la API `/v1/chat/completions` de OpenAI a través de llama-server, incluyendo entrada de imagen en base64 mediante `image_url`.
-- Ejecución multimodal en CPU, Apple Silicon (Metal) y CUDA mediante llama.cpp.
-- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, agentes ni procesamiento de audio.
+- OCR de pagina completa en birmano, con salida en el formato HTML `high_accuracy_bbox` de surya.
+- Reconocimiento de texto pali y de glosas nissaya, generos con mezcla de escrituras y convenciones de interlineado propias.
+- Deteccion y transcripcion de tablas con salida en HTML nativo (`<table>` con filas y celdas).
+- Manejo de maquetacion a multiples columnas, incluidas revistas y ediciones de texto paralelo.
+- Localizacion de bloques de texto mediante bounding boxes normalizadas (0-1000) en atributos `data-bbox`.
+- Entrada multimodal imagen-texto a traves de un endpoint compatible con OpenAI (`/v1/chat/completions`).
+- Ejecucion en CPU, Apple Silicon (Metal) y CUDA mediante llama.cpp.
+- Soporte de conversacion multi-turno en el formato de chat, aunque el uso previsto es de una sola peticion por pagina.
 
 ## Casos de uso
 
-- Digitalización de fondos bibliográficos birmanos: el modelo convierte páginas escaneadas de sermones y textos religiosos en HTML estructurado con coordenadas de bloque, lo que permite indexar y buscar el contenido preservando la maquetación original. Es adecuado por su CER de 0,2–0,5% en libros birmanos no vistos.
-- Preservación de textos en Pāli y nissaya: bibliotecas y centros de estudios budistas pueden transcribir glosas interlineales y comentarios canónicos que los OCR generalistas confunden, gracias al entrenamiento específico en este subdominio.
-- Construcción de corpus para investigación lingüística: la salida con `data-label` y `data-bbox` facilita separar bloques de texto, títulos y glosas, lo que permite generar corpus anotados estructuralmente para estudios de filología birmana.
-- Procesamiento por lotes en servidores sin GPU: al ejecutarse en CPU mediante llama.cpp, puede desplegarse en infraestructura modesta para digitalizar lotes de documentos sin depender de aceleradores.
-- Integración en pipelines de gestión documental: la compatibilidad con la API OpenAI de llama-server permite sustituir llamadas a servicios OCR en la nube por un endpoint local, manteniendo los documentos sensibles dentro de la organización.
-- Prototipado en estaciones de trabajo Apple Silicon: el formato GGUF y el soporte Metal permiten ejecutar el modelo en un Mac para validar la calidad de OCR antes de invertir en infraestructura mayor.
-- Extracción de texto para motores de búsqueda internos: el HTML estructurado con coordenadas permite reconstruir el orden de lectura y alimentar índices de búsqueda con texto limpio y referencias a la posición original en la página.
+- Digitalizacion de fondos bibliotecarios birmanos: el modelo procesa paginas escaneadas de libros y devuelve HTML estructurado con bloques y coordenadas, lo que permite reconstruir el orden de lectura y conservar la maquetacion original en un visor o en un repositorio digital.
+- Preservacion de textos pali y nissaya: para colecciones monasticas y academicas, el ajuste especifico sobre glosas nissaya reduce los errores en un dominio donde los OCR genericos fallan por la mezcla de escrituras y las convenciones de comentario interlineal.
+- Extraccion de tablas en documentos administrativos o estadisticos birmanos: la salida en `<table>` HTML nativo permite alimentar directamente un pipeline de parseo a CSV o base de datos sin postprocesado geometrico adicional.
+- Procesamiento de revistas y publicaciones a multiples columnas: tras la correccion de diciembre de 2026, el modelo delimita correctamente las columnas, lo que evita el texto mezclado entre columnas y facilita la segmentacion por articulo.
+- OCR en dispositivos sin GPU dedicada: al pesar 644 MB en Q8_0 y funcionar en CPU, el modelo puede desplegarse en servidores modestos o en estaciones de trabajo sin acelerador, con llama.cpp como unico requisito.
+- Integracion en pipelines de ingestión documental: el endpoint compatible con OpenAI permite sustituir un servicio OCR en la nube por una instancia local, con control total sobre los datos y sin coste por pagina.
+- Investigacion en OCR de escrituras de baja representacion: el modelo y sus datos de entrenamiento publicados sirven como punto de partida para ajustes en otras escrituras del sudeste asiatico con estrategias similares de datos sinteticos y reales.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (decodificación greedy, sobre un libro birmano no visto):
+Los unicos datos publicados en la model card son de CER sobre un libro birmano no visto, en decodificacion greedy:
 
 | Modelo | CER |
 |---|---|
-| surya-ocr-2 original | ~1,9–2,9% |
-| surya-ocr-burmese-8bit (Q8_0) | ~0,2–0,5% |
+| surya-ocr-2 sin ajustar | ~1,9-2,9% |
+| surya-ocr-burmese-8bit (Q8_0) | ~0,2-0,5% |
 
-El autor indica además que la cuantización Q8_0 mantiene el mismo CER que F16 con una velocidad aproximadamente un 40% superior. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+La model card indica ademas que la cuantizacion Q8_0 mantiene el mismo CER que F16 y es aproximadamente un 40% mas rapida. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, lo cual es esperable en un modelo especializado en OCR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo de lenguaje Q8_0 ocupa 644 MB y el proyector de visión F16 196 MB, por lo que el peso total de los ficheros es de unos 840 MB; el consumo real de memoria depende del contexto configurado y de los buffers de llama.cpp, pero en cualquier caso es muy inferior al de modelos de miles de millones de parámetros.
-- GPU recomendadas: cualquier GPU con soporte CUDA y al menos unos pocos GB de VRAM libre; también funciona en Apple Silicon con Metal. No se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
-- Cabe holgadamente en GPU de consumo: con menos de 1 GB de pesos, cualquier GPU consumer moderna (por ejemplo, series RTX 30/40) puede alojarlo; también es viable en CPU.
-- Opciones de despliegue: llama.cpp (llama-server) con `--mmproj` para el proyector de visión; requiere llama.cpp ≥ b4xxx / 0.2.0. No se documentan otras opciones como vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: no disponibles; el autor solo indica que Q8_0 es aproximadamente un 40% más rápido que F16 con el mismo CER.
+- VRAM estimada para inferencia: aproximadamente 0,9-1,2 GB en Q8_0 sumando modelo de lenguaje (644 MB) y proyector visual F16 (196 MB), mas el overhead de contexto y del runtime.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM libre; funciona en RTX 4090, A100 y H100, aunque el modelo es lo bastante pequeno como para no necesitarlas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1060 6 GB en adelante, RTX 3060, RTX 4060, etc.), y tambien en Apple Silicon mediante Metal.
+- Despliegue: llama.cpp (llama-server) como opcion principal documentada; el endpoint es compatible con OpenAI, por lo que puede integrarse con clientes que hablen ese protocolo. No se documentan recetas para vLLM ni TGI.
+- Latencia y throughput: no disponibles de forma numerica; la model card solo afirma que Q8_0 es aproximadamente un 40% mas rapido que F16 con el mismo CER.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER (birmano, libro no visto) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| surya-ocr-burmese-8bit-GGUF (este) | 632 M | 8192 | ~0,2–0,5% | OpenRAIL-M modificada | GGUF (Q8_0 + mmproj F16) |
-| datalab-to/surya-ocr-2 (base) | no disponible | no disponible | ~1,9–2,9% | OpenRAIL-M modificada | safetensors / GGUF oficial |
-| pndaza/surya-ocr-burmese-8bit-MLX | 632 M (mismos pesos) | no disponible | no disponible | OpenRAIL-M modificada | MLX |
+| surya-ocr-burmese-8bit (este) | 632 M | 8192 (configurado) | OCR birmano/pali, salida HTML con bboxes | OpenRAIL-M modificada | GGUF en HF |
+| datalab-to/surya-ocr-2 (base) | 632 M | no disponible | OCR multimodal generico, salida HTML | OpenRAIL-M modificada | HF, GGUF oficial |
+| pndaza/surya-ocr-burmese-8bit-MLX | 632 M | no disponible | Mismo ajuste, formato MLX | OpenRAIL-M modificada | MLX en HF |
 
-No se dispone de datos sobre otros modelos OCR comparables (por ejemplo, alternativas generalistas o especializadas en birmano) en la información proporcionada.
+La comparativa se limita a la familia surya porque la informacion proporcionada no incluye otros modelos de OCR birmano con los que contrastar parametros, contexto y rendimiento. Frente a surya-ocr-2, la diferencia medible es el CER sobre birmano (0,2-0,5% frente a 1,9-2,9%); frente a la version MLX, los pesos son los mismos, solo cambia el formato de distribucion.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en birmano (Myanmar), Pāli y nissaya; su rendimiento en otros idiomas o alfabetos no está documentado y probablemente sea deficiente.
-- Riesgo de alucinación inherente a los modelos de visión-lenguaje generativos: puede producir texto plausible que no aparece en la imagen, especialmente en zonas degradadas o con baja resolución.
-- La salida sigue un formato HTML específico (`high_accuracy_bbox`); desviaciones del prompt esperado pueden degradar la estructura de la salida.
-- La licencia OpenRAIL-M modificada permite uso gratuito en investigación, uso personal y pequeñas startups, pero el uso comercial más amplio requiere una licencia de Datalab; conviene revisar los términos antes de integrarlo en un producto.
-- El proyector de visión se distribuye en F16 sin validación de cuantizaciones inferiores; no se recomienda cuantizarlo sin evaluar el impacto en el CER.
-- Solo hay métricas publicadas sobre un libro birmano no visto; el rendimiento en otros tipos de documento (formularios, tablas, prensa) no está cuantificado.
-- No se documentan sesgos específicos ni evaluaciones de robustez frente a dominios distintos al corpus de entrenamiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente de los resultados declarados.
+- El modelo esta especializado en birmano y pali; no se ha validado su rendimiento en otras escrituras y probablemente degrade respecto al surya-ocr-2 generico fuera de ese dominio.
+- La licencia OpenRAIL-M modificada permite investigacion, uso personal y pequenas startups, pero el uso comercial mas amplio requiere una licencia de Datalab; conviene revisar los terminos antes de desplegarlo en produccion.
+- Riesgo de alucinacion en paginas con ruido extremo, degradaciones de escaneo severas o tipografias no representadas en el corpus sintetico (que cubre ocho tipografias birmanas).
+- La primera version (25 de noviembre de 2026) tenia regresiones conocidas en columnas multiples y tablas; quien haya descargado esos pesos debe volver a descargar la version del 7 de diciembre de 2026.
+- El proyector visual se distribuye en F16 de forma deliberada: no se ha validado su cuantizacion, por lo que reducirla puede degradar la calidad sin ahorro significativo de memoria.
+- La ventana de contexto de 8192 tokens debe cubrir la representacion HTML de la pagina completa; documentos muy densos o con muchas tablas podrian truncarse.
+- No se han publicado evaluaciones de sesgo, robustez frente a adversariales ni comportamiento en documentos manuscritos; la model card no menciona ninguno de estos aspectos.
+- El modelo requiere llama.cpp en version reciente (b4xxx o 0.2.0 en adelante) por el soporte de los tensores recurrentes y del proyector multimodal.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pndaza/surya-ocr-burmese-8bit-GGUF
-- Repositorio MLX del mismo fine-tune: https://huggingface.co/pndaza/surya-ocr-burmese-8bit-MLX
+- Version MLX del mismo ajuste: https://huggingface.co/pndaza/surya-ocr-burmese-8bit-MLX
 - Modelo base: https://huggingface.co/datalab-to/surya-ocr-2
 - Dataset de libros birmanos: https://huggingface.co/datasets/pndaza/surya-ocr-burmese-books
-- Dataset de maquetaciones documentales birmanas: https://huggingface.co/datasets/freococo/myanmar_complex_document_layouts
+- Dataset de maquetaciones complejas: https://huggingface.co/datasets/freococo/myanmar_complex_document_layouts

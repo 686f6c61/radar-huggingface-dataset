@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-ROCmFP4-GGUF es una compilación en formato GGUF del modelo Qwen4-35B-A3B en su variante "abliterated", es decir, con el alineamiento de seguridad sustancialmente reducido. Lo publica el usuario kingjones777, partiendo del modelo abliterado distribuido por orcarouter y de los pesos oficiales BF16 de Qwen. El resultado es un archivo de 4 bits con cuantización ROCmFP4, calibración imatrix y un recetario específico para máquinas AMD "Strix Halo" con GPU integrada gfx1151 (Ryzen AI Max+ 395).
+Qwen4-35B-A3B-abliterated-ROCmFP4-GGUF es una cuantizacion GGUF en 4 bits (formato ROCmFP4) del modelo Qwen4-35B-A3B en su variante "abliterated", es decir, con el alineamiento de seguridad sustancialmente reducido. Lo publica el usuario kingjones777 y deriva del modelo base Qwen/Qwen4-35B-A3B de Alibaba Qwen, del que hereda arquitectura MoE con capacidades de vision y tool calling. El objetivo declarado es ofrecer una build optimizada para maquinas AMD "Strix Halo" (Ryzen AI Max+ 395, gfx1151, 128 GiB de memoria unificada) usando el motor Super ROC 0.22.1.
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos por token, con capacidades declaradas de visión, tool calling y modo de razonamiento. La compilación añade un cabezal MTP (multi-token prediction) que actúa como drafter para decodificación especulativa, lo que eleva el rendimiento medido en la máquina de referencia.
+La relevancia de esta ficha es doble: por un lado documenta una receta de cuantizacion inusual que reconstruye el modelo abliterated desde los pesos BF16 oficiales en lugar de recuantizar el GGUF del editor, evitando el doble redondeo a 4 bits; por otro, advierte de que se trata de un modelo sin salvaguardas, pensado para investigacion de seguridad e interpretabilidad, no para despliegue en produccion sin capas de moderacion propias.
 
-La relevancia de esta ficha es doble: por un lado documenta una técnica de reconstrucción de pesos que evita la doble cuantización (se reconstruyen los tensores editados por la abliteración a partir de los pesos BF16 oficiales, aplicando la proyección de subespacio recuperada); por otro, ofrece cifras medidas de throughput en hardware AMD consumer de gama alta, un nicho poco cubierto. El repositorio tiene 35,6 GB y, en el momento de la consulta, cero descargas y cero likes.
+El repo ocupa 35,6 GB y acumula 2.655 descargas y 3 likes en el momento de la consulta. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), con tensores SSM, hiperconexiones y cabezal MTP |
-| Parametros totales | 35.000 millones (nominal, segun nombre del modelo); el campo safetensors del repo indica 146.882.560, dato no coherente con el nombre y probablemente referido a un subconjunto |
-| Parametros activos | 3.000 millones (nominal, segun nombre del modelo) |
+| Arquitectura | MoE (mezcla de expertos) con atencion, tensores SSM, hyper-connections y capa MTP; derivada de Qwen4-35B-A3B |
+| Parametros totales | 35B nominales (el campo safetensors del repo indica 146.882.560, dato no coherente con el nombre; se toma el valor nominal del modelo base) |
+| Parametros activos | A3B, aproximadamente 3B activos por token (segun nomenclatura del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ROCmFP4 de 4 bits con calibracion imatrix; mezcla de tipos (tensores en BF16, Q8_0 y 4 bits segun el tensor) |
+| Tipos de cuantizacion | ROCmFP4 (4 bits), con mezcla de tipos; incluye tensores en BF16 y Q8_0; imatrix |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: 35.000 millones de parámetros totales y 3.000 millones activos por token. La model card menciona tensores SSM (state space model), hiperconexiones y un cabezal MTP, lo que sugiere una arquitectura híbrida que combina atención con capas de espacio de estados, aunque no se detalla la proporción ni la disposición exacta. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parametros totales y unos 3B activos por token. La model card de esta build menciona explicitamente tensores de atencion (Q/K/V, attn_output), tensores SSM (ssm_out), proyecciones de expertos y shared-expert (ffn_down_exps, ffn_down_shexp), routers, hyper-connection tensors, una tabla de embeddings n-gram y una capa MTP (multi-token prediction) que actua como drafter para decodificacion especulativa. Tambien figura la etiqueta vision, lo que indica soporte multimodal de imagen.
 
-La innovación técnica de esta compilación es el método de construcción. El publicador del modelo abliterado solo distribuyó dos GGUF de tipos mixtos, sin pesos en precisión completa, de modo que recuantizar habría acumulado un segundo redondeo de 4 bits. En su lugar, kingjones777 comparó tensor a tensor el archivo `Mix-33G` con los pesos BF16 oficiales y determinó que la abliteración consiste en una única operación: proyectar fuera del flujo residual (de 2.048 dimensiones) un subespacio tridimensional, el mismo en todas las capas. De los 882 tensores del modelo principal, 760 no están afectados y se toman directamente de los pesos BF16 oficiales (quedan byte-idénticos a los de la compilación ROCmFP4 regular); los 122 restantes se reconstruyen a precisión completa como `W − R Rᵀ W` y después se cuantizan con el mismo recetario e imatrix. Las tres direcciones recuperadas concentran el 99,3 % de la energía de diferencia de los tensores de escritura en 8 bits, y dos estimaciones independientes coinciden con coseno 0,99998. El archivo incorpora además el cabezal MTP del publicador, con la misma proyección visible en `attn_output`, `ffn_down_exps` y `ffn_down_shexp`.
+El proceso de construccion no es una recuantizacion del GGUF del editor, sino una reconstruccion: el autor comparo cada tensor del fichero Mix-33G del editor con los pesos BF16 oficiales y determino que la abliteracion consiste en proyectar fuera un subespacio tridimensional del residual stream de 2.048 dimensiones (las mismas tres direcciones en todas las capas). De los 882 tensores del modelo principal, 760 quedan intactos y se toman de los pesos BF16 oficiales, mientras que 122 se reconstruyen a plena precision como W − R Rᵀ W desde el BF16. La proyeccion recuperada concentra el 99,3 % de la energia de diferencia de los tensores de escritura en 8 bits, y dos estimaciones independientes coinciden con un coseno de 0,99998. El modelo reconstruido se cuantizo despues con la receta ROCmFP4 e imatrix del autor. No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre las fases de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de razonamiento declarado en las etiquetas del modelo (etiquetas think).
-- Procesamiento de visión, según la etiqueta `vision` de la model card.
-- Tool calling y function calling, según la etiqueta `tool-calling`.
-- Capacidades de agente y razonamiento multi-paso, implícitas en el soporte de tool calling.
-- Decodificación especulativa mediante cabezal MTP integrado, con tasas de aceptación de borradores medidas entre el 64,9 % y el 68,4 % en las pruebas servidas.
-- Comportamiento abliterado: el alineamiento de seguridad está sustancialmente reducido y el modelo acepta peticiones dañinas, poco éticas, ofensivas o ilegales que el original rechazaría.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento multi-turno.
+- Capacidades de vision (etiqueta vision en el repo).
+- Tool calling y function calling (etiqueta tool-calling).
+- Soporte de agentes y razonamiento multi-paso.
+- Decodificacion especulativa mediante la capa MTP integrada, con tasas de aceptacion de borradores del 64,9 al 68,4 %.
+- Modo "uncensored": reduccion sustancial del alineamiento de seguridad y de la tasa de rechazo.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad y mecanismos de rechazo: el modelo permite estudiar cómo se representa la negativa a responder y qué subespacios del flujo residual codifican el alineamiento, gracias a que la operación de abliteración está documentada y es reversible en la práctica.
-- Red teaming y evaluación de robustez: sirve para generar ataques y respuestas adversarias controladas en un entorno de laboratorio, con la ventaja de que su comportamiento es reproducible y se conoce su procedencia.
-- Estudio de cuantización en hardware AMD: la ficha y el repositorio documentan cifras medidas de procesamiento de prompt y generación en gfx1151, útiles para comparar recetas ROCmFP4 frente a Vulkan o ROCm con llama.cpp.
-- Despliegue local en Ryzen AI Max+ 395: con 128 GiB de memoria unificada, el archivo de 35,6 GB cabe holgadamente y ofrece 91,9 tok/s de generación con drafter MTP y 2.808 tok/s de procesamiento de prompt en la configuración medida.
-- Experimentación con decodificación especulativa: el cabezal MTP integrado y las tasas de aceptación publicadas permiten evaluar el impacto del drafter en latencia y throughput sin entrenar uno propio.
-- Análisis de visión y tool calling en pipelines de agente: las etiquetas del modelo indican soporte de ambas capacidades, aunque no se aportan evaluaciones cuantitativas de rendimiento en esas tareas.
-- Comparación de fidelidad entre compilaciones: al ser byte-idéntico en 760 tensores a la compilación ROCmFP4 regular, permite aislar el efecto de la abliteración en la calidad de salida sobre texto neutro.
+- Investigacion de interpretabilidad: estudiar el mecanismo de rechazo comparando este modelo con el Qwen4 original, ya que la abliteracion se ha caracterizado como una proyeccion exacta de tres direcciones del residual stream.
+- Red teaming y evaluacion de robustez: generar respuestas que el modelo alineado rechazaria para probar clasificadores y filtros de moderacion propios antes de desplegarlos.
+- Estudio de mecanismos de refusal: analizar como varian las activaciones y la tasa de aceptacion de borradores MTP entre el modelo abliterated y el regular (67,3 % frente a 75,4 % en una peticion concreta).
+- Despliegue local en hardware AMD Strix Halo: inferencia en un Ryzen AI Max+ 395 con 128 GiB de memoria unificada usando Super ROC 0.22.1, con 2.808 tok/s de procesamiento de prompt y 91,9 tok/s de generacion medidos.
+- Experimentacion con cuantizacion FP4 en ROCm: banco de pruebas para comparar recetas de cuantizacion (imatrix, mezcla de tipos) sobre silicio gfx1151.
+- Generacion de codigo y automatizacion con tool calling en entornos controlados de investigacion, aprovechando la capa MTP para reducir latencia.
+- Analisis de documentos con vision en pipelines internos, siempre con moderacion adicional por la ausencia de salvaguardas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos numéricos son medidas de rendimiento de inferencia realizadas el 2026-12-05 en un Ryzen AI Max+ 395 (gfx1151, 128 GiB de memoria unificada) con Super ROC 0.22.1, sobre un prompt de 3.231 tokens, una petición, temperatura 0 y caché fría (media de dos rondas):
+Las cifras publicadas son medidas de rendimiento de inferencia, no de calidad en benchmarks academicos. Se tomaron el 2026-12-05 en un Ryzen AI Max+ 395 (gfx1151, 128 GiB), sobre un prompt de 3.231 tokens, temperatura 0 y cache fria (media de 2 rondas).
 
 | Configuracion | Procesamiento de prompt (tok/s) | Generacion (tok/s) |
 |---|---:|---:|
-| Este archivo + overlay, Super ROC 0.22.1, drafter MTP | 2.808 | 91,9 |
-| `Mix-33G` del publicador, llama.cpp `1579b02` Vulkan, cabezal MTP, 2 tokens de borrador | 931 | 72,2 |
-| `Mix-33G` del publicador, llama.cpp `1579b02` ROCm, cabezal MTP, 2 tokens de borrador | 1.122 | 68,3 |
-| Valores del publicador recodificados para Super ROC, Super ROC 0.22.1, drafter MTP | 2.151 | 87,3 |
-| Qwen4 ROCmFP4 regular + overlay, Super ROC 0.22.1, drafter MTP (referencia) | 2.822 | 98,6 |
+| Este fichero + overlay, Super ROC 0.22.1, drafter MTP | 2.808 | 91,9 |
+| Mix-33G del editor, llama.cpp 1579b02 Vulkan, MTP integrado, 2 tokens de borrador | 931 | 72,2 |
+| Mix-33G del editor, llama.cpp 1579b02 ROCm, MTP integrado, 2 tokens de borrador | 1.122 | 68,3 |
+| Valores del editor recodificados para Super ROC, Super ROC 0.22.1, drafter MTP | 2.151 | 87,3 |
+| Qwen4 ROCmFP4 regular (no abliterated) + overlay, Super ROC 0.22.1, drafter MTP | 2.822 | 98,6 |
 
-En nueve prompts adicionales (una petición nueva cada uno, 256 tokens generados, temperatura 0, los dos archivos alternados en una misma ejecución), este archivo promedió 90,6 y 90,9 tok/s frente a 89,0 y 89,3 tok/s del archivo regular, con la misma aceptación de borradores (67,4 % y 67,0 %). Sin drafter, ambos archivos rinden a la misma velocidad según el benchmark sintético citado, cuyos números no se transcriben en la información disponible.
+En nueve prompts adicionales (256 tokens generados, temperatura 0, ficheros alternados) este fichero promedia 90,6 y 90,9 tok/s frente a 89,0 y 89,3 tok/s del fichero regular, con aceptacion de borradores del 67,4 % y 67,0 %. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: el archivo pesa 35,6 GB, por lo que requiere al menos 36-40 GB de memoria disponible para el modelo más overhead de contexto y caché KV.
-- Hardware de referencia medido: Ryzen AI Max+ 395 con GPU integrada gfx1151 y 128 GiB de memoria unificada.
-- GPU discretas: no se han publicado medidas en A100, H100 ni RTX 4090 en la información disponible. Por tamaño, un archivo de 35,6 GB no cabe en una RTX 4090 de 24 GB sin offloading parcial.
-- Consumer GPU: cabe en GPUs con 48 GB o más de VRAM (por ejemplo, RTX A6000, RTX 6000 Ada) y en sistemas de memoria unificada de 64 GB o más; no cabe íntegro en GPUs de 24 GB.
-- Opciones de despliegue: Super ROC 0.22.1 (motor con el que se midieron las cifras), llama.cpp con backend Vulkan o ROCm, y cualquier runtime compatible con GGUF. No se confirma soporte de vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: 91,9 tok/s de generación y 2.808 tok/s de procesamiento de prompt en la configuración de referencia con drafter MTP; sin drafter, la velocidad es similar a la de la compilación regular, aunque no se transcriben las cifras exactas.
+- VRAM o memoria unificada: el repo pesa 35,6 GB; en un sistema con memoria unificada de 128 GiB como el Ryzen AI Max+ 395 cabe holgadamente.
+- GPU objetivo: AMD Ryzen AI Max+ 395 con iGPU gfx1151 (arquitectura Strix Halo). El autor lo ha medido exclusivamente en ese hardware.
+- GPU de consumo: no hay datos de ejecucion en RTX 4090 u otras GPU consumer; el formato ROCmFP4 esta pensado para ROCm sobre AMD.
+- Motor de despliegue: Super ROC 0.22.1 (repositorio del autor), con soporte de la capa MTP como drafter. Tambien se menciona llama.cpp (versiones Vulkan y ROCm) para el fichero del editor.
+- Throughput medido: 2.808 tok/s de prefill y 91,9 tok/s de generacion con drafter MTP; sin drafter el autor indica que ambos ficheros rinden igual, aunque no publica la cifra.
+- No se dispone de estimaciones de latencia para otras GPU ni para despliegues multi-usuario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y cuantizacion | Rendimiento medido | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este archivo (Qwen4-35B-A3B-abliterated-ROCmFP4-GGUF) | 35B totales, 3B activos | no disponible | GGUF ROCmFP4 4 bits + imatrix | 91,9 tok/s gen; 2.808 tok/s prompt | Apache 2.0 |
-| `Mix-33G` del publicador (orcarouter/Qwen4-35B-A3B-abliterated-GGUF) | 35B totales, 3B activos | no disponible | GGUF de tipos mixtos | 72,2 tok/s gen (Vulkan); 68,3 tok/s gen (ROCm); 931-1.122 tok/s prompt | Apache 2.0 |
-| Qwen4-35B-A3B ROCmFP4 regular (compilacion del mismo autor) | 35B totales, 3B activos | no disponible | GGUF ROCmFP4 4 bits + imatrix | 98,6 tok/s gen; 2.822 tok/s prompt | Apache 2.0 |
-| Qwen4-35B-A3B original (Qwen/Qwen4-35B-A3B) | 35B totales, 3B activos | no disponible | BF16 | no disponible | Apache 2.0 |
+| Este modelo (Qwen4-35B-A3B-abliterated ROCmFP4) | 35B totales, ~3B activos | no disponible | GGUF ROCmFP4 | Apache 2.0 | Sin alineamiento de seguridad; optimizado para gfx1151 |
+| Qwen4-35B-A3B (base oficial) | 35B totales, ~3B activos | no disponible | BF16 y otros | Apache 2.0 | Modelo alineado de referencia |
+| Qwen4-35B-A3B ROCmFP4 regular (mismo autor) | 35B totales, ~3B activos | no disponible | GGUF ROCmFP4 | Apache 2.0 | Misma receta sin abliterar; 98,6 tok/s de generacion medidos |
+| Mix-33G abliterated del editor (orcarouter) | 35B totales, ~3B activos | no disponible | GGUF mixto | Apache 2.0 | Fichero de origen; 68,3-72,2 tok/s de generacion en llama.cpp |
 
-La comparación relevante es entre este archivo y el `Mix-33G` del publicador: mismo modelo base y misma abliteración, pero distinta receta de cuantización y distinto motor. La mejora de throughput (91,9 frente a 68,3-72,2 tok/s) procede en parte del motor Super ROC y del drafter MTP, y en parte de la reconstrucción de tensores. Frente a la compilación regular, la diferencia de velocidad es mínima (91,9 frente a 98,6 tok/s en la petición principal; 90,6-90,9 frente a 89,0-89,3 en las nueve adicionales), lo que sugiere que la abliteración no degrada el rendimiento de inferencia.
+No se dispone de datos de benchmarks de calidad que permitan comparar rendimiento cognitivo entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- El modelo está abliterado: su alineamiento de seguridad está sustancialmente reducido y cumplirá muchas peticiones dañinas, poco éticas, ofensivas o ilegales que el original rechazaría. No es apto para despliegue directo sin capas propias de moderación y prevención de abuso.
-- El comportamiento de rechazo no se midió en este archivo concreto; las cifras de rechazo y capacidad del publicador se midieron sobre su modelo en precisión completa, y esta página solo muestra, sobre texto neutro, cuán fielmente el archivo sigue al GGUF del propio publicador.
-- Riesgo de alucinación: no cuantificado en la información disponible; es esperable un comportamiento similar al del modelo base, pero no hay evaluaciones publicadas.
-- El campo de parámetros del repo safetensors (146.882.560) no concuerda con el nombre del modelo (35B-A3B) ni con el tamaño del archivo (35,6 GB); debe tomarse con cautela.
-- No se especifican la longitud de contexto, los idiomas soportados ni los datos de entrenamiento del modelo base.
-- Las capacidades de visión y tool calling solo están declaradas mediante etiquetas; no hay evaluaciones cuantitativas que las respalden en esta ficha.
-- La licencia Apache 2.0 se hereda del modelo base, pero el uso debe cumplir además toda la legislación aplicable; los autores declinan responsabilidad por mal uso.
-- El rendimiento medido corresponde a un único equipo (Ryzen AI Max+ 395, gfx1151) y a un motor concreto (Super ROC 0.22.1); no es extrapolable a otras GPUs o backends sin verificación.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- Modelo abliterated: el alineamiento de seguridad esta sustancialmente reducido y cumplira muchas peticiones daninas, poco eticas, ofensivas o ilegales que el original rechazaria.
+- Uso previsto exclusivamente de investigacion (interpretabilidad, seguridad de IA, red teaming, evaluacion de robustez); requiere capas propias de moderacion y prevencion de abuso antes de cualquier despliegue.
+- El comportamiento de rechazo no se ha medido en este fichero concreto; las cifras del editor corresponden a su modelo a plena precision.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponibles.
+- Longitud de contexto: no disponible.
+- El rendimiento medido corresponde a un unico equipo (Ryzen AI Max+ 395, gfx1151) y a un motor concreto (Super ROC 0.22.1); no es extrapolable a otras GPU o backends.
+- La licencia Apache 2.0 permite uso comercial, pero el autor declina toda responsabilidad por el uso y exige cumplimiento de la ley aplicable.
+- El campo de parametros del repo safetensors (146.882.560) no es coherente con el tamano nominal de 35B; conviene tratar ese dato con cautela.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Qwen4-35B-A3B-abliterated-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF abliterado del publicador: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF
+- GGUF abliterated del editor: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF
 - Motor Super ROC: https://github.com/kingjones30/superroc

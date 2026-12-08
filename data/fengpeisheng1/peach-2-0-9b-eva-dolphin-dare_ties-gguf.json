@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "fengpeisheng1/Peach-2.0-9B-EVA-Dolphin-DARE_TIES-GGUF",
+  "slug": "fengpeisheng1-peach-2-0-9b-eva-dolphin-dare_ties-gguf",
+  "author": "fengpeisheng1",
+  "url": "https://huggingface.co/fengpeisheng1/Peach-2.0-9B-EVA-Dolphin-DARE_TIES-GGUF",
+  "created_at": "2026-12-08T08:36:42.000Z",
+  "updated_at": "2026-12-08T08:37:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "yi",
+    "yi-1.5",
+    "peach-2.0",
+    "dare_ties",
+    "roleplay",
+    "sillytavern",
+    "chinese",
+    "uncensored",
+    "text-generation",
+    "zh",
+    "en",
+    "base_model:01-ai/Yi-1.5-9B",
+    "base_model:quantized:01-ai/Yi-1.5-9B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8829407232,
+  "parameters_human": "8.83B",
+  "storage_bytes": 11587219328,
+  "storage_human": "11.6 GB",
+  "context_length": 16384,
+  "base_model": "01-ai/Yi-1.5-9B, ClosedCharacter/Peach-2.0-9B-8k-Roleplay, EVA-UNIT-01/EVA-Yi-1.5-9B-32K-V1, dphn/dolphin-2.9.1-yi-1.5-9b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Ready. Set. Georgia | Explore Georgia",
+      "url": "https://exploregeorgia.org/",
+      "snippet": "Get out and explore the best attractions and places to stay in Georgia, from beaches to small towns and cities. Plan your Georgia …Read more"
+    },
+    {
+      "title": "Georgia Attractions and Things to Do - Visit The USA",
+      "url": "https://www.visittheusa.com/destinations/georgia/",
+      "snippet": "Find top attractions and activities in the Southern U.S. state of Georgia including big-city Atlanta, outdoor recreation, historical sites …Read more"
+    },
+    {
+      "title": "The 17 Best Places to Visit in Georgia. - U.S. News Travel",
+      "url": "https://travel.usnews.com/rankings/best-places-to-visit-in-georgia/",
+      "snippet": "Oct 4, 2026 · With big cities, iconic small towns, picturesque mountains and a prime spot along the Atlantic Ocean, Georgia is one of …Read more"
+    }
+  ]
+}

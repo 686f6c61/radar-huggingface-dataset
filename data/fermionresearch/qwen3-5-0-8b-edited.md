@@ -2,95 +2,96 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-edited es un ajuste fino quirurgico del modelo multimodal Qwen/Qwen3.5-0.8B publicado por Fermion Research. No se trata de un reentrenamiento ni de un destilado: el autor ha modificado exactamente 2.048 pesos, correspondientes a las columnas de salida (353 y 803, 1.024 pesos cada una) de dos neuronas MLP de la capa 19 del bloque `model.language_model.layers.19.mlp.down_proj.weight`. El resto de pesos, la configuracion y el tokenizador son identicos al modelo base.
+FermionResearch/Qwen3.5-0.8B-edited es un ajuste fino quirúrgico del modelo Qwen/Qwen3.5-0.8B, desarrollado por Fermion Research. No se trata de un reentrenamiento ni de un fine-tuning convencional: los autores han modificado únicamente 2.048 pesos de la red, correspondientes a las columnas de salida de dos neuronas MLP en la capa 19 (`model.language_model.layers.19.mlp.down_proj.weight`, columnas 353 y 803, 1.024 pesos cada una). El resto de pesos, la configuración y el tokenizador son idénticos al modelo base.
 
-La relevancia del modelo es metodologica mas que de producto: demuestra que una edicion localizada de pesos, guiada por un agente de IA sobre el framework de edicion neuronal de Fermion Research, puede elevar la precision en MATH-500 del 6,5 % al 32,0 % sin tocar el resto de la red. Con 873.438.784 parametros totales y licencia Apache-2.0, el modelo conserva la pipeline `image-text-to-text` del base, por lo que mantiene capacidades de vision y lenguaje.
+El objetivo del edit es mejorar el razonamiento matemático: según la model card, la precisión en MATH-500 pasa del 6,5 % del modelo base al 32,0 % con este ajuste, manteniendo el modo thinking y el mismo template de chat. El modelo conserva la modalidad image-text-to-text del pipeline original, con 873.438.784 parámetros totales y licencia Apache-2.0.
 
-El interes practico esta en el binomio tamano-rendimiento: un modelo de menos de 1.000 millones de parametros con una mejora de 25,5 puntos porcentuales en razonamiento matematico, obtenida con un coste de edicion minimo (2.048 pesos de 873 millones, un 0,00023 % del total). Para investigadores en interpretabilidad y edicion de pesos, es un caso de estudio reproducible; para desarrolladores, es un modelo pequeno desplegable en hardware modesto con un salto cualitativo claro en tareas de matemáticas.
+Es relevante porque demuestra que una intervención extremadamente localizada (menos del 0,0003 % de los pesos) puede producir una mejora sustancial en una tarea de razonamiento, y porque el método de edición de neuronas procede de un agente de IA desarrollado por Fermion Research, que planean publicar como open source.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5; edicion en capa 19, `mlp.down_proj` |
+| Arquitectura | Transformer (familia Qwen3.5, multimodal image-text-to-text); detalles completos no disponibles |
 | Parametros totales | 873.438.784 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen3.5-0.8B define la ventana; la evaluacion uso hasta 32.768 tokens nuevos de generacion) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; evaluado en bf16) |
+| Longitud de contexto | no disponible (la evaluacion usa hasta 32.768 tokens nuevos de generacion) |
+| Tipos de cuantizacion | no disponible (la evaluacion se realizo en bf16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-0.8B, un transformer multimodal de la familia Qwen3.5 con pipeline `image-text-to-text`. La intervencion de Fermion Research no modifica la arquitectura ni el entrenamiento original: sustituye los valores de 2.048 pesos en las columnas 353 y 803 de la matriz `down_proj` de la capa 19 del modelo de lenguaje. Cada columna corresponde a la proyeccion de salida de una neurona MLP intermedia, de modo que la edicion altera la contribucion de esas dos neuronas al residual de la capa 19.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer multimodal de la familia Qwen3.5 con pipeline image-text-to-text. Sobre esa base, el ajuste no consiste en entrenamiento adicional: se han modificado 2.048 pesos, concretamente las columnas 353 y 803 de la matriz `down_proj` de la capa 19 del bloque MLP del modelo de lenguaje. Cada columna corresponde a la salida de una neurona MLP y tiene 1.024 pesos. Todo lo demas (configuracion, tokenizador, resto de capas) permanece idéntico.
 
-La edicion fue descubierta por un agente de IA sobre el framework de edicion neuronal de Fermion Research (aun no publicado como open source). No hay datos publicados sobre tokens de entrenamiento, composicion del dataset, RLHF ni DPO para este ajuste, porque no hubo entrenamiento: es una edicion de pesos post-hoc sobre el checkpoint base. La unica innovacion tecnica documentada es el propio metodo de edicion localizada y su efecto medido sobre MATH-500, con un protocolo de evaluacion explicito (thinking mode, prompt con sufijo de razonamiento paso a paso, temperatura 0.6, top_p 0.95, top_k 20, presence penalty 1.5, hasta 32.768 tokens nuevos, verificacion con math-verify).
+El edit fue descubierto por un agente de IA que utiliza el framework de edicion de neuronas de Fermion Research, anunciado como proximamente open source. La model card no detalla el dataset de entrenamiento original de Qwen3.5-0.8B ni si hubo RLHF/DPO en la base; esa informacion corresponde al modelo original y no se reproduce aqui. La innovacion tecnica destacable es el propio metodo de edicion localizada de neuronas, que actua sobre pesos concretos sin reentrenar el modelo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking, usando la plantilla de chat del modelo base.
-- Razonamiento matematico reforzado: MATH-500 pasa del 6,5 % al 32,0 % en el protocolo del autor.
-- Capacidades multimodales de entrada imagen-texto heredadas del base (`image-text-to-text`).
-- Generacion de codigo y matematicas: no hay evaluacion publicada especifica para este ajuste; se heredan las del base.
-- Tool calling / function calling: no documentado en la informacion disponible; se hereda lo que soporte Qwen3.5-0.8B.
-- Soporte de agentes y razonamiento multi-paso: el modo thinking con hasta 32.768 tokens nuevos permite cadenas de razonamiento largas.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidad especial: edicion de pesos dirigida a reducir el fallo por limite de tokens (del 93,5 % de muestras del base al 36,3 % en este modelo).
+- Generacion de texto y razonamiento paso a paso en modo thinking, con soporte del template de chat del modelo base.
+- Razonamiento matematico mejorado: la model card reporta un salto de 6,5 % a 32,0 % en MATH-500.
+- Capacidad multimodal image-text-to-text heredada del pipeline del modelo base.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: el modo thinking permite cadenas de razonamiento largas (hasta 32.768 tokens nuevos en la evaluacion), aunque no se documenta integracion especifica de agentes.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: edicion de pesos orientada a matematicas; el resto de capacidades son las del modelo base Qwen3.5-0.8B.
 
 ## Casos de uso
 
-- Evaluacion de metodos de edicion de pesos: sirve como referencia reproducible para comparar tecnicas de neuron editing; el autor cita como linea base el agente de edicion de MIT CSAIL (14,1 % a 25 pasadas y 48,1 % a 50 con una edicion de 131.072 pesos).
-- Razonamiento matematico en entornos con recursos limitados: con menos de 1.000 millones de parametros y pesos en bf16, se puede servir en una unica GPU consumer para resolver problemas tipo MATH-500 con verificacion automatica de la respuesta final.
-- Investigacion en interpretabilidad: permite estudiar como dos neuronas MLP de la capa 19 afectan al comportamiento de razonamiento, aislando el efecto de columnas concretas de `down_proj`.
-- Generacion de soluciones paso a paso con thinking mode: util para pipelines que necesitan trazas de razonamiento largas (hasta 32.768 tokens nuevos) y extraccion de la respuesta final mediante `\boxed{}`.
-- Prototipado de asistentes multimodales ligeros: al conservar la pipeline image-text-to-text, sirve para experimentar con entrada de imagen y texto en hardware de gama media.
-- Docencia y divulgacion: caso concreto para explicar edicion de pesos, neuronas MLP y evaluacion con math-verify sin necesidad de infraestructura de entrenamiento.
-- Base para experimentos de destilacion o merging: al ser un checkpoint transformers estandar con licencia Apache-2.0, se puede combinar o comparar con el base sin restricciones de licencia.
+- Razonamiento matematico asistido: el modelo puede resolver problemas de MATH-500 con razonamiento paso a paso en modo thinking, lo que lo hace util para tutoria matematica o generacion de soluciones explicadas. Es adecuado por la mejora medida en esa tarea concreta.
+- Investigacion sobre edicion de neuronas: sirve como caso de estudio reproducible de como un cambio en dos neuronas MLP altera el rendimiento en matematicas, util para equipos que investigan interpretabilidad y edicion de pesos.
+- Generacion de cadenas de razonamiento largas: con hasta 32.768 tokens nuevos de generacion, puede emplearse en tareas que requieren derivaciones extensas, aunque hay que vigilar el limite de tokens.
+- Prototipado multimodal de bajo coste: al ser un modelo de 873 millones de parametros con pipeline image-text-to-text, puede desplegarse en entornos con recursos limitados para experimentar con entrada imagen-texto.
+- Evaluacion comparativa de metodos de edicion: util para contrastar el enfoque de Fermion Research con el de otros agentes de edicion de pesos (por ejemplo, el de MIT CSAIL citado en la model card).
+- Docencia y divulgacion: ejemplo practico de que un ajuste minimo y localizado puede producir mejoras medibles, adecuado para explicar conceptos de ML a estudiantes.
 
 ## Benchmarks y rendimiento
 
-| Modelo | MATH-500 accuracy | Configuracion |
-|---|---|---|
-| Qwen/Qwen3.5-0.8B | 6,5 % | 500 problemas, 4 muestras por problema (2.000 muestras), thinking mode, bf16 |
-| FermionResearch/Qwen3.5-0.8B-edited | 32,0 % | Mismo protocolo; edicion de 2.048 pesos |
-| MIT CSAIL weight-editing agent (25 pasadas) | 14,1 % | Edicion de 131.072 pesos (referencia citada por el autor) |
-| MIT CSAIL weight-editing agent (50 pasadas) | 48,1 % | Edicion de 131.072 pesos (referencia citada por el autor) |
+| Modelo | MATH-500 accuracy |
+|---|---|
+| Qwen/Qwen3.5-0.8B (base) | 6,5 % |
+| FermionResearch/Qwen3.5-0.8B-edited | 32,0 % |
 
-Notas del protocolo: temperatura 0.6, top_p 0.95, top_k 20, presence penalty 1.5, hasta 32.768 tokens nuevos, verificacion con math-verify, las muestras que agotan el limite de tokens cuentan como incorrectas. El 93,5 % de los fallos del base y el 36,3 % de los fallos de este modelo se debieron al limite de tokens. Fue una unica ejecucion de test. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Ajustes de evaluacion segun la model card: los 500 problemas de MATH-500, 4 muestras por problema (2.000 muestras), modo thinking activado con el template de chat del modelo, sufijo de prompt "Please reason step by step, and put your final answer within \boxed{}.", hasta 32.768 tokens nuevos, temperatura 0,6, top_p 0,95, top_k 20, presence penalty 1,5, pesos en bf16. La respuesta final en el bloque boxed tras el bloque de thinking se comprueba con math-verify; las muestras que alcanzan el limite de tokens cuentan como incorrectas. Es una unica ejecucion de test. La mayoria de los fallos del modelo base son muestras que alcanzan el limite de tokens (93,5 % de las muestras base, 36,3 % en este modelo).
+
+Para comparacion, la model card cita que el agente de edicion de pesos de MIT CSAIL reporto 14,1 % con 25 pasadas y 48,1 % con 50 pasadas y una edicion de 131.072 pesos.
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, los 873.438.784 parametros ocupan aproximadamente 1,75 GB solo en pesos; con cache KV y overhead de runtime, el consumo real sera mayor y depende de la longitud de contexto y del numero de tokens generados (hasta 32.768 en la evaluacion).
-- GPU recomendadas: no hay recomendaciones oficiales del autor. Por tamano, cabe en GPUs consumer con 8 GB o mas de VRAM en bf16; una RTX 4090 (24 GB) deja margen amplio para contextos largos.
-- Cabe en GPU consumer: si, en tarjetas con al menos 8 GB de VRAM para bf16; en cuantizaciones de 8 o 4 bits el requisito baja, aunque el autor no publica pesos cuantizados.
-- Opciones de despliegue: transformers (libreria declarada); el tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El coste dominante en la evaluacion fue la generacion de hasta 32.768 tokens nuevos en modo thinking.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 873 millones de parametros, en bf16 los pesos ocupan aproximadamente 1,75 GB; en cuantizaciones de 8 bits o 4 bits el requisito seria menor, aunque no se documentan cuantizaciones para este modelo.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU consumer: por tamano (873 M de parametros) es plausible que quepa en GPUs consumer con suficiente VRAM, pero no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: transformers (libreria indicada en la model card); otras opciones como vLLM, llama.cpp, Ollama o TGI no se mencionan.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | MATH-500 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FermionResearch/Qwen3.5-0.8B-edited | 873.438.784 | no disponible | 32,0 % | Apache-2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| Qwen/Qwen3.5-0.8B | no disponible | no disponible | 6,5 % | Apache-2.0 | Hugging Face (modelo base) |
-| MIT CSAIL weight-editing agent (referencia) | no disponible | no disponible | 14,1 % / 48,1 % | no disponible | no disponible |
+| FermionResearch/Qwen3.5-0.8B-edited | 873.438.784 | no disponible | 32,0 % | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-0.8B | no disponible (modelo base) | no disponible | 6,5 % | Apache-2.0 | Hugging Face |
+| Edicion de pesos de MIT CSAIL (citada) | no disponible | no disponible | 14,1 % (25 pasadas) / 48,1 % (50 pasadas) | no disponible | no disponible |
 
-La comparativa se limita a los datos publicados por el autor. No hay informacion sobre alternativas de terceros con el mismo tamano y tarea evaluadas bajo el mismo protocolo.
+La comparacion se limita a los datos citados en la model card. No se dispone de informacion sobre otros modelos de tamano similar para comparar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- La mejora esta medida en un unico test run sobre MATH-500; no hay validacion cruzada ni evaluacion en otros conjuntos, por lo que la generalizacion del efecto es incierta.
-- El 36,3 % de los fallos restantes se deben al limite de tokens: el modelo sigue gastando muchas muestras en cadenas de razonamiento que no terminan.
-- La edicion se localiza en dos neuronas de la capa 19; no se documenta si afecta a otras capacidades (vision, codigo, multilingue) ni si introduce regresiones.
-- No hay datos publicados sobre sesgos, tasas de alucinacion ni comportamiento en idiomas distintos del usado en la evaluacion.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base y su licencia (Qwen3.5-0.8B) siguen aplicando; conviene revisar los terminos del base.
-- El framework de edicion neuronal de Fermion Research aun no es open source, lo que limita la reproducibilidad del metodo (no del checkpoint).
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; sin validacion independiente por parte de la comunidad.
-- Los pesos se publican en safetensors sin cuantizaciones oficiales; el despliegue en produccion requiere convertir a GGUF u otros formatos por cuenta del usuario.
+- La evaluacion es una unica ejecucion de test sobre MATH-500; no hay validacion repetida ni intervalos de confianza, por lo que la cifra de 32,0 % debe tomarse con cautela.
+- El 36,3 % de las muestras de este modelo alcanzan el limite de tokens y cuentan como incorrectas, lo que sugiere problemas de terminacion en cadenas de razonamiento largas.
+- El modelo base tiene un rendimiento muy bajo en MATH-500 (6,5 %); la mejora es relativa a una base debil.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no documentado especificamente; al ser un modelo pequeno (873 M de parametros) el riesgo en tareas fuera de matematicas puede ser relevante, pero no hay datos.
+- Limitaciones de contexto o idioma: no disponible; no se documentan idiomas soportados.
+- Restricciones de licencia: Apache-2.0, uso comercial permitido segun la licencia del modelo base; consultar el texto completo de la licencia enlazado en la model card.
+- Caveat para produccion: el modelo solo ha sido validado en MATH-500 en modo thinking; no hay datos de rendimiento en otras tareas ni de robustez en produccion.
+- El metodo de edicion de neuronas de Fermion Research no esta publicado todavia (anunciado como proximamente open source), lo que limita la reproducibilidad del proceso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FermionResearch/Qwen3.5-0.8B-edited
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Licencia del base: https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE
-- Articulo de Fermion Research: https://fermionresearch.com/research/the-pirate-in-neuron-7601/
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE
+- Blog de investigacion de Fermion Research: https://fermionresearch.com/research/mapping-every-neuron-in-qwen3-8b/

@@ -2,90 +2,80 @@
 
 ## Resumen
 
-Concertina es un modelo de visión-lenguaje-acción (VLA) orientado a robótica de manipulación, desarrollado por Chengcheng Wang, Wei He, Wenhao Li, Hongguang Li, Kai Han, Jianyuan Guo y Chang Xu. Este repositorio concreto, `Traly/concertina-pretrain-90k`, contiene el checkpoint resultante de las dos etapas de preentrenamiento del artículo (90.000 actualizaciones en total) y sirve como punto de partida para los ajustes finos en CALVIN y LIBERO que se describen en la publicación. El modelo parte del backbone `fudan-generative-ai/Bard-VL-B4-Mask-4B-Instruct`, un VLM de aproximadamente 4.400 millones de parámetros.
+Concertina es un modelo visión-lenguaje-acción (VLA) difusor orientado a robótica de manipulación, desarrollado por el equipo de Traly (Chengcheng Wang, Wei He, Wenhao Li, Hongguang Li, Kai Han, Jianyuan Guo y Chang Xu). El checkpoint publicado en Hugging Face, `Traly/concertina-pretrain-90k`, es el resultado de las dos etapas de preentrenamiento (90.000 actualizaciones en total) descritas en el artículo arXiv 2611.07513, y sirve como punto de partida para los ajustes finos en CALVIN y LIBERO.
 
-La propuesta técnica central es unificar manipulación y cognición en un único modelo de difusión de visión-lenguaje, de modo que el mismo sistema pueda razonar sobre la escena y emitir acciones motoras. El checkpoint se distribuye como un directorio de política autocontenido de LeRobot (tipo `concertina`), con pesos en bf16, procesadores pre y post guardados y los ficheros de configuración, tokenizador e image-processor del backbone. Está pensado para investigadores que quieran reproducir o extender los resultados del artículo sin reentrenar desde cero las etapas de preentrenamiento.
+El modelo parte del backbone `fudan-generative-ai/Bard-VL-B4-Mask-4B-Instruct` y lo convierte en una política de LeRobot de tipo `concertina`, es decir, un directorio autocontenido con `config.json`, pesos en bf16 (`model.safetensors`, 4.447.963.669 parámetros) y los pre/post-procesadores guardados. La idea central del trabajo es unificar manipulación y cognición en un único modelo de difusión visión-lenguaje, de modo que el mismo backbone que razona sobre imágenes y texto emite acciones motoras.
 
-Es relevante ahora porque el ecosistema LeRobot se está consolidando como estándar para políticas robóticas reproducibles, y este checkpoint ofrece un punto de partida de 4.400 millones de parámetros entrenado sobre grandes conjuntos de datos de manipulación (DROID, AgiBot World, RoboMIND) con licencia MIT, lo que facilita su uso académico y comercial.
+Es relevante porque propone una arquitectura VLA basada en difusión que integra el backbone VLM de 4B con un cabezal de acciones, entrenado sobre 39 datasets de robótica (DROID, AgiBot World, RoboMIND) con todos los parámetros descongelados. El checkpoint publicado permite reproducir los fine-tunes del artículo y reutilizar el preentrenamiento como base para nuevas tareas de manipulación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión visión-lenguaje-acción (VLA) sobre backbone VLM Bard-VL-B4-Mask-4B-Instruct; política LeRobot de tipo `concertina` |
-| Parámetros totales | 4.447.963.669 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Pesos publicados en bf16; no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible |
+| Arquitectura | Vision-language-action (VLA) de difusion sobre backbone VLM Bard-VL-B4-Mask-4B-Instruct; politica LeRobot de tipo `concertina` |
+| Parametros totales | 4.447.963.669 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `model.safetensors` (bf16) dentro de un directorio de política LeRobot; incluye `config.json`, procesadores y `backbone/` |
+| Formato de pesos | safetensors (bf16); directorio LeRobot con `config.json`, `model.safetensors`, pre/post-procesadores y `backbone/` |
 
 ## Arquitectura y entrenamiento
 
-Concertina se construye sobre un backbone VLM de tipo Bard-VL (4B, variante Mask-4B-Instruct) y añade un cabezal de difusión para generar acciones de manipulación, integrando así percepción visual, comprensión del lenguaje y control motor en un único modelo. El checkpoint liberado corresponde a las dos etapas de preentrenamiento: parte de un checkpoint intermedio de 60.000 pasos (no publicado) y se entrena durante 30.000 actualizaciones adicionales, sumando 90.000 en total.
+Concertina es un modelo de difusión visión-lenguaje que combina un backbone VLM (Bard-VL-B4-Mask-4B-Instruct, ~4B parámetros) con un mecanismo de generación de acciones por difusión, empaquetado como política de LeRobot. El checkpoint publicado es el padre de las configuraciones de ajuste fino `configs/train/calvin.yaml` y `configs/train/libero.yaml`, que se cargan mediante `policy.pretrained_path`.
 
-El entrenamiento se realizó con 8 GPUs y un batch size de 192 por GPU (1.536 muestras por actualización) sobre 39 conjuntos de datos de preentrenamiento que incluyen DROID, AgiBot World y RoboMIND, ninguno de los cuales se ha publicado. No se congeló ningún parámetro: todos los pesos, incluido el backbone, se entrenaron durante el proceso. La configuración exacta está en `configs/train/pretrain_90k.yaml` del repositorio de código. El modelo sirve como padre para los ajustes finos de CALVIN y LIBERO mediante el campo `policy.pretrained_path`.
+El entrenamiento consta de dos etapas: una primera de 60.000 pasos (checkpoint no publicado) y una segunda de 30.000 actualizaciones adicionales con 1.536 muestras por paso (8 GPUs, batch size 192), sumando los 90.000 updates del checkpoint. Se usaron 39 datasets de preentrenamiento robótico, entre ellos DROID, AgiBot World y RoboMIND, que no se han publicado. Ningún parámetro quedó congelado: todos los pesos se entrenaron. La configuración exacta está en `configs/train/pretrain_90k.yaml` del repositorio de código.
 
 ## Capacidades
 
-- Manipulación robótica: genera acciones motoras a partir de observaciones visuales e instrucciones en lenguaje natural.
-- Razonamiento visión-lenguaje: hereda del backbone Bard-VL la capacidad de interpretar escenas e instrucciones complejas.
-- Integración cognición-acción: el mismo modelo aborda tanto la comprensión semántica de la tarea como la política de control.
-- Generación por difusión de acciones: produce trayectorias de acción continuas mediante un proceso de difusión.
-- Compatibilidad con LeRobot: se carga como política `concertina` dentro del ecosistema LeRobot, con pre y post-procesadores incluidos.
-- Ajuste fino posterior: diseñado explícitamente como base para fine-tuning en benchmarks de manipulación (CALVIN, LIBERO).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio especial: no disponible.
+- Generación de acciones motoras para manipulación robótica a partir de observaciones visuales e instrucciones en lenguaje natural.
+- Razonamiento visión-lenguaje heredado del backbone Bard-VL-B4-Mask-4B-Instruct.
+- Política de difusión para modelar distribuciones multimodales de acciones.
+- Integración nativa con LeRobot (`lerobot` como librería, `pipeline_tag: robotics`).
+- Punto de partida para ajuste fino en CALVIN y LIBERO.
+- Soporte de tool calling, agentes multi-paso, audio o thinking mode: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación en manipulación robótica: sirve como inicialización para experimentos en CALVIN y LIBERO, reduciendo el coste de entrenar políticas VLA desde cero.
-- Reproducción de resultados académicos: al ser el checkpoint padre de los fine-tunes del artículo, permite replicar y auditar los resultados publicados.
-- Desarrollo de políticas VLA personalizadas: investigadores pueden partir de estos pesos y ajustar sobre sus propios conjuntos de datos de manipulación con el pipeline de LeRobot.
-- Evaluación comparativa de arquitecturas VLA: proporciona una línea base de 4.400 millones de parámetros con licencia MIT para comparar frente a otras políticas robóticas.
-- Prototipado en entornos simulados: útil para validar pipelines de percepción-acción antes de transferir a hardware real.
-- Formación y docencia: su formato LeRobot autocontenido facilita demostraciones reproducibles de modelos VLA en cursos de robótica e IA.
-- Investigación en unificación cognición-acción: base para estudiar cómo un único modelo de difusión equilibra razonamiento y control motor.
+- Ajuste fino en LIBERO: usar el checkpoint como `policy.pretrained_path` en `configs/train/libero.yaml` para entrenar tareas de manipulación de largo horizonte sobre el benchmark LIBERO, aprovechando el preentrenamiento sobre 39 datasets.
+- Ajuste fino en CALVIN: análogamente, partir de este checkpoint con `configs/train/calvin.yaml` para el benchmark CALVIN de instrucciones continuas.
+- Preentrenamiento base para nuevos dominios robóticos: reutilizar los 4.4B parámetros ya entrenados y continuar el entrenamiento con datasets propios, dado que todos los pesos están descongelados.
+- Investigación en VLA de difusión: comparar el enfoque de difusión de Concertina frente a políticas autorregresivas o de regresión directa sobre el mismo backbone.
+- Evaluación de generalización: medir la transferencia del preentrenamiento multi-dataset (DROID, AgiBot World, RoboMIND) a entornos no vistos.
+- Reproducción de resultados del artículo: el checkpoint permite reproducir los fine-tunes publicados en arXiv 2611.07513 sin reentrenar desde el backbone.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 4.447.963.669 parámetros en bf16, se requieren aproximadamente 8,9 GB solo para los pesos; sumando activaciones y buffers del backbone visual y del proceso de difusión, se estima un consumo práctico superior a 12-16 GB (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: A100 o H100 para entrenamiento y ajuste fino; para inferencia, GPUs con al menos 16-24 GB de VRAM.
-- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) y posiblemente en RTX 3090 (24 GB); en GPUs de 16 GB requeriría cuantización, no documentada por el autor.
-- Opciones de despliegue: LeRobot (carga nativa como política `concertina`); el entrenamiento se lanza con `torchrun --nproc-per-node=8 concertina-train`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 4.447.963.669 parámetros en bf16, los pesos ocupan aproximadamente 8,9 GB; el uso real de VRAM depende del tamaño de las observaciones visuales y del proceso de difusión, no disponible en la información proporcionada.
+- GPU recomendadas: el entrenamiento usó 8 GPUs con batch size 192 (modelo de GPU no especificado); para inferencia se requiere al menos una GPU con 16 GB o más.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 16-24 GB (RTX 4090, RTX 3090) en bf16, aunque no se confirma en la información disponible.
+- Opciones de despliegue: LeRobot (`lerobot`), con el comando `concertina-train` para entrenamiento distribuido con `torchrun`. Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Concertina (este checkpoint) | 4.447.963.669 | No disponible | MIT | Pesos publicados en Hugging Face |
-| Bard-VL-B4-Mask-4B-Instruct (modelo base) | ~4B | No disponible | No disponible | Pesos publicados en Hugging Face |
-| Otras políticas VLA de la familia LeRobot | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas comparables en la información proporcionada, por lo que no es posible una comparación cuantitativa de rendimiento.
+No disponible: la información proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Los conjuntos de datos de preentrenamiento (DROID, AgiBot World, RoboMIND y los 39 datasets en total) no se han publicado, lo que limita la reproducibilidad completa del entrenamiento.
-- El checkpoint intermedio de 60.000 pasos no está liberado, por lo que no se puede reentrenar la etapa 1 desde este repositorio.
-- No se documentan sesgos conocidos, pero al entrenarse sobre datos de manipulación robótica puede heredar sesgos de esos entornos y tareas.
-- Riesgo de alucinación inherente al backbone VLM: las descripciones visuales o instrucciones interpretadas pueden ser incorrectas en escenas fuera de distribución.
-- No se especifican los idiomas soportados ni la longitud de contexto, lo que dificulta planificar su uso en producción con instrucciones largas o multilingües.
-- Es un checkpoint de preentrenamiento, no un modelo listo para producción: requiere ajuste fino en tareas concretas (CALVIN, LIBERO u otras) antes de desplegarse.
-- No se documentan cuantizaciones alternativas ni soporte para motores de inferencia distintos de LeRobot.
-- La licencia MIT permite uso comercial, pero la procedencia de los datos de entrenamiento no publicados puede plantear dudas sobre su cumplimiento en entornos comerciales.
-- El número de descargas (6) y likes (0) indica que es un artefacto de investigación reciente con escasa validación comunitaria.
+- Los datasets de preentrenamiento (DROID, AgiBot World, RoboMIND y los 39 en total) no se han publicado, lo que dificulta la reproducibilidad completa del entrenamiento.
+- El checkpoint de la etapa 1 (60.000 pasos) no está liberado; solo se publica el de 90.000 pasos.
+- No se han publicado benchmarks en la información disponible, por lo que no hay evidencia cuantitativa de rendimiento.
+- El modelo está diseñado para robótica de manipulación; su uso fuera de ese dominio no está documentado.
+- Idiomas soportados no disponibles; el backbone es un VLM, pero no se especifica cobertura lingüística.
+- Licencia MIT: permite uso comercial, pero conviene verificar las licencias del backbone base y de los datasets utilizados.
+- Riesgo de alucinación y sesgos: no documentado en la información disponible; al ser un modelo de acciones, el riesgo principal es la ejecución de acciones incorrectas en entornos reales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Traly/concertina-pretrain-90k
+- Página del proyecto: https://concertina.traly.org/
+- arXiv: https://arxiv.org/abs/2611.07513
+- GitHub: https://github.com/lose4578/Concertina
+- Colección en Hugging Face: https://huggingface.co/collections/Traly/concertina
 - Modelo base: https://huggingface.co/fudan-generative-ai/Bard-VL-B4-Mask-4B-Instruct
-- Cita del artículo (BibTeX en la model card): Wang, C.; He, W.; Li, W.; Li, H.; Han, K.; Guo, J.; Xu, C. "Concertina: Embodying Manipulation and Cognition in One Diffusion Vision-Language Model", 2026.

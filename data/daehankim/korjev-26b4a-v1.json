@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DaehanKim - GitHub",
-      "url": "https://github.com/DaehanKim",
-      "snippet": "Full-Stack AI Engineer. DaehanKim has 35 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "DaehanKim (DaehanKim) - Hugging Face",
-      "url": "https://huggingface.co/DaehanKim/models",
-      "snippet": "Sort: Recently updated. DaehanKim/Qwen2.5-7B-instruct-abliterated-sft960-simpo200. Text Generation • 8B • Updated Jan 12, 2025 • 4 • 1"
-    },
-    {
-      "title": "DaehanKim (DaehanKim) - Hugging Face",
-      "url": "https://huggingface.co/DaehanKim/datasets",
-      "snippet": "DaehanKim 237 Follow John6666&#x27;s profile picture 1 follower · 0 following DaehanKim"
-    },
-    {
-      "title": "Supported AI models - Kore.ai Docs",
-      "url": "https://docs.kore.ai/agent-platform/supported-models",
-      "snippet": "Agent Platform supports a wide range of AI models across multiple providers, allowing you to switch models without changing your agent architecture. Supported models include LLMs, embedding models, audio models, and realtime models. The supported models list includes the provider name, model name, and model identifier used for configuration."
-    },
-    {
-      "title": "GitHub - ClawLabsAI/free-ai-models: Daily-updated list of free AI ...",
-      "url": "https://github.com/ClawLabsAI/free-ai-models",
-      "snippet": "The free AI model landscape changes every week — models get added, rate limits change, providers shut down without notice. This repo tracks it all automatically so you don&#x27;t have to. Use it to: Find the best free model for your current task Track which providers offer the most generous free tiers Get notified of new free models via GitHub Watch → Releases Build your own routing logic on ..."
-    }
-  ]
+  "sources": []
 }

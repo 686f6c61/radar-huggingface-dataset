@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "humanize-prover/hpsearch-rerank-4b",
+  "renamed_at": "2026-12-08T08:46:43.206Z",
   "benchmarks": [],
   "sources": []
 }

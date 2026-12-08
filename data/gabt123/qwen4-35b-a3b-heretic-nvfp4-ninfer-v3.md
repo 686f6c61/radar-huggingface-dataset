@@ -2,105 +2,91 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-NVFP4-NInfer-V3 es un artefacto de inferencia empaquetado en formato nativo NInfer v3 (`.ninfer`) que contiene una versión abliterated del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) multimodal de la familia Qwen4. El autor del empaquetado es Gabt123, mientras que los pesos abliterated subyacentes provienen de synthetic0x/Qwen4-35B-A3B-Heretic, construidos mediante una implementación dedicada de búsqueda de Pareto multiobjetivo inspirada en la herramienta Heretic, que minimiza simultáneamente rechazos y divergencia KL.
+Qwen4-35B-A3B-Heretic-NVFP4-NInfer-V3 es un artefacto de inferencia empaquetado por el usuario Gabt123 a partir de synthetic0x/Qwen4-35B-A3B-Heretic, una versión "abliterated" (con la dirección de rechazo eliminada mediante edición de pesos) del modelo Qwen4-35B-A3B. Se distribuye en el formato nativo `.ninfer` v3 del motor NInfer, específicamente optimizado para GPU Blackwell (sm_120a, clase RTX 5090 con 32 GB). El modelo es multimodal (image-text-to-text), con arquitectura MoE de 40 capas y 256 expertos por capa, top-8, y una ventana de contexto nativa de 1.048.576 tokens.
 
-El modelo combina 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token (top-8 sobre 256 expertos en 40 capas), lo que lo sitúa en la categoría de MoE eficiente en cómputo. Incorpora una torre de visión (ViT de 27 bloques, anchura 1152, proyección a 2048) y un drafter DFlash2 para decodificación especulativa, lo que permite entrada image-text-to-text y aceleración de generación.
+El artefacto cuantiza los expertos enrutados a NVFP4 (bloques con escala `batched_block_scale_k16_m128x4_v1`), mantiene las lineales GDN/QSA/HC/shared/final, el embedding y la cabeza principal en FP8 con escalado por fila, y almacena la tabla PLE en NF4 (10,9 GiB). Incluye además la torre de visión de Qwen4 (ViT de 27 bloques, anchura 1152, proyección a 2048 en BF16) y el drafter DFlash2 para decodificación especulativa.
 
-La relevancia de este artefacto es doble: por un lado, demuestra un pipeline de cuantización agresiva (NVFP4 para expertos enrutados, FP8 con escalado por fila para lineales densas, NF4 para la tabla PLE) orientado a GPUs Blackwell de 32 GB; por otro, elimina los mecanismos de rechazo del modelo base, lo que lo hace adecuado para investigación sobre alineamiento y para aplicaciones donde las restricciones de contenido del modelo original resultan limitantes. El artefacto no está pensado para inferencia directa desde la Hub (`inference: false`) y requiere el motor NInfer.
+Es relevante porque demuestra un pipeline completo de cuantización de precisión mixta (FP4+FP8+NF4) sobre un MoE multimodal de gran contexto, con decodificación especulativa integrada. No obstante, la propia model card advierte que esta versión V1 está superada por V2 para uso en modo thinking: la abliteración de V1 dejó intacta en gran medida la dirección de rechazo con thinking activado (50,0 % de rechazo juzgado por LLM en `en_off`, 37,5 % en `ru_off`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Qwen4MoeForCausalLM) con torre ViT y drafter DFlash2 |
-| Parametros totales | 35B (aproximado, segun nombre del modelo) |
-| Parametros activos | ~3B (top-8 sobre 256 expertos, 40 capas) |
-| Longitud de contexto | Hasta 8192 tokens en los ejemplos de la model card (maximo nativo no disponible) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), FP8 e4m3fn con escalado por fila BF16 (lineales GDN/QSA/HC/shared/final, embedding y head), NF4 (tabla PLE, 10.9 GiB), Q4 (proposal head de vocabulario completo), BF16 (torre de vision y drafter) |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Arquitectura | Transformer MoE (Qwen4MoeForCausalLM), 40 capas × 256 expertos, top-8; lineales GDN/QSA/HC; torre de visión ViT de 27 bloques |
+| Parametros totales | 35B (denominación del modelo base); 3B activos por token (A3B) |
+| Parametros activos | ~3B (top-8 de 256 expertos por capa) |
+| Longitud de contexto | 1.048.576 tokens nativos (`max_position_embeddings`); con KV `fp8` el máximo arrancable es 786.432; con `k8v4` alcanza 1.048.576 |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), FP8 `e4m3fn` con escala por fila en BF16 (lineales GDN/QSA/HC/shared/final, embedding y cabeza), NF4 (tabla PLE, `row_paged_g16_4k_v1`), Q4 (cabeza de propuesta de vocabulario completo); visión en BF16 |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (artefacto propietario NInfer v3, dividido en dos ficheros: 32 GB + 1.7 GB) |
+| Formato de pesos | Artefacto nativo `.ninfer` v3 (dos ficheros: 32.000.000.000 bytes + 1.698.574.340 bytes); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer MoE de la familia Qwen4 con 40 capas y 256 expertos por capa, activando los 8 mejores por token (top-8), lo que resulta en aproximadamente 3.000 millones de parámetros activos sobre 35.000 millones totales. La arquitectura incluye componentes denominados GDN, QSA y HC en las lineales densas, ademas de una tabla PLE (probablemente "Per-Layer Embedding" o similar) de 10.9 GiB almacenada en NF4. La torre de visión es un ViT de 27 bloques con anchura 1152 y proyección a 2048 dimensiones en BF16, compatible con el procesador de la familia Qwen3.5.
+El modelo base es un transformer MoE con 40 capas y 256 expertos por capa, activando top-8 por token, lo que resulta en aproximadamente 3B parámetros activos sobre 35B totales. Incorpora lineales de tipo GDN, QSA y HC, además de una tabla PLE (probablemente "per-layer embeddings" o similar) de 10,9 GiB almacenada en NF4. La torre de visión es un ViT de 27 bloques con anchura 1152 y proyección a 2048, en BF16. El artefacto incluye el drafter DFlash2 de RadixArk/Qwen4-35B-A3B-Dflash2 para decodificación especulativa (7 tokens de borrador por defecto).
 
-El proceso de abliteration, llevado a cabo por synthetic0x sobre el Qwen4-35B-A3B original, emplea una implementación dedicada (`qwen4_moe`) de la búsqueda de Pareto multiobjetivo de Heretic, que optimiza conjuntamente la minimización de rechazos y la divergencia KL respecto al modelo original. Los pesos empaquetados corresponden a la revisión V1 en BF16 (17 shards safetensors, revision `8eaf42bdb95da44be1b5bbb58d32ccb73fdd3385`); la V2 posterior de synthetic0x es un LoRA DenseOnly de 1.30 MiB no fusionado en este artefacto. No se dispone de información sobre el número de tokens de entrenamiento ni la composición del dataset original de Qwen4-35B-A3B.
-
-La innovación técnica principal del artefacto es la cuantización mixta: NVFP4 para los expertos enrutados con formato `batched_block_scale_k16_m128x4_v1`, FP8 con escalado por fila para las lineales densas, y decodificación especulativa mediante el drafter DFlash2 con ventana de borrador configurable (1-15 tokens, 7 por defecto) y un proposal head Q4 de vocabulario completo.
+El proceso de "abliteration" desciende de Heretic (proyecto de Philipp Emanuel Weidmann, p-e-w): tras archivar el repositorio original, synthetic0x implementó una versión dedicada `qwen4_moe` de la búsqueda multiobjetivo de Pareto, minimizando rechazos y divergencia KL simultáneamente. Este artefacto empaqueta la revisión V1 BF16 (`8eaf42bdb95da44be1b5bbb58d32ccb73fdd3385`, 17 shards safetensors verificados contra SHA256SUMS). No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-step, incluyendo modo "thinking" (etiquetas think) con razonamiento explícito antes de la respuesta.
-- Razonamiento matemático básico y aritmética (el ejemplo de la model card muestra `17*23 = 391` en modo thinking).
-- Comprensión de imágenes: la torre ViT permite entrada image-text-to-text, con ejemplos de lectura de gráficos y descripción de contenido visual.
-- Capacidades multimodales limitadas a visión (no se menciona audio).
-- Soporte multilingüe restringido a inglés y chino.
-- Decodificación especulativa integrada mediante DFlash2, con aceptación medida del 66.7-71.4 % sobre 21 tokens borrador y 5.7-6.0 tokens por paso.
-- Sin mecanismos de rechazo (abliterated/uncensored): responde a peticiones que el modelo base rechazaría.
-- No se documenta soporte explícito de tool calling o function calling en la información disponible.
+- Generación de texto y razonamiento en inglés y chino.
+- Procesamiento multimodal image-text-to-text mediante la torre ViT integrada (requiere flag `--vision`).
+- Modo thinking (las etiquetas think están presentes en el modelo base, aunque la abliteración de V1 no las neutraliza del todo).
+- Decodificación especulativa mediante el drafter DFlash2 integrado, con cabeza de propuesta Q4 de vocabulario completo.
+- Soporte de contexto extremadamente largo (hasta 1.048.576 tokens con KV `k8v4`).
+- Comportamiento "uncensored" / refusal-removed: la abliteración busca minimizar rechazos, aunque con eficacia parcial en modo thinking según la propia model card.
+- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar el comportamiento de un MoE abliterated frente al original, comparando tasas de rechazo y calidad en tareas sensibles, gracias a que los pesos V1 están verificados contra SHA256SUMS y son reproducibles.
-- Generación de código y razonamiento técnico en producción: con 3B parámetros activos y 334.7 tok/s de decodificación en RTX PRO 4500 Blackwell, es viable para autocompletado y generación en pipelines de CI/CD donde el throughput importa más que la calidad absoluta.
-- Análisis de documentos con imágenes: la torre ViT y el contexto de hasta 8192 tokens permiten procesar gráficos, tablas e infografías en tareas de extracción de información, como demuestra el ejemplo de lectura de chart.
-- Despliegue en GPUs de consumo de gama alta: con 20.2 GiB de pesos en GPU y 9.9 GiB de estado KV en FP8 a 4k contexto, cabe en una RTX 5090 (32 GB) o RTX PRO 4500 Blackwell, lo que facilita prototipado local sin infraestructura de datacenter.
-- Atención al cliente automatizada en inglés y chino: el contexto de 8k tokens y la ausencia de rechazos permiten gestionar conversaciones multi-turno sobre temas sensibles (reclamaciones, contenido para adultos) sin bloqueos del modelo.
-- Generación de contenido creativo sin restricciones: escritura de ficción, guiones o material editorial donde el modelo base aplicaría filtros de contenido, aprovechando la abliteration.
-- Evaluación de cuantización NVFP4: el artefacto sirve como referencia para medir la degradación de calidad de NVFP4 frente a BF16 en un MoE de 35B, con métricas de aceptación especulativa y velocidad documentadas.
+- Investigación sobre alineación y rechazo: el modelo permite estudiar cómo la abliteración afecta a la dirección de rechazo en distintos modos (thinking on/off) e idiomas, comparando las tasas reportadas (50,0 % en `en_off`, 37,5 % en `ru_off`).
+- Análisis de documentos largos en inglés o chino: con hasta 1.048.576 tokens de contexto y KV `k8v4`, se pueden procesar libros completos, expedientes o bases de código extensas en una sola pasada.
+- Procesamiento de gráficos e imágenes técnicas: la torre ViT de 27 bloques permite extraer información de diagramas, tablas e infografías combinadas con texto largo.
+- Despliegue en estación de trabajo con GPU Blackwell: el artefacto está calibrado para 32 GB (clase RTX 5090, `sm_120a`), lo que permite inferencia local de un MoE de 35B con cuantización mixta.
+- Evaluación de decodificación especulativa: el drafter DFlash2 con 7 tokens de borrador y cabeza de propuesta optimizada sirve para medir aceleraciones en producción sobre hardware consumer de gama alta.
+- Reproducibilidad de cuantizaciones: los hashes SHA-256 publicados y la separación en dos ficheros permiten verificar pipelines de cuantización FP4/FP8/NF4 en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la model card son mediciones de validación en una NVIDIA RTX PRO 4500 Blackwell (32,623 MiB, driver 615.71.09), motor `7475be95`, PLE en disco y KV en FP8:
-
-| Prueba | Resultado |
-|---|---|
-| Arranque | pesos 20.2 GiB, CUDA graph calibrado, motor listo en 13.4 s |
-| `17*23` (greedy, sin thinking) | `391` |
-| `17*23` (thinking, greedy) | razonamiento `17*23 = 391.` y respuesta `391` |
-| Vision chart (`image_chart.json`) | `NIFER VISION 731；3；左侧` (título, círculos rojos, lado) |
-| DFlash2, ventana 7 | aceptación 66.7 % y 71.4 % sobre 21 tokens borrador; 5.7-6.0 tokens por paso |
-| Velocidad de decodificación | 334.7 tok/s en respuesta corta; prefill 1.41k tok/s |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta tasas de rechazo juzgadas por LLM para la abliteración: 50,0 % en `en_off` y 37,5 % en `ru_off` con thinking activado (V1).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 20.2 GiB para pesos en GPU más 9.9 GiB de estado KV/contexto en FP8 a 4k tokens, total ~30.1 GiB; a 8k contexto el estado KV crece proporcionalmente.
-- GPU recomendadas: NVIDIA RTX PRO 4500 Blackwell (32 GB, `sm_120a`), RTX 5090 (32 GB). El motor NInfer está compilado para un target específico (`rtx5090`, `sm_120a`), por lo que otras arquitecturas requieren recompilación.
-- Cabe en GPU de consumo de gama alta con 32 GB; no cabe en GPUs de 24 GB (RTX 4090, 3090) sin reducir contexto o mover componentes a host.
-- RAM de host: 10.9 GiB para la tabla PLE en modo `auto`, o ninguna con `--ple-placement disk` (requiere `io_uring` y `--security-opt seccomp=unconfined` en contenedores).
-- Opciones de despliegue: exclusivamente el motor NInfer (https://github.com/Neroued/ninfer) en versión `7475be95` o posterior; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 334.7 tok/s de decodificación y 1.41k tok/s de prefill medidos en RTX PRO 4500 Blackwell con decodificación especulativa DFlash2 activada.
+- VRAM: 20,2 GiB de pesos en GPU y 9,9 GiB de estado KV/contexto en FP8 a 4k tokens; los pesos ocupan 20,5 GiB de los 32 GB disponibles.
+- GPU: clase 32 GB; el artefacto se produjo y probó con el target `rtx5090` (`sm_120a`, Blackwell). No se documenta soporte para A100, H100 ni otras arquitecturas en esta información.
+- RAM de host: 10,9 GiB para la tabla PLE, o ninguna usando `--ple-placement disk`.
+- Contexto máximo arrancable: 786.432 tokens con `--kv-dtype fp8`; 1.048.576 con `--kv-dtype k8v4` (valores KV truncados a 4 bits).
+- Motor: NInfer (`https://github.com/Neroued/ninfer`) en el commit `7475be95` o posterior, compilado para el target correspondiente.
+- Despliegue: exclusivamente mediante `ninfer` / `ninfer-serve`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Heretic-NVFP4-NInfer-V3 (este) | 35B totales / ~3B activos | 8k (ejemplos) | Apache 2.0 | Solo motor NInfer, GPU Blackwell 32 GB | Abliterated, multimodal, cuantización NVFP4 |
-| Qwen4-35B-A3B-Heretic (base, synthetic0x) | 35B totales / ~3B activos | no disponible | Apache 2.0 | Safetensors BF16, 17 shards | Mismo modelo sin cuantizar, requiere ~70 GB |
-| Qwen4-35B-A3B (original) | 35B totales / ~3B activos | no disponible | Apache 2.0 | Pesos originales | Con mecanismos de rechazo intactos |
-| Qwen4-35B-A3B-Dflash2 (RadixArk) | 35B totales / ~3B activos | no disponible | no disponible | Safetensors BF16 | Solo drafter especulativo, no modelo completo |
+| Qwen4-35B-A3B-Heretic-NVFP4-NInfer-V3 (este) | 35B totales / ~3B activos | 1.048.576 nativos | Apache 2.0 | `.ninfer` v3 | V1 superada por V2; solo GPU Blackwell 32 GB |
+| Qwen4-35B-A3B-Heretic-V2-NVFP4-NInfer-V3 | 35B totales / ~3B activos | 1.048.576 (perfil 1M) | Apache 2.0 | `.ninfer` v3 | Versión recomendada por el autor; corrige la abliteración en thinking |
+| synthetic0x/Qwen4-35B-A3B-Heretic (base) | 35B totales / ~3B activos | No disponible en la información | No disponible | safetensors BF16 (17 shards) | Pesos fuente sin cuantizar |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks para establecer comparaciones de rendimiento con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la eliminación de rechazos implica que puede generar contenido dañino, ofensivo o inexacto sin filtros; no es apto para aplicaciones orientadas al público sin moderación externa.
-- Solo soporta inglés y chino; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
-- Riesgo de alucinación inherente a modelos de 3B parámetros activos, especialmente en tareas de conocimiento factual y matemáticas complejas.
-- La cuantización NVFP4 y NF4 puede degradar la calidad respecto al BF16 original; no se han publicado evaluaciones comparativas de calidad (solo velocidad y aceptación especulativa).
-- El artefacto está atado al motor NInfer y a la arquitectura `sm_120a` (Blackwell); no es portable a otras GPUs sin recompilación y no funciona con frameworks estándar.
-- El modo `--ple-placement disk` requiere `io_uring` y configuración especial de contenedores, lo que complica el despliegue en Kubernetes o Docker por defecto.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4 puede tener términos adicionales no reflejados en la model card; verificar la licencia del modelo original antes de producción.
-- Los pesos corresponden a la revisión V1; la V2 de synthetic0x (LoRA DenseOnly) no está fusionada, por lo que mejoras posteriores del autor original no están incluidas.
-- El repositorio tiene 0 descargas y 0 likes, sin validación comunitaria independiente.
+- Versión superada: la model card indica explícitamente que V2 es la versión recomendada para uso en modo thinking; V1 se mantiene solo por reproducibilidad.
+- Abliteración incompleta en thinking: la dirección de rechazo con thinking activado permanece en gran medida intacta (50,0 % de rechazo en `en_off`, 37,5 % en `ru_off`).
+- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo habitual de modelos abliterated, donde la edición de pesos puede degradar la calibración.
+- Idiomas: solo inglés y chino declarados; el resto de idiomas no está soportado oficialmente.
+- Contexto largo condicionado: con KV `fp8` no arranca a 1.048.576 tokens (el planificador cae a expertos en CPU, perfil no soportado); con `k8v4` puede haber degradación por truncado de valores KV a 4 bits.
+- Hardware restringido: solo target `rtx5090` (`sm_120a`); no hay soporte documentado para A100, H100 ni GPUs consumer de gama inferior.
+- Formato propietario: el artefacto `.ninfer` requiere el motor NInfer; no es portable a vLLM, llama.cpp u otros runtimes.
+- Contenido sin filtro: al ser uncensored/refusal-removed, no es adecuado para aplicaciones de cara al público sin capas de moderación adicionales.
+- Licencia Apache 2.0 permite uso comercial, pero el comportamiento del modelo abliterated puede incumplir políticas de plataformas o requisitos regulatorios.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Gabt123/Qwen4-35B-A3B-Heretic-NVFP4-NInfer-V3
-- Modelo base (synthetic0x/Qwen4-35B-A3B-Heretic): https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic
-- Drafter DFlash2 (RadixArk): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Hugging Face: https://huggingface.co/Gabt123/Qwen4-35B-A3B-Heretic-NVFP4-NInfer-V3
+- Versión V2 recomendada: https://huggingface.co/Gabt123/Qwen4-35B-A3B-Heretic-V2-NVFP4-NInfer-V3
+- Modelo base: https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Motor NInfer: https://github.com/Neroued/ninfer
-- Heretic (herramienta de abliteration): https://github.com/p-e-w/heretic
+- Proyecto Heretic: https://github.com/p-e-w/heretic

@@ -2,125 +2,111 @@
 
 ## Resumen
 
-Distil-Qwen3.5-4B-Invoice-Decision es un ajuste fino del modelo base Qwen/Qwen3.5-4B desarrollado por distil labs, orientado exclusivamente a una tarea de cuentas por pagar: leer una factura de proveedor junto con el pedido de compra (PO) y el albarán de recepción, razonar sobre cuatro comprobaciones en orden y emitir una decision JSON entre cinco posibles etiquetas. Con 4.205.751.296 parametros, es un modelo pequeno (SLM) pensado para desplegarse en produccion con un coste de inferencia bajo y una latencia reducida frente a alternativas frontera.
+Distil-Qwen3.5-4B-Invoice-Decision es un modelo de lenguaje especializado desarrollado por distil labs, obtenido mediante destilación y ajuste fino supervisado de Qwen3.5-4B. Su tarea es muy concreta: recibe una factura de proveedor, la orden de compra (PO) y el albarán de recepción de mercancías, ejecuta cuatro comprobaciones en orden y emite una decisión de pago codificada en una de cinco etiquetas (approve, hold_no_po, hold_quantity, hold_price, hold_total).
 
-El problema que resuelve es acotado pero critico en cualquier ERP: decidir si una factura se paga o se retiene, y por que motivo. La politica implementada cubre cuatro causas de retencion —falta de PO, cantidad facturada superior a la recibida, precio unitario mas de un 2 % por encima del PO y total que no cuadra con la suma de lineas mas el flete permitido— y devuelve `approve` cuando todas pasan. Es relevante ahora porque demuestra que un modelo destilado de ~4B, servido con razonamiento activado, supera a los baselines de una sola pasada y se acerca a modelos frontera en esta tarea concreta.
+El modelo forma parte de una canalización de procesamiento de facturas publicada en abierto y representa la variante "solo decisión", diseñada para comparar un modelo que razona explícitamente con un sistema determinista (Jev) sobre una salida que ambos pueden producir. La relevancia práctica está en que un modelo de 4.200 millones de parámetros alcanza 98 decisiones correctas sobre 100 facturas de prueba, frente a 79 de media del sistema determinista y 76-81 de varios modelos generalistas de referencia en modo sin razonamiento.
 
-El modelo se entreno sobre 4.156 ejemplos sinteticos generados por un profesor (GLM 5.3 con esfuerzo de razonamiento alto) a partir de 40 ejemplos semilla, mediante LoRA de rango 64 durante 4 epocas con pesos fusionados. Forma parte del pipeline de procesamiento de facturas de distil labs como paso 2a, en su variante "decision-only", y existe una compilacion GGUF para llama.cpp.
+Arquitectura transformer densa (familia Qwen3.5), 4.205.751.296 parámetros totales y licencia Apache 2.0. El modelo está entrenado exclusivamente en inglés, con importes en una única divisa, sobre datos sintéticos generados por un modelo profesor (GLM 5.3 con razonamiento alto) a partir de 40 ejemplos semilla.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, arquitectura declarada como qwen3_5_text |
-| Parametros totales | 4.205.751.296 (~4,2B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer denso (Qwen3.5), ajuste fino con LoRA rango 64 fusionado |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la model card; existe una compilacion GGUF publicada por el autor (distil-labs/distil-qwen3.5-4b-invoice-decision-gguf), que habilita cuantizaciones propias de llama.cpp |
+| Tipos de cuantizacion | GGUF disponible en repositorio separado; safetensors en precision completa; otras cuantizaciones no disponibles |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors; tambien disponible en GGUF |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Tamano del repositorio | 8,4 GB |
-| Libreria | transformers |
-| Pipeline | text-generation |
-| Fecha de publicacion | 2026-09-21 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers); GGUF en distil-labs/distil-qwen3.5-4b-invoice-decision-gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3.5-4B subyacente, marcada en Hugging Face con el tag `qwen3_5_text`: un transformer decoder-only con modo de razonamiento explicito. El ajuste se realizo con LoRA (rank 64) durante 4 epocas, fusionando posteriormente los pesos en el modelo final, por lo que en inferencia se comporta como un modelo denso convencional sin adaptadores separados. El tipo de tarea declarado es "question answering with JSON output".
+El modelo parte de Qwen3.5-4B, un transformer denso de 4,2 mil millones de parámetros, sobre el que se aplica un ajuste fino LoRA de rango 64 durante 4 épocas, fusionando los pesos al final. La tarea se formula como respuesta a pregunta con salida JSON: el modelo razona primero en un formato fijo y corto (comprobaciones en orden de política, una línea por línea de factura, suma acumulada y parada en el primer fallo) y después emite `{"decision": "<label>"}`. La mediana de tokens de razonamiento en el conjunto de prueba es de 272,5.
 
-El proceso de destilacion partio de 40 ejemplos semilla escritos por el equipo; el profesor, GLM 5.3 con esfuerzo de razonamiento alto, genero 4.156 ejemplos sinteticos sobre los que se entreno al estudiante. No se menciona RLHF ni DPO. La innovacion destacable no esta en el entrenamiento sino en el formato de salida aprendido: el modelo fue entrenado para razonar antes de responder con una estructura fija y corta de aproximadamente 160 tokens —las comprobaciones en el orden de la politica, una linea por linea de factura, una suma acumulada y parada en el primer fallo— y solo despues emite el objeto JSON con la decision. Este razonamiento intermedio es lo que le permite detectar los 16 totales incorrectos del conjunto de prueba que los baselines de una sola pasada pasan por alto.
+Los datos de entrenamiento son completamente sintéticos: 40 ejemplos semilla escritos por el equipo y 4.156 ejemplos generados por el profesor GLM 5.3 con esfuerzo de razonamiento alto. No se documenta en la información disponible el uso de RLHF o DPO; el método descrito es destilación supervisada sobre salidas del profesor. La innovación principal no es arquitectónica sino de formato: el razonamiento estructurado y determinista permite al modelo detectar errores de suma acumulada en totales de línea que los modelos de un solo paso pasan por alto.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento previo a la respuesta en formato fijo y acotado (unos 160 tokens de cadena de razonamiento).
-- Clasificacion de facturas en cinco decisiones: `approve`, `hold_no_po`, `hold_quantity`, `hold_price` y `hold_total`.
-- Conciliacion entre tres documentos distintos: mensaje de correo con la factura, pedido de compra del ERP y albaran de recepcion del ERP.
-- Emparejamiento de lineas de factura con lineas de PO aunque el orden difiera y aunque el proveedor use sus propios nombres o abreviaturas de articulo.
-- Aritmetica de comprobacion: suma acumulada de totales de linea y validacion contra el total declarado, incluido el tratamiento del flete segun lo que indique el PO.
-- Filtrado de importes ajenos a la factura (saldo anterior, pago recibido, presupuesto) que aparecen en el mensaje pero no forman parte del documento.
-- Salida estricta en JSON (`{"decision": "<label>"}`) apta para consumo programatico.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso general: no disponible; el razonamiento esta fijado a la politica de una sola tarea.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales: modo thinking (obligatorio en la practica; se activa con `chat_template_kwargs: {"enable_thinking": true}`); sin vision ni audio.
+- Razonamiento estructurado previo a la respuesta, con formato fijo entrenado y parada en el primer fallo de política.
+- Clasificación de decisiones de cuentas a pagar en cinco etiquetas: approve, hold_no_po, hold_quantity, hold_price, hold_total.
+- Emparejamiento de líneas de factura con líneas de orden de compra por artículo, tolerando orden distinto y nombres o abreviaturas propias del proveedor.
+- Comprobación de cantidades facturadas frente a cantidades recibidas.
+- Comprobación de precio unitario con tolerancia del 2 % sobre el precio de la orden de compra.
+- Verificación de totales con suma acumulada de líneas y reglas de flete condicionadas a la orden de compra.
+- Salida JSON estricta y consumible por máquina.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni capacidades multilingües según la información disponible.
 
 ## Casos de uso
 
-- Validacion automatica de facturas antes del pago: el modelo recibe el correo de factura, el PO y el albaran, ejecuta las cuatro comprobaciones en orden y devuelve una etiqueta lista para que el ERP decida si bloquea el pago o lo libera. Es su proposito original y el escenario medido en la model card.
-- Triaje de la cola de cuentas por pagar: al devolver tambien el motivo de retencion (`hold_no_po`, `hold_quantity`, `hold_price`, `hold_total`), permite enrutar cada factura retenida al equipo correspondiente (compras, almacen, tesoreria) sin revision manual previa.
-- Deteccion de discrepancias de cantidad en recepciones parciales: al comparar la cantidad facturada con la cantidad efectivamente recibida por articulo, detecta facturas emitidas por encima de lo entregado, un caso frecuente con entregas divididas.
-- Control de desviaciones de precio: la tolerancia del 2 % sobre el precio unitario del PO permite aprobar automaticamente variaciones menores y retener las que superan el umbral, reduciendo el ruido en la revision manual.
-- Auditoria de totales con flete: valida que la suma de las lineas cuadre con el total declarado y que el flete solo se incluya cuando el PO lo autoriza expresamente, evitando pagos de portes no pactados.
-- Integracion en un pipeline ERP-to-ERP mediante endpoint compatible con OpenAI: se sirve con `vllm serve` y se consume con el SDK de OpenAI, de modo que puede insertarse en un flujo existente sin cambiar la capa de aplicacion.
-- Generacion de trazas de auditoria: la cadena de razonamiento intermedia (comprobaciones, lineas y suma acumulada) puede registrarse como justificacion documental de cada decision de pago o retencion.
-- Procesamiento por lotes de alto volumen: con ~4,2B parametros y respuestas de longitud fija, el coste por factura es bajo comparado con invocar un modelo frontera para cada documento, lo que permite ejecutar la conciliacion completa de un periodo contable en una sola pasada nocturna.
-- Filtro previo a la revision humana: combinar este modelo decisor con el modelo de decision fundamentada del mismo autor (`distil-qwen3.5-4b-invoice-grounded-decision`) para separar la decision de su justificacion textual.
+- Automatización de la aprobación de facturas en cuentas a pagar: el modelo recibe factura, orden de compra y albarán, y devuelve una etiqueta de decisión que el ERP puede consumir directamente para pagar o retener, con la traza de razonamiento como justificación auditable.
+- Detección de discrepancias de precio: al comparar cada línea con la orden de compra y aplicar la tolerancia del 2 %, captura sobreprecios sutiles (por ejemplo, un 1,8 % por encima) que un humano o un sistema de un solo paso tiende a dejar pasar.
+- Control de sobrefacturación de cantidades: compara cantidad facturada con cantidad recibida por artículo, útil en recepciones parciales o entregas fragmentadas.
+- Validación de totales y fletes: recalcula la suma de líneas y aplica la regla de flete permitido o no permitido según la orden de compra, detectando errores aritméticos del proveedor.
+- Triaje previo a revisión humana: las facturas que el modelo marca como hold se enrutan a un revisor con la etiqueta concreta del fallo, reduciendo el tiempo de revisión y estandarizando el criterio de política.
+- Evaluación comparativa de sistemas deterministas: sirve como referencia para medir si un motor de reglas (tipo Jev) pierde casos que un modelo que razona sí captura, dentro de un proceso de selección de proveedor de software financiero.
+- Prototipado rápido de políticas de aprobación: al ser un modelo pequeño y con licencia permisiva, permite experimentar con variantes de política y formatos de entrada en entornos de desarrollo antes de fijar reglas de producción.
 
 ## Benchmarks y rendimiento
 
-La model card publica un unico conjunto de resultados sobre 100 facturas de prueba: 32 aprobables (20 de ellas "near misses", por ejemplo un precio un 1,8 % por encima del PO), 60 que fallan una comprobacion y 8 que fallan dos.
+Resultados publicados por el autor sobre 100 facturas de prueba (32 aprobables, 20 de ellas casi límite; 60 con un fallo; 8 con dos fallos):
 
-| Modelo | Decisiones correctas (100 facturas de prueba) |
+| Modelo | Decisiones correctas (de 100) |
 |---|---|
-| Este modelo | 98 |
-| Qwen3.5-4B sin ajustar, thinking on, mismo prompt | LLM-as-a-judge 0,41 |
-| Jev, mejor de tres configuraciones | 84 |
+| Distil-Qwen3.5-4B-Invoice-Decision (este modelo) | 98 |
 | GPT-5.6 Luna, reasoning high | 100 |
-| GLM 5.3, reasoning high (el profesor) | 96 |
+| GLM 5.3, reasoning high (profesor) | 96 |
 | GPT-5.6 Luna, reasoning off | 81 |
+| Jev, media de tres configuraciones (84, 77, 75) | 79 |
 | Gemini 3.5 Flash Lite | 76 |
+| Qwen3.5-4B sin ajustar, thinking on, mismo prompt | 0,41 (evaluación LLM-as-a-judge) |
 
-Segun el autor, los modelos que responden en una sola pasada puntuan entre 75 y 84, mientras que este modelo razona primero y detecta los 16 totales incorrectos. Sus dos errores son fallos en la suma acumulada de totales de linea del orden de miles. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El modelo captura los 16 totales erróneos del conjunto de prueba; sus dos errores son fallos en la suma acumulada de totales de línea en el rango de miles. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimacion a partir del recuento de parametros, no dato publicado por el autor): en FP16/BF16 en torno a 8,5-9 GB contando pesos y overhead de activaciones y cache KV; en cuantizacion de 8 bits, aproximadamente 4,5-5 GB; en cuantizacion de 4 bits (GGUF Q4), alrededor de 2,5-3 GB.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM para FP16 si se usa vLLM con `max_num_seqs` bajo (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090). Para lotes concurrentes altos o contexto largo, una A100 40/80 GB o H100 aporta margen sobrado, aunque el modelo quede muy por debajo de su capacidad.
-- Cabe en GPU de consumo: si. En cuantizacion de 4 bits entra en GPUs de 4-6 GB (GTX 1650 4 GB limitado, RTX 3050 6 GB, RTX 2060 6 GB); en FP16 requiere al menos 8-10 GB.
-- Opciones de despliegue: vLLM (es el recomendado explicitamente en la model card, con `--port 8001` y endpoint compatible con OpenAI), llama.cpp y derivados mediante el repositorio GGUF publicado (distil-labs/distil-qwen3.5-4b-invoice-decision-gguf), y cualquier runtime compatible con `transformers`. No se mencionan TGI, Ollama ni SGLang en la informacion disponible.
-- Latencia y throughput estimados: no disponible. El unico dato indirecto es que la secuencia de salida ronda los 160 tokens entre razonamiento y respuesta JSON, con temperatura 0.
-- Configuracion de servicio obligatoria: thinking activado (`chat_template_kwargs: {"enable_thinking": true}`), temperatura 0 y el system prompt exacto del entrenamiento. El autor advierte que el modelo se degrada fuera de esa configuracion.
+- VRAM estimada para inferencia en precisión completa (BF16): en torno a 8,5-9 GB solo para pesos, más overhead de contexto y caché KV.
+- VRAM estimada en cuantización GGUF de 8 bits: aproximadamente 4,5-5 GB; en 4 bits, aproximadamente 2,5-3 GB (estimaciones a partir del número de parámetros; no publicadas por el autor).
+- GPU recomendadas para producción: A100, H100 o L40S para servicio concurrente con vLLM; una RTX 4090 (24 GB) es suficiente para una instancia en BF16.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en cuantización de 4-8 bits y en 12-16 GB en BF16.
+- Opciones de despliegue: vLLM (comando documentado por el autor con `vllm serve`), llama.cpp mediante el repositorio GGUF, y cualquier runtime compatible con endpoints OpenAI; Ollama y TGI no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles. La mediana de 272,5 tokens de razonamiento por petición condiciona la latencia, que en un 4B es del orden de décimas de segundo a pocos segundos según hardware y cuantización.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Decisiones correctas (100 facturas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Distil-Qwen3.5-4B-Invoice-Decision | ~4,2B | no disponible | 98 | Apache-2.0 | Pesos abiertos en Hugging Face (safetensors y GGUF) |
-| Qwen3.5-4B (base sin ajustar) | 4B | no disponible | 0,41 segun LLM-as-a-judge | no disponible en la informacion facilitada | Pesos abiertos |
-| GLM 5.3 (profesor, reasoning high) | no disponible | no disponible | 96 | no disponible | no disponible |
-| GPT-5.6 Luna (reasoning high / off) | no disponible | no disponible | 100 / 81 | Propietaria | API |
-| Gemini 3.5 Flash Lite | no disponible | no disponible | 76 | Propietaria | API |
-| Jev (mejor de tres configuraciones) | no disponible | no disponible | 84 | no disponible | no disponible |
+| Distil-Qwen3.5-4B-Invoice-Decision | 4,2 B (denso) | No disponible | 98 | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Qwen3.5-4B sin ajustar | 4,2 B (denso) | No disponible | 0,41 (LLM-as-a-judge) | Segun modelo base | Hugging Face |
+| GPT-5.6 Luna, reasoning high | No disponible | No disponible | 100 | Propietaria | API |
+| GLM 5.3, reasoning high (profesor) | No disponible | No disponible | 96 | Propietaria | API |
+| Gemini 3.5 Flash Lite | No disponible | No disponible | 76 | Propietaria | API |
 
-El modelo iguala o supera a su propio profesor (98 frente a 96) y se queda a dos decisiones del mejor resultado absoluto (GPT-5.6 Luna con razonamiento alto, 100), con la diferencia de que aqui los pesos son abiertos, el modelo es ~4B y puede ejecutarse en hardware de consumo. La comparacion esta limitada a esta unica tarea: no hay datos que permitan situarlo frente a alternativas en capacidades generales.
+La comparación relevante es frente a los modelos generalistas de API: el modelo ajustado de 4,2 B supera a Gemini 3.5 Flash Lite y a GPT-5.6 Luna sin razonamiento, y se queda a dos puntos del mejor resultado absoluto, con la ventaja de ser desplegable en local y con licencia Apache 2.0.
 
 ## Limitaciones y advertencias
 
-- Especializacion extrema: no es un asistente general. Esta entrenado para una unica tarea y una unica politica de cuentas por pagar; fuera de ese flujo su comportamiento no esta caracterizado.
-- Dependencia del prompt: el autor advierte explicitamente que el modelo se degrada fuera de su configuracion de entrenamiento. Hay que mantener el system prompt exacto, activar thinking y usar temperatura 0.
-- Datos sinteticos: todo el conjunto de entrenamiento y prueba es sintetico, generado por un profesor, en torno a una empresa ficticia ("Northwind"), en ingles y con una sola divisa. La transferencia a facturas reales, con formatos heterogeneos, otros idiomas o multiples divisas, no esta demostrada.
-- Idioma: solo ingles. No hay soporte multilingue declarado.
-- Riesgo de error aritmetico: los dos unicos fallos del conjunto de prueba fueron errores en la suma acumulada de totales de linea del orden de miles. En documentos con importes altos o muchas lineas este tipo de fallo puede repetirse.
-- Riesgo de alucinacion en el emparejamiento de lineas: el modelo debe emparejar lineas de factura con lineas de PO por articulo, tarea propensa a errores cuando el proveedor usa abreviaturas o nomenclatura muy distinta; no se publican metricas desagregadas de esa fase.
-- Politica fija y no configurable: la tolerancia del 2 %, el tratamiento del flete y el orden de las comprobaciones estan fijados por el prompt del entrenamiento. Cambiar la politica exige reentrenar, no solo editar el prompt.
-- Limitaciones de contexto: la longitud de contexto no esta publicada, por lo que no se puede garantizar el comportamiento con facturas muy largas o mensajes de correo con mucho hilo citado.
-- Uso comercial: la licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-4B, que no se detallan en la informacion disponible.
-- Madurez y adopcion: el repositorio registra 0 descargas y 0 "likes" en el momento de la consulta, y el modelo es reciente (publicado el 2026-09-21). No hay evidencia de uso en produccion fuera del propio pipeline del autor.
-- Ausencia de benchmarks generales: no hay resultados publicados de MMLU, HumanEval, GSM8K ni similares, ni evaluaciones de sesgo o robustez.
+- Entrenado para una única tarea y una única política de aprobación; no es un asistente general y su rendimiento fuera de ese dominio no está garantizado.
+- Degrada si se modifica el system prompt de entrenamiento; el autor exige mantenerlo exactamente igual y usar temperatura 0.
+- Requiere razonamiento activado (`enable_thinking: true`); sin él, el comportamiento no está documentado y previsiblemente empeora.
+- Datos de entrenamiento sintéticos, en inglés, con una sola divisa y una empresa ficticia (Northwind); la transferencia a facturas reales, otros idiomas o múltiples divisas no está validada.
+- Riesgo de alucinación en la traza de razonamiento y en sumas acumuladas: los dos errores documentados son precisamente fallos de suma en totales de miles.
+- El conjunto de prueba es de 100 facturas; la métrica tiene alta varianza y no sustituye a una validación con datos propios.
+- No soporta tool calling, agentes, visión ni multilingüismo según la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el modelo; conviene mantener revisión humana en decisiones de pago de alto importe.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/distil-labs/distil-qwen3.5-4b-invoice-decision
-- Compilacion GGUF para llama.cpp: https://huggingface.co/distil-labs/distil-qwen3.5-4b-invoice-decision-gguf
-- Variante de decision fundamentada: https://huggingface.co/distil-labs/distil-qwen3.5-4b-invoice-grounded-decision
-- Repositorio del pipeline (resultados, baselines y salidas crudas): https://github.com/distil-labs/invoice-processing-pipeline
-- Datos de entrenamiento, conjunto de prueba, descripcion del puesto y configuracion: https://github.com/distil-labs/invoice-processing-pipeline/tree/main/training/decider
-- Organizacion en GitHub: https://github.com/distil-labs
-- Perfil de Hugging Face del autor: https://huggingface.co/distil-labs
-- Sitio de distil labs: https://www.distillabs.ai
+- Version GGUF: https://huggingface.co/distil-labs/distil-qwen3.5-4b-invoice-decision-gguf
+- Repositorio de la canalizacion (datos, test set y configuracion): https://github.com/distil-labs/invoice-processing-pipeline
+- Directorio de entrenamiento del decisor: https://github.com/distil-labs/invoice-processing-pipeline/tree/main/training/decider
+- Modelo de decision con grounding: https://huggingface.co/distil-labs/distil-qwen3.5-4b-invoice-grounded-decision
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Web de distil labs: https://www.distillabs.ai
+- GitHub de distil labs: https://github.com/distil-labs
+- Hugging Face de distil labs: https://huggingface.co/distil-labs
 - LinkedIn: https://www.linkedin.com/company/distil-labs/
 - Slack de la comunidad: https://distil-labs-community.slack.com/join/shared_invite/zt-36zqj87le-i3quWUn2bjErRq22xoE58g
 - X: https://x.com/distil_labs
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

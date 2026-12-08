@@ -49,5 +49,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Instructions à l'attention de l'utilisateur 3SKey - SWIFT",
+      "url": "https://www2.swift.com/3skey/fr/documents/3SKey_instructions_utilisateurs.pdf",
+      "snippet": "Instructions à l'attention de l'utilisateur 3SKey Ce manuel décrit les étapes qu'un utilisateur doit entreprendre pour démarrer avec …Read more"
+    }
+  ]
 }

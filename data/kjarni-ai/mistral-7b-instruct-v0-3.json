@@ -5,7 +5,7 @@
   "author": "kjarni-ai",
   "url": "https://huggingface.co/kjarni-ai/Mistral-7B-Instruct-v0.3",
   "created_at": "2026-12-04T16:57:19.000Z",
-  "updated_at": "2026-12-04T17:38:55.000Z",
+  "updated_at": "2026-12-07T10:09:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "imatrix"
   ],
   "likes": 0,
-  "downloads_30d": 392,
+  "downloads_30d": 404,
   "trending_score": 0,
   "parameters": 7248023552,
   "parameters_human": "7.25B",

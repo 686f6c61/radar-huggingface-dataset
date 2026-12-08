@@ -5,7 +5,7 @@
   "author": "alesha-pro",
   "url": "https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF",
   "created_at": "2026-10-04T01:47:40.000Z",
-  "updated_at": "2026-10-04T18:20:55.000Z",
+  "updated_at": "2026-12-07T19:01:54.000Z",
   "license": "qwen-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
@@ -26,8 +26,8 @@
     "license:other",
     "region:us"
   ],
-  "likes": 294,
-  "downloads_30d": 326563,
+  "likes": 295,
+  "downloads_30d": 327774,
   "trending_score": 18.9,
   "parameters": 120320,
   "parameters_human": "120320",
@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF",
-      "url": "https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF",
-      "snippet": "The model weights in this repo are not mine. They are the four GSQ-RCO quantizations of Qwen3.8-Flash-Next (Q2_0, IQ2_XS, IQ3_XXS, IQ3_S) made by the Deep ..."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=control-vector",
-      "snippet": "Models · alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF · msuiche/Qwen3. · gghfez/gemma-4-31b-it-control-vectors · msuiche/GLM-5.3-abliterated-cyber- ..."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?search=abliterat",
-      "snippet": "Models · audnai/penclaw-GLM-5.3-abliterated · huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF · SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF · huihui-ai/Huihui- ..."
-    },
-    {
-      "title": "Model Heretic — Uncensored & Heretic AI Models Radar",
-      "url": "https://modelheretic.com/",
-      "snippet": "GGUF, andyjack. andyjack/Huihui-Qwen3.5-122B-A10B-Abliterated-GGUF. Qwen 3 ... GGUF, SC117. SC117/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF. Qwen ..."
-    },
-    {
-      "title": "RTX 5070一台で1250億パラメータLLMを高速実行 Strataが注目",
-      "url": "https://x.com/i/trending/2106406133342622022",
-      "snippet": "vor 3 Stunden ... Huihui-Qwen3.8-Flash-NEXT + Strata グッジョブ. alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF · Hugging Face. From huggingface ..."
-    }
-  ]
+  "sources": []
 }

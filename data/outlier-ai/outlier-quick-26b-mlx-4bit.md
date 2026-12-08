@@ -2,103 +2,105 @@
 
 ## Resumen
 
-Outlier Quick 26B (MLX 4-bit) es una conversión cuantizada del modelo google/gemma-4-26b-a4b-it, un transformer de tipo mezcla de expertos (MoE) con aproximadamente 25.800 millones de parámetros totales y unos 4.000 millones activos por token. La conversión la firma Outlier-Ai, el equipo detrás de la aplicación Outlier para macOS, y no introduce ningún ajuste fino ni fusión de pesos: es el modelo base pasado a 4 bits en formato MLX para su ejecución nativa sobre Apple Silicon. Su relevancia inmediata es práctica: permite correr un MoE de 26B en un Mac con 16 GB de memoria unificada, algo inviable con los pesos en precisión completa.
+Outlier Quick 26B (MLX 4-bit) es una conversión a 4 bits en formato MLX del modelo google/gemma-4-26b-a4b-it, publicada por Outlier-Ai. No se trata de un fine-tune ni de una fusión de pesos: el autor declara explícitamente que únicamente transforma los pesos originales a cuantización de 4 bits para su ejecución nativa en Apple Silicon mediante Metal y la librería mlx-lm. El modelo base es un transformer de tipo mixture-of-experts con aproximadamente 25.800 millones de parámetros totales y unos 4.000 millones activos por token, lo que permite un rendimiento de decodificación alto en hardware de consumo.
 
-El modelo hereda las capacidades del Gemma 4 instruct: generación de texto, razonamiento con modo de pensamiento (etiquetas think), uso de herramientas, function calling y soporte multilingüe en quince idiomas, entre ellos el español. La licencia Apache 2.0 del modelo base se mantiene, lo que facilita su uso comercial sin las restricciones habituales de otras familias de pesos abiertos.
+La relevancia de esta ficha está en su orientación a inferencia local y privada en macOS: el repositorio ocupa 15,6 GB y requiere un mínimo de 16 GB de memoria unificada, lo que lo sitúa en el rango de un MacBook Pro o Mac Studio de gama media. El modelo está pensado para el tier "Quick" de la aplicación Outlier para Mac, que descarga exactamente estos archivos, y cubre generación de texto, razonamiento con modo thinking, tool calling y conversación multilingüe en 15 idiomas.
 
-El repositorio ocupa 15,6 GB y se distribuye como pesos safetensors en formato MLX, consumibles con la librería mlx-lm o con la propia aplicación Outlier, que lo ofrece como nivel "Quick" dentro de su plan Pro. Es, por tanto, una pieza de infraestructura local más que un modelo nuevo: un vehículo para llevar un MoE de gama media a hardware de consumo de Apple.
+La licencia es Apache 2.0, heredada del modelo base. El autor advierte que las cifras publicadas corresponden a una compilación de la aplicación anterior a la versión actualmente distribuida, y que las muestras de evaluación son pequeñas, por lo que los resultados deben tomarse como orientativos y no como una validación robusta del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), base google/gemma-4-26b-a4b-it |
-| Parametros totales | 25.805.936.206 (aprox. 25,8B) |
-| Parametros activos | Aproximadamente 4B por token (variante A4B del base) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4-bit (unica variante publicada en este repo) |
+| Arquitectura | Transformer mixture-of-experts (MoE), modelo base Gemma 4 26B-A4B |
+| Parametros totales | 25.805.936.206 (aprox. 25,8 mil millones) |
+| Parametros activos | Aproximadamente 4 mil millones por token |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits (MLX 4-bit); no se indican otras variantes en el repositorio |
 | Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en formato MLX (4-bit), libreria mlx |
+| Formato de pesos | safetensors (formato MLX), librería mlx |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Gemma 4 26B-A4B instruct de Google: un transformer con capas de mezcla de expertos en las que cada token activa aproximadamente 4.000 millones de parámetros de los 25.800 millones totales. Este diseño reduce el coste computacional por token sin recortar la capacidad total del modelo, y es lo que hace viable su ejecución en memoria unificada de 16 GB tras la cuantización a 4 bits. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base en la información proporcionada.
+El modelo es una cuantización a 4 bits de google/gemma-4-26b-a4b-it, un transformer con mezcla de expertos en el que cada token activa alrededor de 4.000 millones de parámetros de un total de 25.800 millones. Esta relación entre parámetros totales y activos es la que hace viable su ejecución en equipos con memoria unificada de 16 GB, ya que el coste computacional por token se aproxima al de un modelo denso de 4B mientras la capacidad representacional se acerca a la de un modelo de 26B.
 
-La conversión de Outlier-Ai es puramente de cuantización: no hay fine-tune, merge ni modificación de la arquitectura, según declara la propia model card. El resultado son pesos MLX de 4 bits que mlx-lm carga directamente y ejecuta sobre Metal en chips de la serie M de Apple. La innovación técnica relevante no está en el modelo sino en el empaquetado: un MoE de 26B comprimido a 15,6 GB que cabe en un MacBook con 16 GB de RAM unificada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF, DPO u otros) del modelo base, más allá de lo que declare la documentación de Google para Gemma 4. La conversión realizada por Outlier-Ai no introduce cambios en los pesos más allá de la cuantización: no hay fine-tune, no hay merge y no se documentan modificaciones en el tokenizador ni en la configuración de atención. La innovación técnica relevante en este repositorio es, por tanto, la propia cuantización MLX optimizada para Metal y la integración con mlx-lm, que permite cargar los pesos con una sola línea de comando.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de instrucciones, en modo chat e instruct.
-- Razonamiento con modo de pensamiento (etiquetas think), heredado del base Gemma 4 instruct.
-- Function calling y uso de herramientas (tool-use), segun los tags del repositorio.
-- Razonamiento multi-paso y flujos de agente, aunque con resultados medidos muy limitados en tareas agénticas de software (ver benchmarks).
-- Capacidades multilingues en quince idiomas, incluidos espanol, frances, aleman, portugues, italiano, ruso, japones, coreano, arabe, vietnamita, tailandes, neerlandes y polaco.
-- Ejecucion local y offline sobre Apple Silicon, sin llamadas a la nube.
-- No se declaran capacidades de vision ni de audio en la informacion disponible.
+- Generación de texto conversacional multi-turno, orientada a chat e instrucciones.
+- Razonamiento explícito con modo thinking (el modelo base expone etiquetas think para separar el razonamiento de la respuesta final).
+- Tool calling y function calling, según los tags del repositorio y las capacidades declaradas del modelo base.
+- Soporte de agentes y razonamiento multi-paso, aunque con resultados medidos muy limitados en tareas agénticas de ingeniería de software (ver sección de benchmarks).
+- Capacidades multilingües en 15 idiomas: inglés, chino, francés, español, portugués, alemán, italiano, ruso, japonés, coreano, árabe, vietnamita, tailandés, neerlandés y polaco.
+- Ejecución local y offline en Apple Silicon, sin dependencia de servicios en la nube.
+- No se declaran capacidades de visión, audio ni otras modalidades en este repositorio.
 
 ## Casos de uso
 
-- Asistente local en un MacBook: el modelo se carga con mlx-lm o con la app Outlier y responde conversaciones multi-turno sin conexión, con los 15,6 GB de pesos residentes en memoria unificada. Adecuado para entornos con requisitos de privacidad estrictos.
-- Generación de código en el editor: con function calling y un contexto razonable, puede integrarse en asistentes de código locales que completen funciones o expliquen fragmentos, siempre que no se le exija resolución autónoma de incidencias en repositorios.
-- Atención al cliente interna: conversaciones multi-turno en español y otros idiomas europeos sobre documentación corporativa, ejecutadas en el portátil del operador sin enviar datos a terceros.
-- Traducción y redacción multilingüe: cobertura de quince idiomas para borradores, resúmenes y adaptaciones de tono en equipos distribuidos.
-- Prototipado de agentes con herramientas: al soportar tool-use, sirve para validar pipelines de llamadas a funciones (consultas a bases de datos, APIs internas) en local antes de desplegar en infraestructura mayor.
-- Procesamiento por lotes de documentos en un Mac Studio: con 43,6 tok/s de decodificación en M1 Ultra, es viable clasificar, resumir o extraer campos de lotes moderados de texto durante la noche.
-- Educación e investigación: entorno reproducible y offline para experimentar con un MoE de 26B sin depender de clústeres de GPU.
+- Asistente de chat privado en macOS: el modelo puede gestionar conversaciones multi-turno en local sin enviar datos a ningún servidor, lo que encaja en escenarios de privacidad estricta (documentación legal, datos clínicos, código propietario) gracias a su ejecución íntegra en memoria unificada del Mac.
+- Autocompletado y generación de código en el editor: con 4B parámetros activos y 43,6 tok/s de decodificación en M1 Ultra, es adecuado para sugerencias inline de baja latencia integradas en VS Code o Xcode mediante un servidor local compatible con la API de OpenAI o mlx-lm.
+- Automatización de tareas con tool calling: el modelo puede invocar funciones locales (scripts de shell, APIs internas, consultas a bases de datos) en flujos de agente sencillos, siempre que se validen las llamadas antes de ejecutarlas.
+- Procesamiento por lotes de documentos en un Mac Studio: clasificación, resumen y extracción de entidades sobre corpus multilingües, aprovechando el soporte de 15 idiomas y la ausencia de coste por token.
+- Prototipado rápido de aplicaciones LLM: desarrolladores que necesitan iterar sobre prompts y flujos agénticos sin incurrir en costes de API ni en latencia de red, usando mlx-lm como backend de pruebas.
+- Educación e investigación reproducible: ejecución de experimentos de razonamiento y evaluación de prompts en hardware de consumo, con la ventaja de que los pesos y la versión quedan fijados en el repositorio.
+- Asistencia en idiomas minoritarios dentro del conjunto soportado (neerlandés, tailandés, vietnamita), donde los modelos locales pequeños suelen tener cobertura limitada.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo en su model card:
+Los datos siguientes proceden de la model card del autor y están declarados como no verificados de forma independiente. Las muestras son pequeñas y el propio autor advierte que un MMLU con n=200 puede desviarse hasta 7 puntos en cualquier dirección.
 
-| Prueba | Resultado | Metodología |
+| Test | Resultado | Metodología |
 |---|---|---|
-| MMLU | 81,0% (162/200) | Muestra de 200 preguntas, build 1.11.804, 2026-08-24; no verificado |
+| MMLU | 81,0 % (162/200) | Muestra de 200 preguntas, build 1.11.804, 2026-08-24 |
 | HumanEval | No medido | — |
-| SWE-bench Verified (agéntico) | 0% (0/50; los 50 parches vacíos) | Muestra aleatoria de 50 tareas (semilla 42), sin test patch ni pistas de fichero, build 1.11.788 |
+| SWE-bench Verified (agéntico) | 0 % (0/50; los 50 parches vacíos) | Muestra aleatoria de 50 tareas (semilla 42), sin pistas de archivos ni parche de test, build 1.11.788 |
 | Velocidad de decodificación | 43,6 tok/s (mediana de 20 ejecuciones) | M1 Ultra, app 1.11.804, 2026-08-24 |
 
-Advertencias del propio autor: con n=200, el dato de MMLU puede desviarse hasta 7 puntos en cualquier dirección, y las cifras no se han vuelto a medir sobre la build de la app publicada posteriormente. El resultado de SWE-bench, con todos los parches vacíos, indica que el modelo no es fiable en tareas agénticas de resolución de incidencias de software.
+El resultado de SWE-bench Verified (0/50) es especialmente relevante: indica que el modelo, en esta cuantización y sin andamiaje adicional, no es capaz de producir parches funcionales en tareas agénticas de reparación de código. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada mínima: 16 GB (requisito declarado por el autor para la variante de 4 bits).
-- Tamaño de descarga: 15,61 GB de pesos.
-- GPU: exclusivamente Apple Silicon (M1, M2, M3, M4 y sus variantes Pro, Max y Ultra); no hay soporte CUDA ni ROCm en este repositorio.
-- No cabe en GPU de consumo tipo RTX 4090 en este formato: los pesos MLX están pensados para memoria unificada de Apple, no para VRAM discreta.
-- Despliegue: mlx-lm (comando `python -m mlx_lm.generate`) o la aplicación Outlier para macOS mediante `brew install --cask outlier-host/tap/outlier`.
-- Rendimiento medido: 43,6 tok/s de decodificación en un M1 Ultra con la build 1.11.804 de la app. No se han publicado cifras para otros chips.
+- Memoria unificada mínima: 16 GB, según declara el autor.
+- Tamaño de descarga: 15,61 GB (repositorio de 15,6 GB).
+- Hardware: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro, Max y Ultra). No hay soporte para GPU NVIDIA ni CPU x86 en este repositorio.
+- Equipos objetivo: MacBook Air, MacBook Pro, Mac mini y Mac Studio con al menos 16 GB de memoria unificada; se recomienda 24 GB o más para dejar margen al sistema y al contexto.
+- Despliegue: mlx-lm (`python -m mlx_lm.generate`), la aplicación Outlier para macOS (instalable vía `brew install --cask outlier-host/tap/outlier`) y cualquier frontend compatible con mlx-lm. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que los pesos están en formato MLX y no en GGUF.
+- Rendimiento medido: 43,6 tok/s de decodificación en M1 Ultra. No se dispone de cifras de throughput para otros chips ni de latencia de prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Outlier Quick 26B (MLX 4-bit) | 25,8B totales / ~4B activos | No disponible | Apache 2.0 | Hugging Face, app Outlier |
-| Outlier Lite 9B (MLX 4-bit) | No disponible | No disponible | No disponible | Hugging Face, gratis en la app |
-| Outlier Core 27B (MLX 4-bit) | No disponible | No disponible | No disponible | Hugging Face, plan Pro |
-| Outlier Nano 4B (MLX 4-bit) | No disponible | No disponible | No disponible | Hugging Face, gratis en la app |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Outlier Quick 26B MLX 4-bit | 25,8B | ~4B | no disponible | Apache 2.0 | safetensors MLX | Conversión 4-bit del Gemma 4 26B-A4B; solo Apple Silicon |
+| google/gemma-4-26b-a4b-it | 25,8B | ~4B | no disponible | Apache 2.0 (según modelo base) | safetensors | Modelo original sin cuantizar; requiere más memoria y no está optimizado para Metal |
+| Outlier Lite 9B MLX 4-bit | no disponible | no disponible | no disponible | Apache 2.0 | safetensors MLX | Tier inferior gratuito de la misma familia; menor capacidad, menor huella de memoria |
+| Outlier Core 27B MLX 4-bit | no disponible | no disponible | no disponible | Apache 2.0 | safetensors MLX | Tier superior de pago de la misma familia; pensado para equipos con más memoria |
 
-No se dispone de datos de rendimiento comparables entre estos niveles en la información proporcionada, salvo el MMLU del Quick 26B. Las alternativas de otros fabricantes para ejecución local en Apple Silicon no se detallan en las fuentes consultadas.
+La comparación con alternativas de otros ecosistemas (por ejemplo, modelos densos de 7-9B cuantizados en GGUF para llama.cpp) no está disponible en la información proporcionada, y requeriría medir el mismo conjunto de tareas en el mismo hardware.
 
 ## Limitaciones y advertencias
 
-- El resultado de SWE-bench Verified agéntico es 0% (0/50 parches), lo que desaconseja su uso en automatización de resolución de incidencias o modificación autónoma de repositorios.
-- El dato de MMLU procede de una muestra de 200 preguntas con margen de error de hasta 7 puntos y no está verificado de forma independiente.
-- Las cifras de velocidad y calidad se midieron sobre una build anterior de la app; no se han revalidado en la versión publicada.
-- No se han publicado datos sobre sesgos, tasas de alucinación ni evaluación de seguridad del modelo base ni de la conversión.
-- La longitud de contexto no está documentada en la información disponible, lo que impide planificar cargas de trabajo con ventanas largas.
-- La licencia Apache 2.0 permite uso comercial, pero el autor recuerda que el mérito del modelo es de los autores del base (Google) y que la conversión es obra de Outlier-Ai.
-- El modelo solo se ejecuta en Apple Silicon con MLX; no hay pesos GGUF ni soporte para CUDA en este repositorio, lo que limita su despliegue en servidores convencionales.
-- El acceso a través de la app Outlier requiere plan Pro de pago único (16,99 dólares en la promoción de Black Friday hasta el 2 de diciembre, después 39 dólares), aunque los pesos son descargables libremente desde Hugging Face.
+- El resultado de 0/50 en SWE-bench Verified indica una capacidad agéntica de reparación de código prácticamente nula en esta configuración; no debe usarse como agente autónomo de parcheo sin validación humana y andamiaje adicional.
+- El MMLU de 81,0 % procede de una muestra de 200 preguntas y está declarado como no verificado; el margen de error es de hasta 7 puntos, por lo que no es comparable con cifras de MMLU de conjunto completo.
+- Las cifras de rendimiento se midieron en una compilación anterior de la aplicación; el autor reconoce que no se han vuelto a ejecutar sobre la versión distribuida.
+- Riesgo de alucinación inherente a un modelo de 26B con 4B activos, especialmente en dominios especializados y en tareas de razonamiento largo.
+- La cuantización a 4 bits puede degradar la precisión en matemáticas, código y tool calling respecto al modelo base en bf16; no se aportan mediciones comparativas.
+- Dependencia exclusiva del ecosistema Apple Silicon y MLX: no hay pesos GGUF ni soporte para CUDA, lo que limita su despliegue en servidores tradicionales.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el modelo y remite a la licencia del modelo base de Google; conviene revisar los términos de Gemma 4 antes de un despliegue en producción.
+- No se documentan sesgos específicos ni evaluaciones de seguridad; al ser una conversión directa, hereda los sesgos del modelo base.
+- El modelo se distribuye como parte de una aplicación de pago (Pro, 39 dólares) para el tier Quick, aunque los pesos son descargables libremente desde Hugging Face.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
+- Repositorio en Hugging Face: https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
 - Modelo base: https://huggingface.co/google/gemma-4-26b-a4b-it
-- Aplicación Outlier: https://outlier.host/
-- Benchmarks por nivel de la app: https://outlier.host/data/outlier-tier-benchmarks-2026-08/
+- Aplicación Outlier para Mac: https://outlier.host/
+- Benchmarks por tier de Outlier: https://outlier.host/data/outlier-tier-benchmarks-2026-08/
 - Outlier Nano 4B: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
 - Outlier Lite 9B: https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
 - Outlier Core 27B: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- Outlier Plus 397B (conversión comunitaria): https://huggingface.co/mlx-community/Qwen3.5-397B-A17B-4bit
-- Outlier Vision 3.8 27B (conversión comunitaria): https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
+- Outlier Plus 397B (Qwen3.5-397B-A17B): https://huggingface.co/mlx-community/Qwen3.5-397B-A17B-4bit
+- Outlier Vision 3.8 27B (Qwen3.8-27B): https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
+- Librería mlx-lm: no se proporciona URL directa en la información disponible; se instala con `pip install mlx-lm`.

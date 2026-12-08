@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "salisai/tinyLM-chat",
+  "slug": "salisai-tinylm-chat",
+  "author": "salisai",
+  "url": "https://huggingface.co/salisai/tinyLM-chat",
+  "created_at": "2026-12-08T07:21:26.000Z",
+  "updated_at": "2026-12-08T07:25:03.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "small-language-model",
+    "from-scratch",
+    "sft",
+    "chat",
+    "text-generation",
+    "en",
+    "dataset:salisai/sft-50m-dataset",
+    "base_model:salisai/tinyLM",
+    "base_model:finetune:salisai/tinyLM",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 15587328,
+  "parameters_human": "15.6M",
+  "storage_bytes": 62354840,
+  "storage_human": "62 MB",
+  "context_length": null,
+  "base_model": "salisai/tinyLM",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

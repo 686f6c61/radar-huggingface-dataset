@@ -2,51 +2,59 @@
 
 ## Resumen
 
-LightOnOCR-3-4B es el modelo de mayor tamano de la familia LightOnOCR-3, una nueva generacion de modelos OCR ligeros end-to-end desarrollados por LightOn AI. El modelo resuelve la transcripcion de documentos con comprension de layout y capacidades de grounding visual: no solo extrae el texto de una pagina, sino que devuelve coordenadas de bounding box etiquetadas para cada elemento visual, descripciones cortas de imagenes y los datos numericos de graficos convertidos en tablas HTML. Esta orientado a sustituir pipelines complejos de comprension documental por un unico modelo.
+LightOnOCR-3-4B es el modelo de mayor tamano de la familia LightOnOCR-3 de LightOn AI, una nueva generacion de modelos OCR ligeros y end-to-end con comprension de layout y capacidad visual. Frente a la generacion anterior, anade funciones de grounding visual: devuelve coordenadas de bounding box con etiquetas para cada elemento del documento, descripciones cortas de imagenes y tablas HTML con los datos numericos extraidos de graficos y figuras. Esto lo convierte en una alternativa lista para usar a los pipelines complejos de document understanding.
 
-La arquitectura adoptada es la de Qwen3.5 vision-language, lo que simplifica la integracion con herramientas existentes y aporta una mejora significativa de velocidad respecto a la generacion anterior. El checkpoint publicado bajo el identificador `cgus/LightOnOCR-3-4B` es una cuantizacion comunitaria del modelo original de LightOn AI, distribuida en formato EXL3 (ExLlamaV3) con variantes de 4, 5, 6 y 8 bits por peso. Los pesos en safetensors del repositorio suman 2.185.401.856 parametros, lo que situa el modelo en la categoria de 2B efectivos pese a la denominacion comercial "4B".
+El modelo se distribuye bajo licencia Apache 2.0 para investigacion y uso comercial, y adopta la arquitectura vision-lenguaje de Qwen3.5, lo que simplifica la integracion con herramientas existentes y aporta una mejora significativa de velocidad respecto a LightOnOCR-2. La familia se completa con variantes de 1B (arquitectura de LightOnOCR-2, actualizacion directa) y 0.8B (rapida y eficiente).
 
-La relevancia actual del modelo radica en su licencia Apache 2.0, que permite uso comercial y de investigacion sin restricciones, y en su capacidad de ejecutarse en hardware de consumo: segun el autor de la cuantizacion, incluso la variante de 8 bits cabe en una RTX 4060 Ti de 16 GB con contexto completo y sin cache cuantificada.
+La ficha que sigue describe el repositorio cgus/LightOnOCR-3-4B, una cuantizacion EXL3 del modelo original de LightOn AI, publicada con variantes de 4, 5, 6 y 8 bits por peso. Es relevante para desarrolladores que quieran ejecutar el modelo en GPU de consumo: el autor indica que incluso la cuantizacion de 8 bpw con contexto completo cabe en una RTX 4060 Ti de 16 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (Qwen3.5 vision-language) |
-| Parametros totales | 2.185.401.856 (segun safetensors del repo cuantizado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 4bpw, 5bpw, 6bpw y 8bpw (h8 v16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Vision-lenguaje basada en Qwen3.5 (transformer multimodal) |
+| Parametros totales | 2.185.401.856 (dato real de safetensors); el nombre comercial indica 4B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | EXL3 a 4 bpw, 5 bpw, 6 bpw y 8 bpw (h8 v16) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (cuantizacion EXL3), transformers |
+| Formato de pesos | safetensors (EXL3); libreria transformers |
+| Modelo base | lightonai/LightOnOCR-3-4B |
+| Tamano del repositorio | 20,6 GB |
+| Herramienta de cuantizacion | Exllamav3 1.6.6 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Qwen3.5 vision-language, un transformer multimodal que procesa pares imagen-texto y genera texto estructurado en Markdown con anotaciones de grounding. La familia LightOnOCR-3 incluye tres tamanos: 0.8B y 4B sobre Qwen3.5, y 1B que conserva la arquitectura de LightOnOCR-2. Frente a la generacion anterior, los modelos incorporan comprension visual: bounding boxes etiquetadas, descripciones de imagenes y extraccion de datos de graficos como tablas HTML.
+LightOnOCR-3-4B emplea la arquitectura vision-lenguaje de Qwen3.5, que combina un codificador visual con un modelo de lenguaje para procesar imagenes de documentos y generar texto estructurado. La familia LightOnOCR-3 incluye tres tamanos: el 1B conserva la arquitectura de LightOnOCR-2, mientras que el 0.8B y el 4B adoptan Qwen3.5, lo que aporta una mejora notable de velocidad y facilita la integracion con herramientas existentes. El modelo funciona de forma end-to-end: una sola pasada sustituye a los pipelines tradicionales de deteccion de layout, OCR y extraccion de tablas.
 
-No se dispone de informacion detallada sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card original menciona dos articulos cientificos (arXiv:2601.14251 y arXiv:2412.13663) que presumiblemente documentan el entrenamiento, pero su contenido no esta incluido en la informacion proporcionada. La innovacion tecnica destacable es el modo dual de prompt: un prompt vacio activa la transcripcion pura, mientras que el prompt `grounding` devuelve cada bloque con etiqueta de tipo y bounding box en coordenadas normalizadas 0-1000.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada. La model card original referencia dos papers (arXiv:2601.14251 y arXiv:2412.13663) donde presumiblemente se detalla el proceso de entrenamiento. La innovacion tecnica destacable es el modo grounding: el modelo antepone a cada bloque de contenido un placeholder con su tipo y su bounding box en coordenadas normalizadas de 0 a 1000, con etiquetas como text, title, list, header, footer, page_number, footnote, caption, formula, code, table, image y chart.
+
+La cuantizacion EXL3 de este repositorio se genero con Exllamav3 1.6.6. El autor senala que la diferencia de tamano entre las variantes de vision v16 y v8 era de solo 150 MB, por lo que opto por mantener v16 en todas. Incluso la variante de 8 bpw con contexto completo y sin cache cuantizada cabe en una RTX 4060 Ti de 16 GB.
 
 ## Capacidades
 
-- Transcripcion OCR end-to-end de paginas completas a Markdown.
-- Grounding visual: cada bloque de contenido se prefija con una etiqueta de tipo y coordenadas de bounding box normalizadas 0-1000.
-- Etiquetas de bloque soportadas: `text`, `title`, `list`, `header`, `footer`, `page_number`, `footnote`, `caption`, `formula`, `code`, `table`, `image`, `chart`.
-- Descripcion corta de imagenes, lo que hace accesible el contenido visual a pipelines de recuperacion y question-answering.
-- Extraccion de datos de graficos y figuras en tablas HTML estructuradas.
-- Manejo de tablas, recibos, formularios, graficos, layouts multicolumna y notacion matematica.
-- Modo conversacional (tag `conversational` en el repositorio).
-- Compatibilidad con endpoints (`endpoints_compatible`).
+- Transcripcion OCR completa de paginas a Markdown mediante prompt vacio (modo transcripcion, compatible sin cambios con LightOnOCR-2).
+- Grounding visual: con el prompt `grounding`, cada bloque devuelve etiqueta de tipo y bounding box en coordenadas normalizadas 0-1000.
+- Comprension de layout: distingue texto, titulos, listas, cabeceras, pies de pagina, numeros de pagina, notas al pie, leyendas, formulas, codigo, tablas, imagenes y graficos.
+- Descripcion de imagenes: genera una descripcion corta para cada region de imagen, lo que hace accesible el contenido visual a pipelines de recuperacion y question-answering.
+- Extraccion de datos de graficos: convierte figuras y charts en tablas HTML con los puntos de datos numericos.
+- Manejo de tablas, recibos, formularios, layouts multicolumna y notacion matematica.
+- Generacion de texto estructurado en Markdown y HTML.
+- Capacidad multimodal imagen-texto (pipeline image-text-to-text).
+- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Digitalizacion masiva de facturas y recibos: en modo grounding, el modelo devuelve cada campo con su bounding box y etiqueta, lo que permite mapear importes, fechas y lineas de detalle a un esquema estructurado sin reglas heuristicas por plantilla.
-- Extraccion de tablas de informes financieros: las regiones etiquetadas como `table` se transcriben como contenido Markdown y las de tipo `chart` se convierten en tablas HTML de puntos de datos, facilitando la carga directa en hojas de calculo o bases de datos.
-- Accesibilidad documental: las regiones `image` reciben una descripcion corta, lo que permite generar texto alternativo para documentos escaneados y hacerlos navegables por lectores de pantalla o motores de busqueda.
-- Procesamiento de formularios administrativos: el modelo distingue `header`, `footer`, `page_number` y `footnote`, lo que ayuda a separar el contenido sustantivo del ruido de plantilla en documentos oficiales de varias paginas.
-- Pipeline RAG sobre documentos corporativos: la combinacion de transcripcion y bounding boxes permite indexar fragmentos con referencia a su posicion en pagina, mejorando la trazabilidad de las citas en sistemas de question-answering.
-- Conversion de articulos cientificos con formulas: las regiones `formula` y `code` se etiquetan de forma diferenciada, lo que permite preservar notacion matematica y fragmentos de codigo en la conversion a Markdown para repositorios tecnicos.
-- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones EXL3 de 4 a 8 bits permiten ejecutar el modelo en una RTX 4060 Ti de 16 GB con contexto completo, habilitando OCR local sin dependencia de servicios en la nube.
+- Digitalizacion masiva de documentos: el modelo transcribe paginas completas a Markdown en una sola pasada, sustituyendo pipelines de deteccion de layout, OCR y postprocesado por un unico modelo end-to-end, lo que reduce el mantenimiento y los puntos de fallo.
+- Extraccion de datos de facturas y recibos: en modo grounding, cada campo queda etiquetado con su tipo y coordenadas, lo que permite mapear importes, fechas y emisores a un esquema estructurado con trazabilidad visual de donde se encontro cada dato.
+- Procesamiento de formularios: la deteccion de bloques text, header y footer junto con las coordenadas permite localizar campos y valores en formularios escaneados y validar su posicion en la pagina.
+- Conversion de graficos a datos: los bloques chart se devuelven como tablas HTML con los puntos de datos, lo que permite alimentar dashboards o bases de datos a partir de informes en PDF con figuras.
+- Accesibilidad documental: las descripciones cortas de imagenes permiten generar texto alternativo para contenido visual en documentos, util en pipelines de publicacion y en sistemas de lectura asistida.
+- Indexacion y RAG sobre documentos: la salida estructurada con etiquetas y bounding boxes facilita el troceado semantico por bloques y la recuperacion con referencia a la region de la pagina de origen.
+- Procesamiento de articulos cientificos y documentacion tecnica: el modelo maneja formulas, codigo y layouts multicolumna, lo que resulta adecuado para extraer contenido de papers y manuales.
+- Despliegue en hardware de consumo: las cuantizaciones EXL3 de 4 a 8 bpw permiten ejecutar el modelo en una GPU de 16 GB con contexto completo, habilitando prototipos y procesamiento por lotes en estaciones de trabajo.
 
 ## Benchmarks y rendimiento
 
@@ -54,45 +62,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma numerica; el autor de la cuantizacion indica que la variante de 8bpw h8 v16 cabe en una RTX 4060 Ti de 16 GB con contexto completo y sin cache cuantificada.
-- La diferencia de tamano entre las variantes de vision v16 y v8 es de aproximadamente 150 MB, segun el autor.
-- GPU recomendadas: RTX 4060 Ti 16 GB o superior para las variantes de 8 bits; GPUs con menos VRAM pueden usar las variantes de 4, 5 o 6 bpw.
-- Cabe en GPU de consumo: si, al menos en RTX 4060 Ti 16 GB con la cuantizacion de 8 bits.
-- Opciones de despliegue: ExLlamaV3 (formato nativo de las cuantizaciones publicadas), transformers (libreria declarada en el repositorio); otras opciones no disponibles.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: la variante de 8 bpw con contexto completo y sin cache cuantizada cabe en una RTX 4060 Ti de 16 GB, segun el autor de la cuantizacion. Las variantes de 4, 5 y 6 bpw reducen el requisito por debajo de esa cifra.
+- GPU recomendadas: RTX 4060 Ti 16 GB o superiores para las variantes de mayor precision; GPU profesionales (A100, H100) para despliegues de alto throughput o contexto largo.
+- Cabe en GPU de consumo: si, al menos la variante de 8 bpw en 16 GB; las variantes de 4 a 6 bpw amplian el margen.
+- Opciones de despliegue: el repositorio esta etiquetado como compatible con endpoints y usa la libreria transformers; las cuantizaciones EXL3 requieren Exllamav3 (version 1.6.6 o superior). Para el modelo original en safetensors completos pueden usarse vLLM o TGI, aunque no se documenta explicitamente en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
+- Tamano del repositorio: 20,6 GB, que incluye las distintas variantes de cuantizacion en ramas separadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
+| Modelo | Parametros | Contexto | Grounding visual | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LightOnOCR-3-4B (este) | 2.185.401.856 | no disponible | Qwen3.5 vision-language | Apache 2.0 | Mayor precision de la familia, grounding y comprension visual |
-| LightOnOCR-3-1B | no disponible | no disponible | LightOnOCR-2 | Apache 2.0 | Actualizacion directa para despliegues existentes |
-| LightOnOCR-3-0.8B | no disponible | no disponible | Qwen3.5 vision-language | Apache 2.0 | Variante rapida y eficiente |
-| LightOnOCR-2-1B | no disponible | no disponible | LightOnOCR-2 | Apache 2.0 | Generacion anterior, sin capacidades de grounding |
+| LightOnOCR-3-4B (este repo, EXL3) | 2,19B reales (4B nominal) | No disponible | Si | Apache 2.0 | Hugging Face (cuantizado) |
+| LightOnOCR-3-1B | No disponible | No disponible | Si | Apache 2.0 | Hugging Face |
+| LightOnOCR-3-0.8B | No disponible | No disponible | Si | Apache 2.0 | Hugging Face |
+| LightOnOCR-2-1B | No disponible | No disponible | No | Apache 2.0 | Hugging Face |
+
+Las tres variantes de LightOnOCR-3 comparten las capacidades de grounding y comprension visual; se diferencian en tamano y velocidad. El 1B mantiene la arquitectura de LightOnOCR-2 como actualizacion directa, mientras que el 0.8B y el 4B usan Qwen3.5. No se dispone de datos de rendimiento comparativo entre variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio `cgus/LightOnOCR-3-4B` es una cuantizacion comunitaria del modelo original `lightonai/LightOnOCR-3-4B`; para produccion conviene validar que la cuantizacion no degrada la precision OCR respecto al checkpoint original.
-- Los pesos estan en formato EXL3, por lo que el despliegue esta condicionado al uso de ExLlamaV3; no se garantiza compatibilidad directa con vLLM, llama.cpp u Ollama.
-- No hay informacion publicada sobre sesgos, tasas de alucinacion ni comportamiento en idiomas distintos del ingles; la lista de idiomas soportados no esta disponible.
-- La longitud de contexto no esta documentada, lo que impide planificar el procesamiento de documentos de muchas paginas sin pruebas previas.
-- El modelo esta especializado en OCR y comprension documental; no debe esperarse un rendimiento de proposito general comparable a modelos de chat o razonamiento.
-- Aunque la licencia Apache 2.0 permite uso comercial, la ausencia de datos de benchmarks impide estimar el rendimiento esperado en dominios especificos sin evaluacion propia.
-- Las coordenadas de bounding box se normalizan a 0-1000, lo que introduce una precision limitada en la localizacion de elementos muy pequenos.
+- No se dispone de informacion sobre sesgos conocidos del modelo.
+- Riesgo de alucinacion inherente a los modelos generativos: en tareas OCR puede producir texto plausible que no aparece en la imagen, especialmente en documentos de baja calidad o layouts poco comunes.
+- La longitud de contexto no esta documentada, lo que dificulta planificar el procesamiento de paginas muy densas o de documentos de varias paginas en una sola llamada.
+- Los idiomas soportados no estan especificados; conviene validar el rendimiento en el idioma de destino antes de usarlo en produccion.
+- El modelo nominal se denomina 4B, pero el recuento real de parametros en safetensors es de 2.185.401.856; hay que tenerlo en cuenta al estimar requisitos de memoria y al comparar con otros modelos.
+- Las cuantizaciones EXL3 requieren Exllamav3 y no son directamente compatibles con vLLM, llama.cpp u Ollama, lo que limita las opciones de despliegue a ese runtime.
+- La licencia Apache 2.0 permite uso comercial, pero la cuantizacion es un artefacto derivado del modelo original de LightOn AI; conviene conservar la atribucion y revisar los terminos del modelo base.
+- El repositorio cuantizado tiene pocas descargas y ningun like en el momento de la consulta, por lo que la validacion comunitaria es limitada.
+- El modo grounding devuelve coordenadas normalizadas 0-1000; cualquier integracion debe aplicar la conversion a pixeles de la imagen original.
 
 ## Enlaces
 
 - Repositorio cuantizado: https://huggingface.co/cgus/LightOnOCR-3-4B
 - Modelo original: https://huggingface.co/lightonai/LightOnOCR-3-4B
-- Variante 5bpw: https://huggingface.co/cgus/LightOnOCR-3-4B/tree/5bpwh8v16
-- Variante 6bpw: https://huggingface.co/cgus/LightOnOCR-3-4B/tree/6bpwh8v16
-- Variante 8bpw: https://huggingface.co/cgus/LightOnOCR-3-4B/tree/8bpwh8v16
+- Modelo LightOnOCR-2-1B: https://huggingface.co/lightonai/LightOnOCR-2-1B
 - Paper: https://arxiv.org/pdf/2601.14251
-- Paper adicional: https://arxiv.org/abs/2412.13663
+- Paper de referencia: https://arxiv.org/abs/2412.13663
 - Blog: https://huggingface.co/blog/lightonai/lightonocr-3
 - Demo: https://huggingface.co/spaces/lightonai/LightOnOCR-3-Demo
 - GitHub: https://github.com/lightonai/LightOnOCR
-- LightOnOCR-2-1B: https://huggingface.co/lightonai/LightOnOCR-2-1B
-- LightOnOCR-3-1B: https://huggingface.co/lightonai/LightOnOCR-3-1B
-- LightOnOCR-3-0.8B: https://huggingface.co/lightonai/LightOnOCR-3-0.8B
 - Web de LightOn: https://lighton.ai

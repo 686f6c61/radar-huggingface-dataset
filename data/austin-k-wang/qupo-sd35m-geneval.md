@@ -2,84 +2,87 @@
 
 ## Resumen
 
-QUPO SD3.5-M GenEval es un adaptador LoRA para el modelo de difusion texto-a-imagen Stable Diffusion 3.5 Medium, desarrollado por Austin K. Wang (con Lexing Ying como coautor del articulo asociado). El adaptador se entrena mediante Quantile Utility Policy Optimization (QUPO), una tecnica de ajuste post-entrenamiento basada en aprendizaje por refuerzo que optimiza directamente una utilidad cuantilica sobre las recompensas, en lugar de maximizar la recompensa esperada. El checkpoint publicado corresponde a un ajuste especifico sobre el benchmark GenEval, orientado a mejorar la fidelidad de la generacion respecto a la instruccion textual.
+QUPO SD3.5-M Geneval es un adaptador LoRA para Stable Diffusion 3.5 Medium, entrenado mediante Quantile Utility Policy Optimization (QUPO), una tecnica de ajuste por refuerzo descrita en el articulo "Do Visual RL Gains Scale at Test Time? A Quantile View of Post-Training" (Wang y Ying, 2026). Lo desarrolla Austin K. Wang y su proposito es mejorar el rendimiento del modelo base en Geneval, un benchmark de generacion texto-a-imagen que evalua la fidelidad composicional (numero de objetos, colores, posiciones y atributos).
 
-El modelo no introduce una arquitectura nueva: es un adaptador PEFT (LoRA de rango 32 y alpha 64) que se acopla al transformer del pipeline de SD3.5 Medium. Su relevancia es fundamentalmente metodologica, ya que sirve como artefacto reproducible para estudiar como escalan las ganancias del RL visual en tiempo de test segun el articulo "Do Visual RL Gains Scale at Test Time? A Quantile View of Post-Training".
+El modelo no es un generador autonomo: es un adaptador PEFT que se aplica sobre stabilityai/stable-diffusion-3.5-medium, un diffusion transformer (MMDiT) de aproximadamente 2.500 millones de parametros con contexto de texto de hasta 512 tokens a traves de tres codificadores (CLIP-L, CLIP-G y T5-XXL). El adaptador ocupa solo 0,1 GB y se distribuye en safetensors.
 
-El repositorio es muy ligero (0,1 GB) y esta pensado para cargarse sobre la pipeline base de SD3.5-M y, opcionalmente, fusionarse con `merge_and_unload`. No se dispone de informacion sobre idiomas soportados ni de resultados de benchmarks publicados en la informacion proporcionada.
+Su relevancia es fundamentalmente metodologica: demuestra como aplicar RL post-entrenamiento con una formulacion basada en cuantiles sobre un modelo de difusion de escala media, y sirve como referencia reproducible para investigadores que quieran replicar o extender QUPO en otros modelos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre el transformer de Stable Diffusion 3.5 Medium (difusion texto-a-imagen) |
-| Parametros totales | no disponible (adaptador LoRA de rango 32; el modelo base SD3.5-M tiene ~2,5 mil millones de parametros) |
+| Arquitectura | LoRA (PEFT) sobre diffusion transformer MMDiT de Stable Diffusion 3.5 Medium |
+| Parametros totales | no disponible (el adaptador LoRA ocupa 0,1 GB; el modelo base SD3.5-M tiene ~2.500 M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (limitado por el tokenizador de texto de SD3.5-M) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (el modelo base admite prompts de hasta 512 tokens via T5-XXL) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite fp16, bf16 y cuantizaciones de la comunidad) |
+| Idiomas soportados | no disponible (heredados del modelo base, predominantemente ingles) |
 | Licencia | Stability AI Community License |
-| Formato de pesos | safetensors (adaptador LoRA compatible con PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre el transformer de Stable Diffusion 3.5 Medium, un modelo de difusion latente condicionado por texto. El ajuste emplea Quantile Utility Policy Optimization (QUPO), un metodo de optimizacion de politica que trabaja sobre una utilidad cuantilica de las recompensas; segun la model card, se configura con alpha = -0,5, presupuesto maximo T = 16, normalizacion de pesos de utilidad desactivada, coeficiente KL beta = 0,04 y tasa de aprendizaje 3e-4. El entrenamiento se realizo sobre el benchmark GenEval, con checkpoint final en el paso 3350.
+El adaptador se aplica sobre Stable Diffusion 3.5 Medium, un modelo de difusion con arquitectura MMDiT que combina atencion multimodal entre tokens de texto e imagen. El texto se procesa con tres codificadores (CLIP-L, CLIP-G y T5-XXL) y la generacion se realiza mediante un sampler de difusion estandar. El LoRA modifica un subconjunto de capas del transformer para desplazar la distribucion de salida hacia imagenes mejor alineadas con las restricciones composicionales de Geneval.
 
-El adaptador tiene rango 32 y alpha 64, y su SHA-256 se documenta en la model card (`703f068cb9e6ced728b21d2bb857ce0483aa51a72b503adac5d288fa128d6766`). No se detalla en la informacion disponible el numero de tokens, la composicion del dataset ni si hubo etapas adicionales de RLHF o DPO mas alla del propio esquema QUPO.
+El entrenamiento utiliza Quantile Utility Policy Optimization (QUPO), una variante de optimizacion por politica que modela la utilidad de las recompensas en terminos de cuantiles en lugar de medias. Segun el articulo asociado, esta formulacion busca estabilizar el ajuste por refuerzo en modelos generativos visuales y estudiar si las ganancias de RL escalan con el tiempo de test. No se dispone de informacion sobre el numero de pasos de entrenamiento, el tamano del dataset, la funcion de recompensa concreta ni el uso de RLHF/DPO adicional en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales, heredando las capacidades del modelo base SD3.5 Medium.
-- Ajuste orientado a la fidelidad compositiva y de atributos evaluada por GenEval (posicion, conteo, color, etc.).
-- Integracion como adaptador PEFT sobre `pipeline.transformer`, con opcion de fusion mediante `merge_and_unload`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion texto-a-imagen condicionada por prompt, heredada del modelo base SD3.5-M.
+- Mejora de fidelidad composicional en Geneval: recuento de objetos, atributos de color y relaciones espaciales basicas.
+- Compatible con el ecosistema PEFT: se carga como adaptador sobre el modelo base sin modificar sus pesos.
+- Aplicable en pipelines de difusion estandar (Diffusers) junto con el modelo base.
+- No incluye tool calling, function calling ni capacidades de agente.
+- No dispone de modo thinking, vision de entrada ni audio.
+- Capacidades multilingues: no documentadas; se asumen las del modelo base (predominio del ingles).
 
 ## Casos de uso
 
-- Investigacion en RL para modelos generativos: reproducir el experimento del articulo cargando el adaptador sobre SD3.5-M y evaluando sobre GenEval con 40 pasos de inferencia y guidance scale 4,5.
-- Generacion de imagenes con control compositivo: usar el adaptador para tareas donde la colocacion y el conteo de objetos importan, aprovechando el ajuste especifico sobre GenEval.
-- Comparativas de metodos de post-entrenamiento: contrastar QUPO frente a otros esquemas de RL o fine-tuning sobre el mismo modelo base.
-- Prototipado de pipelines texto-a-imagen en entornos de investigacion con recursos limitados, dado el tamano reducido del adaptador (0,1 GB) frente al modelo base.
-- Estudio de escalado en tiempo de test: analizar como varia la calidad con el numero de pasos y el guidance scale, siguiendo la configuracion del paper.
-- Base para adaptaciones derivadas: partir de este LoRA como inicializacion para nuevos ajustes sobre SD3.5-M en tareas visuales especificas.
+- Investigacion en RL para modelos generativos: sirve como punto de partida reproducible para estudiar QUPO y comparar formulaciones de recompensa en tareas de fidelidad composicional.
+- Evaluacion de metodos de post-entrenamiento: permite medir el delta de rendimiento en Geneval frente al SD3.5-M sin ajustar, aislando el efecto del adaptador.
+- Generacion de imagenes con restricciones de composicion: util para prompts que exigen un numero exacto de objetos o combinaciones de atributos, donde el modelo base suele fallar.
+- Prototipado de pipelines texto-a-imagen en investigacion: al ocupar 0,1 GB, el adaptador se integra rapidamente en entornos de experimentacion con Diffusers.
+- Benchmarking interno de modelos de difusion: sirve como referencia de linea base para comparar futuros adaptadores RL sobre SD3.5.
+- Docencia y formacion tecnica: ejemplo practico de LoRA sobre diffusion transformers y de aplicacion de optimizacion por politica a modelos generativos visuales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El nombre del adaptador hace referencia a Geneval, pero la model card no incluye tablas de metricas ni comparaciones numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del modelo base SD3.5 Medium; el adaptador LoRA anade una sobrecarga minima (repo de 0,1 GB).
-- GPU recomendadas: no disponible en la informacion proporcionada; en general, SD3.5-M requiere GPU con memoria suficiente para difusion a resoluciones tipicas, pero no se aportan cifras concretas.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: carga via PEFT (`PeftModel.from_pretrained`) sobre la pipeline de Diffusers de SD3.5-M; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM).
-- Latencia y throughput: no disponibles. La evaluacion del paper usa 40 pasos de inferencia y guidance scale 4,5.
+- VRAM estimada para inferencia: el adaptador anade un coste marginal; el modelo base SD3.5-M requiere aproximadamente 10-12 GB en fp16 y en torno a 6-8 GB con cuantizacion de la comunidad.
+- GPU recomendadas: A100, H100 o RTX 4090 para inferencia en fp16 sin offloading; RTX 3090/4080 como minimo comodo.
+- Cabe en GPU de consumo: si, en RTX 4090, 4080 y 3090 con fp16; en GPUs de 8 GB requiere cuantizacion u offloading.
+- Opciones de despliegue: Diffusers con PEFT para cargar el adaptador; el modelo base es compatible con ComfyUI y Automatic1111 mediante conversiones de la comunidad. No se documenta soporte nativo en vLLM, llama.cpp ni Ollama (no aplicables a difusion).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| QUPO SD3.5-M GenEval | LoRA sobre SD3.5-M | no disponible (adaptador rango 32) | no disponible | Stability AI Community License | Hugging Face |
-| Stable Diffusion 3.5 Medium (base) | Difusion texto-a-imagen | ~2,5 mil millones | no disponible | Stability AI Community License | Hugging Face |
-| Otros LoRA de SD3.5-M | Adaptadores PEFT | no disponible | no disponible | segun autor | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| QUPO SD3.5-M Geneval | LoRA sobre ~2.500 M | no disponible | RL con QUPO para fidelidad composicional | Stability AI Community License | Hugging Face (45 descargas) |
+| Stable Diffusion 3.5 Medium (base) | ~2.500 M | 512 tokens de prompt | Difusion MMDiT sin ajuste RL | Stability AI Community License | Hugging Face |
+| LoRA de la comunidad para SD3.5 (p. ej. estilos) | variable | 512 tokens | Ajuste supervisado de estilo | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de rendimiento comparado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta ajustado especificamente sobre GenEval; su comportamiento fuera de ese dominio puede degradarse respecto al modelo base.
-- No hay resultados de benchmarks publicados que permitan verificar la mejora cuantitativa.
-- No se documentan sesgos conocidos ni tasas de alucinacion; como modelo generativo de imagenes, puede producir contenido inexacto o estereotipado.
-- Idiomas soportados no especificados; las capacidades multilingues dependen del modelo base.
-- La licencia Stability AI Community License impone condiciones para uso comercial; es necesario revisar el archivo LICENSE.md del modelo base.
-- Requiere cargar el modelo base SD3.5-M (varios GB) ademas del adaptador; el adaptador por si solo no es utilizable.
-- El checkpoint corresponde al paso 3350 de un entrenamiento concreto; no se garantiza estabilidad fuera de la configuracion de evaluacion (40 pasos, guidance 4,5).
+- Es un adaptador, no un modelo autonomo: requiere descargar y cargar stabilityai/stable-diffusion-3.5-medium para funcionar.
+- No hay metricas publicadas en la model card; no se puede verificar el tamano real de la mejora en Geneval sin reproducir el articulo.
+- Sesgos conocidos: hereda los sesgos del modelo base y de sus datos de entrenamiento, no documentados en esta ficha.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar objetos, texto o relaciones espaciales inexistentes en el prompt.
+- Limitaciones de idioma: no documentadas; el modelo base esta optimizado para ingles.
+- Restricciones de licencia: la Stability AI Community License impone condiciones para uso comercial (umbral de ingresos anuales y obligaciones de atribucion); debe revisarse antes de desplegar en produccion.
+- El adaptador esta entrenado especificamente para Geneval; su generalizacion a otros dominios o estilos no esta documentada.
+- Repositorio con muy poca traccion (45 descargas, 3 likes): no hay evidencia de validacion independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/austin-k-wang/qupo-sd35m-geneval
-- Codigo: https://github.com/austin-k-wang/QUPO
 - Paper: https://arxiv.org/abs/2611.02366
+- Codigo: https://github.com/austin-k-wang/QUPO
 - Modelo base: https://huggingface.co/stabilityai/stable-diffusion-3.5-medium
-- Licencia del modelo base: https://huggingface.co/stabilityai/stable-diffusion-3.5-medium/blob/main/LICENSE.md
+- Licencia: https://huggingface.co/stabilityai/stable-diffusion-3.5-medium/blob/main/LICENSE.md

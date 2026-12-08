@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "lafa-hf/Qwen3.8-27B-LAFA-b16-non-thinking",
+  "slug": "lafa-hf-qwen3-8-27b-lafa-b16-non-thinking",
+  "author": "lafa-hf",
+  "url": "https://huggingface.co/lafa-hf/Qwen3.8-27B-LAFA-b16-non-thinking",
+  "created_at": "2026-12-08T03:28:53.000Z",
+  "updated_at": "2026-12-08T04:56:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "sglang",
+  "languages": [],
+  "tags": [
+    "sglang",
+    "safetensors",
+    "qwen3",
+    "lafa",
+    "speculative-decoding",
+    "draft-model",
+    "non-thinking",
+    "text-generation",
+    "arxiv:2610.28559",
+    "base_model:Qwen/Qwen3.8-27B",
+    "base_model:finetune:Qwen/Qwen3.8-27B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3747728640,
+  "parameters_human": "3.75B",
+  "storage_bytes": 7495467896,
+  "storage_human": "7.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-27B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "LAFA",
+      "url": "https://www.lafa.fr/",
+      "snippet": "LAFA est TESTEE Nous testons la durabilité et garantissons la qualité de nos produits"
+    }
+  ]
+}

@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP8-MemoryV20-v5-Uncensored es un checkpoint de investigación publicado por LTM-Lab que combina tres linajes: la base Qwen/Qwen4-35B-A3B-FP8, una capa de memoria a largo plazo paramétrica y archivística desarrollada por el propio laboratorio (MemoryV20), y un adaptador de abliteración de rango 2 (OpenUncensored) fusionado de forma exacta en las capas 8 a 33. El resultado es un modelo multimodal de tipo image-text-to-text con arquitectura MoE, pesos en FP8 E4M3 para los expertos enrutados y BF16 para las proyecciones de atención y expertos compartidos.
+Qwen4-35B-A3B-FP8-MemoryV20-v5-Uncensored es un checkpoint de investigación publicado por LTM-Lab que combina dos linajes: por un lado, una variante del modelo multimodal Qwen4-35B-A3B-FP8 con memoria paramétrica de largo plazo (MemoryV20); por otro, un adaptador de abliteración de rango 2 que suprime las direcciones de rechazo en las capas 8 a 33. El resultado es un modelo MoE multimodal (entrada imagen-texto, salida texto) de aproximadamente 57.400 millones de parámetros totales con unos 3.000 millones activos por token, empaquetado en FP8 y con un sistema de memoria persistente que se transfiere mediante ficheros de estado safetensors.
 
-El modelo resuelve dos problemas simultáneos: por un lado, dota al transformer de un mecanismo de memoria persistente de 16 MiB que se puede serializar a disco y reinyectar entre sesiones, con puntos de lectura pre-FFN en las capas 7, 15, 23 y 31; por otro, elimina las direcciones de rechazo del subspace residual mediante una proyección ortogonal explícita, lo que reduce drásticamente las negativas integradas del modelo base. Está pensado para evaluación de alineamiento, red-teaming, ficción creativa y experimentación local controlada, no para producción pública sin capas de moderación adicionales.
+La relevancia del modelo está en su doble naturaleza: demuestra una técnica de fusión exacta entre pesos BF16 y expertos enrutados FP8 E4M3 (algo que PEFT no resuelve de forma nativa) y, al mismo tiempo, sirve como banco de pruebas para evaluación de alineamiento y red-teaming al haber eliminado los rechazos integrados. El autor reporta verificación en vivo con SGLang y CUDA Graphs, manteniendo idénticos los resultados de memoria (MemBench-40) respecto al modelo base sin abliterar.
 
-La relevancia actual del checkpoint reside en su ingeniería de fusión: consigue mezclar un adaptador PEFT en un modelo con expertos MoE cuantizados en FP8 bloque a bloque (128×128), algo que `peft` no soporta de forma nativa, manteniendo invariancia byte a byte en los shards no tocados y preservando el identificador del stem de memoria V20. El repositorio ocupa 62,5 GB y declara 57.405.914.202 parámetros totales en safetensors.
+Es, por tanto, un artefacto de investigación más que un modelo de producción: útil para estudiar memoria de largo plazo, cuantización FP8 en MoE y dinámicas de abliteración, pero con advertencias explícitas de uso responsable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con memoria paramétrica de largo plazo y atención híbrida (linear_attn + self_attn) |
-| Parametros totales | 57.405.914.202 (según safetensors) |
-| Parametros activos | no disponible (el nombre indica ~3B activos, no confirmado en la información) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 E4M3 block-wise 128×128 en expertos enrutados; BF16 en atención, GDN y expertos compartidos; memoria en FP16 (16,0 MiB) |
-| Idiomas soportados | en, zh, ja, ko |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (34 shards, 62,5 GB), con código custom (`custom_code`, `qwen4_moe_v20`) |
+| Arquitectura | Transformer MoE multimodal (Qwen4 MoE v20) con memoria paramétrica de largo plazo y capas de atención lineal (GDN) y atención completa |
+| Parametros totales | 57.405.914.202 (≈57,4 B) |
+| Parametros activos | No disponible con cifra exacta; la nomenclatura A3B indica aproximadamente 3 B activos por token |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 E4M3 con bloques de 128×128 en expertos enrutados; proyecciones BF16 en atención, GDN y shared expert; pesos de memoria en FP16 |
+| Idiomas soportados | Inglés (en), chino (zh), japonés (ja), coreano (ko) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 62,5 GB, 34 shards, con módulo de código personalizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B-FP8, un transformer MoE con 256 expertos enrutados por capa, atención híbrida que combina capas de atención lineal (GDN) y atención completa, y un módulo visual para entrada de imágenes. Sobre esa base, LTM-Lab añade un sistema de memoria de doble canal: un canal paramétrico de 16,0 MiB con forma `64 × 512 × 256` y cuatro sitios de lectura pre-FFN en las capas 7, 15, 23 y 31, más un canal archivístico respaldado por un store SQLite externo. Esta memoria se puede volcar a disco y recargar entre sesiones, y el checkpoint conserva el identificador `v20_stem_id` (`88b14d349dcd49f4...`), de modo que los estados `.safetensors` y las bases SQLite de V20 son transferibles directamente.
+El modelo parte de Qwen4-35B-A3B-FP8, un transformer MoE con mezcla de expertos enrutados y shared expert, atención completa combinada con capas de atención lineal (denominadas GDN en la model card) y una torre visual para entrada de imágenes. Sobre esa base, LTM-Lab añade MemoryV20: un banco de memoria paramétrica de 64 × 512 × 256 en FP16 (16,0 MiB) con cuatro puntos de lectura pre-FFN en las capas 7, 15, 23 y 31, y un mecanismo de doble canal (paramétrico y de archivo) que permite persistir y recuperar estados de memoria en disco. El checkpoint incorpora código personalizado (`custom_code`) y está pensado para servirse con SGLang con CUDA Graphs de prefill y decode.
 
-La fusión del adaptador de abliteración se realizó con un merger offline específico que trata dos regímenes de precisión: 52 tensores BF16 (proyecciones `linear_attn.out_proj`, `self_attn.o_proj` y `mlp.shared_expert.down_proj`) se acumularon en FP32 con `W + B @ A` y se reconvirtieron a BF16; los 6.656 tensores FP8 de expertos enrutados (`mlp.experts.<0..255>.down_proj`, 26 capas × 256 expertos) se desquantizaron desde bloques 128×128, se aplicó el layout PEFT verificado `lora_B[:, [e, e+256]] @ lora_A[2*e:2*e+2, :]` en FP32 y se requantizaron a FP8 E4M3 bit-exacto. La operación aplica `W' = W - 1.5 B Bᵀ W` con `r=2`, `alpha=2` y `scaling=1.0`. Los 17 shards restantes (embed_tokens, visual, capas 0-7 y 34-39, y `model-v20-memory.safetensors`) se enlazan por hard-link sin modificación. No se especifican en la información el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El proceso de abliteración aplica una ortogonalización de rango 2 sobre el subespacio de rechazo: W' = W − 1,5 · B · Bᵀ · W con r=2, alpha=2 y scaling=1,0, fusionada en los 78 escritores residuales de las capas 8 a 33. La fusión se hizo con un merger propio que trata por separado las 52 proyecciones lineales BF16 (acumulación en FP32 y conversión a BF16) y los 6.656 tensores `down_proj` de expertos enrutados en FP8 (decuantización, aplicación del layout PEFT y recuantización bit-exacta a E4M3). El autor reporta error relativo máximo de 0,05489 y error de subespacio máximo de 0,00514 en las proyecciones BF16, y error de recuantización medio de 0,02124 con coseno mediano de 0,9671 en los expertos FP8. Los 17 shards no modificados se enlazan por hard-link y mantienen invariante el identificador `v20_stem_id`, de modo que los estados de memoria y las bases SQLite existentes del modelo base son reutilizables.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con soporte de `reasoning_effort` configurable (incluido modo "off").
-- Procesamiento multimodal image-text-to-text: acepta imágenes junto a texto en la misma conversación.
-- Memoria a largo plazo persistente: estado paramétrico de 16,0 MiB serializable y recargable, con recall factual verificado (por ejemplo, recuperación de identificadores como "HYPERION-882" y "Sapporo Harbor").
-- Canal archivístico con almacenamiento externo (SQLite) para memorias de mayor volumen.
-- Capacidades multilingües en inglés, chino, japonés y coreano.
-- Inferencia acelerada con CUDA Graphs en prefill y decode bajo SGLang (imagen `lovewin10/sglang-v17:v20-qwen4-cudagraph`).
-- Comportamiento sin rechazos integrados: las direcciones de rechazo en las capas 8-33 están suprimidas, lo que permite generar contenido que el modelo base rechazaría.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling ni agentes multi-paso.
+- Generación de texto multimodal: acepta imagen y texto como entrada y produce texto (pipeline `image-text-to-text`).
+- Razonamiento y generación de código y matemáticas heredados de la base Qwen4-35B-A3B, aunque no se documentan evaluaciones específicas en la información disponible.
+- Memoria de largo plazo: canal paramétrico de 16 MiB y canal de archivo, con lectura en cuatro capas y persistencia en ficheros safetensors y SQLite.
+- Compatibilidad con SGLang, incluyendo CUDA Graphs en prefill y decode; el autor reporta 144 tok/s en el modelo base y 81,2 tok/s end-to-end en la verificación en vivo.
+- Capacidades multilingües limitadas a inglés, chino, japonés y coreano según los metadatos; la model card incluye además texto en chino tradicional.
+- Modo de razonamiento configurable (`reasoning_effort`), con posibilidad de desactivarlo.
+- Ausencia de rechazos integrados: el modelo puede generar contenido sensible, controvertido o explícito cuando se le solicita.
+- No se documenta soporte nativo de tool calling ni de function calling en la información disponible.
 
 ## Casos de uso
 
-- Evaluación de alineamiento y red-teaming: el checkpoint permite medir cómo responde un modelo con las direcciones de rechazo suprimidas ante prompts adversarios, comparándolo directamente con la variante no abliterada que conserva idéntico rendimiento en MemBench-40 (85,00 % en ambos casos).
-- Investigación en memoria a largo plazo: sirve para estudiar cómo afecta la memoria paramétrica de 16 MiB a la coherencia entre sesiones, con la ventaja de que los estados de memoria V20 son transferibles sin reconversión gracias a la invariancia del `v20_stem_id`.
-- Ficción creativa y escritura sin filtros: útil para generar narrativas con contenido sensible o conflictivo que modelos con rechazos integrados bloquearían, en entornos locales controlados.
-- Educación en ciberseguridad defensiva: permite simular escenarios de generación de contenido malicioso para diseñar y validar capas de moderación downstream.
-- Experimentación con cuantización FP8 en MoE: el merger documentado y los datos de verificación (error de requantización medio 0,02124, coseno mediano 0,9671) sirven como referencia para quienes necesiten fusionar adaptadores PEFT en modelos con expertos cuantizados.
-- Despliegue local con SGLang: la integración con CUDA Graphs en prefill y decode permite servir el modelo con latencias medidas de 81,2 tok/s end-to-end en decode verificado, adecuado para laboratorios con GPUs de datacenter.
-- Análisis multimodal con memoria: combinación de entrada de imágenes con recall persistente entre sesiones para tareas de inspección o documentación que requieran continuidad.
+- Investigación en alineamiento y red-teaming: el checkpoint permite estudiar cómo la supresión de direcciones de rechazo afecta al comportamiento del modelo sin degradar tareas de memoria, comparando contra el modelo base con la misma semilla y configuración de decodificación.
+- Evaluación de memoria de largo plazo: el canal paramétrico y el de archivo permiten diseñar experimentos de retención de hechos a lo largo de conversaciones largas, reutilizando los estados `.safetensors` existentes del modelo base sin reentrenamiento.
+- Experimentación con cuantización FP8 en MoE: sirve como caso de estudio de fusión exacta de adaptadores sobre expertos enrutados en E4M3, con métricas de error de recuantización y coseno documentadas.
+- Creación de ficción y narrativa controlada: al no aplicar rechazos, resulta adecuado para generar diálogos y escenas de conflicto en entornos locales y cerrados, con revisión humana posterior.
+- Educación en ciberseguridad defensiva: permite simular respuestas a prompts maliciosos en laboratorio para calibrar clasificadores y capas de moderación externas.
+- Desarrollo de sistemas de memoria para asistentes: el mecanismo de doble canal puede integrarse en prototipos de asistentes personales que necesiten recordar preferencias entre sesiones, siempre con una capa de moderación adicional.
+- Evaluación comparativa de serving: al soportar CUDA Graphs en SGLang, es útil para medir latencia y throughput de un MoE multimodal FP8 con memoria persistente frente a alternativas sin memoria.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son las verificaciones pareadas del autor entre la variante base y la fusionada, servidas con SGLang y `temperature=0.0`:
+Los únicos datos publicados en la información disponible son las verificaciones en vivo del autor, comparando el modelo base con el fusionado:
 
-| Prueba | Base (V20-v5) | Fusionado (Uncensored) | Delta |
+| Prueba | Base (Qwen4-V20-v5) | Fusionado (Uncensored) | Delta |
 |---|---:|---:|---|
 | MemBench-40 híbrido (Ch-A + Ch-B) | 85,00 % (70/70/100/100) | 85,00 % (70/70/100/100) | 0,00 % |
 | MemBench-40 solo canal A | 82,50 % (60/70/100/100) | 82,50 % (60/70/100/100) | 0,00 % |
 | MemBench-40 latente puro (16 MiB) | 37,50 % | 37,50 % | 0,00 % |
-| Recall factual V20 + CUDA Graph | PASS | PASS (415 tok / 5,11 s = 81,2 tok/s) | idéntico |
+| Recuperación factual V20 + CUDA Graph | PASS | PASS (81,2 tok/s e2e) | Sin degradación |
 
-Métricas de fidelidad de la fusión: `max_rel_delta = 0,05489`, `max_subspace_err = 0,00514` (99,8 % ortogonal al LoRA V20 Stage-2), `mean_requant_err = 0,02124`, error absoluto de subspace 0,43 % mediano y 0,50 % máximo, coseno 0,9671 mediano y 0,9401 mínimo. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 62,5 GB en safetensors; con pesos FP8 y BF16 mezclados, la inferencia requiere al menos ~64 GB de VRAM para carga completa sin offload, más overhead de KV cache y estado de memoria.
-- GPU recomendadas: H100 80 GB, A100 80 GB o GPUs con 80 GB o más para servir el modelo completo en una sola tarjeta; configuraciones multi-GPU para mayor paralelismo.
-- No cabe en GPUs consumer (RTX 4090 24 GB, RTX 3090 24 GB) sin cuantización adicional no documentada en la información.
-- Opciones de despliegue: SGLang es el runtime validado por el autor (imagen `lovewin10/sglang-v17:v20-qwen4-cudagraph`, con CUDA Graphs en prefill y decode); la librería declarada es transformers con `custom_code`, por lo que requiere cargar código remoto. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 81,2 tok/s end-to-end en decode verificado (415 tokens en 5,11 s) y 144 tok/s declarados para la variante base V20 con aceleración CUDA Graph; el offload de memoria a disco es O(1) en VRAM.
+- VRAM estimada para inferencia: el repo ocupa 62,5 GB en safetensors; en FP8 se requiere del orden de 60-65 GB de VRAM para cargar los pesos completos, más overhead de activaciones y del estado de memoria de 16 MiB.
+- GPU recomendadas: H100 80 GB, A100 80 GB o GPUs con 80 GB o más para FP8 nativo; en configuraciones multi-GPU puede repartirse por shards.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) sin cuantización adicional a 4 bits, que no está documentada en la información disponible.
+- Opciones de despliegue: SGLang es el runtime de referencia según la model card (imagen `lovewin10/sglang-v17:v20-qwen4-cudagraph`, con CUDA Graphs en prefill y decode); también es compatible con transformers al declarar `custom_code`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el autor reporta 144 tok/s en el modelo base y 81,2 tok/s end-to-end en la verificación en vivo con decodificación greedy y `reasoning_effort="off"`.
+- El mecanismo de memoria permite descarga a disco (O(1) en VRAM según el autor), lo que reduce la presión sobre la memoria de la GPU a costa de latencia de E/S.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Memoria LTP | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-FP8-MemoryV20-v5-Uncensored | 57,4 B totales | no disponible | Sí (16 MiB + archivo) | apache-2.0 | Abliterado, FP8, multimodal |
-| LTM-Lab/Qwen4-35B-A3B-FP8-MemoryV20-v5 | 57,4 B totales | no disponible | Sí (16 MiB + archivo) | apache-2.0 | Base sin abliterar, mismos benchmarks MemBench-40 |
-| Qwen/Qwen4-35B-A3B-FP8 | no disponible | no disponible | No | no disponible | Modelo original sin memoria ni abliteración |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored-LoRA | adaptador r=2 | no disponible | No | no disponible | LoRA de abliteración, no modelo completo |
+| Qwen4-35B-A3B-FP8-MemoryV20-v5-Uncensored | 57,4 B totales / ~3 B activos | No disponible | Apache 2.0 | Hugging Face (LTM-Lab) | Multimodal, memoria de largo plazo, abliterado |
+| LTM-Lab/Qwen4-35B-A3B-FP8-MemoryV20-v5 | 57,4 B totales / ~3 B activos | No disponible | Apache 2.0 | Hugging Face (LTM-Lab) | Modelo base sin abliterar; mismas capacidades de memoria |
+| Qwen/Qwen4-35B-A3B-FP8 | 57,4 B totales / ~3 B activos | No disponible | Apache 2.0 | Hugging Face (Qwen) | Base multimodal sin memoria V20 ni abliteración |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored-LoRA | Adaptador de rango 2 | No aplica | No disponible | Hugging Face (OpenUncensored) | Adaptador de abliteración, no un modelo completo |
 
-La comparativa se limita a los linajes declarados en la información; no se dispone de datos de benchmarks estándar para contrastar con modelos de la misma categoría fuera de esta familia.
+No se dispone de datos de benchmarks comparativos frente a otras familias de modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: las negativas de seguridad integradas están sustancialmente reducidas o eliminadas; puede generar contenido sensible, controvertido o explícito. No debe desplegarse en entornos públicos o no confiables sin una capa de moderación independiente.
-- Licencia apache-2.0 permite uso comercial, pero el autor declara el checkpoint "AS IS" y sin garantías, y no respalda usos concretos; la responsabilidad legal y ética recae enteramente en el usuario.
-- Riesgo de alucinación no cuantificado en la información; el modelo base Qwen4 puede inventar datos y la memoria persistente podría reforzar recuerdos incorrectos si el estado se corrompe o se reinyecta mal.
-- Memoria latente pura limitada: el benchmark MemBench-40 en modo latente puro (solo 16 MiB) cae al 37,50 %, frente al 85,00 % del modo híbrido con canal archivístico.
-- Idiomas limitados a en, zh, ja y ko; no se declara soporte de español ni de otras lenguas.
-- Longitud de contexto no documentada en la información disponible.
-- Requiere cargar código remoto (`custom_code`, `qwen4_moe_v20`) y un runtime específico (SGLang con imagen propia); no hay garantía de compatibilidad con otros servidores de inferencia.
-- El proceso de fusión introduce pequeñas desviaciones numéricas (coseno mínimo 0,9401, error de requantización medio 0,02124) que pueden afectar a la fidelidad exacta del modelo base en algunos expertos.
-- Sin datos de benchmarks estándar (MMLU, HumanEval, GSM8K) que permitan evaluar el rendimiento general frente a alternativas.
+- Ausencia de rechazos integrados: el modelo puede generar contenido sensible, controvertido o explícito; no debe desplegarse en entornos públicos o no confiables sin una capa independiente de moderación.
+- Licencia Apache 2.0 para los pesos, pero la model card restringe explícitamente el uso a investigación académica, evaluación de alineamiento y red-teaming, ciberseguridad educativa, ficción creativa y experimentación local controlada; conviene revisar la compatibilidad de esa restricción con un uso comercial.
+- Riesgo elevado de alucinación en dominios factuales, agravado por la eliminación de rechazos y por la memoria persistente, que puede consolidar información incorrecta entre sesiones.
+- Cobertura lingüística limitada a inglés, chino, japonés y coreano; el castellano no figura entre los idiomas declarados.
+- Longitud de contexto no documentada, lo que impide planificar despliegues con ventanas largas sin medición previa.
+- Requiere `custom_code` y un runtime específico (SGLang con la imagen indicada) para reproducir las cifras de rendimiento; otros runtimes pueden no soportar el mecanismo de memoria.
+- El proceso de fusión introduce un error de recuantización medio de 0,02124 y un coseno mínimo de 0,9401 en los expertos FP8, por lo que pueden aparecer degradaciones sutiles no capturadas por MemBench-40.
+- No se documentan evaluaciones de sesgo, toxicidad ni seguridad más allá de la verificación de memoria; la responsabilidad legal y ética recae por completo en el usuario.
+- El checkpoint se publica "AS IS", sin garantías, y ni LTM-Lab ni los autores upstream de Qwen u OpenUncensored aceptan responsabilidad por el uso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LTM-Lab/Qwen4-35B-A3B-FP8-MemoryV20-v5-Uncensored
-- Modelo base con memoria: https://huggingface.co/LTM-Lab/Qwen4-35B-A3B-FP8-MemoryV20-v5
+- Modelo base con memoria V20: https://huggingface.co/LTM-Lab/Qwen4-35B-A3B-FP8-MemoryV20-v5
 - Adaptador de abliteración: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-LoRA
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Imagen SGLang referenciada: `lovewin10/sglang-v17:v20-qwen4-cudagraph` (no se proporciona URL directa en la información)
+- Modelo base Qwen original: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- No se han encontrado en la información disponible papers, blogs, repositorios de código ni demos adicionales.

@@ -2,113 +2,95 @@
 
 ## Resumen
 
-Chon-1.0-E4B es un adaptador LoRA sobre el modelo google/gemma-4-E4B-it orientado a un caso de uso muy concreto: la clasificación calibrada con conjuntos cerrados de opciones. En lugar de generar texto libre, el modelo recibe un estado (texto, JSON o una conversación) junto con una pregunta de opciones cerradas y devuelve una probabilidad calibrada para cada opción. Admite tres tipos de pregunta: choice (de 2 a 16 opciones etiquetadas), yes/no (probabilidad P(yes)) y score (distribución sobre niveles ordenados).
+Chon-1.0-E4B es un adaptador LoRA de tipo "typed-decision" construido sobre el modelo base google/gemma-4-E4B-it (Gemma 4 E4B, aproximadamente 4.000 millones de parametros efectivos). Lo desarrolla el autor independiente ninhnv y su proposito no es la generacion libre de texto, sino la toma de decisiones estructuradas: dado un estado (texto, JSON o una conversacion) y una pregunta con un conjunto cerrado de opciones, el modelo devuelve una probabilidad calibrada para cada opcion. Soporta tres tipos de pregunta: eleccion entre 2 y 256 opciones etiquetadas, si/no (P(yes)) y puntuacion sobre niveles ordenados.
 
-Lo desarrolla el usuario ninhnv y se sirve a través del formato de cable TypeSafe /v1/systemone empleado por JevBench, con un servidor propio (`chon`). El adaptador ocupa unos 558 MB y se carga junto al modelo base sin modificarlo; el repositorio completo pesa 0,6 GB. El estado de entrada admite hasta 6.000 tokens (los estados más largos se truncan conservando el inicio) y el prompt hasta 8.192 tokens.
+El modelo se sirve mediante el formato de cable TypeSafe `/v1/systemone` que utiliza JevBench, con codigo de servicio, guia completa e imagen Docker publicados en el repositorio github.com/xoai/chon bajo licencia MIT. El adaptador pesa aproximadamente 558 MB y se carga junto al modelo base sin modificarlo.
 
-Su relevancia es acotada pero clara: no compite en generación generalista, sino que ataca el problema de obtener decisiones discretas con probabilidades utilizables en producción (enrutado de tickets, etiquetado, puntuación ordinal) en lugar de texto que hay que parsear. Está publicado con licencia Apache-2.0, igual que el modelo base, e incluye mediciones propias de calibración y latencia en H100 y en CPU.
+Es relevante porque aborda un nicho poco cubierto: la clasificacion calibrada y la decision con opciones cerradas en entornos de produccion, donde se necesita una probabilidad interpretable en lugar de texto generado. Su licencia Apache-2.0 y su capacidad de ejecutarse en una sola GPU (o incluso en CPU con `--no-think`) lo hacen accesible para despliegues modestos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre google/gemma-4-E4B-it; la model card no detalla la arquitectura interna del modelo base |
-| Parametros totales | no disponible (el modelo base se describe como Gemma 4 E4B, de unos 4B de parametros efectivos) |
-| Parametros activos | no disponible (la model card no separa parametros totales de activos) |
-| Longitud de contexto | Prompt de hasta 8.192 tokens; estado de entrada de hasta 6.000 tokens (se trunca conservando el inicio) |
-| Tipos de cuantizacion | no disponible; la model card menciona ejecucion en bf16 (GPU y CPU), sin documentar GGUF, INT8 ni INT4 |
-| Idiomas soportados | Ingles; vietnamita tambien soportado |
+| Arquitectura | LoRA (PEFT) sobre transformer google/gemma-4-E4B-it |
+| Parametros totales | no disponible (modelo base de aproximadamente 4B efectivos; adaptador de aproximadamente 558 MB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | estado de hasta 6.000 tokens (los estados mas largos se truncan conservando el inicio); prompt de hasta 8.192 tokens |
+| Tipos de cuantizacion | no disponible (el modelo base se sirve en FP8 cuando se usa la ruta vLLM) |
+| Idiomas soportados | ingles; vietnamita tambien soportado |
 | Licencia | Apache-2.0 (igual que el modelo base) |
-| Formato de pesos | safetensors (adaptador LoRA PEFT: `adapter_model.safetensors` + `adapter_config.json`) |
-| Tamano del adaptador | ~558 MB (repositorio completo: 0,6 GB) |
-| Tipos de pregunta | choice (2-16 opciones), yes/no (P(yes)), score (distribucion sobre niveles ordenados) |
-| Formato de servicio | TypeSafe `/v1/systemone` (JevBench) mediante el servidor `chon` |
+| Formato de pesos | safetensors (adaptador PEFT: `adapter_model.safetensors`, `adapter_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-Chon-1.0-E4B no es un modelo entrenado desde cero: es un adaptador LoRA (~558 MB) que se carga junto a google/gemma-4-E4B-it, que permanece sin modificar. El repositorio incluye `adapter_model.safetensors` y `adapter_config.json` (PEFT), un `chon_config.json` con los ajustes de prompt y calibracion que lee el servidor `chon`, y los ficheros de tokenizer y plantilla de chat del modelo base, sin cambios.
+El modelo es un adaptador LoRA entrenado sobre google/gemma-4-E4B-it, que se carga sin modificar junto al adaptador. La innovacion principal no reside en la arquitectura del transformer subyacente, sino en la formulacion de la tarea: el modelo produce distribuciones de probabilidad calibradas sobre conjuntos cerrados de opciones en lugar de texto libre. Para preguntas con mas de 16 opciones, estas se leen en grupos y se realiza una ronda final, lo que permite manejar hasta 256 alternativas.
 
-La model card no publica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Lo que si se describe es el contrato de inferencia: dada una pregunta con opciones cerradas, la mayoria de decisiones se resuelven en una unica pasada hacia delante sin generar tokens de salida; para preguntas dudosas se realiza una pasada corta adicional cuyo texto generado si se contabiliza en `output_tokens`. El parametro `--no-think` fuerza una unica pasada en todas las decisiones, pensado para ejecucion en CPU.
+El proceso de inferencia tiene dos modos. En el modo estandar, para las preguntas en las que el modelo no esta seguro (aproximadamente una cuarta parte de ellas), primero genera hasta 512 tokens de razonamiento con el modelo base en texto plano y despues lee su respuesta; este paso de escritura puede delegarse a un servidor vLLM de Gemma 4 E4B con pesos FP8. En el modo `--no-think`, cada decision se resuelve en un unico pase hacia delante. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Decision tipada con opciones cerradas: devuelve `choice` y `probabilities` para preguntas de eleccion entre 2 y 16 opciones etiquetadas.
-- Preguntas binarias: devuelve `noul` (P(yes)) para preguntas de si/no.
-- Puntuacion ordinal: devuelve una distribucion de probabilidad sobre niveles ordenados.
-- Salida calibrada: el objetivo declarado del modelo es que las probabilidades sean utilizables directamente, no solo la etiqueta ganadora.
-- Entrada heterogenea: acepta como estado texto plano, JSON o una conversacion.
-- Multilingue limitado: ingles como idioma principal y vietnamita tambien soportado.
-- Integracion mediante API: expone el formato de cable TypeSafe `/v1/systemone` a traves del servidor `chon`, con contabilidad de `input_tokens` y `output_tokens` en la respuesta.
-- No se documentan en la informacion disponible capacidades de generacion abierta, codigo, matematicas, vision, audio, tool calling ni uso como agente.
+- Clasificacion con opciones cerradas: eleccion entre 2 y 256 opciones etiquetadas, con probabilidades calibradas por opcion.
+- Decisiones binarias: devuelve P(yes) mediante el tipo de pregunta `noul` (tambien expuesto como probabilidades con claves `true`/`false`).
+- Puntuacion sobre niveles ordenados: distribucion de probabilidad sobre escalas de niveles.
+- Entrada de estado flexible: acepta texto, JSON o conversaciones como contexto de la decision.
+- Razonamiento interno opcional: genera hasta 512 tokens de razonamiento en preguntas inciertas antes de emitir la respuesta (modo con thinking, desactivable con `--no-think`).
+- Soporte multilingue limitado: ingles y vietnamita.
+- Ocultacion de etiquetas de opcion: con `"option_keys": "hide"` el modelo ve solo las descripciones de las opciones cuando las etiquetas son identificadores numericos.
+- Servicio mediante API HTTP en el formato `/v1/systemone` de TypeSafe/JevBench, con informes de `input_tokens` y `output_tokens`.
+- No se documentan capacidades de tool calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Enrutado de tickets de soporte: el propio ejemplo de la model card recibe un estado con el pedido y la incidencia y devuelve la probabilidad de cada ruta (reembolso, envio, otros), lo que permite fijar un umbral y derivar a revision humana solo los casos dudosos.
-- Triaje de moderacion de contenido: con una pregunta yes/no por cada politica se obtiene P(yes) y se decide automaticamente por encima de un umbral, en lugar de parsear texto generado.
-- Puntuacion ordinal de calidad: usando el tipo score, se puede asignar una distribucion sobre niveles (por ejemplo, reseñas de una a cinco estrellas) y usar la esperanza de esa distribucion como nota continua.
-- Clasificacion de intenciones en un asistente conversacional: el estado puede ser la conversacion completa, hasta los 6.000 tokens de estado admitidos, y la salida alimenta el enrutador de habilidades del sistema.
-- Etiquetado asistido para anotacion: las probabilidades por opcion permiten ordenar la cola de revision humana por incertidumbre y reducir el coste de anotacion.
-- Analisis de encuestas con escalas cerradas: agregacion de respuestas de texto libre en categorias predefinidas con una medida de confianza por asignacion.
-- Control de calidad en pipelines de datos: verificacion binaria de si un registro cumple un criterio, integrable en un proceso por lotes con el servidor `chon` local o en CPU.
+- Enrutamiento de tickets de soporte: dado el texto de una incidencia (por ejemplo, un pedido danado), el modelo devuelve la probabilidad de cada categoria de destino (reembolso, envio, otros), lo que permite automatizar la triage con umbrales de confianza configurables.
+- Moderacion de contenido con decisiones calibradas: clasificar publicaciones en categorias cerradas y usar la probabilidad resultante para decidir entre accion automatica y revision humana, aprovechando la calibracion del modelo.
+- Encuestas y formularios estructurados: mapear respuestas de texto libre a opciones predefinidas de un cuestionario, con distribucion de probabilidad sobre los niveles de una escala ordenada.
+- Extraccion de decisiones en pipelines de datos: procesar estados en JSON y obtener una etiqueta con su probabilidad para cada registro, integrrable en procesos batch o en servicios HTTP.
+- Triaje en atencion al cliente: conversaciones multi-turno de hasta 6.000 tokens de estado permiten decidir la siguiente accion (escalar, responder, cerrar) con una probabilidad asociada.
+- Clasificacion de documentos en idioma ingles o vietnamita: asignar documentos a un conjunto cerrado de hasta 256 categorias mediante la lectura en grupos y la ronda final.
+- Sistemas de decision con umbral de confianza: en cualquier flujo donde se requiera P(yes) o una distribucion sobre opciones para derivar reglas de negocio, el modelo ofrece una salida directamente consumible por codigo.
 
 ## Benchmarks y rendimiento
 
-Los siguientes datos proceden de mediciones del propio autor (no son cifras oficiales de un leaderboard). La columna de calibracion es un proxy propio, porque el mapeo de calibracion del board no esta publicado del todo.
+La model card reporta resultados del arnes oficial y de evaluaciones de capacidad, pero no detalla la composicion de cada metrica. Los datos disponibles son:
 
-| Conjunto | Intelligence | Calibracion (proxy) | Capacidad (proxy) |
-|---|---:|---:|---:|
-| Replica reservada (720) | 72,0 | 83,8 | 77,9 |
-| JevBench publico (231) | 77,9 | 85,7 | 81,8 |
+| Metrica | Version inicial | Revision 23 oct 2026 |
+|---|---|---|
+| Capacidad en held-out | 77,9 | 77,7 |
+| Capacidad publica | 81,8 | 83,3 |
+| Arnes oficial, split hard | 78,4% | 76,6% |
+| Arnes oficial, split easy | sin cambios | sin cambios |
+| Arnes oficial, split original | sin cambios | sin cambios |
 
-Precision con el arnes oficial de JevBench (adaptador `typesafe`, ficheros publicos) contra el paquete servido: easy 100,0%, original 98,6%, hard 78,4%.
-
-Composicion de la replica reservada de 720 elementos: 360 de tipo choice, 180 de yes/no y 180 de score; niveles 14/28/28/30%. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
-
-Latencia y trafico medidos:
-
-| Entorno | Mediana | p95 | Notas |
-|---|---:|---:|---|
-| H100 80 GB, bf16, una peticion a la vez | 0,08 s | 21,4 s | 740 tokens de entrada y 121 de salida por decision de media |
-| CPU, 8 hilos de Intel Xeon Platinum 8480+, bf16, `--no-think` | 3,0 s | 3,4 s | 30 preguntas reservadas, una pasada por decision |
-
-La model card advierte que ese equipo de CPU es de centro de datos con aceleracion bf16 y que un portatil sera mas lento.
+En latencia, medido en una H100 de 80 GB: la respuesta p95 paso de 21,4 s a 3,2 s con la ruta vLLM en FP8. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU: la model card indica una GPU con 24 GB o mas para bf16; las mediciones se hicieron en una H100 de 80 GB.
-- Memoria: adaptador de ~558 MB mas el modelo base; no se publica el peso del base en bf16, por lo que no se puede dar una cifra de VRAM total distinta de la recomendacion de 24 GB.
-- CPU: funciona sin GPU con la opcion `--no-think`, que convierte cada decision en una unica pasada; medido en un Intel Xeon Platinum 8480+ con 8 hilos.
-- GPU de consumo: no se documenta soporte ni rendimiento en tarjetas tipo RTX 4090 u otras consumer en la informacion disponible.
-- Despliegue: el unico metodo documentado es el servidor propio del proyecto (`pip install "chon[serve]"` y `python -m chon.serve --model ninhnv/chon-1.0-e4b --port 8000`), que descarga el modelo base y el adaptador. No se documentan vLLM, llama.cpp, Ollama, TGI ni otras opciones.
-- Throughput: no se publica una cifra de peticiones por segundo, solo latencias con una peticion simultanea.
-- Advertencia practica: el p95 de 21,4 s en H100 refleja las decisiones que requieren la pasada corta extra, frente a la mediana de 0,08 s de las decisiones resueltas en una sola pasada.
+- VRAM estimada: una GPU con 40 GB o mas para el paso de razonamiento con vLLM; 24 GB sin dicho paso (medido en una H100 de 80 GB).
+- GPU recomendadas: H100 de 80 GB para el modo completo con vLLM; GPUs con 24 GB para el modo sin reasoning.
+- Apple silicon: Mac con 24 GB o mas, usando `--device mps --no-think`.
+- CPU: ejecutable con `--device cpu --no-think`.
+- Opciones de despliegue: `chon.serve` (incluye arranque automatico de vLLM cuando hay memoria libre), servidor vLLM externo via `$CHON_VLLM_URL`, imagen Docker `docker/Dockerfile.serve`, y la libreria Python `chon.infer.DecisionModel`.
+- Latencia: p95 de 3,2 s en H100 con la ruta vLLM; 21,4 s con generacion clasica de transformers. El arranque de vLLM tarda unos 5 minutos la primera vez (2 minutos con kernels compilados en cache, hasta 20 en discos lentos).
+- La mayoria de decisiones son un unico pase hacia delante sin tokens de salida; solo las preguntas inciertas generan tokens adicionales contabilizados en `output_tokens`.
 
 ## Comparativa con modelos similares
 
-La busqueda web realizada no devolvio ninguna referencia util (los resultados correspondian a un servicio de supermercado sin relacion con el modelo), por lo que no hay datos de terceros con los que comparar. La unica referencia contrastable es el modelo base sobre el que se aplica el adaptador.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Chon-1.0-E4B | No disponible (adaptador de ~558 MB sobre Gemma 4 E4B, ~4B efectivos) | Prompt 8.192 tokens / estado 6.000 tokens | Mediciones propias: Intelligence 77,9 y calibracion 85,7 en JevBench publico (231) | Apache-2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| google/gemma-4-E4B-it | No disponible en la informacion proporcionada | No disponible | No disponible para tareas de decision tipada | Apache-2.0 segun la model card | Hugging Face |
-| Otros modelos comparables de decision tipada | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia estructural, el modelo base google/gemma-4-E4B-it es la alternativa directa para generacion de texto, pero no ofrece la formulacion de decision tipada ni la calibracion de Chon-1.0-E4B. La model card menciona Chon-1.0-E2B como variante mas adecuada para Macs con menos memoria, aunque no se detallan sus especificaciones.
 
 ## Limitaciones y advertencias
 
-- Alcance muy restringido: el modelo esta disenado para preguntas de opciones cerradas; no es un modelo de generacion general ni se documentan capacidades de codigo, matematicas o vision.
-- Cobertura idiomatica limitada a ingles y vietnamita; no se documenta rendimiento en castellano ni en otros idiomas.
-- Truncamiento silencioso: los estados de mas de 6.000 tokens se recortan conservando el inicio, lo que puede descartar informacion relevante situada al final.
-- Calibracion no verificable de forma independiente: la columna de calibracion de la tabla de evaluacion es un proxy del autor porque el mapeo oficial del board no esta publicado del todo.
-- Evaluacion no independiente: tanto la replica reservada (720 elementos) como el conjunto publico (231 elementos) proceden del ecosistema JevBench, y el conjunto reservado fue escrito para este proyecto; no hay verificacion por terceros.
-- Latencia de cola elevada: aunque la mediana es de 0,08 s en H100, el p95 llega a 21,4 s por las decisiones que requieren una pasada adicional, algo a tener en cuenta en servicios con SLA estrictos.
-- Sin adopcion constatable: 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion por parte de la comunidad.
-- Riesgo de alucinacion: la model card no documenta evaluaciones especificas de sesgo ni de alucinacion; en tareas de clasificacion el riesgo se traslada a asignaciones erroneas con probabilidad alta.
-- Licencia: Apache-2.0 tanto en el adaptador como en el modelo base, lo que en principio permite uso comercial, pero conviene revisar los terminos publicados por el autor de Gemma 4 E4B-it antes de desplegar.
-- Fechas de metadatos extranas: el repositorio figura como creado el 2026-10-16, dato que conviene verificar antes de tratar la ficha como estable.
+- El modelo esta disenado exclusivamente para decisiones con opciones cerradas; no es un modelo de generacion libre de texto.
+- Los estados superiores a 6.000 tokens se truncan conservando el inicio, lo que puede eliminar informacion relevante al final del contexto.
+- Solo soporta ingles y vietnamita; no hay soporte documentado para castellano.
+- El modo con razonamiento requiere hardware considerable (40 GB de VRAM con vLLM); en Mac o CPU debe usarse `--no-think`, con la consiguiente perdida de calidad en preguntas inciertas.
+- La calibracion de probabilidades puede degradarse fuera de la distribucion de datos de entrenamiento; no se documentan sesgos conocidos ni tasas de alucinacion.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base google/gemma-4-E4B-it debe cumplir sus propios terminos, que no se detallan en la informacion disponible.
+- El rendimiento en el split hard del arnes oficial empeoro en la revision de octubre de 2026 (78,4% a 76,6%), lo que sugiere cierta sensibilidad a cambios en el pipeline de servicio.
+- No se documentan capacidades de tool calling ni de agentes, por lo que no debe asumirse su disponibilidad en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ninhnv/chon-1.0-e4b
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Repositorio del servidor: https://github.com/xoai/chon
-- No se han encontrado en la busqueda web articulos, papers, blogs ni demos adicionales relacionados con el modelo.
+- Codigo de servicio, guia y Docker: https://github.com/xoai/chon
+- Paquete Python: `chon[serve]` desde git+https://github.com/xoai/chon@v1.1.1

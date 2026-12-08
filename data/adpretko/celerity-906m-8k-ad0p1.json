@@ -36,21 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Chat - Sign In | Google Workspace",
-      "url": "https://chat.google.com/",
-      "snippet": "Sign in to Google Chat and access powerful group messaging for personal and professional collaboration from Google Workspace."
-    },
-    {
-      "title": "Google Chat",
-      "url": "https://chat.google.com/apple-app-site-association",
-      "snippet": "{ \"applinks\": { \"apps\": [], \"details\": [ { \"appID\": \"EQHXZ8M8AV.com.google.Dynamite.dev\", \"components\": [ { \"/\": …"
-    },
-    {
-      "title": "Google Chat - Sign In | Google Workspace",
-      "url": "https://chat.google.com/.well-known/assetlinks.json",
-      "snippet": "[ { \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"android_app\", \"package_name\": …"
-    }
-  ]
+  "sources": []
 }

@@ -2,112 +2,111 @@
 
 ## Resumen
 
-Esta ficha describe `doth4580/Qwen4-35B-A3B-Asym-TFQ5-3.00bpw`, una cuantizacion asimetrica sensible a la sensibilidad de los pesos del modelo base `Qwen/Qwen4-35B-A3B`. El trabajo lo firma el usuario `doth4580` y emplea una tecnica de trellis quantization de 16 estados (`L=16`) calibrada con el hessiano y con asignacion de bits distinta para cada una de las tres matrices del bloque SwiGLU (gate, up, down). El resultado es un contenedor nativo `TFP5`/`PWV5` de 30,75 GB (28,64 GiB) que comprime el modelo original en BF16 (113,68 GB) un factor de 3,70x.
+`doth4580/Qwen4-35B-A3B-Asym-TFQ5-3.00bpw` es una cuantizacion asimetrica y calibrada con informacion de Hessiana del modelo `Qwen/Qwen4-35B-A3B`, publicada por el usuario doth4580. El modelo base es un transformer hibrido tipo MoE con arquitectura `GDN + QSA + 4-Stream Hyper-Connection + PLE + MTP` y un codificador visual ViT de 27 capas, con pesos originales en BF16 que ocupan 113,68 GB. Esta version comprime el modelo a 30,75 GB (28,64 GiB) mediante una cuantizacion trellis de ventana de 16 estados (`L = 16`) en formato de contenedor `TFP5` v5 / `PWV5` v5, disenado para Tensor Cores.
 
-El modelo base es un MoE hibrido con 40 capas que combina 30 capas Gated DeltaNet (recurrentes) y 10 capas QSA de atencion completa con contexto de hasta 1M tokens, ademas de 4-stream hyper-connections, embeddings por capa (PLE) de 128 dimensiones, un ViT de vision de 27 capas y un cabezal MTP nativo. La cuantizacion preserva intactos en BF16 todos los subespacios criticos no enrutados (embeddings, lm_head, atencion, routers, expertos compartidos, trunk MTP y ViT), y solo cuantiza las matrices de los expertos enrutados y la tabla PLE.
+La innovacion principal es la asignacion asimetrica de bits entre las tres matrices del bloque SwiGLU (`gate_proj` a 2,50 bpw, `up_proj` a 3,00 bpw y `down_proj` a 3,50 bpw), de forma que las proyecciones que mas afectan a la fidelidad reciben mas presupuesto. El resto de subespacios criticos (embeddings, `lm_head`, atencion hibrida, routers MoE, expertos compartidos, trunk MTP y el ViT completo) se mantienen en BF16 sin cuantizar, mientras que la tabla PLE de 128 dimensiones se cuantiza a 4,50 bpw en NVFP4.
 
-La relevancia de esta ficha es doble: por un lado documenta una tecnica de cuantizacion de vanguardia (trellis asimetrico con ventana de 16 estados, inspirado en el paper SealKV) aplicada por primera vez a un MoE SwiGLU de tres matrices; por otro, ofrece una via practica para ejecutar un modelo de 35B con capacidades multimodales en hardware de gama alta para consumidores o en una unica GPU de 128 GiB. La licencia Apache 2.0 del modelo base se mantiene.
+El resultado es una compresion de 3,70x respecto a BF16, un 34,5% mas pequena que la alternativa NVFP4 de RadixArk, con una perplejidad en held-out de 6,1763 (0,0848 por debajo del BF16 de referencia) y una tasa de acuerdo top-1 del 90,28%. Esta pensada para desplegarse en hardware Blackwell (GB10) y para escenarios donde el ahorro de memoria y el rendimiento en inferencia son prioritarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrido: 30 capas Gated DeltaNet (GDN) + 10 capas QSA de atencion completa, 4-stream hyper-connections, PLE 128-dim, ViT 27 capas, MTP nativo |
-| Parametros totales | 3.325.242.003 (segun safetensors; el nombre del repo indica 35B-A3B, discrepancia no aclarada en la model card) |
-| Parametros activos | No disponible (el nombre indica A3B, ~3B activos, sin confirmacion en la model card) |
-| Longitud de contexto | Hasta 1M tokens (por las capas QSA de atencion completa) |
-| Tipos de cuantizacion | Trellis asymmetrica de 16 estados (`L=16`), calibrada con hessiano (Hessian-LDLQ), formato nativo TFP5 v5 / PWV5 v5; matriz gate 2,50 bpw, up 3,00 bpw, down 3,50 bpw (media 3,00 bpw); PLE en NVFP4 4,50 bpw; resto en BF16 |
-| Idiomas soportados | Ingles (en), chino (zh), codigo |
+| Arquitectura | MoE hibrida: 30 capas Gated DeltaNet (GDN) + 10 capas Sparse QSA full-attention, 4-Stream Hyper-Connection, PLE de 128 dim, MTP nativo, ViT de 27 capas |
+| Parametros totales | 3.325.242.003 (segun safetensors del repo cuantizado; el modelo base se describe como 35B) |
+| Parametros activos | no disponible (top-8 enrutados por capa, segun la model card) |
+| Longitud de contexto | 1M tokens (segun las capas QSA descritas) |
+| Tipos de cuantizacion | TFQ5 asimetrico (trellis de 16 estados, `L = 16`), NVFP4 para PLE, BF16 para subespacios criticos |
+| Idiomas soportados | en, zh, code |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (contenedor TFP5/PWV5), fichero `ple_ngram_nvfp4.bin` para la tabla PLE |
+| Formato de pesos | safetensors (contenedor `TFP5` v5 / `PWV5` v5) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Qwen4-35B-A3B` es un transformer hibrido que alterna 30 capas Gated DeltaNet (atencion recurrente lineal) con 10 capas QSA de atencion completa dispersa, lo que permite un contexto de hasta 1M tokens con coste cuadratico solo en una fraccion de las capas. Incorpora 4-stream hyper-connections para mezclar flujos residuales, una tabla de embeddings por capa (PLE) de 128 dimensiones con 160.003.584 filas, un ViT de 27 capas para entrada de imagen y un cabezal MTP (multi-token prediction) nativo. El bloque MoE usa 256 expertos con top-8 enrutamiento y SwiGLU de tres matrices (gate, up, down), mas un experto compartido con compuerta.
+El modelo base combina capas de atencion lineal recurrente Gated DeltaNet (30 capas) con capas de atencion completa Sparse QSA (10 capas) capaces de manejar contextos de 1M tokens. Sobre esa columna vertebral se anaden mixers de 4 flujos de hyper-connection, una tabla de embeddings por capa (PLE) de 128 dimensiones, un trunk denso MTP y un ViT de 27 capas para entrada de imagen. La capa MoE usa SwiGLU con top-8 expertos enrutados por capa, mas un experto compartido con compuerta.
 
-El proceso de cuantizacion de esta ficha se apoya en tres innovaciones tecnicas. Primero, la asignacion asimetrica de bits segun la sensibilidad de cada matriz: gate recibe 2,50 bpw porque su salida pasa por SiLU, que amortigua exponencialmente las preactivaciones negativas; up recibe 3,00 bpw porque entra linealmente cuando la compuerta esta abierta; down recibe 3,50 bpw porque proyecta directamente el producto bilineal de activaciones de cola pesada sobre el residual. Segundo, la calibracion con el hessiano en dos etapas, con un `H_SNR` medio de 22,39 dB (rango 21,6-26,0 dB) para down. Tercero, el uso de un codigo trellis con ventana de 16 estados (`L=16`) y decodificacion tipo Viterbi, empaquetado en el formato TFP5/PWV5 con soporte para Tensor Cores de arquitecturas Blackwell (GB10). El corpus de calibracion es de 384 secuencias de 1.024 tokens (393.216 tokens), sin solapamiento con el conjunto de evaluacion. No se especifican en la model card los datos de entrenamiento originales del modelo base (numero de tokens, composicion del dataset, si hubo RLHF o DPO).
+La cuantizacion de esta ficha sigue el marco de SealKV (Yang, Dao, Netravali, Saha y Balin, 2026), que asigna bits de forma no lineal segun la sensibilidad de cada matriz. En concreto, `gate_proj` recibe 2,50 bpw porque su salida pasa por SiLU, que amortigua exponencialmente las preactivaciones negativas; `up_proj` recibe 3,00 bpw por su entrada lineal; y `down_proj` recibe 3,50 bpw por proyectar productos bilineales de cola pesada directamente al residual. La calibracion se hace con informacion de Hessiana en dos etapas (Stage-2 post-quantization `H_down`) y se verifica con hash XXH64 en las 31.488 matrices de expertos cuantizadas. El corpus de calibracion es de 384 secuencias de 1.024 tokens (393.216 tokens), sin solapamiento de 32-gramas con el conjunto de evaluacion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles y chino, con soporte de modo thinking mediante etiquetas think.
-- Generacion de codigo y llamadas a herramientas en formato XML `<tool_call>`.
-- Razonamiento matematico (el conjunto de evaluacion incluye GSM8K).
-- Capacidades multimodales de imagen a texto gracias al ViT de 27 capas conservado en BF16.
-- Soporte de tool calling y function calling (formato XML nativo del modelo base).
-- Razonamiento multi-paso y uso como agente, favorecido por el contexto de hasta 1M tokens.
-- Decodificacion multi-token (MTP) para acelerar la generacion.
+- Generacion de texto y razonamiento multimodal imagen-texto, segun el pipeline `image-text-to-text`.
+- Razonamiento multi-paso con modo de pensamiento nativo (etiquetas think en el formato del modelo base).
+- Generacion y edicion de codigo, con soporte para tool calling en XML `<tool_call>`.
+- Razonamiento matematico (evaluado sobre GSM8K en la calibracion).
+- Soporte de function calling y agentes mediante el formato de herramientas del modelo base.
 - Capacidades multilingues limitadas a ingles, chino y codigo.
+- Vision integrada mediante ViT de 27 capas en BF16 (sin cuantizar).
+- Contexto largo de hasta 1M tokens gracias a las capas QSA.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto muy largo (hasta 1M tokens) gracias a las capas QSA, lo que permite adjuntar historiales extensos o documentos de referencia sin truncar.
-- Generacion de codigo en produccion: soporta tool calling en formato XML y puede integrarse en pipelines de CI/CD para autocompletar, revisar o transformar codigo, con la ventaja de que el modelo cuantizado ocupa 30,75 GB y cabe en una sola GPU de 128 GiB.
-- Analisis de documentos con imagenes: al conservar el ViT en BF16, puede procesar capturas, diagramas o formularios escaneados y responder preguntas sobre ellos, util para extraccion de datos en back office.
-- Razonamiento matematico asistido: con modo thinking y evaluacion especifica en GSM8K, es adecuado para tutoria o resolucion de problemas paso a paso en entornos educativos.
-- Agentes autonomos multi-paso: el contexto de 1M tokens y el soporte de tool calling permiten construir agentes que planifican, ejecutan herramientas y revisan resultados en una sola ventana.
-- Despliegue en estaciones de trabajo con GB10: el formato TFP5/PWV5 esta disenado para Tensor Cores Blackwell, de modo que un equipo con GB10 de 128 GiB puede ejecutar el modelo en local con la tabla PLE en memoria o en streaming por SSD.
-- Prototipado e investigacion: al ser una cuantizacion del modelo base con licencia Apache 2.0, sirve para experimentar con tecnicas de cuantizacion trellis y comparar la escalera de calidades (2,33 a 4,00 bpw) publicada por el autor.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historial extenso gracias a su ventana de 1M tokens, manteniendo coherencia en sesiones largas sin truncar contexto.
+- Generacion de codigo en produccion: soporta tool calling en XML y puede integrarse en pipelines de CI/CD para autocompletar, revisar y parchear codigo, con la ventaja de que el formato cuantizado reduce el coste de servir el modelo en GPU Blackwell.
+- Agentes autonomos multi-paso: el modo de pensamiento y el soporte de herramientas permiten construir agentes que planifican, invocan APIs y verifican resultados dentro de un unico contexto largo.
+- Analisis de documentos con imagen: al ser un modelo image-text-to-text, puede procesar capturas, diagramas o documentos escaneados junto con texto, util para extraccion de datos y resumen de informes.
+- Razonamiento matematico asistido: util para tutoria o validacion de pasos intermedios en problemas de GSM8K, con la ventaja de que el modo de pensamiento explicita el razonamiento.
+- Despliegue en un unico nodo GB10: al ocupar 30,75 GB y estar disenado para Tensor Cores Blackwell, permite servir el modelo en una sola GPU de 128 GiB con margen para el contexto y el codificador visual.
+- Prototipado e investigacion: la licencia Apache 2.0 y el formato safetensors facilitan experimentos reproducibles con cuantizacion asimetrica en entornos academicos.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor son de fidelidad respecto al modelo en BF16, no benchmarks de tareas estandar. Se evaluan en FP64 log-softmax sobre 64 secuencias de 1.024 tokens (65.472 predicciones), con 0 solapamiento de 32-gramas con el corpus de calibracion, en cuatro dominios (prosa WikiText-2, codigo, matematicas y chat).
+Resultados de fidelidad en held-out (248.320 tokens de vocabulario, FP64, 64 secuencias de 1.024 tokens, 65.472 predicciones) frente al BF16 de referencia:
 
-| Metrica | Este modelo (3,00 bpw) | BF16 de referencia | NVFP4 (RadixArk) |
+| Metrica | Asym-TFQ5-3.00bpw | BF16 (referencia) | Delta |
 |---|---|---|---|
-| Perplejidad (PPL) | 6,1763 (ΔPPL -0,0848) | Gold BF16 | no disponible |
-| KL(T=1.0) | 0,11060 nats | 0 | no disponible |
-| KL(T=0.7) | 0,15587 nats | 0 | no disponible |
-| Top-1 Agreement | 90,28% | 100% | no disponible |
-| Tamano en disco | 30,75 GB | 113,68 GB | 46,92 GB |
+| Perplejidad (PPL) | 6,1763 | 6,2611 (implícito) | -0,0848 |
+| KL(T=1.0) | 0,11060 nats | 0 | no aplica |
+| KL(T=0.7) | 0,15587 nats | 0 | no aplica |
+| Acuerdo top-1 | 90,28% | 100% | -9,72 pp |
 
-Comparativa dentro de la propia escalera del autor:
+Comparativa dentro de la propia familia de cuantizaciones del autor:
 
-| Version | bpw (gate/up/down) | Tamano | PPL | KL(T=1.0) | Top-1 |
+| Repo | bpw medio | Tamano | PPL | KL(T=1.0) | Top-1 |
 |---|---|---|---|---|---|
-| 4,00 bpw | 4,0/4,0/4,0 | 34,88 GB | 6,2198 | 0,07273 | 92,51% |
-| 3,33 bpw | 3,0/3,5/3,5 | 32,13 GB | 6,2206 | 0,09584 | 91,15% |
-| 3,00 bpw (esta) | 2,5/3,0/3,5 | 30,75 GB | 6,1763 | 0,11060 | 90,28% |
-| 2,67 bpw | 2,0/2,5/3,5 | 29,48 GB | 6,1134 | 0,14763 | 88,74% |
-| 2,33 bpw | 2,0/2,0/3,0 | 28,17 GB | 6,1805 | 0,17015 | 87,80% |
+| Asym-TFQ5-4.00bpw | 4,00 | 34,88 GB | 6,2198 | 0,07273 | 92,51% |
+| Asym-TFQ5-3.33bpw | 3,33 | 32,13 GB | 6,2206 | 0,09584 | 91,15% |
+| **Asym-TFQ5-3.00bpw** | **3,00** | **30,75 GB** | **6,1763** | **0,11060** | **90,28%** |
+| Asym-TFQ5-2.67bpw | 2,68 | 29,48 GB | 6,1134 | 0,14763 | 88,74% |
+| Asym-TFQ5-2.33bpw | 2,37 | 28,17 GB | 6,1805 | 0,17015 | 87,80% |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 30,75 GB de pesos mas overhead de activaciones y cache KV; con contexto de 1M tokens la cache KV crece de forma significativa y puede requerir planificacion cuidadosa.
-- GPU recomendadas: Blackwell GB10 con 128 GiB (objetivo de diseno del formato TFP5/PWV5); tambien cabe en A100 80 GB, H100 80 GB y RTX 6000 Ada 48 GB con margen para contexto moderado.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) solo con contexto corto y posiblemente offload parcial; en RTX 5090 (32 GB) con margen ajustado; en GPUs de 48 GB o mas sin problemas.
-- Opciones de despliegue: el modelo usa `library_name: custom` y formato TFP5/PWV5, por lo que no es compatible directamente con vLLM, llama.cpp, Ollama o TGI sin un runtime especifico del autor. La model card menciona la opcion `--ple-offload ssd` para descargar la tabla PLE a disco.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 30,75 GB de pesos mas overhead de contexto y activaciones; con contexto largo y el ViT conviene reservar 40-60 GB.
+- GPU recomendadas: NVIDIA GB10 (128 GiB) como plataforma objetivo, por el soporte de Tensor Cores Blackwell y el contenedor TFP5/PWV5.
+- Cabe en GPU consumer de gama alta con 48 GB o mas (por ejemplo, RTX 6000 Ada o A6000); en GPUs de 24 GB no cabe en su formato nativo.
+- Opciones de despliegue: al usar `library_name: custom` y un formato de contenedor propio, no es compatible directamente con vLLM, llama.cpp, Ollama o TGI; requiere el runtime del autor. La model card menciona la opcion `--ple-offload ssd` para descargar la tabla PLE a disco.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (3,00 bpw) | 3,33B en safetensors (nombre indica 35B-A3B) | 1M | Apache 2.0 | Hugging Face | Cuantizacion trellis asimetrica, formato propietario |
-| Qwen4-35B-A3B (BF16) | 35B-A3B | 1M | Apache 2.0 | Hugging Face | Modelo base sin cuantizar, 113,68 GB |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B-A3B | 1M | Apache 2.0 | Hugging Face | Cuantizacion NVFP4, 46,92 GB, 34,5% mayor que este |
-| doth4580/Qwen4-35B-A3B-Asym-TFQ5-4.00bpw | 35B-A3B | 1M | Apache 2.0 | Hugging Face | Version de mayor fidelidad, 34,88 GB, Top-1 92,51% |
+| Qwen4-35B-A3B-Asym-TFQ5-3.00bpw | 3.325.242.003 (repo) / 35B (base) | 1M | 30,75 GB | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B (BF16) | 35B | 1M | 113,68 GB | Apache 2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B | 1M | 46,92 GB | no disponible | Hugging Face |
+| Asym-TFQ5-4.00bpw (misma familia) | 35B | 1M | 34,88 GB | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El campo de parametros totales en safetensors (3.325.242.003) no coincide con el nombre del repo (35B-A3B); esta discrepancia no se explica en la model card y debe verificarse antes de planificar el despliegue.
-- El formato TFP5/PWV5 es propietario y requiere un runtime especifico; no funciona con las herramientas estandar de inferencia (vLLM, llama.cpp, Ollama, TGI) sin adaptacion.
-- La cuantizacion introduce perdida de fidelidad: PPL 6,1763 frente al BF16 de referencia, con un Top-1 Agreement del 90,28%, lo que implica un 9,72% de discrepancias en la prediccion del siguiente token.
-- El modelo base puede alucinar y heredar sesgos de sus datos de entrenamiento; no se documentan evaluaciones de sesgo ni de seguridad en la informacion disponible.
-- Idiomas soportados limitados a ingles, chino y codigo; el castellano no esta entre los idiomas declarados.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo cuantizado en produccion.
-- La tabla PLE en NVFP4 (4,50 bpw, SNR medio 21,21 dB) es la parte con menor fidelidad relativa y puede afectar a tareas que dependan fuertemente de los embeddings por capa.
-- El contexto de 1M tokens es teoricamente alcanzable, pero la cache KV a esa longitud puede exceder la VRAM disponible en GPUs de consumo.
+- La cuantizacion introduce una perdida de fidelidad medible: 9,72 puntos de acuerdo top-1 y KL de 0,11 nats a temperatura 1,0 respecto al BF16.
+- El formato de pesos es propietario (`TFP5` v5 / `PWV5` v5) y la libreria es `custom`, por lo que no funciona con los runners estandar del ecosistema (vLLM, llama.cpp, Ollama, TGI) sin adaptacion.
+- El modelo esta disenado para Tensor Cores Blackwell; en GPUs no Blackwell puede no haber soporte o rendimiento degradado.
+- Idiomas limitados a ingles, chino y codigo; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion inherente al modelo base, no mitigado por la cuantizacion.
+- La tabla PLE en NVFP4 (4,50 bpw) es el componente mas agresivamente comprimido y puede afectar a la calidad en tareas que dependan fuertemente de esos embeddings.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen4-35B-A3B antes de uso comercial.
+- El numero de parametros reportado en safetensors (3.325.242.003) no coincide con la denominacion 35B del modelo base; probablemente refleja solo una parte de los tensores o un conteo parcial, lo que conviene tener en cuenta al planificar el despliegue.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/doth4580/Qwen4-35B-A3B-Asym-TFQ5-3.00bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Version 4,00 bpw: https://huggingface.co/doth4580/Qwen4-35B-A3B-Asym-TFQ5-4.00bpw
-- Version 3,33 bpw: https://huggingface.co/doth4580/Qwen4-35B-A3B-Asym-TFQ5-3.33bpw
-- Version 2,67 bpw: https://huggingface.co/doth4580/Qwen4-35B-A3B-Asym-TFQ5-2.67bpw
-- Version 2,33 bpw: https://huggingface.co/doth4580/Qwen4-35B-A3B-Asym-TFQ5-2.33bpw
-- Cuantizacion NVFP4 de referencia: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Variante NVFP4 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
 - Paper SealKV: https://arxiv.org/abs/2612.02036
-- Paper adicional citado (arXiv 2611.22019): https://arxiv.org/abs/2611.22019
+- Paper adicional citado: https://arxiv.org/abs/2611.22019
+- Familia Asym-TFQ5-4.00bpw: https://huggingface.co/doth4580/Qwen4-35B-A3B-Asym-TFQ5-4.00bpw
+- Familia Asym-TFQ5-3.33bpw: https://huggingface.co/doth4580/Qwen4-35B-A3B-Asym-TFQ5-3.33bpw
+- Familia Asym-TFQ5-2.67bpw: https://huggingface.co/doth4580/Qwen4-35B-A3B-Asym-TFQ5-2.67bpw
+- Familia Asym-TFQ5-2.33bpw: https://huggingface.co/doth4580/Qwen4-35B-A3B-Asym-TFQ5-2.33bpw

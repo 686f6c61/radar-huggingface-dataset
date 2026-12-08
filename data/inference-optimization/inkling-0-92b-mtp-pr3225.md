@@ -2,112 +2,82 @@
 
 ## Resumen
 
-Inkling-0.92B-MTP-PR3225 es un *checkpoint* de prueba creado por el usuario `inference-optimization` como fixture para la pull request #3225 del proyecto LLM Compressor. No es un modelo de lenguaje de producción: su *backbone* se inicializó de forma aleatoria y se entrenó sobre un corpus de texto de juguete del propio repositorio, sin reutilizar pesos preentrenados de ningún modelo base. El objetivo declarado es validar la arquitectura, el cargador y las rutas de compresión de la clase `InklingForConditionalGeneration`, no ofrecer calidad generativa.
+Inkling-0.92B-MTP-PR3225 es un modelo de prueba (test fixture) publicado por el usuario inference-optimization en Hugging Face. Se trata de una variante reducida del modelo multimodal thinkingmachines/Inkling, con un backbone entrenado de forma "toy" y pesos MTP (multi-token prediction) sinteticos. Su proposito no es el uso en produccion, sino servir como artefacto de validacion para pruebas de integracion, probablemente en el contexto de una pull request (de ahi el sufijo PR3225) relacionada con la libreria llm-compressor.
 
-La arquitectura reproduce la topología del modelo multimodal `thinkingmachines/Inkling` (mezcla de expertos con atención deslizante y completa, MLP densos y dispersos y ramas multimodales), pero con la profundidad reducida de 66 a 3 capas para que quepa en un entorno de pruebas. El total de parámetros es de 915.998.485 (0,916B), de los cuales 830.199.043 corresponden al *backbone* y 85.799.426 a las proyecciones MTP (multi-token prediction) sintéticas. Los parámetros activos estimados del *backbone* son 783.013.123.
+El modelo emplea la arquitectura Inkling (clase `InklingForConditionalGeneration`) y se distribuye en formato BF16 con safetensors, con un total de 915.998.485 parametros (aproximadamente 0,92B) y un tamano de repositorio de 1,9 GB. Su pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada de imagen y texto.
 
-Su relevancia es puramente instrumental: sirve como caso de prueba reproducible para desarrolladores que trabajan en cuantización, carga de *checkpoints* multimodales o integración con vLLM, y documenta explícitamente qué rutas se validaron y cuáles fallaron. Cualquier uso como modelo conversacional, de código o multimodal carece de sentido con los artefactos publicados.
+Es relevante unicamente como referencia tecnica para desarrolladores que trabajen con la familia Inkling o con flujos de compresion/cuantizacion en llm-compressor: permite reproducir y validar comportamientos de carga, tokenizacion y ejecucion sin necesidad de descargar los pesos completos del modelo original. No dispone de variante cuantizada publicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con mezcla de expertos (MoE), atencion deslizante y completa, MLP densos y dispersos; clase `InklingForConditionalGeneration` |
-| Parametros totales | 915.998.485 (0,916B), incluyendo MTP sintetico; backbone 830.199.043; MTP 85.799.426 |
-| Parametros activos | 783.013.123 (estimacion de enrutado del backbone; incluye embeddings y componentes densos, excluye MTP; no es una medida de FLOPs) |
+| Arquitectura | Inkling (transformer multimodal, clase `InklingForConditionalGeneration`) |
+| Parametros totales | 915.998.485 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en el checkpoint publicado; carga con FP8 mediante compressed-tensors en el entorno probado. MFPTQ y servido cuantizado no validados |
+| Tipos de cuantizacion | no disponible (el autor indica que no hay variante cuantizada publicada) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (4 shards indexados, 109 tensores indexados) |
-
-Configuracion de la topologia (original frente a la reduccion del fixture):
-
-| Campo | Original | Tiny |
-|---|---|---|
-| `num_hidden_layers` | 66 | 3 |
-| `hidden_size` | 6144 | 1536 |
-| `intermediate_size` | 3072 | 6144 |
-| `moe_intermediate_size` | no definido explicitamente | 1024 |
-| `n_routed_experts` | 256 | 16 |
-| `num_experts_per_tok` | 6 | 6 |
-| `num_attention_heads` | 64 | 16 |
-| `num_key_value_heads` | 8 | 8 |
-| `num_mtp_layers` | no definido explicitamente | 2 |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva el diseno de Inkling: capas con atencion deslizante y atencion completa combinadas, MLP densos junto a MLP dispersos enrutados por MoE (16 expertos enrutados, 6 activos por token en la version reducida) y las ramas multimodales de la arquitectura original. La clase de Transformers es `InklingForConditionalGeneration` y el tokenizador y el procesador proceden de `thinkingmachines/Inkling`, revision `828496eeae4c243ff1a22f7f28ff83694f2f7bc9`. Ademas del *backbone* se anaden 2 capas MTP con proyecciones inicializadas de forma sintetica, cuyos pesos de decodificador se copiaron de bloques ya entrenados del *backbone*.
+El modelo sigue la arquitectura Inkling para generacion condicional multimodal, implementada en transformers mediante la clase `InklingForConditionalGeneration`. Segun la model card, el backbone fue entrenado de forma "toy" (es decir, con un entrenamiento minimo o simulado) y los pesos MTP son sinteticos. Esto implica que no ha pasado por un pipeline real de preentrenamiento a gran escala ni por fases de alineamiento como RLHF o DPO.
 
-El entrenamiento es deliberadamente trivial: semilla aleatoria 3225, optimizador AdamW con tasa de aprendizaje 0,0004 y *weight decay* 0,01, tamano de lote 2 y texto truncado a 160 tokens. Se detuvo tras tres comprobaciones consecutivas con perplejidad de juguete menor o igual a 3 sobre el mismo corpus pequeno usado para entrenar. El *backbone* recargado en BF16 obtiene una perplejidad de 1,570810, cifra que solo demuestra integridad de aprendizaje y recarga, no generalizacion. No hubo RLHF, DPO ni ajuste por preferencias. Las MTP no se entrenaron por separado, por lo que no hay evidencia de calidad de aceptacion en decodificacion especulativa ni de aceleracion de inferencia.
+La etiqueta MTP hace referencia a multi-token prediction, un esquema en el que el modelo predice varios tokens futuros de forma simultanea, habitualmente empleado para acelerar la decodificacion o mejorar la eficiencia de entrenamiento. En este caso, esos pesos son sinteticos y no reflejan un comportamiento aprendido real. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni innovaciones tecnicas adicionales.
 
 ## Capacidades
 
-- Generacion de texto sobre el corpus de juguete de entrenamiento, con perplejidad baja en ese dominio concreto.
-- Carga y ejecucion del *backbone* multimodal mediante `InklingForConditionalGeneration` con `attn_implementation="eager"`.
-- Soporte de la topologia con atencion deslizante y completa y de las capas MoE con enrutado no uniforme.
-- Rutas multimodales presentes en la arquitectura, aunque solo se entreno y probo texto; la calidad de imagen y audio no se evaluo.
-- Carga opt-in de las proyecciones MTP; la generacion estandar del *backbone* en Transformers no las ejecuta.
-- Compatibilidad declarada con *endpoints* (`endpoints_compatible`) por etiquetado del repositorio.
-- No hay evidencia de soporte de *tool calling*, agentes, razonamiento multi-paso, capacidades multilingues ni modo de pensamiento: no disponible.
+- Generacion de texto condicionada por entrada multimodal (image-text-to-text), segun el pipeline declarado.
+- Soporte de carga mediante transformers con `attn_implementation="eager"` y dtype BF16.
+- Estructura compatible con endpoints (tag `endpoints_compatible`), lo que permite desplegarlo en infraestructura de inferencia estandar.
+- Integracion con llm-compressor como fixture de pruebas (tag `llm-compressor`).
+- Capacidades reales de razonamiento, codigo, matematicas o tool calling: no disponibles, al tratarse de un modelo de prueba con backbone entrenado de forma simulada.
+- Soporte multilingue: no disponible.
 
 ## Casos de uso
 
-- Pruebas de regresion de LLM Compressor: el modelo actua como fixture para verificar que la PR #3225 no rompe la carga ni la compresion de arquitecturas Inkling con enrutado MoE no uniforme.
-- Integracion continua de carga de checkpoints multimodales: al pesar unos 1,9 GB en el repositorio, se puede descargar y cargar en cada ejecucion de CI para comprobar que el cargador de `InklingForConditionalGeneration` sigue funcionando.
-- Validacion de cuantizacion FP8 con compressed-tensors: el *backbone* carga con el entorno probado, de modo que sirve para comprobar rutas de cuantizacion antes de aplicarlas al modelo completo.
-- Pruebas de decodificacion especulativa a nivel de fontaneria: las 2 capas MTP permiten verificar que el codigo que invoca MTP se ejecuta y se enruta correctamente, sin pretender medir aceptacion de *drafts* ni aceleracion real.
-- Verificacion de tokenizer y processor de Inkling: el repositorio incluye los activos de tokenizacion y procesamiento, utiles para probar preprocesado de texto en pipelines propios.
-- Pruebas de carga en paralelismo de pipeline: se valido la carga en un solo proceso; el caso de dos rangos fallo, por lo que sirve como caso de reproduccion de ese fallo mientras se corrige.
-- Smoke test de servido con vLLM: con vLLM 0.30.0 se hicieron comprobaciones de servido, de modo que el modelo puede usarse para detectar regresiones de arranque del servidor en entornos concretos.
-- Medida de latencia de infraestructura: al ser un modelo de menos de 1B parametros, permite cronometrar el arranque, la carga y la generacion de un servicio sin que el coste computacional del modelo enmascare el de la plataforma.
+- Validacion de integraciones en transformers: sirve para comprobar que la clase `InklingForConditionalGeneration` carga correctamente pesos safetensors en BF16 y con atencion eager, sin coste de descarga elevado.
+- Pruebas de CI/CD en llm-compressor: al ser un fixture ligero, permite ejecutar tests de compresion y cuantizacion en pipelines automatizados sin requerir GPUs de gran memoria.
+- Reproduccion de incidencias: util para replicar bugs reportados en la pull request PR3225 y verificar correcciones de forma determinista.
+- Desarrollo de utilidades de tokenizacion y preprocesado multimodal: permite probar el flujo de image-text-to-text con un modelo de 0,92B que cabe en memoria de forma holgada.
+- Benchmarking de infraestructura de serving: sirve para medir latencia de carga y overhead de frameworks (vLLM, TGI) con un modelo pequeno antes de escalar al modelo completo.
+- Educacion y experimentacion: adecuado para estudiar la estructura de un modelo multimodal Inkling y el esquema MTP sin necesidad de recursos de computo significativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato numerico reportado es la perplejidad de juguete del *backbone* recargado en BF16, 1,570810, medida sobre el mismo corpus pequeno usado en el entrenamiento; el propio autor indica que demuestra integridad de aprendizaje y recarga, no calidad de generalizacion. No hay cifras de MMLU, HumanEval, GSM8K ni de cualquier otro conjunto estandar, y no existen datos de aceptacion de *drafts* MTP ni de aceleracion de inferencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos en BF16: aproximadamente 1,83 GB (915.998.485 parametros x 2 bytes). En FP8, aproximadamente 0,92 GB. Son calculos derivados del recuento de parametros, no mediciones publicadas.
-- VRAM real de inferencia: no disponible; depende de la longitud de contexto, del tamano de lote y de la implementacion de atencion. Con `attn_implementation="eager"` y contextos cortos el consumo adicional es bajo.
-- GPU: cabe sin problema en cualquier GPU de consumo con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060, RTX 4090). Tambien se puede ejecutar en CPU.
-- Despliegue: se probo carga con Transformers 5.17.0 y Torch 2.14.0+cu130, junto con LLM Compressor en el commit `2d52420` y compressed-tensors en el commit `e69c8dc`. El servido se comprobo con vLLM 0.30.0.
-- Avisos de entorno: la inspeccion con vLLM encontro un error de compatibilidad NumPy/Numba del entorno; la carga en pipeline de dos rangos fallo durante el manejo de tensores meta y MoE fusionado. La carga basada en modelos de MTP de GLM/DeepSeek fallo en Transformers 5.15.0 y la version 5.16 no se probo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 1,9 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, cabe en GPUs con 4-6 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) o profesionales (A100, H100) sin problema; el modelo es muy ligero.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 6 GB o mas.
+- Opciones de despliegue: transformers (metodo documentado por el autor), y potencialmente vLLM, TGI o llama.cpp si se generan los formatos adecuados, aunque no hay variante GGUF publicada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables publicados en la informacion disponible. El unico punto de referencia es el propio Inkling original, del que solo se conocen los valores de configuracion, no su rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Proposito |
+|---|---|---|---|---|
+| Inkling-0.92B-MTP-PR3225 | 0,92B | no disponible | apache-2.0 | Fixture de pruebas |
+| thinkingmachines/Inkling | no disponible | no disponible | no disponible | Modelo base multimodal |
+| Modelos tiny multimodales (p. ej. SmolVLM) | ~0,25-2B | variable | variable | Inferencia real en edge |
 
-| Modelo | Capas | Hidden size | Expertos enrutados | Parametros | Contexto | Licencia | Proposito |
-|---|---|---|---|---|---|---|---|
-| Inkling-0.92B-MTP-PR3225 | 3 | 1536 | 16 | 0,916B | no disponible | apache-2.0 | Fixture de pruebas |
-| thinkingmachines/Inkling (original) | 66 | 6144 | 256 | no disponible | no disponible | no disponible (consultar repositorio) | Modelo multimodal de produccion |
+La comparativa con alternativas de produccion no es significativa: este modelo no esta pensado para tareas reales, sino como artefacto de validacion tecnica.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de produccion: la propia model card lo describe como un fixture de arquitectura y checkpoint y advierte de que no debe usarse como modelo de lenguaje productivo.
-- El backbone se inicializo de forma aleatoria y se entreno solo sobre un corpus de juguete; no se uso ningun peso preentrenado. La calidad generativa fuera de ese corpus es impredecible.
-- La profundidad se redujo de 66 a 3 capas, por lo que la capacidad del modelo es una fraccion minima de la del Inkling original.
-- Solo se entreno y probo texto. Las rutas multimodales siguen presentes en el codigo, pero la calidad de imagen y audio no se evaluo en absoluto.
-- Las cabezas MTP son inicializaciones sinteticas y no se entrenaron por separado: no hay base para afirmar calidad de aceptacion de *drafts* ni aceleracion en decodificacion especulativa.
-- La perplejidad de 1,570810 es una medida sobre el mismo corpus de entrenamiento y no dice nada sobre generalizacion.
-- No hay resultados de benchmarks y no hay informacion sobre idiomas soportados ni sobre sesgos.
-- Riesgo de alucinacion: no evaluado; con un modelo entrenado en un corpus minimo, la salida no tiene garantia de veracidad ni de coherencia.
-- Limitaciones tecnicas conocidas: fallo de carga en pipeline de dos rangos (manejo de tensores meta y MoE fusionado), error de compatibilidad NumPy/Numba al inspeccionar con vLLM y fallo de carga basada en modelos de MTP de GLM/DeepSeek en Transformers 5.15.0. MFPTQ, servido cuantizado y ejecucion de MTP no estan validados para este fixture.
-- Licencia: apache-2.0 permite uso comercial, pero la utilidad practica del modelo es la de un artefacto de pruebas. La procedencia de arquitectura y tokenizador es `thinkingmachines/Inkling`; conviene revisar y respetar la licencia de ese repositorio upstream.
-- No se aplico ningun parche al cargador ni a la clase del modelo para hacer pasar las pruebas; cualquier integracion que dependa de esos parches no funcionara aqui.
+- Backbone entrenado de forma "toy" y pesos MTP sinteticos: las salidas no tienen valor semantico ni reflejan capacidades reales de razonamiento.
+- No apto para produccion ni para uso en aplicaciones de cara al usuario.
+- Riesgo elevado de alucinacion y respuestas incoherentes por construccion.
+- Sin informacion sobre sesgos, idiomas o contexto maximo.
+- No hay variante cuantizada publicada, lo que limita su uso en flujos que requieran GGUF o INT4/INT8.
+- La licencia apache-2.0 permite uso comercial del artefacto, pero su naturaleza de fixture lo hace inutil para ese fin.
+- El nombre del repositorio en la model card (`Inkling-0.92B-MTP`) difiere del ID real (`Inkling-0.92B-MTP-PR3225`); conviene verificar el identificador al cargarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/inference-optimization/Inkling-0.92B-MTP-PR3225
-- Arquitectura y tokenizador originales: https://huggingface.co/thinkingmachines/Inkling
-- Revision concreta del modelo original: https://huggingface.co/thinkingmachines/Inkling/tree/828496eeae4c243ff1a22f7f28ff83694f2f7bc9
-- Pull request de LLM Compressor objeto de las pruebas: https://github.com/vllm-project/llm-compressor/pull/3225
-- Commit de LLM Compressor usado en el entorno probado: https://github.com/vllm-project/llm-compressor/commit/2d5242056a8a00028686a303771ffc8e2fe27d07
-- Commit de compressed-tensors usado en el entorno probado: https://github.com/vllm-project/compressed-tensors/commit/e69c8dc58aa152e5f5e36e85800ec1d2e7de5271
-- Guia de creacion de modelos diminutos del repositorio: https://github.com/vllm-project/llm-compressor/tree/2d5242056a8a00028686a303771ffc8e2fe27d07/.agents/skills/create-tiny-model
-- Resultados estructurados de validacion: `validation.json` en el repositorio del modelo
-- Manifiesto de artefactos con hashes: `artifact-manifest.json` en el repositorio del modelo
-
-Nota sobre la busqueda web: los resultados obtenidos corresponden a definiciones genericas del termino "inferencia" en diccionarios y enciclopedias en frances y no aportan informacion tecnica relevante sobre este modelo.
+- Hugging Face: https://huggingface.co/inference-optimization/Inkling-0.92B-MTP-PR3225
+- Modelo base referenciado: https://huggingface.co/thinkingmachines/Inkling

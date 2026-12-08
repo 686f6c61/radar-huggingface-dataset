@@ -2,79 +2,108 @@
 
 ## Resumen
 
-EttinSetNet-48M es un modelo compacto de decisión tipada desarrollado por el usuario msvishnu y publicado en Hugging Face bajo licencia Apache 2.0. Con 48.009.335 parámetros totales (aproximadamente 48 millones), está diseñado para resolver tareas de selección entre opciones discretas: soporta la primitiva `choice` con hasta K ≤ 256 alternativas y la primitiva `noul` (sin elección), sobre un contexto máximo de 7.999 tokens en modo estricto sin truncamiento.
+EttinSetNet-48M es un modelo de decisión de tipo "System-One" desarrollado por Vishnu Mohan M S (usuario `msvishnu` en Hugging Face). No es un modelo generativo al uso: su función es resolver tareas de enrutamiento, clasificación de intención, selección de herramientas y verificación binaria (sí/no) sin recurrir a decodificación autorregresiva. Con 48 millones de parámetros totales y 28,7 millones activos, evalúa conjuntos de hasta 256 opciones en una única pasada forward sobre un contexto máximo de 7.999 tokens sin truncamiento.
 
-A diferencia de un modelo generativo convencional, el modelo se presenta como un motor de decisión que se consume a través de una API Python (`DecisionEngine`) que combina torch, safetensors, tokenizers y numpy. La salida es una respuesta tipada junto con metadatos internos, lo que lo orienta a pipelines de clasificación, enrutamiento o selección estructurada más que a generación de texto libre.
+La propuesta central es sustituir llamadas a LLM generalistas en decisiones auxiliares (qué herramienta invocar, si una respuesta está fundamentada, qué intención tiene un mensaje) por un modelo pequeño que corre en CPU de portátil en torno a 50 ms por decisión. Según la model card, alcanza 13,37 en el índice público Decision Index 0.3 (37 benchmarks, 140.178 peticiones), por delante de modelos de 68M a 421M parámetros en esa métrica concreta.
 
-El modelo solo declara soporte para inglés y su repositorio ocupa 0,2 GB en formato safetensors. Es relevante por su tamaño reducido y su enfoque en decisiones acotadas con contexto largo para su escala, aunque la información pública disponible es muy limitada: no hay pipeline declarado, ni datos de entrenamiento, ni benchmarks publicados.
+El modelo se distribuye bajo licencia Apache 2.0, solo soporta inglés y se publica con pesos en safetensors y un motor de inferencia propio (`engine.py`) que hay que cargar dinámicamente. Es relevante para quienes construyen agentes y pipelines RAG y quieren reducir coste y latencia en las capas de decisión intermedias.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de decisión tipada; no se especifica la arquitectura interna) |
-| Parámetros totales | 48.009.335 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 7.999 tokens (con `strict_no_truncate=True`) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | no disponible (la model card menciona "Hypothesis-First Shared-Prefix Encoding"; no detalla si es transformer, MoE u otra) |
+| Parametros totales | 48.009.335 |
+| Parametros activos | 28,7M (según model card) |
+| Longitud de contexto | 7.999 tokens (sin truncamiento estricto) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería pytorch) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo en la información disponible. La model card lo describe como un «compact typed decision model» que expone dos primitivas: `choice`, con un espacio de hasta 256 opciones (K ≤ 256), y `noul`, que representa la ausencia de elección. El consumo se realiza mediante una clase `DecisionEngine` que acepta `max_context_tokens=7999` y `strict_no_truncate=True`, lo que sugiere un preprocesado con tokenizador propio y una restricción estricta de longitud de entrada.
+La model card describe el enfoque como "Hypothesis-First Shared-Prefix Encoding for Efficient Set-Level Decisions". La idea operativa es que el modelo recibe un estado (texto de contexto) y un conjunto de preguntas con criterios candidatos, y puntúa todas las opciones en una sola pasada forward, sin generación token a token. Soporta tres primitivas: `choice` (elegir entre opciones), `noul` (abstención o "ninguna de las anteriores") y `score` (puntuación de una hipótesis). El límite de 7.999 tokens se aplica con truncamiento estricto desactivado: las peticiones que lo superan se marcan como no soportadas en lugar de recortarse.
 
-Tampoco se detallan los datos de entrenamiento (número de tokens, composición del dataset) ni si hubo fases de RLHF, DPO o ajuste supervisado. No se documentan innovaciones técnicas como decodificación especulativa o atención lineal. Toda la información sobre el proceso de entrenamiento debe considerarse no disponible.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o ajuste por preferencias. Tampoco se especifica la arquitectura interna (número de capas, dimensiones, mecanismo de atención). El autor publica un benchmark propio, Decision Index 0.3, con 37 tareas y 140.178 peticiones, y un conjunto S1MB-english-v1 con 137 tareas más 6 sintéticas fuera de distribución; los artefactos completos de la ejecución están en el dataset `msvishnu/decision-index-results`.
 
 ## Capacidades
 
-- Selección tipada entre opciones discretas: primitiva `choice` con hasta 256 alternativas (K ≤ 256).
-- Detección de ausencia de elección: primitiva `noul` para casos en los que ninguna opción es válida.
-- Procesamiento de contexto de hasta 7.999 tokens en modo estricto sin truncamiento.
-- Ejecución local mediante un motor Python (`DecisionEngine`) con dependencias torch, safetensors, tokenizers y numpy.
-- Soporte de inglés como único idioma declarado.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito.
+- Clasificación de intención en texto (resultados reportados en CLINC150 y BANKING77).
+- Enrutamiento y selección de herramientas entre hasta 256 opciones por pasada.
+- Abstención explícita mediante la primitiva `noul` (no llamar a ninguna herramienta).
+- Verificación binaria sí/no y puntuación de hipótesis (`score`).
+- Inferencia de lenguaje natural sobre documentos (ContractNLI) y comprobación de fundamentación en RAG (RAGTruth).
+- Evaluación de conjuntos de opciones en una sola pasada, sin decodificación autorregresiva.
+- Soporte de contexto largo hasta 7.999 tokens sin truncamiento.
+- Solo inglés; no hay soporte multilingüe declarado.
+- No incluye visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Enrutamiento de consultas: dado un conjunto de hasta 256 intenciones predefinidas, el modelo selecciona la más adecuada para cada entrada, lo que permite construir un clasificador de intenciones ligero en local sin depender de APIs externas.
-- Moderación y clasificación de contenido: usar la primitiva `choice` para asignar categorías discretas a fragmentos de texto, con `noul` como salida cuando el contenido no encaja en ninguna categoría definida.
-- Selección de herramienta en pipelines deterministas: integrar el motor en un orquestador que, ante una petición, elija entre un conjunto acotado de herramientas o acciones y devuelva `noul` si ninguna aplica.
-- Etiquetado de datos a escala: procesar lotes de documentos de hasta 7.999 tokens para asignar etiquetas discretas, aprovechando el tamaño reducido del modelo para ejecutarlo en CPU o GPU modesta.
-- Triage de tickets de soporte: clasificar incidencias en categorías predefinidas y derivar a `noul` los casos ambiguos para revisión humana.
-- Validación de respuestas estructuradas: comprobar si una salida generada por otro modelo corresponde a una de las opciones permitidas, actuando como verificador ligero dentro de un pipeline mayor.
-- Filtrado previo en sistemas RAG: decidir si un fragmento recuperado es relevante para la consulta (choice binaria) antes de pasarlo a un modelo generativo de mayor tamaño.
+- Enrutamiento de herramientas en agentes: dado el estado de la conversación y el catálogo de herramientas disponibles, el modelo elige cuál invocar o abstenerse con la primitiva `noul`, evitando una llamada a un LLM grande solo para decidir el siguiente paso.
+- Clasificación de intención en atención al cliente: con puntuaciones reportadas de 81,6 en CLINC150 y 70,6 en BANKING77, puede etiquetar mensajes entrantes en categorías operativas antes de derivarlos a un flujo o a un agente humano.
+- Verificación de fundamentación en RAG: comprobar si una respuesta generada está respaldada por los documentos recuperados (RAGTruth, 25,4) antes de mostrarla al usuario, como filtro de bajo coste.
+- Enrutamiento de bajo consumo en el borde: al ejecutarse en CPU de portátil en torno a 50 ms por decisión, encaja en pasarelas o servicios ligeros que no disponen de GPU.
+- Filtrado previo en pipelines de CI/CD o automatización: decidir si una petición requiere una acción concreta (por ejemplo, consultar el estado de un vuelo) frente a responder directamente.
+- Análisis de contratos y documentos: inferencia de lenguaje natural sobre cláusulas (ContractNLI, 48,3) para clasificar implicaciones entre fragmentos.
+- Puntuación por lotes de candidatos: con ~149 juicios por segundo en una sola GPU, sirve para reordenar o filtrar grandes conjuntos de opciones antes de un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados publicados en la model card para Decision Index 0.3 (37 benchmarks, 140.178 peticiones):
+
+| Modelo | Params | Índice público | Índice bruto | Slice de 7 benchmarks |
+|---|---:|---:|---:|---:|
+| LFM2.5-350M-RLCD | 354,5M | 1,43 | -- | -- |
+| Laya | 421,3M | 6,19 | -- | 8,70 |
+| Bekko v0 17M | 17,0M | 7,44 | -- | 8,34 |
+| Lavoir | 395,9M | 8,85 | -- | -- |
+| JevK5 Lite | 300,0M | 10,28 | -- | -- |
+| Bekko v0 68M | 68,0M | 13,01 | 33,88 | 13,17 |
+| EttinSetNet-48M | 48,0M | 13,37 | 34,92 | 23,33 |
+| Von 1.3 | 400,0M | 13,86 | 34,91 | 20,54 |
+
+Cobertura: 140.170 de 140.178 peticiones soportadas (99,994%), 8 no soportadas por superar los 7.999 tokens, 0 errores.
+
+Puntuaciones por área: Retrieval & Classification 29,31 (CLINC150 81,6; BANKING77 70,6); Tools & Automation 19,72 (When2Call 46,2; ToolRet 24,8; API-Bank 21,6); Language Understanding 10,41 (ContractNLI 48,3; RAGTruth 25,4); Arts & Human Taste 7,63 (New Yorker 30,9); Knowledge & Reasoning 1,71.
+
+En S1MB-english-v1 (137 tareas + 6 sintéticas OOD): 39,32 en Full y 23,35 en Synthetic OOD para este checkpoint v2. No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 48 millones de parámetros, los pesos en fp32 ocupan aproximadamente 0,19 GB y en fp16 unos 0,10 GB, por lo que el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 1-2 GB de memoria libre es suficiente (por ejemplo, GTX 1650, RTX 3060, RTX 4090, A100, H100).
-- Cabe en GPU consumer: sí, en prácticamente todas las GPU consumer modernas, e incluso es viable en CPU.
-- Opciones de despliegue: el autor proporciona un motor Python propio (`engine.py` con `DecisionEngine`); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 48M parámetros en fp32 los pesos ocupan aproximadamente 0,19 GB, por lo que cabe en cualquier GPU consumer.
+- GPU recomendadas: no especificadas; la model card cita ~149 juicios/s en una sola GPU sin concretar el modelo.
+- CPU: el autor reporta ~50 ms por decisión en CPU de portátil, lo que permite despliegue sin GPU.
+- Cabe en GPU consumer: sí, por tamaño (menos de 1 GB de pesos).
+- Opciones de despliegue: motor propio `engine.py` con `DecisionEngine` (requiere `torch`, `safetensors`, `tokenizers`, `huggingface_hub`, `numpy`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~50 ms por decisión en CPU de portátil; ~149 juicios/s en una sola GPU.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (modelos de decisión tipada con primitivas `choice`/`noul`), y las alternativas genéricas de ~48M parámetros no son directamente equiparables en funcionalidad.
+| Modelo | Params | Índice público DI 0.3 | Licencia | Disponibilidad |
+|---|---:|---:|---|---|
+| EttinSetNet-48M | 48,0M | 13,37 | Apache 2.0 | Hugging Face |
+| Bekko v0 68M | 68,0M | 13,01 | no disponible | Hugging Face |
+| Von 1.3 | 400,0M | 13,86 | no disponible | Hugging Face |
+| Laya | 421,3M | 6,19 | no disponible | Hugging Face |
+
+La comparación se limita al índice propietario del autor; no hay datos públicos de benchmarks estándar para contrastar con modelos de propósito general. En la categoría de clasificación y enrutamiento de bajo coste, EttinSetNet-48M ofrece un índice similar a Von 1.3 con una décima parte de parámetros, aunque queda por debajo en el slice de 7 benchmarks frente a Bekko v0 68M (23,33 frente a 13,17, favorable a EttinSetNet) y por debajo de Von 1.3 en ese mismo slice (20,54).
 
 ## Limitaciones y advertencias
 
-- Información pública muy escasa: no hay datos de entrenamiento, arquitectura interna ni benchmarks, lo que dificulta evaluar su calidad real.
-- Solo soporta inglés; no se declara cobertura multilingüe.
-- El contexto máximo es de 7.999 tokens en modo estricto sin truncamiento; entradas más largas no están soportadas según la model card.
-- El espacio de elección está acotado a K ≤ 256 opciones, lo que limita su uso a decisiones discretas predefinidas.
-- Riesgo de sesgos y alucinación no evaluado: al no publicarse la composición del dataset, no es posible determinar sesgos conocidos.
-- Dependencia de un motor Python específico (`engine.py`) no empaquetado como librería estándar; la integración requiere adaptar el código del autor.
-- Aunque la licencia Apache 2.0 permite uso comercial, la ausencia de documentación y de validación externa desaconseja su uso en producción sin una evaluación propia previa.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de adopción por la comunidad.
+- Solo inglés; no hay soporte multilingüe declarado.
+- Rendimiento muy bajo en Knowledge & Reasoning (1,71) y en Arts & Human Taste (7,63): no es adecuado para QA enciclopédico ni matemáticas de varios pasos.
+- El modelo card advierte explícitamente que no está pensado para conocimiento del mundo ni razonamiento matemático multi-paso.
+- Depende de un motor de inferencia propio (`engine.py`) cargado dinámicamente; no es compatible de forma estándar con servidores de inferencia habituales.
+- Límite estricto de 7.999 tokens: las peticiones que lo superan se rechazan en lugar de truncarse, lo que puede romper flujos si no se gestiona.
+- El índice Decision Index 0.3 es un benchmark propietario del autor; los resultados no son directamente comparables con evaluaciones estándar de la industria.
+- Riesgo de alucinación en las puntuaciones: al no ser generativo, el riesgo se traslada a falsos positivos en clasificación y verificación, especialmente en dominios fuera de distribución (Synthetic OOD 23,35).
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del dataset de resultados y del motor si se redistribuye.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/msvishnu/ettin-setnet-48m
-- Referencia al índice de decisión citado en la model card: `apolinario/decision-index` (no se proporciona URL directa en la información disponible)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- Dataset de resultados del Decision Index: https://huggingface.co/datasets/msvishnu/decision-index-results/tree/main/runs/ettin-setnet-48m
+- Cita (BibTeX) incluida en la model card: Mohan M S, Vishnu (2026), "EttinSetNet-48M: Hypothesis-First Shared-Prefix Encoding for Efficient Set-Level Decisions".

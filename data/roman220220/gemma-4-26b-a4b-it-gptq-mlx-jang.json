@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "roman220220/gemma-4-26B-A4B-it-gptq-mlx-jang · Hugging Face",
-      "url": "https://huggingface.co/roman220220/gemma-4-26B-A4B-it-gptq-mlx-jang",
-      "snippet": "Instructions to use roman220220/gemma-4-26B-A4B-it-gptq-mlx-jang with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "roman220220/gemma-4-26B-A4B-it-assistant-mlx-8bit · Hugging Face",
-      "url": "https://huggingface.co/roman220220/gemma-4-26B-A4B-it-assistant-mlx-8bit",
-      "snippet": "Instructions to use roman220220/gemma-4-26B-A4B-it-assistant-mlx-8bit with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Gemma 4 — Google DeepMind",
-      "url": "https://deepmind.google/models/gemma/gemma-4/",
-      "snippet": "Safety Gemma 4 models undergo the same rigorous infrastructure security protocols as our proprietary models. By choosing Gemma 4, enterprises and sovereign organizations gain a trusted, transparent foundation that delivers state-of-the-art capabilities while meeting the highest standards for security and reliability."
-    },
-    {
-      "title": "Gemma 4 26B A4B IT | Gemini Enterprise Agent Platform | Google Cloud ...",
-      "url": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/google/gemma-4-26b-a4b-it",
-      "snippet": "Explore Gemma 4 26B A4B IT, an open model built by Google DeepMind. Gemma 4 models are multimodal, handling text and image input and generating text output"
-    },
-    {
-      "title": "gemma4:26b - ollama.com",
-      "url": "https://ollama.com/library/gemma4:26b",
-      "snippet": "Gemma 4 models are designed to deliver frontier-level performance at each size. They are well-suited for reasoning, agentic workflows, coding, and multimodal understanding."
-    }
-  ]
+  "sources": []
 }

@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 38,
+  "downloads_30d": 49,
   "trending_score": 0,
   "parameters": 7319353,
   "parameters_human": "7.3M",
@@ -77,31 +77,5 @@
       "value": 38.12
     }
   ],
-  "sources": [
-    {
-      "title": "Bicicletas de estrada, gravel e montanha de classe mundial | CANYON PT",
-      "url": "https://www.canyon.com/pt-pt/?msockid=23dad40f311667543fbac3d5302266d1",
-      "snippet": "Compra a gama completa de bicicletas de estrada em carbono e alumínio, bicicletas de montanha, bicicletas de triatlo, bicicletas …"
-    },
-    {
-      "title": "World-Class Road, Gravel, & Mountain Bikes | CANYON SI",
-      "url": "https://www.canyon.com/en-si/?msockid=23dad40f311667543fbac3d5302266d1",
-      "snippet": "Shop the full range of carbon and aluminum road bikes, mountain bikes, triathlon bikes, e-bikes & more. Buy manufacturer-direct and …"
-    },
-    {
-      "title": "Canyon Newsroom",
-      "url": "https://media-centre.canyon.com/en-INT/",
-      "snippet": "3 days ago · CANYON AND ZWIFT JOIN FORCES TO WELCOME THOUSANDS OF ROAD CYCLING FANS DURING TWO-WEEK …"
-    },
-    {
-      "title": "Vélos de route, gravel et VTT de classe mondiale | CANYON CA",
-      "url": "https://www.canyon.com/fr-ca/?msockid=23dad40f311667543fbac3d5302266d1",
-      "snippet": "Découvrez la gamme de vélos de route, VTT, vélos de triathlon, vélos électriques en carbone et en aluminium. Achetez directement …"
-    },
-    {
-      "title": "Gravel Bike online kaufen: Direkt vom Hersteller | CANYON DE",
-      "url": "https://www.canyon.com/de-de/gravel-bikes/?msockid=23dad40f311667543fbac3d5302266d1",
-      "snippet": "Gravel Bike online kaufen bei Canyon Profitiere vom besten Preis-Leistungs-Verhältnis durch Direktvertrieb ohne Zwischenhändler. …"
-    }
-  ]
+  "sources": []
 }

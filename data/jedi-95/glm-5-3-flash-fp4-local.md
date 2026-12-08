@@ -2,95 +2,98 @@
 
 ## Resumen
 
-GLM-5.3-Flash-FP4-Local es una mezcla no oficial de dos checkpoints públicos construida por el usuario jedi-95. El decodificador de lenguaje procede íntegro de `nvidia/GLM-5.3-Flash-FP4-Local`, cuantizado con NVIDIA Model Optimizer, y la torre de visión se sustituye por la versión BF16 completa de `zai-org/GLM-5.3-Flash`. El resultado es un modelo multimodal de imagen, vídeo y texto que conserva la compresión FP4 en el decodificador, donde reside la ganancia de tamaño y rendimiento, y recupera precisión plena en la parte visual.
+GLM-5.3-Flash-FP4-Local es un híbrido no oficial publicado por el usuario jedi-95 que combina dos checkpoints públicos de Z.ai y NVIDIA. El decodificador de lenguaje es la versión cuantizada en NVFP4/MXFP8 de NVIDIA, sin modificar bit a bit, mientras que la torre de visión se sustituye por la torre BF16 de precisión completa del modelo original de Z.ai. El resultado es un modelo multimodal de 341.965.141.662 parámetros totales (arquitectura Mixture-of-Experts con 18B activos) que conserva la eficiencia de memoria de la cuantización de 4 bits en el decodificador y recupera la calidad visual del checkpoint sin cuantizar.
 
-El modelo base, GLM-5.3-Flash de Z.ai, es un Mixture-of-Experts nativamente multimodal con 320B parámetros totales y 18B activos, arquitectura híbrida de atención dispersa y lineal con Manifold-Constrained Hyper-Connections (mHC) y hasta 1M tokens de contexto. Admite entrada de texto, imagen y vídeo, y genera texto.
+El modelo base, GLM-5.3-Flash de Z.ai, es un MoE nativamente multimodal con atención híbrida (sparse + linear), Manifold-Constrained Hyper-Connections (mHC) y hasta 1M tokens de contexto. Acepta entrada de texto, imagen y vídeo, y emite texto. NVIDIA lo comprimió mediante destilación con conciencia de cuantización (QAD) usando NVIDIA Model Optimizer v0.47.0, dejando los expertos enrutados en NVFP4 y la mayoría de proyecciones de atención en MXFP8 o FP8 blockwise.
 
-La relevancia de esta ficha radica en que documenta una intervención quirúrgica sobre un checkpoint cuantizado: se reemplazan 547 tensores de visión cuantizados por 347 tensores BF16, sin tocar ningún tensor del decodificador. El resultado ocupa 178,3 GB en disco frente a los 177,42 GB de la versión de NVIDIA, con un incremento de 0,74 GB a cambio de una torre visual a plena precisión.
+La relevancia de este repo concreto es que corrige la principal pérdida de calidad de la versión FP4 de NVIDIA: la torre de visión, cuantizada en su release original, se restaura aquí en BF16. El coste en disco es de solo 0,74 GB adicionales (178,16 GB frente a 177,42 GB), lo que lo convierte en una opción atractiva para despliegues que necesiten comprensión de imagen y vídeo de alta fidelidad sin renunciar al rendimiento del decodificador en 4 bits.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (atención dispersa + lineal) con mHC; torre de visión BF16 |
-| Parametros totales | 341.965.141.662 (~342B según safetensors; 320B declarados en la model card del base) |
-| Parametros activos | 18B |
-| Longitud de contexto | Hasta 1M tokens |
-| Tipos de cuantizacion | Decodificador: NVFP4 (expertos enrutados), MXFP8 y FP8 blockwise (proyecciones de atención); visión: BF16 sin cuantizar |
-| Idiomas soportados | en, zh |
-| Licencia | nvidia-open-model-agreement (etiquetada como "other") |
-| Formato de pesos | safetensors (40 shards), más `tensors/native-QB.safetensors` y `model-inputscales.safetensors` |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con atención híbrida sparse + linear y Manifold-Constrained Hyper-Connections (mHC) |
+| Parametros totales | 341.965.141.662 |
+| Parametros activos | 18B (según model card del modelo base) |
+| Longitud de contexto | hasta 1M tokens |
+| Tipos de cuantizacion | Decodificador: NVFP4 (expertos enrutados), MXFP8 y FP8 blockwise (proyecciones de atención); torre de visión: BF16 sin cuantizar |
+| Idiomas soportados | en, zh (según metadatos); el modelo base declara en, zh |
+| Licencia | nvidia-open-model-agreement (other) |
+| Formato de pesos | safetensors (40 shards), librería vllm, config ModelOpt |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash emplea una arquitectura Mixture-of-Experts con atención híbrida que combina mecanismos dispersos y lineales, e incorpora Manifold-Constrained Hyper-Connections (mHC). La torre de visión procesa imágenes y vídeo y se fusiona con el decodificador de texto para producir salida textual. El checkpoint de NVIDIA aplica quantización-aware distillation (QAD) con `nvidia-modelopt` v0.47.0: los expertos enrutados pasan a NVFP4, la mayoría de proyecciones de atención a MXFP8 o FP8 blockwise, y los pesos resultantes suman aproximadamente 166 GiB frente a los ~328 GB del modelo BF16.
+El modelo base GLM-5.3-Flash emplea una arquitectura MoE con atención híbrida que combina mecanismos sparse y linear, junto con Manifold-Constrained Hyper-Connections (mHC), una innovación que estabiliza el flujo de información entre capas. Con 320B parámetros totales y 18B activos por token, el modelo está diseñado para ser nativamente multimodal: procesa texto, imagen y vídeo y genera texto. La ventana de contexto alcanza 1M tokens.
 
-Esta variante concreta no entrena ni re-cuantiza nada: copia byte a byte el decodificador de NVIDIA y la torre visual BF16 de Z.ai, y regenera el índice de safetensors (294.841 tensores, `total_size` de 178.158.216.344 bytes). Según la model card, NVIDIA "actualizó durante la destilación" las lineales MLP y merger de visión en lugar de entrenarlas con el objetivo QAD, y las proyecciones de atención visual fueron "una selección de la fuente fijada"; de ahí que esta mezcla restaure la torre original. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni fases de RLHF/DPO en la información proporcionada.
+El proceso de cuantización de NVIDIA se realizó con NVIDIA Model Optimizer v0.47.0 mediante destilación con conciencia de cuantización (QAD), que recupera parte de la calidad perdida por la compresión. Según la model card, los expertos enrutados quedan en NVFP4 y la mayoría de proyecciones de atención en MXFP8 o FP8 blockwise, reduciendo el peso de ~328 GB a ~166 GiB. NVIDIA reporta 91,3% en GPQA Diamond y 92,4% en ToolEvalBench frente a 92,1% y 91,9% del base BF16. Este repo no reentrena ni recuantiza: copia bit a bit el decodificador de NVIDIA y los 347 tensores BF16 de la torre de visión de Z.ai (1,127 GB), eliminando los 547 tensores cuantizados de visión y regenerando el índice de safetensors (294.841 tensores, 178.158.216.344 bytes).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal a partir de entradas de texto, imagen y vídeo.
-- Comprensión de imágenes y vídeo con torre visual a plena precisión BF16.
-- Razonamiento matemático y generación de código (capacidades heredadas del base GLM-5.3-Flash).
-- Soporte de tool calling y function calling, con ToolEvalBench reportado por NVIDIA.
-- Capacidades multilingües limitadas a inglés y chino.
-- Contexto largo de hasta 1M tokens para conversaciones y documentos extensos.
-- Despliegue optimizado para vLLM con pesos cuantizados NVFP4/MXFP8/FP8.
+- Generación de texto y razonamiento multistep con hasta 1M tokens de contexto.
+- Comprensión de imagen y vídeo (pipeline image-text-to-text) con torre de visión BF16 de precisión completa.
+- Razonamiento matemático y generación de código (capacidades heredadas del modelo base).
+- Soporte de tool calling y function calling (ToolEvalBench reportado por NVIDIA).
+- Capacidades de agente y razonamiento multi-step.
+- Multilingüe limitado a inglés y chino según metadatos.
+- Modo de razonamiento extendido (thinking) heredado del modelo base.
+- Cuantización FP4 del decodificador para despliegue eficiente en memoria.
 
 ## Casos de uso
 
-- Análisis de documentos técnicos con imágenes: el modelo procesa diagramas, tablas y texto en una sola pasada gracias a su ventana de 1M tokens, adecuado para manuales e informes extensos.
-- Inspección visual de calidad en pipelines industriales: la torre BF16 preserva detalle fino en imágenes, útil para detectar defectos donde la cuantización visual degradaría la precisión.
-- Asistentes de atención al cliente multimodal: gestiona conversaciones multi-turno con contexto largo e incorpora capturas o fotos enviadas por el usuario.
-- Generación de código asistida con contexto de repositorio: el soporte de tool calling permite integrarlo en pipelines de CI/CD para revisión y autocompletado.
-- Procesamiento de vídeo para resumen y descripción: admite entrada de vídeo y genera descripciones textuales, aplicable a indexación de archivos audiovisuales.
-- Investigación en visión-lenguaje: al mantener la torre visual sin cuantizar, sirve como referencia para estudiar el impacto de la cuantización en tareas visuales frente a la versión de NVIDIA.
-- Despliegue en clústeres con GPU Blackwell: los pesos NVFP4 aprovechan el hardware de cuarta generación para inferencia de bajo coste con contexto largo.
+- Análisis de documentos con imágenes: el modelo puede procesar PDFs escaneados, gráficos y tablas combinando la torre de visión BF16 con el contexto largo de 1M tokens para razonar sobre documentos extensos.
+- Atención al cliente multimodal: gestiona conversaciones multi-turno con adjuntos de imagen (capturas, fotos de producto) manteniendo contexto prolongado gracias a la ventana de 1M tokens.
+- Generación de código en producción: el soporte de tool calling y el rendimiento en ToolEvalBench (92,4%) lo hacen adecuado para integrarse en pipelines de CI/CD y asistentes de código.
+- Análisis de vídeo para monitorización: la entrada de vídeo junto con la torre de visión sin cuantizar permite tareas de descripción y detección de eventos en secuencias.
+- Agentes autónomos con razonamiento multi-step: la combinación de contexto largo, tool calling y modo thinking permite construir agentes que planifican y ejecutan tareas complejas.
+- Investigación en visión-lenguaje: al mantener la torre BF16 original de Z.ai, es útil para experimentos que requieran fidelidad visual máxima sin renunciar a un decodificador eficiente en 4 bits.
+- Despliegue en clústeres con VRAM limitada: el decodificador NVFP4 reduce el peso a ~166 GiB, permitiendo servir el modelo en configuraciones multi-GPU más asequibles que el BF16 completo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles proceden de la model card y corresponden al checkpoint de NVIDIA (decodificador FP4), no a esta mezcla con torre BF16:
+Los únicos datos disponibles provienen de NVIDIA para su release FP4 (decodificador cuantizado, torre de visión cuantizada). No se han publicado resultados específicos de este híbrido con torre BF16.
 
-| Benchmark | NVIDIA FP4 | Base BF16 |
+| Benchmark | NVIDIA FP4 | Base BF16 (Z.ai) |
 |---|---|---|
 | GPQA Diamond | 91,3% | 92,1% |
 | ToolEvalBench | 92,4% | 91,9% |
 
-No se han publicado resultados de benchmarks específicos para esta mezcla ni métricas de visión en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible para este repo concreto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 178,3 GB en disco; en FP4 se requiere del orden de 180 GB de VRAM para cargar los pesos completos, más overhead de KV cache para contexto largo.
-- GPU recomendadas: NVIDIA Blackwell (B200, GB200) por el soporte nativo de NVFP4; H100/H200 para variantes MXFP8/FP8.
-- No cabe en GPU de consumo (RTX 4090 con 24 GB) en su configuración completa; requeriría sharding multi-GPU o cuantización adicional no incluida.
-- Opciones de despliegue: vLLM (librería declarada), con soporte de `modelopt`; no se documenta compatibilidad con llama.cpp, Ollama o TGI.
+- VRAM estimada: ~166 GiB de pesos en el decodificador FP4 más la torre de visión BF16 (1,127 GB), más overhead de activaciones y KV cache para contexto largo.
+- GPU recomendadas: clústeres multi-GPU con H100 (80 GB) o H200; se necesitan al menos 3 GPU de 80 GB solo para pesos, más margen para contexto y activaciones.
+- No cabe en GPU de consumo (RTX 4090 con 24 GB) ni en configuraciones de una sola GPU consumer.
+- Opciones de despliegue: vLLM (librería declarada), con soporte ModelOpt/NVFP4; llama.cpp y Ollama no soportan NVFP4 de forma nativa para este tamaño.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GLM-5.3-Flash-FP4-Local (esta mezcla) | ~342B totales, 18B activos | 1M | nvidia-open-model-agreement | Hugging Face |
-| nvidia/GLM-5.3-Flash-FP4-Local | ~342B totales, 18B activos | 1M | nvidia-open-model-agreement | Hugging Face |
-| zai-org/GLM-5.3-Flash (BF16) | 320B totales, 18B activos | 1M | no disponible | Hugging Face |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GLM-5.3-Flash-FP4-Local (este repo) | 342B | 18B | 1M | nvidia-open-model-agreement | Hugging Face |
+| nvidia/GLM-5.3-Flash-FP4-Local | 342B | 18B | 1M | nvidia-open-model-agreement | Hugging Face |
+| zai-org/GLM-5.3-Flash (BF16) | ~320B | 18B | 1M | no disponible | Hugging Face |
 
-La diferencia clave frente a la versión de NVIDIA es la torre visual BF16 (347 tensores, 1,127 GB frente a 547 tensores, 0,391 GB) y un incremento de 0,74 GB en disco. Frente al base BF16 de Z.ai, esta mezcla mantiene el decodificador comprimido a ~166 GiB, reduciendo sustancialmente los requisitos de memoria.
+La diferencia principal frente al release de NVIDIA es la torre de visión en BF16 (mayor fidelidad visual, +0,74 GB en disco). Frente al base BF16 de Z.ai, este repo ofrece un decodificador en 4 bits con menor huella de memoria a costa de una ligera pérdida de precisión en el decodificador (según los benchmarks de NVIDIA).
 
 ## Limitaciones y advertencias
 
-- Modelo no oficial: es una mezcla de dos checkpoints, no una publicación de Z.ai ni de NVIDIA; no hay garantía de soporte ni de estabilidad.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación inherente a los modelos de lenguaje, sin datos específicos de mitigación en esta variante.
-- Licencia `nvidia-open-model-agreement`: verificar las condiciones de uso comercial antes de desplegar en producción, ya que la etiqueta "other" exige revisar el acuerdo completo.
-- La cuantización FP4 del decodificador puede degradar tareas sensibles a precisión numérica; los benchmarks disponibles muestran una ligera caída en GPQA Diamond frente al BF16.
-- Requiere hardware Blackwell para aprovechar NVFP4; en GPUs sin soporte nativo el rendimiento puede degradarse.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información proporcionada.
+- Es un híbrido no oficial: no está validado por NVIDIA ni por Z.ai, y la licencia nvidia-open-model-agreement puede imponer restricciones al uso comercial que deben revisarse.
+- Los benchmarks reportados corresponden al release FP4 de NVIDIA, no a este híbrido con torre BF16; el rendimiento real puede diferir.
+- Idiomas limitados a inglés y chino según metadatos; el rendimiento en castellano no está documentado.
+- Riesgo de alucinación inherente a modelos de gran escala, especialmente en contextos largos.
+- La cuantización NVFP4 del decodificador puede degradar tareas sensibles a precisión numérica (matemáticas finas, código de baja tolerancia).
+- Requiere hardware de gama alta (múltiples GPU de 80 GB); no es desplegable en consumer.
+- El contexto de 1M tokens implica coste elevado de KV cache y posible degradación en el extremo de la ventana.
+- Solo 44 descargas y 0 likes en el momento de la ficha: ecosistema de validación muy limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jedi-95/GLM-5.3-Flash-FP4-Local
-- Modelo base cuantizado: https://huggingface.co/nvidia/GLM-5.3-Flash-FP4-Local
-- Modelo base original: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Modelo base NVIDIA: https://huggingface.co/nvidia/GLM-5.3-Flash-FP4-Local
+- Modelo base Z.ai: https://huggingface.co/zai-org/GLM-5.3-Flash
 - Blog de Z.ai: https://z.ai/blog/glm-5.3-flash
 - Informe técnico: https://arxiv.org/abs/2602.15763
 - NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer
+- Licencia NVIDIA Open Model Agreement: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/

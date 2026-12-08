@@ -5,7 +5,7 @@
   "author": "marimap",
   "url": "https://huggingface.co/marimap/CoralSCOP",
   "created_at": "2025-04-01T15:36:54.000Z",
-  "updated_at": "2026-12-07T19:13:34.000Z",
+  "updated_at": "2026-12-07T19:34:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "reefsupport/CoralSCOP",
+  "renamed_at": "2026-12-08T10:02:42.650Z",
   "benchmarks": [],
   "sources": []
 }

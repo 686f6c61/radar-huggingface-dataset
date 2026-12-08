@@ -2,50 +2,51 @@
 
 ## Resumen
 
-KAM-R1-Nano 1.5B es un modelo de generación de texto de aproximadamente 1.777 millones de parámetros publicado por el desarrollador independiente Bahattin Yunus Çetin bajo el identificador `bahattinyunus/kam-r1-nano-1.5b-gguf`. Se distribuye en formato GGUF y está pensado para ejecutarse en entornos locales, air-gapped y de bajos recursos (la model card menciona límites de 1-2 GB de RAM y estrés térmico por encima de 85 °C). Forma parte de una familia más amplia de ocho repositorios denominada KAM, cuyo componente principal (`kam:apex`) se describe como un derivado de Qwen3-8B.
+KAM-R1-Nano 1.5B es un modelo de generación de texto de 1.777 millones de parámetros publicado por Bahattin Yunus Çetin (usuario `bahattinyunus`) bajo licencia Apache 2.0. Se distribuye exclusivamente en formato GGUF (1,1 GB) y está pensado para ejecutarse en Ollama sobre hardware muy limitado, con un perfil de misión declarado de razonamiento chain-of-thought en entornos de 1-2 GB de RAM y temperaturas superiores a 85 °C. El modelo forma parte de un ecosistema mayor denominado KAM (Sovereign OS v4.0), que el autor describe como un motor cognitivo local air-gapped con agentes autónomos, telemetría eBPF y componentes de defensa.
 
-El modelo se presenta como un motor de razonamiento con cadena de pensamiento (etiquetas think) orientado a hardware restringido, integrado en un stack de agente autónomo que combina telemetría eBPF, parcheo en caliente mediante JIT de C++20 y un bucle ReAct + CodeAct de seis pasos. La model card está redactada mayoritariamente en turco y describe el sistema como un "motor cognitivo soberano" que no envía datos a la nube.
+La model card sitúa el modelo como la variante "nano" de la familia KAM, orientada a razonamiento táctico en hardware restringido, y lo presenta como un motor de razonamiento CoT con etiquetas think. El autor lo vincula conceptualmente al principio de energía libre de Friston y a las redes neuronales líquidas, aunque la información disponible no permite verificar qué parte de esas afirmaciones corresponde a la arquitectura real del modelo y qué parte es envoltorio narrativo del proyecto.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: la información técnica verificable es escasa, la mayoría de las capacidades descritas pertenecen al stack de software que rodea al modelo y no al modelo en sí, y no se han publicado resultados de benchmarks ni detalles del entrenamiento. El modelo declara soporte para turco e inglés y licencia Apache 2.0.
+Es relevante ahora por su propuesta de despliegue extremo en el borde (edge AI) y por integrarse en un stack de agentes con tool calling y múltiples personas, pero conviene tratarlo con cautela: el repositorio tiene 86 descargas y ningún like, y no se han publicado resultados de benchmarks verificables en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card no describe la arquitectura del transformer base; el sistema KAM menciona componentes de red neuronal líquida, BitNet b1.58 y principio de energía libre, pero sin detallar la del modelo de 1.5B) |
+| Arquitectura | no disponible (la model card menciona conceptos de active inference, liquid neural networks y BitNet b1.58, sin detallar la arquitectura del transformer) |
 | Parametros totales | 1.777.088.000 (dato de safetensors) |
-| Parametros activos | No aplica (no se declara MoE en este modelo) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (el repo pesa 1.1 GB, lo que sugiere cuantización de ~4-5 bits para 1.777M de parámetros); no se detallan los niveles Q4_K_M, Q5_K_M, etc. |
-| Idiomas soportados | Turco (tr), inglés (en) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (el repo distribuye un unico archivo de 1,1 GB; no se detallan los niveles de cuantizacion) |
+| Idiomas soportados | turco (tr), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con Ollama y endpoints compatibles) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información verificable sobre la arquitectura interna del modelo de 1.5B. La model card describe el sistema KAM en su conjunto e incluye referencias a técnicas como el principio de energía libre de Friston, redes neuronales líquidas, BitNet b1.58 (cuantización ternaria), telemetría eBPF con latencias inferiores a 12 μs y parcheo JIT en memoria de 41,2 ms. Estos elementos corresponden al runtime y al agente que envuelven al modelo, no necesariamente a su arquitectura neuronal.
+La información proporcionada no detalla la arquitectura interna del modelo. La model card lo encuadra en el proyecto KAM v4.0 y lo describe como un "motor de razonamiento CoT" para hardware restringido, con referencias al principio de energía libre de Karl Friston (minimización de energía libre), a redes neuronales líquidas, a BitNet b1.58 y a telemetría eBPF. No se especifica si el modelo base es un transformer denso, un modelo híbrido o una variante derivada de otra familia (la familia KAM incluye modelos basados en Qwen 2.5, Qwen3 y DeepSeek-R1, pero la model card no indica qué base corresponde a esta variante nano).
 
-Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, si hubo ajuste por instrucciones, RLHF o DPO, ni procesos de destilación. La etiqueta "active-inference" y la mención a "CoT reasoning" sugieren un ajuste orientado a razonamiento paso a paso con etiquetas think, pero no se aportan detalles. El repositorio incluye además referencias a un "Consejo Cognitivo de 5 modelos" (`kam:council`) y a un motor de memoria episódica con BM25/TF-IDF, que son componentes del agente y no del modelo publicado.
+Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. Las afirmaciones sobre JIT en memoria, latencia de hooks eBPF inferior a 12 μs y auto-reparación en 41,2 ms corresponden al runtime KAM descrito en la model card, no a propiedades verificables del modelo de lenguaje en sí. Cualquier evaluación técnica del modelo debería basarse en pruebas empíricas propias, dado que la documentación disponible es fundamentalmente descriptiva y de marketing.
 
 ## Capacidades
 
 - Generación de texto conversacional en turco e inglés.
-- Razonamiento con cadena de pensamiento mediante etiquetas think, según declara la model card.
-- Integración con un agente autónomo de tipo ReAct + CodeAct de seis pasos y más de 40 herramientas (Win32, PowerShell, Python, web y archivos), aunque estas capacidades residen en el stack KAM, no en el modelo aislado.
-- Soporte de comandos de voz en turco y TTS a través del stack de escritorio (no del modelo).
-- Compatibilidad con Ollama y con endpoints compatibles (`endpoints_compatible`).
-- Ejecución local y air-gapped, sin envío de datos a la nube.
-- No se declara soporte de tool calling nativo, visión, audio ni otras modalidades en la información disponible.
+- Razonamiento chain-of-thought con etiquetas think, según la model card.
+- Integración declarada con el agente KAM: bucle ReAct + CodeAct de 6 pasos y más de 40 herramientas (Win32, PowerShell, Python, web, archivos).
+- Soporte de tool calling y function calling a través del runtime KAM (no se documenta el formato nativo del modelo).
+- Perfiles de persona dinámicos (`sovereign`, `engineer`, `secops`, `minimal`) definidos en el stack, no en el modelo.
+- Memoria episódica de largo plazo y motor de recuperación BM25/TF-IDF proporcionados por el runtime.
+- Capacidades multimodales (visión) atribuidas al sistema KAM completo; no se confirma que el modelo de 1.5B las implemente por sí mismo.
+- Ejecución local air-gapped sin envío de datos a la nube.
 
 ## Casos de uso
 
-- Asistente conversacional local en turco e inglés: el modelo puede gestionar diálogos multi-turno en un portátil o dispositivo de borde, ya que su tamaño GGUF de 1,1 GB permite cargarlo en memoria sin GPU dedicada.
-- Razonamiento paso a paso en entornos con recursos limitados: gracias a las etiquetas think, puede emplearse para tareas de lógica sencilla o descomposición de problemas donde no se dispone de hardware para modelos mayores.
-- Componente de un agente autónomo de escritorio: integrado en el stack KAM, puede actuar como motor de decisión dentro del bucle ReAct + CodeAct para automatizar tareas de sistema en Windows o Linux.
-- Borrador especulativo en pipelines de decodificación especulativa: por su tamaño reducido, encaja como modelo draft que propone tokens a un modelo mayor verificador (la familia KAM incluye un modelo `kam:1.5b-edge` descrito explícitamente como draft especulativo).
-- Despliegue en dispositivos de borde o sistemas embebidos: la model card menciona operación con 1-2 GB de RAM y temperaturas superiores a 85 °C, lo que lo sitúa en escenarios de robótica, IoT o defensa con hardware restringido.
-- Procesamiento de texto offline en entornos air-gapped: útil para clasificación, resumen o extracción de información en redes aisladas donde no se permite tráfico saliente.
-- Prototipado rápido con Ollama: un único comando (`ollama run hf.co/bahattinyunus/kam-r1-nano-1.5b-gguf`) permite probar el modelo sin infraestructura adicional.
+- Asistente de terminal en máquinas con poca memoria: el modelo cabe en 1,1 GB en formato GGUF y puede ejecutarse con Ollama en equipos de 2 GB de RAM, útil para entornos de escritorio antiguos o dispositivos industriales.
+- Razonamiento guiado paso a paso en turco: para tareas de clasificación, extracción o resolución de problemas donde se necesita una traza de razonamiento explícita con etiquetas think, sin depender de APIs externas.
+- Componente de un pipeline de agentes local: integrado en el runtime KAM, puede actuar como cerebro de un bucle ReAct que invoca herramientas del sistema operativo, aunque su tamaño limita la fiabilidad en cadenas largas.
+- Prototipado de asistentes bilingües turco-inglés: para demos y pruebas de concepto en las que el coste de infraestructura debe ser mínimo.
+- Filtro o clasificador previo en el borde: dado su tamaño, puede emplearse para tareas de enrutamiento o etiquetado rápido antes de invocar un modelo mayor como `kam:apex`.
+- Entornos air-gapped y de defensa: el autor lo posiciona para despliegues sin conectividad; encaja en escenarios de laboratorio o formación donde no se permite salida a internet, siempre que se validen sus respuestas.
+- Educación y experimentación: útil para estudiar el comportamiento de modelos pequeños con razonamiento CoT y comparar con alternativas de tamaño similar.
 
 ## Benchmarks y rendimiento
 
@@ -53,46 +54,45 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo GGUF ocupa 1,1 GB, por lo que la inferencia completa en GPU requeriría del orden de 2-3 GB de VRAM con overhead de contexto, aunque esta cifra es una estimación y no un dato del autor.
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU consumer con 4 GB o más de VRAM debería poder cargarlo.
-- Cabe en GPU consumer: sí, previsiblemente en GTX 1650, RTX 3050, RTX 4060 y superiores; también en CPU.
-- Opciones de despliegue: Ollama (documentado explícitamente), llama.cpp por el formato GGUF, y cualquier runtime compatible con GGUF. La model card menciona `endpoints_compatible`.
-- Latencia y throughput: no disponibles. La model card cita latencias de 12 μs para eBPF y 41,2 ms para el JIT, pero estos valores corresponden a componentes del runtime KAM, no a la inferencia del modelo.
+- VRAM/RAM estimada: el archivo GGUF ocupa 1,1 GB; la inferencia requiere aproximadamente 1,5-2 GB de memoria total, incluyendo overhead del runtime.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con 4 GB o más de VRAM es suficiente (GTX 1650, RTX 3050, RTX 4060, etc.).
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna e incluso en iGPU con memoria compartida suficiente.
+- CPU: viable en CPU con llama.cpp u Ollama; el autor declara un objetivo de 1-2 GB de RAM.
+- Opciones de despliegue: Ollama (`ollama run hf.co/bahattinyunus/kam-r1-nano-1.5b-gguf`), llama.cpp, y presumiblemente vLLM o TGI si se convierte el GGUF a otros formatos (no documentado).
+- Latencia y throughput: no disponibles. El autor menciona cifras del runtime (hooks eBPF < 12 μs, JIT 41,2 ms) que no son métricas de inferencia del modelo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a parámetros y disponibilidad.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| KAM-R1-Nano 1.5B | 1.777M | No disponible | Apache 2.0 | GGUF | Ficha actual; sin benchmarks publicados |
-| Qwen2.5-1.5B-Instruct | 1.540M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Modelo de referencia de Alibaba con benchmarks públicos y amplio soporte multilingüe |
-| DeepSeek-R1-Distill-Qwen-1.5B | 1.780M | 131.072 tokens | MIT | safetensors, GGUF | Destilado de razonamiento con etiquetas think y evaluaciones publicadas |
-| Llama-3.2-1B-Instruct | 1.240M | 131.072 tokens | Llama 3.2 Community License | safetensors, GGUF | Modelo de Meta con licencia restrictiva para uso comercial a gran escala |
+| KAM-R1-Nano 1.5B | 1.777 M | no disponible | Apache 2.0 | GGUF | Enfoque CoT turco-inglés, ecosistema KAM |
+| Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Base ampliamente validada, multilingüe |
+| Llama 3.2 1B Instruct | 1.240 M | 128.000 tokens | Llama 3.2 Community | safetensors, GGUF | Multilingüe, muy extendido en edge |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1.500 M | 32.768 tokens | MIT | safetensors, GGUF | Razonamiento CoT destilado, benchmarks publicados |
 
-La comparación de rendimiento no es posible porque KAM-R1-Nano no publica resultados de MMLU, HumanEval, GSM8K ni similares.
+La comparación se limita a parámetros, contexto y licencia: no hay datos de rendimiento del modelo KAM que permitan contrastar calidad. Frente a las alternativas, la principal diferencia es la integración con el runtime KAM y el soporte declarado de turco; en contra, carece de benchmarks públicos y de comunidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia pública de calidad, razonamiento o fidelidad del modelo en tareas estándar.
-- Falta de documentación técnica: no se describe la arquitectura base, el dataset, el proceso de entrenamiento ni la longitud de contexto, lo que impide evaluar su idoneidad para producción.
-- Riesgo elevado de alucinación: un modelo de 1.5B sin ajuste documentado tiende a generar contenido plausible pero incorrecto, especialmente en razonamiento multi-paso.
-- Ámbito lingüístico limitado a turco e inglés; no se declara soporte de castellano ni de otros idiomas.
-- La model card mezcla capacidades del modelo con las del stack KAM (eBPF, JIT, agente de 40 herramientas, defensa, PQC), lo que puede inducir a error sobre lo que el modelo hace por sí solo.
-- Algunas afirmaciones de la model card (radar de guerra electrónica de 17,4 GHz, misiles HJI 9G, enjambre BFT con ML-KEM-768) no son verificables y no guardan relación con un modelo de lenguaje de 1.5B.
-- Licencia Apache 2.0 permite uso comercial, pero al no haber evaluación de sesgos ni de seguridad, el despliegue en producción requiere auditoría propia.
-- El repositorio tiene muy poca tracción (129 descargas, 0 likes) y un único autor, sin garantías de mantenimiento.
-- No se especifica la versión de cuantización GGUF incluida, lo que dificulta reproducir resultados.
+- No hay resultados de benchmarks publicados: no es posible evaluar su calidad frente a alternativas del mismo tamaño.
+- La model card mezcla descripciones del modelo con las del sistema KAM (eBPF, JIT, defensa, radar): muchas capacidades atribuidas no son propiedades verificables del modelo de lenguaje.
+- Riesgo elevado de alucinación y de razonamiento incorrecto en cadenas largas, habitual en modelos de 1,5B.
+- Contexto no documentado: se desconoce la ventana real, lo que dificulta planificar usos con documentos largos.
+- Cobertura lingüística limitada a turco e inglés; el rendimiento en castellano no está garantizado.
+- Sesgos no evaluados: no se documentan datos de entrenamiento ni procesos de alineación.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el proyecto tiene muy poca tracción (86 descargas, 0 likes).
+- Las afirmaciones de seguridad y defensa del ecosistema KAM no deben tomarse como garantías técnicas sin auditoría independiente.
+- Para producción, conviene validar el modelo en el caso de uso concreto y considerar alternativas con benchmarks públicos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bahattinyunus/kam-r1-nano-1.5b-gguf
+- Modelo en Hugging Face: https://huggingface.co/bahattinyunus/kam-r1-nano-1.5b-gguf
 - Repositorio GitHub del proyecto KAM: https://github.com/bahattinyunus/kam
-- Perfil del autor en GitHub: https://github.com/bahattinyunus
-- Modelo principal de la familia (`kam:apex`): https://huggingface.co/bahattinyunus/kam-apex-8b-gguf
-- Modelo `kam:7b`: https://huggingface.co/bahattinyunus/kam-7b-gguf
-- Modelo `kam:r1`: https://huggingface.co/bahattinyunus/kam-r1-gguf
-- Modelo `kam:coder`: https://huggingface.co/bahattinyunus/kam-coder-7b-gguf
-- Modelo `kam:coder-nano`: https://huggingface.co/bahattinyunus/kam-coder-nano-1.5b-gguf
-- Modelo `kam:1.5b` (edge): https://huggingface.co/bahattinyunus/kam-1.5b-edge-gguf
-- Modelo `KAM-Edge-MoE`: https://huggingface.co/bahattinyunus/kam-edge-moe-b158
+- Perfil del autor: https://github.com/bahattinyunus
+- Modelo relacionado `kam-apex-8b-gguf`: https://huggingface.co/bahattinyunus/kam-apex-8b-gguf
+- Modelo relacionado `kam-7b-gguf`: https://huggingface.co/bahattinyunus/kam-7b-gguf
+- Modelo relacionado `kam-r1-gguf`: https://huggingface.co/bahattinyunus/kam-r1-gguf
+- Modelo relacionado `kam-coder-7b-gguf`: https://huggingface.co/bahattinyunus/kam-coder-7b-gguf
+- Modelo relacionado `kam-coder-nano-1.5b-gguf`: https://huggingface.co/bahattinyunus/kam-coder-nano-1.5b-gguf
+- Modelo relacionado `kam-1.5b-edge-gguf`: https://huggingface.co/bahattinyunus/kam-1.5b-edge-gguf
+- Modelo relacionado `kam-edge-moe-b158`: https://huggingface.co/bahattinyunus/kam-edge-moe-b158

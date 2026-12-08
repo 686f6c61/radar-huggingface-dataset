@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Halos-Safety-Reasoner-GGUF",
+  "slug": "mradermacher-halos-safety-reasoner-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Halos-Safety-Reasoner-GGUF",
+  "created_at": "2026-12-08T08:36:03.000Z",
+  "updated_at": "2026-12-08T08:38:37.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "autonomous-driving",
+    "simulation",
+    "safety-evaluation",
+    "en",
+    "base_model:nvidia/Halos-Safety-Reasoner",
+    "base_model:quantized:nvidia/Halos-Safety-Reasoner",
+    "license:openmdw-1.1",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8953803264,
+  "parameters_human": "8.95B",
+  "storage_bytes": 38295601984,
+  "storage_human": "38.3 GB",
+  "context_length": 262144,
+  "base_model": "nvidia/Halos-Safety-Reasoner",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

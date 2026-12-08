@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - QwenLM/Qwen3-TTS: Qwen3-TTS is an open-source series of TTS ...",
-      "url": "https://github.com/QwenLM/Qwen3-TTS",
-      "snippet": "Qwen3-TTS is an open-source series of TTS models developed by the Qwen team at Alibaba Cloud, supporting stable, expressive, and streaming speech generation, free-form voice design, and vivid voice cloning. - QwenLM/Qwen3-TTS"
-    },
-    {
-      "title": "Qwen3-TTS - a Qwen Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/Qwen/qwen3-tts",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Qwen/Qwen3-TTS-12Hz-0.6B-Base · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - QwenLM/Qwen3-TTS: Qwen3-TTS is an open-source series of TTS ...",
-      "url": "https://github.com/QwenLM/Qwen3-TTS?pubDate=20260406",
-      "snippet": "We release Qwen3-TTS, a series of powerful speech generation capabilities developed by Qwen, offering comprehensive support for voice clone, voice design, ultra-high-quality human-like speech generation, and natural language-based voice control. It provides developers and users with the most ..."
-    },
-    {
-      "title": "Qwen3-TTS Technical Report - arXiv.org",
-      "url": "https://arxiv.org/pdf/2601.15621",
-      "snippet": "In this report, we take a step toward stable, controllable, and human-like speech synthesis and introduce Qwen3-TTS, the first text-to-speech model in the Qwen series. Qwen3-TTS exhibits the following properties: 1) Controllability: Qwen3-TTS allows users to create new voices or manipulate fine-grained attributes of generated speech via natural language descriptions, while also supporting the ..."
-    }
-  ]
+  "sources": []
 }

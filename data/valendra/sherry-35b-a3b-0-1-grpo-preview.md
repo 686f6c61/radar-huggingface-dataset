@@ -2,105 +2,103 @@
 
 ## Resumen
 
-Sherry 35B-A3B 0.1 GRPO Preview es un ajuste fino del modelo base Qwen/Qwen3.6-35B-A3B, publicado por el usuario valendra en Hugging Face. Se trata de una versión preliminar (preview) construida a partir de la fusión, mediante `merge_and_unload()` de PEFT, de un adaptador QLoRA entrenado con GRPO durante 200 pasos sobre un conjunto interno de datos de matemáticas con control de esfuerzo de razonamiento. El resultado se distribuye como pesos completos en safetensors, en precisión bfloat16 y divididos en 16 shards, con un total de 35.106.198.896 parámetros y un repositorio de 70,2 GB.
+Sherry 35B-A3B 0.1 Preview es un ajuste fino experimental del modelo Qwen3.6-35B-A3B, desarrollado por el usuario valendra, cuyo objetivo central es convertir el esfuerzo de razonamiento en un parámetro explícito de inferencia. En lugar de dejar que la longitud del razonamiento sea una consecuencia accidental de la generación, el modelo expone tres niveles de esfuerzo (low, medium y high) a través de tokens dedicados del tokenizador y de la plantilla de chat, de modo que la aplicación decide cuánto presupuesto de cómputo dedicar a cada petición.
 
-La relevancia del modelo reside en su interfaz de esfuerzo de razonamiento: el tokenizador incorpora tres tokens especiales propios (`<|reasoning_effort_low|>`, `<|reasoning_effort_medium|>` y `<|reasoning_effort_high|>`) que la plantilla de chat emite antes del bloque de pensamiento según el parámetro `reasoning_effort`. Esto lo convierte en una plataforma experimental para estudiar cómo varía la longitud y la forma del razonamiento en un modelo de arquitectura MoE (mezcla de expertos) según el presupuesto de cómputo asignado.
+El modelo parte de una arquitectura MoE de 35.106.198.896 parámetros totales con aproximadamente 3.000 millones de parámetros activos por token (la nomenclatura A3B del modelo base), lo que mantiene las características de despliegue de Qwen3.6-35B-A3B. Se entrenó con SFT seguido de GRPO, con recompensas que combinan corrección, estructura de salida y modulación de longitud según el esfuerzo, y se distribuye con pesos fusionados, sin necesidad de adaptadores PEFT en inferencia.
 
-Conviene subrayar que se trata de una publicación de previsualización: el propio autor advierte de que las evaluaciones disponibles no se utilizaron como referencia de calidad, que la recompensa registrada en los metadatos es una métrica de entrenamiento y no una puntuación de capacidad validada, y que la evaluación independiente está incompleta. El modelo no registra descargas ni likes en el momento de la consulta y no publica datos de benchmarks de terceros, contexto máximo, idiomas soportados ni cuantizaciones oficiales.
+La relevancia actual del modelo reside en su enfoque de control de coste: los modelos de razonamiento tienden a gastar muchos tokens en problemas que no lo requieren, lo que encarece la inferencia y aumenta la latencia. Sherry propone que el llamador elija el presupuesto de razonamiento como parte de la petición, algo especialmente útil en sistemas de producción con mezcla de consultas triviales y complejas. Es un preview experimental, con pocas descargas (34) y sin likes, por lo que debe tratarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE); etiqueta `qwen3_5_moe` en Hugging Face; compatible con `image-text-to-text` |
-| Parametros totales | 35.106.198.896 (~35,1 B) |
-| Parametros activos | no disponible (el sufijo "A3B" del nombre sugiere del orden de 3 B activos, sin confirmar en la informacion proporcionada) |
+| Arquitectura | Transformer MoE (familia Qwen3.6, tag qwen3_5_moe) |
+| Parametros totales | 35.106.198.896 |
+| Parametros activos | Aproximadamente 3B (denominacion A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la unica publicacion son pesos en bfloat16; no se distribuyen GGUF ni cuantizaciones oficiales) |
+| Tipos de cuantizacion | no disponible (evaluado en BF16; el repo solo publica safetensors) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (16 shards, bfloat16) |
-| Modelo base | Qwen/Qwen3.6-35B-A3B |
-| Metodo de ajuste | GRPO con QLoRA/LoRA, adaptador fusionado con PEFT `merge_and_unload()` |
-| Tamano del repositorio | 70,2 GB |
-| Pipeline declarado | text-generation |
-| Descargas / likes | 0 / 0 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (pesos fusionados, sin adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Qwen/Qwen3.6-35B-A3B: un transformer con capas de mezcla de expertos (MoE), etiquetado en Hugging Face como `qwen3_5_moe` y cargable mediante `AutoModelForImageTextToText`, lo que indica compatibilidad con entrada de imagen y texto aunque esta version se entrenó y probó principalmente por la via de generacion de texto. El repositorio ocupa 70,2 GB y los pesos se publican en bfloat16 repartidos en 16 shards, coherente con 35,1 B de parametros totales.
+El modelo es un transformer con mezcla de expertos (MoE) heredado de Qwen3.6-35B-A3B, con 35.106 millones de parámetros totales y unos 3.000 millones activos por token. El ajuste fino se realizó en dos fases: primero SFT y después GRPO (Group Relative Policy Optimization), con una recompensa compuesta que pondera corrección de la respuesta, cumplimiento de la estructura de salida y una modulación de longitud condicionada por el nivel de esfuerzo solicitado. El entrenamiento se apoyó en QLoRA y PEFT, pero los pesos publicados están completamente fusionados, de modo que la inferencia no requiere cargar adaptadores.
 
-El ajuste se realizo con GRPO sobre un adaptador QLoRA de rango 32 y alpha 64, con dropout 0,0, aplicado a los modulos `q_proj`, `k_proj`, `v_proj`, `o_proj` y a las proyecciones `shared_expert.gate_proj`, `shared_expert.up_proj` y `shared_expert.down_proj`. Se entrenaron 200 pasos y se publicó el checkpoint `checkpoint-200` tras fusionarlo con el modelo base en bfloat16. La innovacion tecnica destacable es la interfaz de esfuerzo de razonamiento: se anadieron tres tokens especiales con IDs 248077, 248078 y 248079 (`low`, `medium`, `high`) que la plantilla de chat inserta antes del bloque de pensamiento. No se proporciona un token `xhigh`. El dataset de entrenamiento es interno y de tematica matematica orientada a esfuerzo de razonamiento; no se detalla su composicion, numero de tokens ni si hubo fases adicionales de alineacion mas alla del propio GRPO.
+La innovación principal es la exposición del esfuerzo de razonamiento como control explícito mediante tokens específicos del tokenizador y la plantilla de chat, con tres niveles (low, medium, high). Según el autor, el objetivo no es que el modelo "piense más", sino que razone de forma más deliberada y controlable, reduciendo el consumo de tokens de finalización en tareas donde no se necesita profundidad. La evaluación se realizó con vLLM 0.29.0 en BF16, temperatura 0,0, top_p 1,0, semilla fija y una generación por problema, con presupuestos de finalización idénticos entre modelo base y ajustado. No se detallan el número de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional, con pipeline declarado `text-generation` y soporte nativo en la libreria `transformers`.
-- Razonamiento con esfuerzo controlable: la plantilla de chat acepta `reasoning_effort="low"`, `"medium"` o `"high"` y emite el token correspondiente antes del bloque de pensamiento.
-- Modo de pensamiento activable o desactivable mediante `enable_thinking=True/False` en `apply_chat_template`, con respuestas no pensadas cuando se desactiva.
-- Razonamiento matematico: el ajuste se realizo sobre datos internos de matematicas con esfuerzo de razonamiento, aunque no se publican puntuaciones que lo cuantifiquen.
-- Compatibilidad multimodal a nivel de arquitectura: el modelo base y la clase de carga (`AutoModelForImageTextToText`) admiten entradas de imagen y texto, si bien esta version no fue entrenada ni validada especificamente para vision.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso explicito: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el autor no declara lista de idiomas.
+- Generación de texto y razonamiento con control explícito de esfuerzo (low, medium, high) mediante tokens del tokenizador y la plantilla de chat.
+- Razonamiento matemático, con resultados destacados en MATH-500 y AIME 2025 (este último preliminar).
+- Razonamiento científico de nivel posgrado, evaluado en GPQA-Diamond.
+- Generación de código, medida con una suite propia de 40 tareas básicas de Python.
+- Modo de razonamiento controlable orientado a producción: el nivel de esfuerzo forma parte de la petición de inferencia en lugar de aproximarse con max_tokens o prompting.
+- Compatibilidad con endpoints (tag endpoints_compatible) y con la ruta de servicio vLLM empleada en la evaluación.
+- Capacidades multimodales declaradas por el pipeline image-text-to-text y el tag del modelo base, aunque la model card no detalla su uso.
+- Soporte de tool calling y de agentes multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre control del esfuerzo de razonamiento: el modelo permite comparar, con el mismo prompt, como varia la longitud y la estructura de la cadena de pensamiento al alternar los niveles `low`, `medium` y `high`, lo que resulta util para estudiar el compromiso entre coste de inferencia y calidad de respuesta.
-- Experimentacion academica con GRPO sobre arquitecturas MoE: al conservarse por separado los artefactos del adaptador original y documentarse rango, alpha, modulos objetivo y numero de pasos, sirve como caso reproducible para analizar el efecto del aprendizaje por refuerzo en un MoE de ~35 B.
-- Generacion de datos sinteticos de razonamiento etiquetados por esfuerzo: el modelo puede producir trazas de solucion en tres niveles de detalle, utiles para construir datasets de destilacion o para entrenar modelos menores con presupuestos de computo distintos.
-- Prototipado de asistentes conversacionales con presupuesto variable: en aplicaciones donde la latencia importa, se puede fijar `reasoning_effort="low"` para consultas simples y reservar `"high"` para casos complejos, usando la misma instancia del modelo.
-- Evaluacion de tecnicas de ajuste eficiente en parametros: sirve como referencia practica para medir que se obtiene al fusionar un adaptador LoRA de rango 32 entrenado solo 200 pasos, frente al modelo base sin ajustar.
-- Base para experimentos multimodales de laboratorio: dado el etiquetado `image-text-to-text` y la compatibilidad de la clase de carga, permite comprobar hasta que punto el ajuste de texto preserva o degrada el comportamiento multimodal heredado del base.
-- Analisis de robustez y comportamiento de modelos preview: util para estudiar como se comporta un checkpoint de previsualizacion con evaluacion incompleta, comparando sus salidas frente al base en tareas de matematicas y razonamiento de varios pasos.
+- Enrutamiento por dificultad en atención al cliente: las consultas simples se atienden con esfuerzo low para minimizar latencia y coste, mientras que las incidencias complejas se escalan a high; el modelo permite este cambio sin modificar el prompt ni el presupuesto de tokens.
+- Asistentes de resolución matemática en producción: con un 97,1% de math_verify en MATH-500, puede emplearse en plataformas educativas o de cálculo asistido, reservando high para problemas de competición y low para aritmética básica.
+- Evaluación científica automatizada: el 78,3% de exact match en GPQA-Diamond lo hace adecuado para herramientas de verificación de preguntas de nivel posgrado en física, química y biología, con esfuerzo medium como compromiso por defecto.
+- Generación de código en pipelines de CI/CD: la suite de 40 tareas básicas de Python con 97,5% de pass@1 sugiere utilidad en tareas de autocompletado y corrección de fragmentos, aunque conviene validar con benchmarks estándar como HumanEval antes de producción.
+- Control de coste en plataformas de agentes: al exponer el esfuerzo como parámetro, un orquestador puede asignar presupuesto de razonamiento según el paso del flujo, reduciendo el gasto en pasos triviales y concentrándolo en los críticos.
+- Despliegue en infraestructura existente de Qwen3.6-35B-A3B: al conservar la arquitectura MoE 35B-A3B y publicar pesos fusionados, puede sustituir al modelo base en un servidor vLLM sin adaptadores adicionales ni cambios de hardware.
+- Experimentación en investigación sobre razonamiento controlable: sirve como base para estudiar cómo afecta el presupuesto de razonamiento a la precisión y al coste, con una interfaz ya integrada en la plantilla de chat.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks independientes en la informacion disponible. El unico dato declarado en el `model-index` de la model card es una metrica de entrenamiento, que el propio autor advierte expresamente que no debe interpretarse como una puntuacion de capacidad validada.
+Resultados declarados por el autor, no verificados de forma independiente. Comparación contra Qwen3.6-35B-A3B bajo el mismo arnés (vLLM 0.29.0, BF16, temperatura 0,0, top_p 1,0, semilla fija, una generación por problema, prompts y presupuestos idénticos). Sherry evaluado con reasoning_effort=high.
 
-| Tarea | Dataset | Metrica | Valor | Notas |
-|---|---|---|---|---|
-| text-generation | Internal reasoning-effort math data (custom) | Training reward (checkpoint-200) | 2,2144 | Recompensa del ultimo lote registrado; metrica de entrenamiento, no evaluacion independiente; `verified: false` |
+| Benchmark | Metrica | Qwen3.6-35B-A3B | Sherry | Delta pareado (IC 95%) |
+|---|---|---:|---:|---:|
+| MATH-500 (500) | math_verify | 88,3% | 97,1% | +9,4 (+4,7 a +14,7) |
+| MATH-500 (500) | exact_match | 25,2% | 56,2% | +31,0 (+26,2 a +35,8) |
+| GPQA-Diamond (198) | exact_match | 57,1% | 78,3% | +21,2 (+14,1 a +28,3) |
+| Suite Python básica (40) | pass@1 | 75,0% | 97,5% | +22,5 (+10,0 a +35,0) |
+| AIME 2025 (30) | exact_match | 63,3% | 50,0% | -13,3 (-33,3 a +6,7) |
+| AIME 2025 (30) | math_verify (problemas compartidos) | 100% (n=19) | 51,7% (n=29) | -36,8 (-57,9 a -15,8) |
 
-Adicionalmente, la model card indica que las ejecuciones de evaluacion disponibles no se usaron como referencia de calidad porque las generaciones cortas de prueba alcanzaron el limite de tokens y la comparativa mas larga se detuvo antes de su publicacion.
+El autor advierte que los resultados de AIME 2025 son preliminares y que la ejecución se repetirá antes de considerarlos representativos. También se registra una recompensa de entrenamiento de 2,2144 en el checkpoint-200 sobre datos internos de matemáticas con esfuerzo variable; se trata de una métrica de entrenamiento, no de una evaluación independiente. No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos en bfloat16: 35,1 B de parametros equivalen a unos 70,2 GB de pesos, que es exactamente el tamano del repositorio. Con cache KV y activaciones, la inferencia requiere del orden de 80 GB de VRAM o mas.
-- Cuantizacion de 8 bits (estimacion calculada a partir del numero de parametros; no hay cuantizaciones oficiales publicadas): aproximadamente 35 GB de pesos, mas overhead, lo que apunta a GPUs de 48 GB como A6000, L40S o A40.
-- Cuantizacion de 4 bits (estimacion calculada): aproximadamente 17,5-20 GB de pesos, lo que permitiria ejecucion en GPUs de consumo como RTX 4090 o RTX 3090 de 24 GB, con contexto limitado.
-- GPU recomendadas para precision completa: H100 80 GB, A100 80 GB. Para servir el modelo sin cuantizar con contexto amplio puede ser necesario repartir en varias GPUs (por ejemplo, 2 x A100 80 GB o 2 x A6000 48 GB).
-- GPU de consumo: no cabe en precision bfloat16 ni en 8 bits en una GPU de 24 GB; si cabe, previsiblemente, en 4 bits, aunque esto requeriria generar una cuantizacion propia.
-- Opciones de despliegue: `transformers` con `device_map="auto"` es la via documentada por el autor. vLLM, SGLang o TGI son plausibles para servir el modelo en precision completa, pero no estan confirmados en la informacion disponible. llama.cpp y Ollama no son utilizables directamente porque no se publican pesos GGUF.
-- Latencia y throughput: no disponibles. Al tratarse de un MoE, se espera que el coste por token sea inferior al de un modelo denso de 35 B equivalente, pero no se aportan mediciones.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 35.106 millones de parámetros, en BF16 se requieren aproximadamente 70 GB solo para pesos, más caché KV y overhead; en cuantización de 8 bits, unos 35-40 GB; en 4 bits, unos 18-22 GB, estimaciones orientativas no confirmadas por el autor.
+- GPU recomendadas: para BF16, A100 80 GB, H100 80 GB o dos GPU de 48 GB en tensor parallel; para cuantizaciones de 8 bits, una A100 40 GB o L40S 48 GB podría ser suficiente.
+- Cabe en GPU de consumo: en 4 bits, potencialmente en RTX 4090 (24 GB) o RTX 5090, aunque la caché KV con contextos largos puede exceder la memoria; no confirmado.
+- Opciones de despliegue: vLLM 0.29.0 es la ruta validada por el autor; llama.cpp, Ollama y TGI no están confirmados en la información disponible, y la ausencia de GGUF en el repo limita el uso directo en llama.cpp sin conversión.
+- Latencia y throughput: no disponible. El autor afirma que el consumo de tokens de finalización en GPQA-Diamond es sustancialmente menor que el del modelo base, lo que debería traducirse en menor latencia y mayor throughput, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye datos de rendimiento, contexto ni licencia de modelos alternativos, por lo que la comparativa se limita al propio modelo base y a las diferencias documentadas.
-
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Diferencias clave |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sherry 35B-A3B 0.1 GRPO Preview | 35.106.198.896 | no disponible | apache-2.0 | safetensors (bfloat16, 16 shards) | Adaptador GRPO+QLoRA fusionado (200 pasos, r=32, alpha=64); tokens de esfuerzo de razonamiento `low`/`medium`/`high`; evaluacion independiente incompleta |
-| Qwen/Qwen3.6-35B-A3B (base) | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible | Modelo de partida sin la interfaz de esfuerzo de razonamiento ni el ajuste GRPO |
+| Sherry 35B-A3B 0.1 Preview | 35,1B totales / ~3B activos | no disponible | MATH-500 97,1% (math_verify); GPQA-Diamond 78,3% | Apache 2.0 | Hugging Face (34 descargas) |
+| Qwen3.6-35B-A3B (base) | 35,1B totales / ~3B activos | no disponible | MATH-500 88,3%; GPQA-Diamond 57,1% | Apache 2.0 | Hugging Face, ampliamente disponible |
+| Alternativas de razonamiento de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos verificados sobre otros modelos comparables de la misma categoria (MoE de ~30-40 B con licencia permisiva) en la informacion proporcionada, de modo que no se puede completar una comparativa cuantitativa adicional sin inventar cifras.
+La comparación más directa es con el modelo base, del que Sherry hereda arquitectura y licencia. No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Version de previsualizacion: la evaluacion de calidad independiente esta incompleta y las ejecuciones disponibles se descartaron por problemas de limite de tokens o se interrumpieron.
-- La recompensa de entrenamiento registrada (2,2144) no es una puntuacion de precision ni de benchmark; el autor lo advierte de forma explicita. No debe usarse para comparar con otros modelos.
-- La longitud y la calidad de las generaciones pueden variar segun el nivel de esfuerzo de razonamiento y el prompt, sin que existan todavia mediciones que acoten esa variabilidad.
-- No se documentan sesgos conocidos, pero al no publicarse composicion del dataset de entrenamiento ni evaluaciones de sesgo, cualquier despliegue deberia auditarlos por cuenta propia.
-- Riesgo de alucinacion inherente a los modelos generativos y agravado por la ausencia de benchmarks de fidelidad y de evaluaciones independientes.
-- La ventana de contexto y los idiomas soportados no se detallan, por lo que no se puede garantizar un comportamiento correcto en contextos largos ni en idiomas distintos del mayoritario en los datos de entrenamiento, presumiblemente ingles.
-- La compatibilidad multimodal es heredada de la arquitectura del base, pero este ajuste solo se entreno y probo por la via de texto: no hay garantias sobre el rendimiento en tareas de vision.
-- Restricciones de licencia: los pesos se publican bajo apache-2.0, pero el autor remite a la licencia y a los requisitos de uso del modelo base, que deben verificarse antes de un uso comercial.
-- Ausencia de cuantizaciones oficiales (GGUF y similares) y de integracion en herramientas de despliegue habituales, lo que anade trabajo de ingenieria para llevarlo a produccion.
-- Perfil de adopcion nulo: cero descargas y cero likes en el momento de la consulta, sin comunidad que haya validado el comportamiento del modelo.
-- Uso previsto declarado por el autor: investigacion y experimentacion con esfuerzo de razonamiento controlable, validando las salidas para cada caso antes de desplegar.
+- Modelo en estado preview experimental, con 34 descargas y 0 likes; no ha pasado validación independiente.
+- Los benchmarks son declarados por el autor y no están verificados; los resultados de AIME 2025 son explícitamente preliminares y muestran un retroceso frente al modelo base (-13,3 puntos en exact_match).
+- El propio autor reconoce inconsistencias en la ejecución de AIME 2025 que obligan a repetir la evaluación.
+- Riesgo de alucinación no cuantificado; no se han publicado evaluaciones de veracidad ni de calibración.
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible; no se confirma el rendimiento en castellano ni en otros idiomas distintos del inglés.
+- Longitud de contexto: no disponible; conviene verificar la del modelo base antes de desplegar con contextos largos.
+- La licencia Apache 2.0 permite uso comercial, pero al ser un ajuste fino de Qwen3.6-35B-A3B conviene revisar también las condiciones del modelo base.
+- La interfaz de esfuerzo depende de tokens específicos del tokenizador y de la plantilla de chat; un uso incorrecto de la plantilla puede anular el control de esfuerzo.
+- No se publican pesos en GGUF ni cuantizaciones listas para usar, lo que limita el despliegue en entornos de consumo sin conversión previa.
+- El rendimiento en código solo se ha medido en una suite propia de 40 tareas básicas, no en benchmarks estándar como HumanEval.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/valendra/sherry-35b-a3b-0.1-grpo-preview
-- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Imagen del proyecto referenciada en la model card: https://huggingface.co/valendra/sherry-35b-a3b-0.1-grpo-preview/resolve/main/image.png
-- La busqueda web realizada no devolvio enlaces relevantes sobre este modelo: los resultados obtenidos fueron paginas sin relacion con inteligencia artificial ni con el modelo evaluado (contenido en chino sobre consultas judiciales, Adobe Illustrator, Excel, tallas de ropa y niveles educativos), por lo que no se incluyen.
+- Modelo base Qwen3.6-35B-A3B: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Blog de entrenamiento del autor: https://qdiv0.com/en/blog/sherry-reasoning-effort
+- Imagen del proyecto: https://huggingface.co/valendra/sherry-35b-a3b-0.1-preview/resolve/main/image.png

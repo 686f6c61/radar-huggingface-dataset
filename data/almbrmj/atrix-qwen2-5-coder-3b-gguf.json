@@ -26,7 +26,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 857,
   "trending_score": 0,
   "parameters": 3085938688,
   "parameters_human": "3.09B",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "hriml/Atrix-Qwen2.5-Coder-3B-GGUF",
+  "renamed_at": "2026-12-08T06:39:24.931Z",
   "benchmarks": [],
   "sources": []
 }

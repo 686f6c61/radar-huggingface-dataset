@@ -2,90 +2,95 @@
 
 ## Resumen
 
-Linnet `linnet-en-35m` es un modelo de síntesis de voz (text-to-speech) orientado a ejecución en dispositivo, desarrollado por VoxRT. Se trata de un modelo autorregresivo de tipo flow matching que genera latentes continuos de 48 dimensiones a 12,5 Hz, que un decodificador neuronal tipo Vocos convierte en audio mono a 24 kHz. Con 41,4 millones de parámetros totales, está diseñado para funcionar en tiempo real en un solo núcleo de CPU de un teléfono o de un ordenador de escritorio, sin necesidad de GPU.
+Linnet `linnet-en-35m` v2 es un modelo de síntesis de voz (text-to-speech) de tipo on-device desarrollado por VoxRT, diseñado para ejecutarse en tiempo real sobre un único núcleo de CPU de un teléfono o de un ordenador de escritorio. Con 41,4 millones de parámetros totales, es un modelo extremadamente compacto que prioriza la eficiencia y la latencia baja sobre la calidad máxima alcanzable con modelos mucho más grandes. Genera audio mono a 24 kHz en inglés y transmite audio desde el primer paso de generación, lo que lo hace adecuado para aplicaciones interactivas donde la latencia importa.
 
-El modelo habla únicamente inglés y utiliza un prompt de voz (latentes de referencia) para fijar la identidad vocal; incluye dos voces integradas (`linnet-en-f1` y `linnet-en-m1`). No incorpora fonemizador ni normalización de texto: el frontend es un tokenizador SentencePiece unigram de 6000 piezas, por lo que los textos con cifras densas, divisas o fechas deben convertirse a palabras antes de la síntesis.
+Arquitectura: un modelo de lenguaje de flujo autorregresivo que emite un latente continuo de 48 dimensiones cada 80 ms (dos tramas de códec de 24 dimensiones a 25 Hz) con una única evaluación de flujo por paso, seguido de un decodificador de códec neural estilo Vocos que convierte los latentes en audio a 24 kHz. El modelo habla inglés con una voz proporcionada como latente de voice-prompt y viene con dos voces integradas.
 
-Su relevancia actual radica en la combinación de tamaño reducido, licencia Apache-2.0 sobre pesos, tokenizador y voces integradas, y un runtime en Rust con bindings para C, Python, Android e iOS. Esto permite integrar TTS de calidad en aplicaciones móviles y sistemas embebidos con requisitos de latencia y privacidad estrictos, sin depender de servicios en la nube.
+La relevancia actual del modelo reside en su licencia Apache-2.0 completamente permisiva (pesos, tokenizador y voces integradas incluidos), su capacidad de ejecución en CPU sin GPU y su naturaleza de streaming. La versión 2 incorpora la guía de clasificador libre (classifier-free guidance) destilada en el modelo, lo que reduce a una sola pasada del trunk por paso y simplifica el despliegue. El codificador de voz que produce latentes a partir de grabaciones no forma parte de esta release; las voces personalizadas se generan a través de VoxRT Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo (6 capas, ancho 512, 8 cabezas, RoPE) con cabeza flow matching (6 bloques AdaLN MLP) y decodificador de codec neuronal tipo Vocos |
-| Parametros totales | 41,4 M (flow LM 31,5 M, incluida tabla de texto de 3,1 M; decodificador de codec 9,9 M) |
+| Arquitectura | Transformer autorregresivo de flujo (flow LM) + decodificador de códec neural estilo Vocos |
+| Parametros totales | 41,4 M (flow LM 31,5 M con tabla de texto de 3,1 M; decodificador de códec 9,9 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Prompt de voz (6 s = 76 posiciones del LM para las voces integradas; entrenamiento con prompts de ~5 s) + tokens de texto + pasos generados, limitado por `max_frames` (por defecto 300 pasos = 24 s) |
-| Tipos de cuantizacion | No disponible (se distribuyen pesos fp16 para el runtime y fp32 de referencia; no se documentan otras cuantizaciones) |
+| Longitud de contexto | Voice prompt (≈5 s en entrenamiento; 6 s → 76 posiciones LM para voces integradas) + tokens de texto + pasos generados, limitado por `max_frames` (por defecto 300 pasos = 24 s) |
+| Tipos de cuantizacion | fp16 (runtime) y fp32 (referencia); no se documentan otras cuantizaciones |
 | Idiomas soportados | Inglés únicamente |
-| Licencia | Apache-2.0 (pesos, tokenizador y voces integradas, igual que el código) |
-| Formato de pesos | safetensors (`linnet-tts/1`): `linnet-en-35m.fp16.safetensors` (runtime) y `linnet-en-35m.safetensors` (referencia fp32); tokenizador SentencePiece; voces en `.npy` float32 `[T, 48]` |
+| Licencia | Apache-2.0 (pesos, tokenizador y voces integradas) |
+| Formato de pesos | safetensors (`linnet-tts/1`): `linnet-en-35m.fp16.safetensors` y `linnet-en-35m.safetensors` (fp32) |
+| Frecuencia de muestreo | 24 kHz, mono |
+| Rejilla de latentes | Tramas de códec a 25 Hz (24-dim); paso LM a 12,5 Hz (48-dim) |
+| Frontend de texto | SentencePiece unigram, 6000 piezas, sin fonemizador, sin normalización de texto interna |
+| Muestreo | 1 paso de flujo por trama; `temp` escala el muestreo gaussiano (por defecto 0,3); `cfg` 1.0 en v2 (guía destilada); cabeza EOS |
+| Voces integradas | `linnet-en-f1`, `linnet-en-m1` (float32 `[T, 48]`) |
+| Tamano del repo | 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El tronco del modelo consta de 6 capas transformer pre-LayerNorm de ancho 512 con 8 cabezas de atención y posiciones rotatorias (pares intercalados, periodo máximo 10⁴), con FFN GELU (tanh) de expansión 4× y sin sesgos. La entrada combina un embedding aprendido de "inicio de voz", los latentes proyectados del prompt de voz, los embeddings de los tokens de texto y los latentes previamente generados; mantiene caché KV para streaming. La cabeza de flow matching, con 6 bloques AdaLN MLP de ancho 512 condicionados por el estado del tronco y dos embeddings temporales sinusoidales, se evalúa una sola vez por paso sobre una muestra gaussiana `x0 ~ N(0, temp·I)`, y el latente resultante es `x0 + v`, generado en un espacio normalizado y desnormalizado con media y desviación típica almacenadas. Una cabeza EOS de un único logit sobre el estado del tronco decide cuándo terminar.
+El trunk del modelo consta de 6 capas transformer con pre-LayerNorm, anchura 512, 8 cabezas de atención, posiciones rotatorias (pares intercalados, periodo máximo 10⁴) y FFN GELU (tanh) con expansión 4× y sin sesgos. Las entradas incluyen un token aprendido de "begin voice", el latente de voice-prompt, los tokens de texto y los pasos generados. El modelo emite un latente continuo de 48 dimensiones por paso mediante una única evaluación de flujo, que se decodifica a audio de 24 kHz mediante un decodificador de códec neural estilo Vocos de 9,9 M de parámetros.
 
-Cada paso del LM produce un latente de 48 dimensiones a 12,5 Hz (dos tramas de codec de 24 dimensiones a 25 Hz), y el decodificador de codec tipo Vocos transforma esos latentes en audio a 24 kHz. El muestreo usa temperatura por defecto 0,3 y classifier-free guidance con `cfg` 2,0. No se han publicado en la información disponible detalles sobre el volumen de datos de entrenamiento, la composición del corpus ni si se aplicaron etapas de RLHF o DPO; la model card solo indica que los prompts de voz usados en entrenamiento tenían aproximadamente 5 segundos.
+La versión 2 destila la guía de clasificador libre (classifier-free guidance) dentro del modelo, de modo que `default_cfg` es 1.0 y solo se requiere una pasada del trunk por paso, frente a las dos pasadas de la versión 1 (que operaba con `cfg` 2.0). Los pesos declaran sus valores por defecto de muestreo (`default_cfg` 1.0, `default_eos_threshold`) en los metadatos, y requieren el runtime LinnetTTS 0.3.0 o posterior. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz en inglés a partir de texto, con salida mono a 24 kHz.
-- Streaming de audio desde el primer paso de generación, apto para reproducción incremental.
-- Clonación de voz mediante prompt de latentes: las voces integradas vienen incluidas, y voces personalizadas se generan a través de VoxRT Studio (el codificador de voz no forma parte de esta release).
-- Ejecución en tiempo real en un solo núcleo de CPU de clase teléfono o escritorio.
-- Control de generación mediante temperatura, classifier-free guidance, semilla y límite de pasos (`max_frames`).
-- Detección automática de fin de secuencia mediante cabeza EOS.
-- Lectura básica de formas numéricas simples; sin normalización de texto interna para divisas, porcentajes, fechas ISO, barras o números de teléfono.
-- Sin soporte de tool calling, agentes, visión ni audio de entrada: es un modelo exclusivamente de texto a voz.
+- Generación de voz en inglés a 24 kHz en mono con streaming de audio desde el primer paso de generación.
+- Ejecución en tiempo real sobre un único núcleo de CPU de teléfono o escritorio, sin necesidad de GPU.
+- Dos voces integradas (`linnet-en-f1` y `linnet-en-m1`) seleccionables mediante latentes de voice-prompt.
+- Soporte de voces personalizadas mediante archivos de voz generados en VoxRT Studio (el codificador de voz no forma parte de esta release).
+- Lectura de formas numéricas simples (dígitos) de forma generalmente correcta; el texto denso en bruto (importes con moneda, porcentajes, fechas con barra o ISO, números de teléfono) debe convertirse a palabras antes de la síntesis.
+- Control de la generación mediante parámetros de muestreo: `temp` (por defecto 0,3), `cfg` (por defecto 1,0), `seed` y `max_frames` (por defecto 300 pasos = 24 s).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Lectura de notificaciones y accesibilidad en aplicaciones móviles: el modelo cabe en el repositorio de 0,3 GB y corre en CPU, por lo que puede empaquetarse en una app Android (AAR) o iOS (Swift package) para leer en voz alta contenido dinámico sin conexión.
-- Asistentes de voz locales con privacidad estricta: al ejecutarse íntegramente en el dispositivo, el texto del usuario no sale del terminal, lo que encaja en entornos sanitarios, financieros o industriales con requisitos de confidencialidad.
-- Sistemas de navegación y avisos en tiempo real: el streaming desde el primer paso y la latencia de un núcleo de CPU permiten anunciar indicaciones de ruta con poca demora y sin bloquear el hilo principal de la aplicación.
-- Audioguías y kioscos interactivos: con dos voces integradas (femenina y masculina) y la posibilidad de generar voces de marca mediante VoxRT Studio, se pueden producir locuciones consistentes para terminales de información al público.
-- Integración en pipelines de CI/CD para pruebas de regresión de audio: los pesos fp32 de referencia y el archivo `SHA256SUMS` con el md5 de síntesis de referencia permiten validar que una build del runtime produce exactamente la misma salida esperada.
-- Generación de audiolibros o pódcast por lotes en servidores sin GPU: el modelo puede procesar textos largos troceados en segmentos de hasta 24 s (`max_frames` 300) en instancias CPU estándar, con coste energético bajo.
-- Prototipado rápido en Python: el wheel `linnet-tts` y el Space de demostración permiten evaluar la calidad de voz antes de comprometerse con un despliegue embebido.
+- Asistentes de voz en dispositivos móviles: el modelo se ejecuta en un único núcleo de CPU de un teléfono y transmite audio desde el primer paso, lo que permite respuestas habladas con latencia baja sin depender de la nube ni de conectividad.
+- Lectura de notificaciones y mensajes en aplicaciones: con 41,4 M de parámetros y pesos fp16, puede integrarse en apps Android (AAR) o iOS (Swift package) para leer en voz alta notificaciones, correos o mensajes con las voces integradas.
+- Sistemas de navegación y avisos por voz en tiempo real: la generación en streaming y el límite configurable de `max_frames` permiten emitir instrucciones cortas de forma inmediata mientras se conduce o se opera un dispositivo.
+- Audioguías y contenido narrado en local: para frases y párrafos cortos (hasta 24 s por generación por defecto), el modelo puede narrar contenido en aplicaciones de museos, kioscos o terminales de autoservicio que funcionan sin conexión.
+- Prototipado e investigación en TTS: al ser Apache-2.0 con pesos, tokenizador y voces integradas, investigadores y desarrolladores pueden hacer fine-tuning, convertir y redistribuir el modelo en productos comerciales y de código cerrado sin pagar cánones a VoxRT.
+- Integración en pipelines de CI/CD y pruebas automatizadas: el paquete Python `linnet-tts` y los pesos fp16 permiten generar audio de referencia en tests de regresión (el repositorio incluye `SHA256SUMS` con el md5 de síntesis de referencia) sin infraestructura de GPU.
+- Accesibilidad: lectura de texto en voz alta para personas con discapacidad visual en aplicaciones de escritorio o móviles, con ejecución local que preserva la privacidad del contenido leído.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está pensado para inferencia en CPU. Los pesos fp16 ocupan aproximadamente 0,08 GB (41,4 M de parámetros), y el repositorio completo, 0,3 GB.
-- GPU recomendadas: no se documentan; el runtime de referencia es Rust sobre CPU. Cualquier GPU moderna podría ejecutar los pesos vía el paquete PyTorch, pero no es el objetivo del proyecto.
-- Cabe en cualquier GPU de consumo, e incluso en dispositivos sin GPU; el requisito declarado es un solo núcleo de CPU de clase teléfono o escritorio para funcionar en tiempo real.
-- Opciones de despliegue: runtime Rust con bindings C (Linux), wheel de Python `linnet-tts`, AAR de Android y Swift package de iOS, todos desde el repositorio de GitHub; también el Space de demostración en CPU.
-- Latencia y throughput: se declara ejecución en tiempo real en un núcleo de CPU, pero no se publican cifras concretas de latencia por paso ni de factor de tiempo real en la información disponible.
+- VRAM estimada para inferencia: no aplica en el caso principal, ya que el modelo está diseñado para ejecutarse en CPU; los pesos fp16 ocupan aproximadamente 83 MB (41,4 M de parámetros × 2 bytes) y los fp32 aproximadamente 166 MB.
+- GPU recomendadas: no se especifican; el modelo no requiere GPU y está optimizado para CPU.
+- Cabe en GPU consumer: sí, cualquier GPU consumer podría alojarlo dada su baja huella de memoria, aunque el diseño objetivo es la ejecución en CPU.
+- Opciones de despliegue: runtime Rust de LinnetTTS, wheel de Python `linnet-tts` (versión 0.3.0 o posterior), binding C para Linux, AAR para Android y Swift package para iOS. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el modelo se ejecuta en tiempo real sobre un único núcleo de CPU de teléfono o escritorio y transmite audio desde el primer paso; no se proporcionan cifras concretas de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / duracion | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| Linnet `linnet-en-35m` | 41,4 M | Prompt de voz ~6 s + texto, hasta 24 s por defecto (`max_frames` 300) | Inglés | Apache-2.0 (pesos y código) | On-device, CPU, streaming, Rust |
-| Alternativas de TTS neuronal ligeras | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Ejecucion en CPU | Streaming |
+|---|---|---|---|---|---|---|
+| Linnet `linnet-en-35m` v2 | 41,4 M | Voice prompt + texto + pasos (max 24 s por defecto) | Inglés | Apache-2.0 | Sí, tiempo real en un núcleo | Sí, desde el primer paso |
+| Modelos TTS neuronales de gran tamano (p. ej. familia VITS/Tacotron) | Decenas a cientos de M | No disponible | Variable | Variable | Posible pero no en tiempo real en un solo núcleo | Limitado |
+| Modelos TTS basados en LLM (p. ej. arquitecturas tipo Tortoise/Bark) | Cientos de M a miles de M | Variable | Variable | Variable | No en tiempo real | Parcial |
 
-No se dispone en la información proporcionada de datos verificables sobre modelos comparables de la misma categoría (TTS on-device de tamaño similar), por lo que la comparación cuantitativa queda como no disponible.
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa de rendimiento con alternativas concretas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no hay soporte multilingüe ni cambio de idioma.
-- Sin normalización de texto interna: divisas, porcentajes, fechas ISO, barras y números de teléfono deben convertirse a palabras antes de la síntesis para evitar lecturas incorrectas.
-- El codificador de voz no forma parte de la release: para usar voces propias hay que pasar por VoxRT Studio, cuyas voces personalizadas se rigen por términos propios distintos de Apache-2.0.
-- Duración limitada por `max_frames` (300 pasos = 24 s por defecto); textos más largos requieren troceado manual.
-- Riesgo de alucinación acústica y de artefactos en textos atípicos o fuera de distribución; la model card no documenta evaluaciones formales de calidad (MOS) ni de robustez.
-- No se documentan sesgos de pronunciación por acento, dialecto o género más allá de las dos voces integradas.
-- La licencia Apache-2.0 permite uso comercial y redistribución cerrada, pero exige incluir la licencia, marcar los archivos modificados, conservar los avisos de copyright, patente, marca y atribución, y transmitir las atribuciones de `NOTICE` (sección 4).
-- La fecha de creación del repositorio (noviembre de 2026) y la versión v1 indican un proyecto joven; conviene fijar la versión de pesos y verificar los checksums de `SHA256SUMS` en producción.
+- Solo soporta inglés; no hay capacidades multilingües.
+- No incluye normalización de texto interna: el texto denso en bruto (importes con moneda, porcentajes, fechas con barra o ISO, números de teléfono) debe convertirse a palabras antes de la síntesis para evitar lecturas incorrectas.
+- El codificador de voz no forma parte de esta release; las voces personalizadas requieren pasar por VoxRT Studio y están sujetas a sus términos específicos de voces personalizadas, distintos de la licencia Apache-2.0 del modelo.
+- Requiere el runtime LinnetTTS 0.3.0 o posterior; versiones anteriores (0.1.0–0.2.1) aplican un `cfg` constante de 2.0 sobre los pesos v2, lo que produce un comportamiento de muestreo incorrecto.
+- La generación está limitada por `max_frames` (300 pasos = 24 s por defecto), por lo que textos largos requieren segmentación en fragmentos.
+- No se documentan sesgos conocidos, tasas de alucinación ni métricas de calidad subjetiva (MOS) en la información disponible.
+- La licencia Apache-2.0 exige, al redistribuir, incluir la licencia, marcar los archivos modificados, mantener los avisos de copyright, patente, marca y atribución, y transmitir las atribuciones del archivo `NOTICE` (sección 4 de la licencia).
+- Al ser un modelo de 41,4 M de parámetros, la calidad de la voz y la naturalidad serán inferiores a las de modelos TTS de mayor tamano; es adecuado para aplicaciones donde priman la latencia y la ejecución local.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VoxRT/linnet-en-35m
-- Demo Space (CPU): https://huggingface.co/spaces/VoxRT/linnet-tts
-- Repositorio de código y bindings: https://github.com/VoxRT/LinnetTTS
-- Release de pesos `weights-v1`: https://github.com/VoxRT/LinnetTTS (release `weights-v1`)
+- Demo Space: https://huggingface.co/spaces/VoxRT/linnet-tts
+- Repositorio GitHub (código y bindings): https://github.com/VoxRT/LinnetTTS
 - VoxRT Studio (voces personalizadas): https://app.voxrt.com/signup?product=linnet
 - Términos de voces personalizadas: https://app.voxrt.com/terms#custom-voices
 - Contacto para voces de marca: https://voxrt.com/try

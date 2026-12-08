@@ -2,98 +2,103 @@
 
 ## Resumen
 
-yolov9c-traffic-signs-49-tr es un modelo de deteccion de objetos basado en la arquitectura YOLOv9c (con Programmable Gradient Information, PGI), ajustado para detectar 49 clases de senales de trafico direccionales. Lo desarrolla kenantabak en el marco del proyecto EVREN, un benchmark multiarquitectura de deteccion de objetos y de inferencia ONNX en CPU. El modelo se distribuye exclusivamente en formato ONNX (80,96 MB), lo que lo hace directamente desplegable con ONNX Runtime sin necesidad de framework de entrenamiento.
+YOLOv9c-traffic-signs-49-tr es un modelo de deteccion de objetos basado en la arquitectura YOLOv9c (con Programmable Gradient Information, PGI), desarrollado por kenantabak como parte del benchmark EVREN Multi-Architecture Object Detection & ONNX CPU Benchmark. El modelo esta especializado en la deteccion de 49 clases de senales de trafico direccionales, orientado a aplicaciones de conduccion autonoma y vision por computador en entornos viales. Se distribuye en formato ONNX con un unico fichero de 80,96 MB y entrada dinamica de 640x640 pixeles.
 
-El problema que resuelve es concreto: la deteccion de senales de trafico en imagenes de carretera para aplicaciones de conduccion autonoma y asistencia a la conduccion, con un conjunto de 49 clases que distingue senales direccionales. La resolucion de entrada es de 640 x 640 pixeles y el modelo declara un mAP@50 del 87,94 % y un mAP@50-95 del 73,48 % sobre su conjunto de validacion.
+El modelo resuelve el problema de la deteccion especifica de senalizacion vial en tiempo real sobre hardware modesto, ya que el autor reporta una latencia de 592,0 ms (1,69 FPS) en CPU Intel Xeon a 2,20 GHz con 4 hilos en FP32. Segun la model card, obtuvo el mayor mAP@50 (87,94%) entre las 6 arquitecturas comparadas en el benchmark del autor, con un entrenamiento de solo 11,4 minutos en una NVIDIA H200 y un pico de VRAM de 10,2 GB.
 
-Es relevante ahora por dos motivos: primero, porque el ecosistema de modelos de deteccion de senales de trafico especificos para Turquia y con granularidad de 49 clases es escaso; segundo, porque su empaquetado ONNX con latencia medida en CPU (592 ms con 4 hilos, 1,69 FPS) lo posiciona como candidato para despliegue en entornos sin GPU. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que se trata de un modelo recien publicado y sin validacion independiente.
+Es relevante ahora porque combina un modelo CNN clasico (YOLOv9c) con un pipeline de exportacion ONNX y un decodificador unificado (`multiarch_onnx`) que permite su despliegue sin dependencias de frameworks de deep learning pesados, solo con NumPy y ONNX Runtime. La licencia CC-BY-4.0 facilita su reutilizacion con atribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv9c con PGI (Programmable Gradient Information) |
+| Arquitectura | YOLOv9c (CNN con Programmable Gradient Information, PGI) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 640 x 640 px) |
-| Tipos de cuantizacion | no disponible (solo se distribuye el ONNX en precision original) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica (deteccion de objetos, entrada de imagen 640x640) |
+| Tipos de cuantizacion | no disponible (se distribuye ONNX en FP32) |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | ONNX (`best.onnx`, 80,96 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de YOLOv9c, un detector de una sola etapa de la familia YOLOv9 que incorpora Programmable Gradient Information (PGI) para mitigar la perdida de informacion en las capas profundas durante la propagacion del gradiente. La entrada es una imagen RGB de 640 x 640 normalizada a [0, 1] y en formato NCHW. La salida se decodifica mediante el decodificador unificado `decode_outputs` del repositorio `multiarch_onnx` del autor, que gestiona las salidas del modelo sin depender de Ultralytics en inferencia.
+El modelo emplea la arquitectura YOLOv9c, una red neuronal convolucional (CNN) que incorpora Programmable Gradient Information (PGI), una innovacion de YOLOv9 disenada para mitigar la perdida de informacion en el flujo de gradientes durante el entrenamiento profundo. La entrada es de 640x640 pixeles con resolucion dinamica en el grafo ONNX, y la salida corresponde a 49 clases de senales de trafico direccionales. El autor indica que se preservo la orientacion de las senales desactivando el volteo horizontal durante el aumento de datos (`fliplr=0.0`), lo cual es coherente con la naturaleza direccional de las senales.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de aumento de datos o ajuste fino con RLHF/DPO (no aplicable en deteccion). La model card menciona una auditoria visual de calidad sobre 20 imagenes de test independientes no vistas, con una precision de caja del 96,0 % (24 TP / 1 FP, F1 = 0,696) y deteccion limpia de senales de autopista lejanas con confianza entre 0,86 y 1,00. El modelo forma parte de un benchmark de 24 ejecuciones documentado en GitHub, pero no se detalla la configuracion de entrenamiento en la informacion proporcionada.
+El entrenamiento se realizo en una unica NVIDIA H200 (141 GB HBM3e) con precision mixta automatica (AMP), durante 60 epocas y 11,4 minutos, con un pico de VRAM de 10,2 GB. El autor reporta que este tiempo es 1,5 veces mas rapido que YOLO26m en su configuracion. No se detalla en la informacion disponible el numero de imagenes del dataset, su composicion ni si se aplicaron tecnicas de RLHF o ajuste fino adicional (no aplicables en deteccion de objetos). Se menciona una auditoria visual con 20 imagenes externas no vistas, con una precision de caja del 96,0% (24 TP / 1 FP, F1=0,696).
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes RGB con 49 clases de senales de trafico direccionales, definidas en `classes.json`.
-- Deteccion de senales a distancia en escenarios de autopista, con confidencias altas (0,86-1,00) segun la auditoria del autor.
-- Inferencia en CPU pura mediante ONNX Runtime, sin dependencia de CUDA ni de PyTorch.
-- Decodificacion de salidas mediante el decodificador unificado `multiarch_onnx` del mismo autor, reutilizable para otras arquitecturas del benchmark.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un detector de vision puro.
-- No dispone de modo thinking, vision generativa, audio ni ninguna capacidad multimodal mas alla de la deteccion.
+- Deteccion de objetos en imagenes: localiza y clasifica 49 clases de senales de trafico direccionales en una sola pasada.
+- Inferencia en CPU sin GPU: el modelo ONNX se ejecuta con ONNX Runtime y un decodificador en NumPy puro.
+- Entrada dinamica: el grafo ONNX admite resolucion de entrada variable (entrenado a 640x640).
+- Deteccion de senales lejanas: la model card reporta detecciones limpias en senales de autopista distantes con confianza entre 0,86 y 1,00.
+- Preservacion de orientacion: al desactivar el volteo horizontal, el modelo distingue senales cuya semantica depende de la direccion.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues, al ser un modelo puramente de vision.
+- No dispone de modo thinking, vision multimodal ni audio.
 
 ## Casos de uso
 
-- Asistencia a la conduccion (ADAS): integracion en el pipeline de percepcion de un vehiculo para reconocer senales direccionales y avisar al conductor; el formato ONNX y la latencia de 592 ms en CPU permiten desplegarlo en unidades de control sin GPU dedicada.
-- Conduccion autonoma en entornos controlados: uso como modulo de deteccion de senales en vehiculos de investigacion o robots de reparto, donde las 49 clases direccionales aportan granularidad sobre la direccion permitida.
-- Inventario y mantenimiento de infraestructura vial: procesamiento por lotes de imagenes capturadas por vehiculos de inspeccion para catalogar el estado y la ubicacion de senales, aprovechando la precision de caja del 96,0 % reportada.
-- Analisis de video de trafico en servidores sin GPU: el modelo corre en CPU con ONNX Runtime, lo que permite procesar grabaciones en entornos cloud de bajo coste o en dispositivos edge tipo Raspberry Pi o mini-PC.
-- Sistemas de alerta en tiempo real para flotas: deteccion de senales de limite o direccion en el flujo de camara del vehiculo y generacion de alertas al conductor, con la limitacion de los 1,69 FPS en CPU (adecuado para senales espaciadas, no para alta frecuencia).
-- Etiquetado asistido y pre-anotacion de datasets: uso del modelo como generador de propuestas de cajas para acelerar el etiquetado humano de nuevas imagenes de senales de trafico, dado que el formato ONNX facilita su integracion en herramientas de anotacion.
-- Benchmarking de inferencia ONNX: el modelo forma parte del benchmark EVREN de 24 ejecuciones, por lo que sirve como referencia reproducible para comparar latencias de arquitecturas de deteccion en CPU.
+- Asistencia a la conduccion (ADAS): el modelo puede integrarse en un pipeline de camara frontal para detectar senales direccionales y alertar al conductor, gracias a su entrada 640x640 y su ejecucion en CPU sin GPU dedicada.
+- Inventario y auditoria de senalizacion vial: procesar imagenes de flotas de vehiculos o drones para catalogar senales presentes en una ruta, aprovechando las 49 clases y la precision de caja reportada del 96,0% en la auditoria externa.
+- Navegacion autonoma en entornos controlados: usar las detecciones como entrada a un modulo de planificacion de trayectoria que requiera conocer restricciones direccionales (giros obligatorios, prohibiciones).
+- Despliegue en dispositivos de borde: al ser un ONNX de 80,96 MB y ejecutarse con ONNX Runtime en CPU, es adecuado para equipos embebidos o servidores sin GPU en los que la latencia de 592 ms por imagen sea aceptable.
+- Preprocesado para sistemas de mapas: extraer senales de imagenes de street view para enriquecer bases de datos cartograficas con la ubicacion y el tipo de senal.
+- Prototipado rapido en investigacion: el repositorio incluye un decodificador unificado (`multiarch_onnx`) que permite comparar esta arquitectura con otras cinco en el mismo pipeline, util para experimentos de vision por computador.
+- Filtrado y curacion de datasets: usar el modelo para preetiquetar imagenes viales y reducir el esfuerzo de anotacion manual antes de un reentrenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
 | Metrica | Valor |
 |---|---|
-| mAP@50 | 87,94 % |
-| mAP@50-95 | 73,48 % |
-| Precision | 84,10 % |
-| Recall | 83,01 % |
-| Precision de caja (auditoria visual, 20 imagenes) | 96,0 % (24 TP / 1 FP, F1 = 0,696) |
-| Latencia CPU (4 hilos, ONNX Runtime) | 592,0 ms (1,69 FPS) |
+| mAP@50 | 87,94% |
+| mAP@50-95 | 73,48% |
+| Precision | 84,10% |
+| Recall | 83,01% |
+| Precision de caja en auditoria externa (20 imagenes) | 96,0% (24 TP / 1 FP, F1=0,696) |
+| Latencia CPU (Intel Xeon @ 2,20 GHz, 4 hilos, FP32) | 592,0 ms (1,69 FPS) |
 | Tamano ONNX | 80,96 MB |
+| Tiempo de entrenamiento (1x H200, 60 epocas) | 11,4 min |
+| Pico de VRAM en entrenamiento | 10,2 GB |
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+El autor afirma que este modelo obtuvo el mayor mAP@50 entre las 6 arquitecturas evaluadas en su benchmark, pero no se proporcionan en la informacion disponible los resultados de las otras arquitecturas para comparar directamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el modo documentado; el modelo esta pensado para CPU. En GPU, el ONNX de 80,96 MB ocupa menos de 1 GB de VRAM en precision FP32, pero no se proporcionan mediciones de latencia en GPU.
-- GPU recomendadas: no disponibles; el autor solo documenta latencia en CPU.
-- Cabe en GPU de consumo: si, por tamano (menos de 1 GB), aunque no hay benchmarks de latencia en GPU publicados.
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider, documentado), y por compatibilidad de formato, cualquier runtime que acepte ONNX (TensorRT, OpenVINO, ONNX Runtime con CUDAExecutionProvider), aunque sin validacion publicada en esos backends.
-- Latencia y throughput: 592,0 ms por imagen con 4 hilos en CPU (1,69 FPS), medido por el autor con ONNX Runtime.
+- VRAM para inferencia: no disponible de forma explicita; al ser un ONNX de 80,96 MB en FP32, la huella de memoria es reducida y cabe en GPUs de consumo, aunque el autor no publica la VRAM de inferencia.
+- GPU recomendadas: no especificadas por el autor; el benchmark se centra en inferencia en CPU (Intel Xeon @ 2,20 GHz, 4 hilos).
+- Cabe en GPU de consumo: si, por el tamano del modelo (80,96 MB), aunque no se aportan mediciones en GPU de consumo.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider o proveedores CUDA/TensorRT), con el decodificador `multiarch_onnx` del repositorio del autor. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision.
+- Latencia y throughput: 592,0 ms por imagen (1,69 FPS) en CPU Intel Xeon a 2,20 GHz con 4 hilos en FP32, segun medicion del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | mAP@50 | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| yolov9c-traffic-signs-49-tr | no disponible | 640 x 640 | 87,94 % | CC-BY-4.0 | ONNX | 49 clases de senales de trafico, latencia CPU medida |
-| YOLOv9c original (Ultralytics) | no disponible en la informacion | 640 x 640 | no disponible | GPL-3.0 (habitual) | PyTorch, ONNX | Modelo base de proposito general (COCO), no especifico de senales |
-| YOLOv8n | no disponible en la informacion | 640 x 640 | no disponible | AGPL-3.0 (habitual) | PyTorch, ONNX | Alternativa de menor tamano para edge, no especifica de senales |
+La informacion disponible no incluye los resultados detallados de las otras arquitecturas del benchmark EVREN, por lo que no es posible construir una comparativa numerica fiable. Se indica a continuacion lo que el autor menciona:
 
-No se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada, por lo que la comparacion se limita a aspectos de licencia, formato y especializacion. No se conocen otros modelos publicos con exactamente 49 clases de senales de trafico turcas para una comparacion directa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| yolov9c-traffic-signs-49-tr | no disponible | no aplica (imagen 640x640) | mAP@50 87,94% | CC-BY-4.0 | Hugging Face (ONNX) |
+| YOLO26m (referencia del autor) | no disponible | no aplica | no disponible (el autor solo indica que el entrenamiento es 1,5x mas lento) | no disponible | no disponible |
+| Otras 4 arquitecturas del benchmark EVREN | no disponible | no aplica | no disponible en la informacion proporcionada | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo recien publicado (0 descargas, 0 likes) y sin validacion independiente; los resultados de mAP y la auditoria visual son declaraciones del autor.
-- El conjunto de 49 clases esta orientado a senales de trafico turcas; la transferencia a otros paises o normativas viales no esta documentada.
-- La latencia de 1,69 FPS en CPU limita su uso en tiempo real a escenarios de baja frecuencia de senales; para video a 30 FPS se requeriria GPU o un modelo mas ligero.
-- No se documenta el dataset de entrenamiento, su tamano ni su composicion, lo que impide evaluar sesgos de clase o de dominio (por ejemplo, condiciones de iluminacion o climatologia).
-- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero la model card advierte de que las licencias del framework de entrenamiento subyacente se aplican por separado; conviene revisar la licencia de YOLOv9/Ultralytics antes de un despliegue comercial.
-- Riesgo de alucinacion en el sentido de falsos positivos en escenas con objetos visualmente similares a senales (carteles, paneles); la auditoria reporta 1 FP en 20 imagenes, una muestra demasiado pequena para estimar la tasa real.
-- No se especifican tecnicas de cuantizacion ni versiones INT8/FP16, lo que limita las opciones de optimizacion para edge sin trabajo adicional del integrador.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
+- El modelo esta especializado en 49 clases de senales de trafico direccionales; no es un detector de objetos generico ni un modelo de lenguaje.
+- El dominio de entrenamiento es la senalizacion vial; el rendimiento puede degradarse con condiciones de iluminacion, climatologia o paises con normativas distintas a las del dataset.
+- La latencia de 592 ms por imagen en CPU limita su uso en aplicaciones de tiempo real estricto sin GPU.
+- No se documentan sesgos especificos, pero al ser un dataset de senales de trafico puede tener desbalance entre clases y sesgo geografico.
+- Riesgo de alucinacion: en deteccion de objetos se traduce en falsos positivos; la auditoria externa reporta 1 FP en 25 detecciones, pero en dominios distintos el ratio puede aumentar.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero las licencias del framework de entrenamiento subyacente aplican por separado.
+- Las mediciones de tiempo de entrenamiento, VRAM y latencia son empiricas del entorno del autor y no garantias universales; se recomienda validar en el hardware objetivo.
+- No se especifican los idiomas soportados ni datos de cuantizacion; el unico formato publicado es ONNX en FP32.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kenantabak/yolov9c-traffic-signs-49-tr
 - Pagina del modelo en EVREN: https://evren.ssyz.org.tr/models/u19979974710e/cok-sinifli-trafik-levhasi-tanima-yolov9c-49-sinif
-- Benchmark y decodificador ONNX unificado (GitHub): https://github.com/kenantabak/evren-multiarch-cv-onnx-benchmark
-- Dataset de benchmark estructurado (Hugging Face): https://huggingface.co/datasets/kenantabak/evren-multiarch-cv-onnx-benchmark
-- Analisis tecnico en turco (Dev.to): https://dev.to/kenantabak
+- Repositorio del benchmark y decodificador ONNX (GitHub): https://github.com/kenantabak/evren-multiarch-cv-onnx-benchmark
+- Dataset estructurado del benchmark (Hugging Face): https://huggingface.co/datasets/kenantabak/evren-multiarch-cv-onnx-benchmark
+- Articulo tecnico en Dev.to: https://dev.to/kenantabak/cnn-vs-transformer-4-farkli-alanda-24-kontrollu-nesne-tespiti-deneyi-ve-onnx-cpu-gercegi-2jn

@@ -2,94 +2,88 @@
 
 ## Resumen
 
-`nisarg-ai/a2c-PandaReachDense-v3` es un agente de aprendizaje por refuerzo entrenado con el algoritmo Advantage Actor-Critic (A2C) sobre el entorno `PandaReachDense-v3`, una tarea de manipulacion robotica del conjunto de entornos Gymnasium-Robotics en la que un brazo robotico Franka Emika Panda debe alcanzar una posicion objetivo en el espacio 3D. El modelo se ha entrenado con la libreria Stable-Baselines3 y se publica en Hugging Face con el formato de pesos propio de dicha libreria, no como un modelo de lenguaje.
+Este repositorio contiene un agente de aprendizaje por refuerzo entrenado con el algoritmo A2C (Advantage Actor-Critic) sobre el entorno PandaReachDense-v3, una tarea de control robótico del conjunto de entornos panda-gym integrado en MuJoCo. El modelo ha sido entrenado con la librería Stable-Baselines3 y publicado por el usuario nisarg-ai en Hugging Face. No se trata de un modelo de lenguaje ni de un modelo fundacional: es un artefacto de política entrenada para una tarea concreta de alcance robótico (reach), no un modelo generativo de propósito general.
 
-No se trata de un modelo generativo ni de un transformer: es una politica neuronal de refuerzo (actor-critic) que mapea observaciones del entorno a acciones continuas de control del efector final. Su relevancia es, por tanto, limitada al ambito de la investigacion en RL aplicada a robotica y como ejemplo reproducible de un agente A2C entrenado con Stable-Baselines3.
+El entorno PandaReachDense-v3 simula un brazo robótico Franka Emika Panda de 7 grados de libertad que debe mover su efector final hasta una posición objetivo en el espacio 3D. La recompensa densa (dense) proporciona señal en cada paso en función de la distancia al objetivo, lo que facilita el aprendizaje en comparación con la variante sparse. El modelo se publica como una política serializada compatible con Stable-Baselines3, con un tamaño de repositorio prácticamente nulo (0.0 GB), lo que sugiere un artefacto pequeño de pesos de red.
 
-La informacion disponible es muy escasa: el repositorio tiene un tamano declarado de 0.0 GB, cero descargas y cero likes en el momento de la consulta, la model card es practicamente una plantilla autogenerada (con un `TODO` en la seccion de uso) y no se especifican licencia, idiomas ni detalles de arquitectura de la red. Cualquier dato no presente en la informacion proporcionada se marca como "no disponible".
+La relevancia de este tipo de repositorios es acotada: sirven como referencia reproducible de experimentos de RL en robótica, para comparar algoritmos o como punto de partida en entornos de investigación. No debe confundirse con un modelo de IA generativa; sus capacidades se limitan a la política entrenada para el entorno PandaReachDense-v3. Los datos disponibles son escasos y la model card está incompleta (contiene un TODO en la sección de uso), por lo que muchos parámetros técnicos se indican como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal actor-critic (politica y funcion de valor) del algoritmo A2C de Stable-Baselines3; detalles de capas no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (politica de RL; la observacion es el estado del entorno PandaReachDense-v3) |
-| Tipos de cuantizacion | no disponible (pesos en el formato nativo de Stable-Baselines3) |
-| Idiomas soportados | no aplica / no disponible |
+| Arquitectura | Política de aprendizaje por refuerzo (A2C, Advantage Actor-Critic) sobre red neuronal; arquitectura interna no especificada en la información disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no aplica (modelo de RL, no lingüístico) |
 | Licencia | no disponible |
-| Formato de pesos | pesos de Stable-Baselines3 (archivo `.zip` cargable con `stable_baselines3` y `huggingface_sb3`); tamano del repo declarado: 0.0 GB |
+| Formato de pesos | no disponible (artefacto compatible con stable-baselines3; el formato concreto no se especifica) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un agente A2C (Advantage Actor-Critic) entrenado con Stable-Baselines3 sobre el entorno `PandaReachDense-v3` de Gymnasium-Robotics. A2C es un metodo de policy gradient sincrono con ventaja (advantage) que combina una politica (actor) y una estimacion de valor (critico), tipicamente implementadas como redes MLP para observaciones de baja dimension. La model card no detalla el numero de capas, unidades ocultas, tasa de aprendizaje ni hiperparametros del entrenamiento, por lo que estos datos se consideran no disponibles.
+El modelo emplea el algoritmo A2C, un método de gradiente de política con función de ventaja (advantage) que combina un actor (política) y un crítico (función de valor) entrenados de forma conjunta. A2C es una versión síncrona y determinista de A3C, ampliamente utilizada en Stable-Baselines3 por su simplicidad y estabilidad en entornos de control continuo. La política se entrena sobre el entorno PandaReachDense-v3, que proporciona observaciones del estado del brazo robótico y una recompensa densa basada en la distancia al objetivo.
 
-No se documenta el numero de pasos de entrenamiento, la composicion del dataset (en RL no hay dataset en el sentido supervisado, sino interacciones con el simulador) ni si se aplicaron tecnicas adicionales como normalizacion de recompensas o vectorizacion de entornos. La unica metrica reportada es la recompensa media en evaluacion, con valor `-0.21 +/- 0.11`, marcada como no verificada (`verified: false`) en el model-index. El entorno es "Dense", es decir, la recompensa es una funcion densa de la distancia entre el efector final y el objetivo, lo que facilita el aprendizaje por refuerzo en comparacion con variantes dispersas.
+No se dispone de información sobre el número de pasos de entrenamiento, la composición de datos (en RL no aplica el concepto de dataset de tokens), la arquitectura exacta de las redes actor y crítico (número de capas, unidades ocultas), ni sobre técnicas adicionales como normalización de observaciones, reward shaping o currículos. La model card no documenta hiperparámetros ni el proceso de entrenamiento más allá de indicar la librería y el entorno. Tampoco se especifica si se aplicó algún tipo de ajuste fino posterior o evaluación sistemática.
 
 ## Capacidades
 
-- Control de un brazo robotico Franka Emika Panda para alcanzar una posicion objetivo en 3D (`PandaReachDense-v3`).
-- Generacion de acciones continuas de control del efector final a partir de observaciones del entorno.
-- Politica entrenada con A2C de Stable-Baselines3, cargable mediante `load_from_hub` y la API de Stable-Baselines3.
-- No soporta generacion de texto, codigo, matematicas, vision ni audio.
-- No soporta tool calling ni function calling.
-- No soporta agentes conversacionales ni razonamiento multi-paso en el sentido de los LLM.
-- No tiene capacidades multilingues.
-- No dispone de modo "thinking", vision ni audio.
+- Control de un brazo robótico simulado Franka Panda en la tarea de alcanzar una posición objetivo (reach) dentro del entorno PandaReachDense-v3.
+- Generación de acciones continuas de control (movimiento del efector final) a partir de observaciones del estado del entorno.
+- Aprendizaje por refuerzo con recompensa densa: la política optimiza la proximidad al objetivo paso a paso.
+- Integración con Stable-Baselines3 para carga, evaluación y reentrenamiento mediante la API de la librería.
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los modelos de lenguaje.
+- No tiene capacidades multilingües, de visión, audio ni generación de texto.
+- No dispone de modo thinking ni de decodificación especulativa.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de RL en robotica: sirve como punto de partida para comparar el rendimiento de A2C frente a otros algoritmos (PPO, SAC, TD3) en `PandaReachDense-v3`, cargando los pesos con `stable_baselines3` y `huggingface_sb3`.
-- Docencia y formacion en aprendizaje por refuerzo: ejemplo minimo de agente entrenado y publicado en Hugging Face, util para ilustrar el flujo de entrenamiento, evaluacion y publicacion con Stable-Baselines3.
-- Baseline para tareas de alcance (reach) en manipulacion robotica: permite medir la dificultad del entorno y calibrar recompensas densas antes de abordar tareas mas complejas como empujar o agarrar objetos.
-- Pruebas de infraestructura de simulacion: validar pipelines de Gymnasium-Robotics, PyBullet y Stable-Baselines3 en entornos de CI o contenedores, comprobando que el agente se carga y ejecuta sin errores.
-- Punto de partida para fine-tuning o inicializacion de politicas en variantes del entorno (por ejemplo, con obstaculos o distintos objetivos), aunque el autor no documenta este flujo.
-- Evaluacion comparativa de algoritmos on-policy: usar la recompensa media reportada (`-0.21 +/- 0.11`) como referencia para juzgar si un nuevo entrenamiento mejora o empeora el resultado.
+- Evaluación comparativa de algoritmos de RL: el agente sirve como referencia reproducible de A2C sobre PandaReachDense-v3 para comparar con PPO, SAC o TD3 en el mismo entorno, midiendo la recompensa media obtenida.
+- Reproducción de experimentos en robótica simulada: investigadores pueden cargar el modelo con Stable-Baselines3 y verificar los resultados declarados (−0.20 ± 0.11 de recompensa media) en sus propias ejecuciones.
+- Punto de partida para ajuste fino: la política puede reentrenarse o afinarse en variantes del entorno (por ejemplo, PandaReachSparse-v3) para estudiar la transferencia entre recompensas densas y dispersas.
+- Docencia en aprendizaje por refuerzo: ejemplo mínimo y ligero (repositorio de 0.0 GB) para ilustrar el flujo completo de entrenamiento y publicación de un agente con Stable-Baselines3 en Hugging Face.
+- Pruebas de infraestructura de RL: validar pipelines de carga desde el Hub mediante huggingface_sb3, integración con MuJoCo y ejecución de políticas en entornos panda-gym.
+- Benchmarking de entornos: usar el agente como línea base para medir la dificultad intrínseca de PandaReachDense-v3 o para calibrar recompensas y currículos en nuevos experimentos.
+- Prototipado de control robótico en simulación: experimentar con políticas de reach antes de trasladar el enfoque a entornos reales o a variantes más complejas como PickAndPlace.
 
 ## Benchmarks y rendimiento
 
 Resultados declarados por el autor en el model-index (no verificados):
 
-| Algoritmo | Entorno | Metrica | Valor | Verificado |
-|---|---|---|---|---|
-| A2C | PandaReachDense-v3 | mean_reward | -0.21 +/- 0.11 | No |
+| Algoritmo | Entorno | Métrica | Valor |
+|---|---|---|---|
+| A2C | PandaReachDense-v3 | mean_reward | −0.20 ± 0.11 |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible.
+No se han publicado otros resultados de benchmarks en la información disponible. No se proporcionan comparaciones con otros algoritmos o modelos en el mismo entorno.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de una politica MLP de RL, la huella de memoria es previsiblemente muy baja (del orden de megabytes), pero no se confirma el tamano de los pesos porque el repositorio declara 0.0 GB.
-- GPU recomendadas: no disponible; la inferencia de una politica A2C de este tipo puede ejecutarse en CPU sin problema en la mayoria de casos.
-- Cabe en GPU consumer: probablemente si, dado el caracter ligero de las politicas A2C para observaciones de baja dimension, aunque no se dispone de medicion oficial.
-- Opciones de despliegue: Stable-Baselines3 (carga nativa de los pesos), `huggingface_sb3` para descarga desde el Hub, y el simulador Gymnasium-Robotics/PyBullet para ejecutar el entorno.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0.0 GB, lo que sugiere un artefacto muy pequeño que probablemente quepa en cualquier GPU consumer, pero no se confirma el tamaño exacto de los pesos.
+- GPU recomendadas: no disponible; para una política de RL de este tipo, cualquier GPU moderna (por ejemplo, RTX 3060 o superior) sería más que suficiente, aunque no se especifica.
+- ¿Cabe en GPU consumer? Probablemente sí, dado el tamaño del repositorio, pero el dato no está confirmado.
+- Opciones de despliegue: carga mediante Stable-Baselines3 y huggingface_sb3; ejecución sobre MuJoCo y panda-gym. No aplican vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entorno | Parametros | Contexto | Rendimiento reportado | Licencia |
-|---|---|---|---|---|---|---|
-| nisarg-ai/a2c-PandaReachDense-v3 | A2C (Stable-Baselines3) | PandaReachDense-v3 | no disponible | no aplica | mean_reward -0.21 +/- 0.11 | no disponible |
-| Agentes PPO sobre PandaReachDense-v3 | PPO (Stable-Baselines3) | PandaReachDense-v3 | no disponible | no aplica | no disponible en esta busqueda | no disponible |
-| Agentes SAC sobre PandaReachDense-v3 | SAC (Stable-Baselines3) | PandaReachDense-v3 | no disponible | no aplica | no disponible en esta busqueda | no disponible |
-
-No se dispone de datos verificables de alternativas comparables en la informacion proporcionada; la comparativa con PPO y SAC se limita a senalar que son los algoritmos habituales de referencia para este mismo entorno.
+No disponible. No se han identificado en la información proporcionada otros agentes A2C publicados para PandaReachDense-v3 con los que comparar parámetros, contexto, rendimiento o licencia. Como referencia conceptual, cabría comparar con agentes PPO o SAC sobre el mismo entorno, pero no se dispone de sus datos en esta ficha.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla autogenerada con un `TODO` en la seccion de uso; no hay documentacion de hiperparametros, semillas ni proceso de evaluacion.
-- La metrica `mean_reward` esta marcada como no verificada (`verified: false`); no hay garantia de reproducibilidad.
-- El repositorio declara 0.0 GB y cero descargas, lo que sugiere que los pesos pueden no estar efectivamente subidos o que el modelo no ha sido validado por terceros.
-- No se especifica licencia, lo que impide determinar si el uso comercial esta permitido; se debe contactar con el autor antes de cualquier uso en produccion.
-- El agente esta especializado en un unico entorno (`PandaReachDense-v3`) y no generaliza a otras tareas de manipulacion sin reentrenamiento.
-- Riesgo de sobreajuste al simulador: el comportamiento en un robot fisico no esta documentado y puede degradarse por la brecha sim2real.
-- No es un modelo de lenguaje: no admite prompts, no genera texto y no debe evaluarse con benchmarks tipo MMLU, HumanEval o GSM8K.
-- No hay informacion sobre sesgos, pero al ser una politica de control en simulacion, los sesgos relevantes serian de distribucion de estados y no sociales.
+- La model card está incompleta: la sección de uso contiene un TODO y no incluye código funcional de carga ni evaluación.
+- No se especifica la licencia, lo que impide determinar si el uso comercial está permitido; se debe contactar con el autor antes de cualquier uso en producción.
+- El resultado de recompensa media (−0.20 ± 0.11) está marcado como no verificado y no se acompaña de número de episodios, desviación estándar detallada ni condiciones de evaluación.
+- El modelo está entrenado exclusivamente para PandaReachDense-v3; no generaliza a otras tareas, entornos ni dominios sin reentrenamiento.
+- No se documentan sesgos, pero al ser un agente de RL en simulación, su comportamiento fuera de la distribución de entrenamiento (por ejemplo, cambios en la física del simulador) es impredecible.
+- Riesgo de sobreajuste al entorno simulado: la política puede no transferirse al mundo real (sim-to-real gap) sin técnicas adicionales de domain randomization.
+- No aplica el concepto de alucinación, pero sí el de fallo de política: el agente puede ejecutar acciones subóptimas o inestables en estados no vistos.
+- El repositorio tiene 50 descargas y 0 likes, lo que indica escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nisarg-ai/a2c-PandaReachDense-v3
-- Stable-Baselines3: https://github.com/DLR-RM/stable-baselines3
-- `huggingface_sb3` (integracion Hub): no disponible enlace directo en la informacion proporcionada
-- Gymnasium-Robotics (entorno PandaReachDense-v3): no disponible enlace directo en la informacion proporcionada
-- Paper o blog del autor: no disponible
+- Modelo en Hugging Face: https://huggingface.co/nisarg-ai/a2c-PandaReachDense-v3
+- Librería Stable-Baselines3: https://github.com/DLR-RM/stable-baselines3
+- Utilidad huggingface_sb3: https://github.com/huggingface/huggingface_sb3
+- Entornos panda-gym: https://github.com/qgallouedec/panda-gym
+- MuJoCo: https://mujoco.org

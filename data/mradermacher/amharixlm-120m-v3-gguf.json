@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "mradermacher/AmhariXLM-120M-v3-GGUF",
+  "slug": "mradermacher-amharixlm-120m-v3-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/AmhariXLM-120M-v3-GGUF",
+  "created_at": "2026-12-08T11:17:09.000Z",
+  "updated_at": "2026-12-08T11:19:35.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:fidelizML/AmhariXLM-120M-v3",
+    "base_model:quantized:fidelizML/AmhariXLM-120M-v3",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 121082880,
+  "parameters_human": "121.1M",
+  "storage_bytes": 1133435264,
+  "storage_human": "1.1 GB",
+  "context_length": 1024,
+  "base_model": "fidelizML/AmhariXLM-120M-v3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

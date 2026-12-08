@@ -45,31 +45,5 @@
   "renamed_to": "kjarni-ai/bge-m3",
   "renamed_at": "2026-11-29T12:29:08.859Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "trollathon/bge-m3-safetensors · Hugging Face",
-      "url": "https://huggingface.co/trollathon/bge-m3-safetensors",
-      "snippet": "BGE-M3 (paper, code) In this project, we introduce BGE-M3, which is distinguished for its versatility in Multi-Functionality, Multi-Linguality, and Multi-Granularity. Multi-Functionality: It can simultaneously perform the three common retrieval functionalities of embedding model: dense retrieval, multi-vector retrieval, and sparse retrieval."
-    },
-    {
-      "title": "furiosa-ai/bge-m3 · Hugging Face",
-      "url": "https://huggingface.co/furiosa-ai/bge-m3",
-      "snippet": "The upstream model unifies dense, sparse lexical, and multi-vector retrieval. Furiosa-LLM exposes its 1,024-dimensional, CLS-pooled dense embeddings for semantic search, retrieval, and similarity matching. Its intended use is the same as the upstream BAAI/bge-m3, and it is released under the MIT License."
-    },
-    {
-      "title": "bge-m3-safetensors - AI Model by trollathon | AlphaNeural AI",
-      "url": "https://alphaneural.io/assets/trollathon/bge-m3-safetensors",
-      "snippet": "Explore bge-m3-safetensors, a ai model on AlphaNeural AI. Deploy using Neural Labs compute infrastructure."
-    },
-    {
-      "title": "bge-m3 - paddlenlp.readthedocs.io",
-      "url": "https://paddlenlp.readthedocs.io/en/latest/_static/website/BAAI/bge-m3/index.html",
-      "snippet": "bge-m3 Files 1_Pooling/config.json (191.0 B) README.md (15.5 KB) colbert_linear.pt (2.0 MB) config.json (681.0 B) config_sentence_transformers.json (123.0 B) configuration.json (77.0 B) imgs/bm25.jpg imgs/bm25.jpg (128.8 KB) imgs/long.jpg imgs/long.jpg (474.1 KB) imgs/miracl.jpg imgs/miracl.jpg (563.0 KB) imgs/mkqa.jpg imgs/mkqa.jpg (593.8 KB) imgs/nqa.jpg imgs/nqa.jpg (154.6 KB) imgs/others ..."
-    },
-    {
-      "title": "bge-m3 - Ollama",
-      "url": "https://ollama.com/library/bge-m3",
-      "snippet": "BGE-M3 is a new model from BAAI distinguished for its versatility in Multi-Functionality, Multi-Linguality, and Multi-Granularity."
-    }
-  ]
+  "sources": []
 }

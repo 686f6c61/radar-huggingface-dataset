@@ -2,76 +2,91 @@
 
 ## Resumen
 
-El modelo `pyaging/systemsagelung` es un reloj epigenético de envejecimiento específico para el sistema pulmonar, desarrollado por el equipo de pyaging como parte del proyecto Systems Age. Este sistema, descrito en el artículo de Sehgal et al. (2025) publicado en *Nature Aging*, utiliza la metilación del ADN en sangre periférica para estimar la edad biológica de once sistemas fisiológicos distintos. La versión pulmonar se entrena a partir de biomarcadores pulmonares y datos de mortalidad, y devuelve una puntuación en una escala similar a la edad cronológica.
+Systemsagelung es el componente especifico del sistema pulmonar del reloj epigenetico "Systems Age", un score de edad biologica calculado sobre metilacion de ADN en sangre completa. Lo desarrolla el equipo de Sehgal, Markov, Qin y colaboradores, y se distribuye empaquetado para la libreria pyaging, que actua como catalogo y motor de inferencia de relojes epigeneticos. El modelo no es una red neuronal ni un transformer: es un pipeline clasico de analisis de componentes principales (PCA) seguido de regresion elastic net sobre caracteristicas de metilacion.
 
-A diferencia de los modelos de lenguaje, este no es un transformer ni una red neuronal profunda, sino un modelo de regresión basado en análisis de componentes principales (PCA) seguido de una regresión con regularización elastic net. Está diseñado para ser utilizado con la librería `pyaging` en Python, y se distribuye bajo licencia BSD-3-Clause. El repositorio ocupa 2.0 GB, aunque el modelo en sí es un conjunto de coeficientes de regresión de tamaño reducido; el peso del repositorio se debe probablemente a datos auxiliares y documentación.
+El problema que resuelve es la heterogeneidad del envejecimiento: en lugar de un unico reloj global, Systems Age descompone la edad biologica en 11 sistemas fisiologicos, y este artefacto cubre la parte pulmonar. La salida se expresa en una escala asimilable a anos de edad, lo que facilita la interpretacion clinica y epidemiologica. Es relevante para investigadores que trabajan en envejecimiento, enfermedad pulmonar cronica y biomarcadores epigeneticos, y que necesitan un componente reproducible y estandarizado dentro de un pipeline de pyaging.
 
-La relevancia de este modelo radica en su capacidad para cuantificar la heterogeneidad del envejecimiento a nivel de sistemas, lo que permite identificar desviaciones entre la edad biológica pulmonar y la edad cronológica, con potenciales aplicaciones en medicina preventiva y estudios longitudinales de envejecimiento.
+El repositorio ocupa 8,1 GB y tiene un uso muy limitado en Hugging Face (43 descargas, 0 likes), lo que refleja su naturaleza de artefacto de investigacion mas que de modelo de proposito general. La licencia del codigo es MIT, pero los pesos conservan los terminos de los autores originales y estan restringidos a uso de investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PCA + elastic net regression |
-| Parametros totales | no disponible (coeficientes de regresion) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no aplica (entrada: datos de metilacion de ADN) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (probablemente .npz o similar, no documentado) |
+| Arquitectura | PCA + regresion elastic net |
+| Parametros totales | no disponible (modelo lineal sobre componentes principales; numero de coeficientes no publicado en la informacion disponible) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de valores de metilacion, no secuencias) |
+| Tipos de cuantizacion | no disponible (no aplica a un modelo lineal; los pesos se almacenan en el formato nativo de pyaging) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Licencia | MIT para el codigo; pesos restringidos a uso de investigacion bajo los terminos de los autores |
+| Formato de pesos | no disponible en la informacion proporcionada; empaquetado para pyaging (repositorio de 8,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un pipeline de dos etapas. Primero se aplica un análisis de componentes principales (PCA) sobre las medidas de metilación de ADN en sangre periférica, reduciendo la dimensionalidad de las aproximadamente 850.000 sondas de metilación a un conjunto de componentes principales que capturan la varianza relevante para el fenotipo pulmonar. Posteriormente, se ajusta una regresión con regularización elastic net sobre estos componentes para predecir la edad biológica pulmonar, calibrada con datos de mortalidad y biomarcadores pulmonares. El entrenamiento se realizó con datos de cohortes humanas de sangre completa, y el modelo se validó internamente en el estudio Systems Age.
+El modelo sigue una arquitectura en dos etapas: primero una reduccion de dimensionalidad mediante PCA sobre las betas de metilacion de ADN, y despues una regresion elastic net (combinacion de regularizacion L1 y L2) que predice la edad del sistema pulmonar. Este diseno es habitual en relojes epigeneticos porque maneja decenas o cientos de miles de CpGs con alta colinealidad y produce coeficientes dispersos e interpretables.
 
-No se dispone de información pública sobre el número exacto de muestras de entrenamiento, la proporción de componentes principales retenidos o los hiperparámetros del elastic net. El modelo está implementado en la librería `pyaging`, que gestiona la carga de pesos y la predicción sobre matrices de metilación (formato AnnData).
+Segun la model card, el score se construye a partir de biomarcadores del sistema pulmonar y se entrena contra mortalidad, devolviendo la prediccion en una escala tipo edad. La especie es Homo sapiens y el tejido de entrada es sangre completa. No se especifican en la informacion disponible el numero de muestras de entrenamiento, la composicion del dataset, el numero de CpGs retenidos tras el PCA ni si hubo ajuste por covariables (edad cronologica, sexo, celularidad). Tampoco se documentan innovaciones tecnicas adicionales mas alla del propio esquema PCA + elastic net.
 
 ## Capacidades
 
-- Predicción de la edad biológica del sistema pulmonar a partir de datos de metilación de ADN en sangre completa.
-- Salida en una escala de edad (años), comparable con la edad cronológica del individuo.
-- Integración sencilla con flujos de trabajo de análisis de metilación mediante la función `pya.pred.predict_age()`.
-- Forma parte de un conjunto más amplio de relojes de sistemas (Systems Age) que cubren once sistemas fisiológicos, lo que permite análisis multi-sistema.
-- No incluye capacidades de generación de texto, razonamiento, visión ni tool calling, al ser un modelo de regresión especializado.
+- Prediccion de edad biologica del sistema pulmonar a partir de datos de metilacion de ADN en sangre completa.
+- Salida en escala asimilable a anos, lo que permite comparar la edad pulmonar estimada con la edad cronologica.
+- Integracion directa con pyaging mediante `pya.pred.predict_age(adata, ["systemsagelung"])`.
+- Forma parte de un conjunto de 11 scores de sistemas fisiologicos, lo que permite analisis de heterogeneidad del envejecimiento entre organos.
+- No soporta generacion de texto, codigo, matematicas, vision ni audio.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No tiene capacidades multilingues: no procesa lenguaje natural.
+- No dispone de modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Investigación en envejecimiento pulmonar: permite cuantificar la desviación entre la edad biológica pulmonar y la edad cronológica en cohortes de estudio, facilitando la identificación de individuos con envejecimiento acelerado o retardado del tejido pulmonar.
-- Estudios epidemiológicos longitudinales: aplicable a biobancos con datos de metilación de sangre para analizar asociaciones entre factores de riesgo (tabaquismo, contaminación, enfermedades respiratorias) y la edad biológica pulmonar.
-- Evaluación de intervenciones: puede utilizarse como biomarcador de respuesta en ensayos clínicos de terapias dirigidas a enfermedades pulmonares o intervenciones de estilo de vida, midiendo cambios en la edad biológica pulmonar antes y después del tratamiento.
-- Medicina preventiva personalizada: integrable en paneles de análisis de metilación para ofrecer una estimación del estado de salud pulmonar en chequeos médicos, complementando pruebas funcionales como espirometría.
-- Validación de otros relojes epigenéticos: sirve como referencia específica de sistema para comparar con relojes pan-tisulares como PhenoAge o GrimAge, ayudando a discernir contribuciones sistémicas frente a globales.
-- Desarrollo de modelos multi-sistema: junto con los otros componentes de Systems Age, permite construir perfiles de envejecimiento heterogéneo y estudiar la interacción entre sistemas fisiológicos.
+- Estudios de envejecimiento pulmonar: aplicar el score a cohortes con metilacion de sangre completa para cuantificar si la edad pulmonar estimada se desvia de la cronologica en fumadores, exposiciones ocupacionales o contaminacion atmosferica.
+- Investigacion en EPOC y fibrosis pulmonar: usar el componente pulmonar de Systems Age como variable respuesta o mediadora en analisis de asociacion entre exposicion y deterioro funcional respiratorio.
+- Analisis multi-sistema: combinar systemsagelung con los otros 10 componentes de Systems Age en pyaging para estudiar que organos envejecen de forma acelerada en un mismo individuo.
+- Epidemiologia del envejecimiento: emplear el score como covariable o fenotipo intermedio en modelos de supervivencia, dado que el entrenamiento original incorpora informacion de mortalidad.
+- Validacion y reproducibilidad metodologica: servir como referencia publica para replicar el pipeline PCA + elastic net en nuevos datasets de metilacion, comparando coeficientes y estabilidad.
+- Farmacologia del envejecimiento: medir cambios en la edad pulmonar estimada antes y despues de intervenciones (cese del tabaquismo, rehabilitacion respiratoria) en ensayos pequenos con datos epigeneticos.
+- Docencia y formacion en bioinformatica: ejemplo didactico de reloj epigenetico especifico de organo integrado en un ecosistema estandar como pyaging.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El artículo original (Sehgal et al., 2025) reporta métricas de validación interna y externa, pero esos datos no se incluyen en la model card de Hugging Face. No se proporcionan valores de correlación con edad cronológica, errores absolutos medios ni comparaciones con otros relojes en esta ficha.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo es extremadamente ligero: un vector de coeficientes de regresión y una matriz de loadings de PCA, ocupando unos pocos megabytes.
-- No requiere GPU. La inferencia se realiza en CPU en milisegundos para una muestra individual.
-- El repositorio de 2.0 GB incluye probablemente datos de ejemplo, documentación y otros archivos, pero el modelo en sí no exige más de 256 MB de RAM.
-- Para procesar grandes cohortes (miles de muestras), se recomienda un equipo con al menos 8 GB de RAM y un flujo de trabajo vectorizado (por ejemplo, usando NumPy o pandas).
-- Se integra con la librería `pyaging`, que depende de `scanpy`, `anndata` y `numpy`. No se requieren servicios de inferencia como vLLM u Ollama.
+- VRAM: no aplica; es un modelo lineal ejecutado en CPU. La inferencia requiere memoria RAM proporcional a la matriz de metilacion de entrada (del orden de GB para cohortes grandes), no VRAM de GPU.
+- GPU recomendadas: ninguna necesaria. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) solo aportaria ventaja si el pipeline de pyaging se acelera con frameworks que la aprovechen, algo no documentado.
+- Cabe en GPU consumer: si, aunque el calculo es viable en CPU; el cuello de botella es el preprocesado de las betas de metilacion, no el modelo.
+- Opciones de despliegue: pyaging como via principal; el repositorio de 8,1 GB sugiere pesos y artefactos auxiliares que se descargan desde Hugging Face. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no disponibles. Al ser PCA + elastic net, la prediccion por muestra es una operacion de producto matricial y deberia ser del orden de milisegundos una vez cargados los artefactos; el coste dominante es la carga inicial y la preparacion de datos.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa directa con otros relojes epigenéticos en la información proporcionada. Existen relojes clásicos como Horvath's pan-tissue clock, PhenoAge, GrimAge o DunedinPoAm, pero todos son modelos de regresión sobre metilación y difieren en el fenotipo objetivo y el tejido. `systemsagelung` es específico para el sistema pulmonar, lo que lo distingue de los relojes globales. No hay datos de rendimiento comparativo en esta ficha.
+| Modelo | Tipo | Predictor | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| systemsagelung | PCA + elastic net | Edad del sistema pulmonar | Metilacion de ADN, sangre completa | MIT (codigo); pesos solo investigacion | Hugging Face / pyaging |
+| Relojes epigeneticos clasicos (Horvath, Hannum) | Elastic net sobre CpGs | Edad cronologica global | Metilacion de ADN, multiples tejidos | Terminos de los autores originales | Distribuciones academicas y paquetes R/Python |
+| PhenoAge / GrimAge | Regresion penalizada sobre CpGs y biomarcadores | Edad fenotipica / mortalidad | Metilacion de ADN y variables clinicas | Terminos de los autores originales | Distribuciones academicas |
+| Otros componentes de Systems Age | PCA + elastic net | Edad de otros sistemas fisiologicos | Metilacion de ADN, sangre completa | Terminos de los autores originales | pyaging |
+
+La comparacion con modelos de lenguaje no procede: systemsagelung no compite en tareas de generacion o razonamiento, sino en prediccion de edad biologica a partir de datos epigeneticos. Frente a los relojes globales, su ventaja es la especificidad de organo; su desventaja es que depende de la calidad y armonizacion de las betas de metilacion y de la plataforma utilizada.
 
 ## Limitaciones y advertencias
 
-- Modelo específico para el sistema pulmonar: no debe utilizarse para estimar la edad biológica de otros sistemas o la edad global.
-- Requiere datos de metilación de ADN de sangre completa obtenidos con plataformas de alta densidad (p. ej., Illumina EPIC o 450K). No funciona con datos de otros tejidos ni con tecnologías de secuenciación reducida.
-- La calibración se realizó en poblaciones humanas de ascendencia mayoritariamente europea; su precisión en otras poblaciones puede verse reducida (sesgo de ascendencia).
-- Riesgo de sobreajuste a las cohortes de entrenamiento: los relojes epigenéticos pueden perder precisión al aplicarse a poblaciones con características diferentes a las del entrenamiento.
-- No es un modelo causal: la edad biológica pulmonar estimada refleja correlaciones con biomarcadores y mortalidad, pero no establece mecanismos causales.
-- Licencia BSD-3-Clause permite uso comercial y modificación, pero se recomienda citar el artículo original en publicaciones científicas.
-- La documentación pública no detalla los coeficientes ni los componentes principales, lo que limita la interpretabilidad directa del modelo.
+- Restriccion de uso: los pesos no se relicencian bajo MIT; quedan limitados a investigacion segun los terminos de los autores, lo que impide su uso comercial directo sin autorizacion.
+- No es un dispositivo medico: la salida es una estimacion de investigacion y no debe usarse para diagnostico, pronostico individual ni decisiones clinicas.
+- Dependencia de la plataforma: los relojes de metilacion son sensibles al array utilizado (por ejemplo, 450K frente a EPIC), al pipeline de normalizacion y al control de calidad; los resultados pueden no ser comparables entre laboratorios.
+- Sesgo de tejido: entrenado en sangre completa; no se garantiza su validez en otros tejidos ni en poblaciones con composicion celular muy alterada (por ejemplo, leucocitosis marcada).
+- Sesgo poblacional: no se documenta la diversidad ancestral de la cohorte de entrenamiento; la calibracion puede degradarse en poblaciones no representadas.
+- Interpretacion limitada: la escala tipo edad no equivale a una medicion funcional respiratoria (espirometria); es un constructo estadistico derivado de metilacion y mortalidad.
+- Riesgo de sobreajuste y de colinealidad residual: aunque la elastic net mitiga parte del problema, la estabilidad de los coeficientes ante nuevas cohortes no se documenta en la informacion disponible.
+- Escasa validacion externa publica en el repositorio: no hay benchmarks ni metricas reportadas en la model card.
+- Mantenimiento y soporte: 43 descargas y 0 likes indican una comunidad minima; la documentacion depende del proyecto pyaging y del articulo original.
+- Trazabilidad: conviene citar el articulo de Nature Aging y verificar la version de los pesos, dado que el repositorio se actualizo meses despues de su creacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/pyaging/systemsagelung
-- Documentación de pyaging (Clock Catalogue): https://pyaging.readthedocs.io
-- Artículo original: Sehgal, R., Markov, Y., Qin, C., et al. (2025). Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems. *Nature Aging*, 5, 1880–1896. DOI: https://doi.org/10.1038/s43587-025-00958-3
+- Modelo en Hugging Face: https://huggingface.co/pyaging/systemsagelung
+- Catalogo de relojes de pyaging: https://pyaging.readthedocs.io
+- Articulo de referencia: https://doi.org/10.1038/s43587-025-00958-3
+- Repositorio del proyecto pyaging: no disponible en la informacion proporcionada (referenciado a traves de la documentacion)

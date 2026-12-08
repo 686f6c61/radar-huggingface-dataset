@@ -51,29 +51,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Překlad hlasového zadání - iPhone a iPad - Nápověda Google Translate",
-      "url": "https://support.google.com/translate/answer/6142468?hl=cs&co=GENIE.Platform%3DiOS",
-      "snippet": "Překlad hlasového zadání Otevřete aplikaci Překladač . Dole vyberte jazyky, které chcete překládat. Klepněte na Diktování . Pokud …"
-    },
-    {
-      "title": "Překlad pomocí psaní rukou nebo virtuální klávesnice - Počítač ...",
-      "url": "https://support.google.com/translate/answer/6142469?hl=cs&co=GENIE.Platform%3DDesktop",
-      "snippet": "Přejděte na web Překladač Google. Vedle možnosti Rozpoznat jazyk klikněte na šipku dolů . Klikněte na jazyk, ze kterého chcete …"
-    },
-    {
-      "title": "Odeslání zpětné vazby k Překladači",
-      "url": "https://support.google.com/translate/answer/12111375?hl=cs",
-      "snippet": "Překladač Google můžete vylepšit pomocí nového panelu pro zpětnou vazbu k překladu. Pomocí tohoto procesu nám můžete sdělit, …"
-    },
-    {
-      "title": "Překlad pomocí Google Pixel Buds",
-      "url": "https://support.google.com/googlepixelbuds/answer/7573100?hl=cs",
-      "snippet": "Překladač Google funguje se všemi sluchátky a telefony s Androidem optimalizovanými pro Gemini. Gemini na Pixel Buds vyžaduje: …"
-    },
-    {
-      "title": "Použití widgetu Překladače Google",
-      "url": "https://support.google.com/translate/answer/11938428?hl=cs&co=GENIE.Platform%3DAndroid",
-      "snippet": "Widget Překladač můžete využít k vyhledání položek Překladače na ploše. Přidání widgetu Důležité: Tato funkce je k dispozici pouze"
+      "title": "YouTube - Google Accounts",
+      "url": "https://accounts.google.com/InteractiveLogin?service=youtube",
+      "snippet": "Share your videos with friends, family, and the world."
     }
   ]
 }

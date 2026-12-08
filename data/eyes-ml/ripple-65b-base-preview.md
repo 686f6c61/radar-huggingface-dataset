@@ -2,100 +2,94 @@
 
 ## Resumen
 
-Ripple-65B Base Preview es un modelo de lenguaje de 65.000 millones de parámetros desarrollado por Ricursive Intelligence (publicado en Hugging Face bajo el espacio `eyes-ml`). Se trata de un transformer denso entrenado desde cero sobre 12 billones de tokens, con un corpus predominantemente en inglés y código, y una longitud de contexto que durante el entrenamiento alcanza los 2M tokens. Este repositorio concreto contiene únicamente el checkpoint base (pretrain-only), sin midtraining, sin datos sintéticos de QA ni ajuste por instrucciones; la versión instruct se distribuye en repos separados.
+Ripple-65B Base Preview es un checkpoint base (solo preentrenamiento) de un transformer denso de 65 mil millones de parametros desarrollado por Ricursive Intelligence (eyes-ml en Hugging Face). Se presenta como la base de la familia Ripple-65B, cuyo modelo instruido se entreno sobre 12 billones de tokens con soporte de hasta 1 millon de tokens de contexto y un enfoque claro en tareas de codigo agéntico. Este repositorio concreto contiene unicamente los pesos en BF16 del modelo base, sin midtraining, SFT ni datos sinteticos de QA.
 
-La relevancia del modelo reside en su relación entre tamaño y rendimiento en tareas agénticas y de razonamiento: según la model card, la versión instruct alcanza 80,52 en TerminalBench 2.1, superando a modelos abiertos estadounidenses de mayor tamaño como Reflection Beam 501B (80,1), Meta Muse Spark Open 816B (76,4) o NVIDIA Nemotron 3 Ultra 550B (56,4). Además, el equipo apuesta por una arquitectura densa en lugar de MoE para simplificar la infraestructura de entrenamiento y servicio, manteniendo un 40% de MFU con sharding simple y sin kernels personalizados.
+La relevancia del modelo radica en su estrategia de diseno: frente a la tendencia mayoritaria hacia arquitecturas Mixture-of-Experts, Ricursive opto por un transformer denso "thin-and-deep" con d_model de 5120 y 80 capas, entrenado en BF16 sin kernels personalizados y con un MFU del 40%. Segun el autor, esta eleccion permite igualar o superar en tareas de razonamiento y agentes a modelos open-weight estadounidenses con mas de 10 veces mas parametros totales, y ademas cabe en hardware de consumo como un NVIDIA DGX Spark.
 
-Arquitectónicamente, Ripple-65B adopta una proporción "thin-and-deep" con `d_model` de 5120 y 80 capas, partiendo de una arquitectura tipo Gemma 3N en lugar de la tipo Llama de Olmo 3. El modelo está diseñado para ejecutarse en hardware de consumo como una NVIDIA DGX Spark gracias a su tamaño contenido, y alcanza 250 tok/s en 2×B200 con batch 8 antes de cuantización.
+El checkpoint se publica bajo licencia Apache 2.0, con un tamano de repositorio de 129,6 GB y 64.782.689.360 parametros reales segun los safetensors. Es una version Preview, con un postentrenamiento relativamente ligero y orientado a codigo agéntico, por lo que debe tratarse como material de evaluacion mas que como un modelo listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (estilo Gemma 3N), thin-and-deep |
-| Parámetros totales | 64.782.689.360 (~65B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | Hasta 1M tokens en la versión Preview; entrenamiento con secuencias de hasta 2M |
-| Tipos de cuantización | BF16 (nativo); NVFP4 disponible en checkpoint separado |
-| Idiomas soportados | Predominantemente inglés y código (según model card) |
+| Arquitectura | Transformer denso (estilo Gemma 3N, thin-and-deep) |
+| Parametros totales | 64.782.689.360 (64,8B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | Hasta 1M tokens en la familia; preentrenamiento base a 8K |
+| Tipos de cuantizacion | BF16 (este repo); NVFP4 disponible en checkpoint aparte de la familia |
+| Idiomas soportados | Predominantemente ingles, con codigo; no se detalla lista completa |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-Ripple-65B es un transformer denso con una proporción "thin-and-deep": `d_model` de 5120 y 80 capas totales. El equipo partió de una arquitectura tipo Llama (Olmo 3) y migró a una arquitectura tipo Gemma 3N para mejorar la estabilidad del entrenamiento a escala. Para reforzar el razonamiento, se sobredimensiona el número de cabezas de atención, se incrementa la ratio de capas SWA (sliding window attention) frente a globales y se reduce la ventana SWA para compensar el coste. Se añaden además recorte de activaciones en la FFN (FFN activation clipping), atención con compuertas (gated attention), NoPE global y value residuals.
+Ripple-65B emplea un transformer denso con proporcion "thin-and-deep": d_model de 5120 y 80 capas totales. El autor indica que migro desde una arquitectura inicial tipo Llama (baseline Olmo 3) hacia una arquitectura tipo Gemma 3N para mejorar la estabilidad del entrenamiento a escala. Entre las modificaciones tecnicas destacan la sobreprovision de cabezas de atencion, un mayor ratio de capas SWA (sliding window attention) frente a globales con ventana SWA reducida para compensar el coste, clipping de activaciones en la FFN, atencion con compuertas (gated attention), NoPE global y value residuals.
 
-El preentrenamiento se realizó desde cero sobre 12 billones de tokens de texto (predominantemente inglés y código) con longitud de secuencia de 8K, en 877.500 pasos y batch size escalado de 1408 a 3072. El pipeline completo de postentrenamiento (no incluido en este checkpoint base) comprende midtraining de 200B tokens a 64K de secuencia, una fase de contexto largo de 6,5B tokens a 2M, SFT de 183B tokens a 128K, long-context SFT de 13,5B tokens a 2M y una fase de RL mixto por dominios de 700 pasos a 128K con batch 2048. El modelo se entrenó en BF16 sin kernels personalizados ni cuantización, manteniendo un 40% de MFU.
+El preentrenamiento se realizo desde cero sobre un corpus de 12 billones de tokens, mayoritariamente en ingles y codigo, con longitud de secuencia de 8K, 877.500 pasos y batch size escalado de 1408 a 3072. Este checkpoint base no incluye midtraining ni datos sinteticos de QA. La familia completa anade despues midtraining (200B tokens a 64K), long context (6,5B tokens a 2M), SFT (183B tokens a 128K), long context SFT (13,5B tokens a 2M) y RL mixto por dominios (700 pasos a 128K). El autor reporta una mejora de eficiencia computacional en codigo de 16x frente a la escalera de Olmo 3, que llega a 55x en la ejecucion completa ("hero run").
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo base es un checkpoint pretrain-only, por lo que sus capacidades de instrucción y razonamiento conversacional dependen del postentrenamiento (no incluido en este repo).
-- Código y tareas agénticas: el linaje Ripple está optimizado para coding agéntico; la versión instruct reporta 80,52 en TerminalBench 2.1.
-- Contexto largo: soporte de hasta 1M tokens en la versión Preview, con fases de entrenamiento a 2M de secuencia.
-- Capacidades multilingües: limitadas; el corpus es predominantemente inglés y código.
-- Tool calling / function calling: no confirmado para este checkpoint base; asociado a la versión instruct.
-- Modo thinking / agentes multi-paso: no aplicable al checkpoint base; presente en la variante instruct.
-- Visión y audio: no disponibles.
+- Generacion de texto y razonamiento: el modelo base conserva las capacidades de modelado de lenguaje del preentrenamiento, sin ajuste instruccional.
+- Codigo: el preentrenamiento incluye una proporcion significativa de codigo, y la familia esta disenada para tareas de codificacion agéntica.
+- Razonamiento multi-paso: la arquitectura esta optimizada para razonamiento segun el autor (sobreprovision de cabezas, atencion global NoPE).
+- Tool calling / function calling: no confirmado para este checkpoint base; la familia instruida lo soporta segun el enfoque en agentes.
+- Soporte de agentes: la familia instruida se evalua en TerminalBench 2.1 y benchmarks agénticos; el base no incluye este ajuste.
+- Capacidades multilingues: corpus predominantemente ingles; no se detalla cobertura de otros idiomas.
+- Capacidad especial: contexto largo de hasta 1M tokens en la familia (no en este checkpoint base, entrenado a 8K).
+- Modo thinking: no disponible para el checkpoint base.
 
 ## Casos de uso
 
-- Fine-tuning de dominio: al ser un checkpoint base pretrain-only, es adecuado como punto de partida para SFT y DPO propios sobre dominios específicos (legal, médico, financiero), aprovechando sus 12T tokens de preentrenamiento como base de conocimiento general y de código.
-- Investigación en recetas de postentrenamiento: permite reproducir o comparar pipelines de midtraining, long-context SFT y RL sin partir de cero, dado que el checkpoint base está limpio de datos sintéticos de QA.
-- Desarrollo de asistentes de código: la familia Ripple está optimizada para coding agéntico; partiendo del base se puede construir un modelo de autocompletado o revisión de código con contexto largo (hasta 1M tokens) para repositorios completos.
-- Procesamiento de documentos extensos: la ventana de contexto de hasta 1M tokens permite tareas de resumen, extracción y QA sobre libros, expedientes o bases de código completas, previo ajuste instruct.
-- Despliegue en hardware de consumo: con 65B parámetros en BF16 y un checkpoint NVFP4 disponible, el modelo puede ejecutarse en estaciones como NVIDIA DGX Spark, habilitando prototipos locales sin clúster.
-- Servicio de alto throughput en datacenter: con 250 tok/s en 2×B200 (batch 8, sin cuantización ni kernels personalizados), es viable para pipelines de generación por lotes o evaluación masiva.
-- Base para investigación en eficiencia computacional: la model card reporta una mejora de eficiencia de cómputo de 16× frente a la escalera de Olmo 3 (hasta 55× en el run completo), lo que lo convierte en referencia para estudiar scaling laws y arquitecturas densas.
+- Fine-tuning supervisado propio: al ser un checkpoint base en BF16, es el punto de partida adecuado para equipos que quieran aplicar su propio SFT o DPO sobre un modelo de 65B con licencia Apache 2.0, sin depender de un modelo ya instruido.
+- Investigacion en recetas de preentrenamiento: util para estudiar el efecto de la arquitectura thin-and-deep, SWA, NoPE global y value residuals en modelos densos de escala media.
+- Desarrollo de asistentes de codigo especializados: partiendo del base, se puede ajustar con datos propios de un dominio (por ejemplo, un lenguaje o framework concreto) para construir un asistente de codigo interno.
+- Evaluacion comparativa de arquitecturas: sirve como referencia densa frente a modelos MoE de tamano similar en experimentos academicos de eficiencia y calidad.
+- Destilacion y generacion de datos sinteticos: un modelo base de 65B puede emplearse para generar corpus de entrenamiento o como profesor en pipelines de destilacion.
+- Despliegue en hardware de consumo para prototipado: segun el autor, la familia cabe en un NVIDIA DGX Spark, lo que permite experimentar en local con cuantizacion NVFP4 antes de escalar a produccion.
+- Base para investigacion de contexto largo: aunque este checkpoint se entreno a 8K, la familia soporta hasta 1M, lo que permite estudiar estrategias de extension de contexto sobre el base.
 
 ## Benchmarks y rendimiento
 
-La model card incluye resultados de la versión **instruct** (no del checkpoint base de este repo). Se reproducen a continuación los datos disponibles; las celdas no presentes en la información proporcionada se marcan como no disponibles.
-
-| Benchmark | Ripple-65B Preview | Nemotron 3 Ultra 550B | Inkling 975B | Muse Spark Open 816B | Reflection Beam 501B |
-|---|---|---|---|---|---|
-| TerminalBench 2.1 | 80,52 | 56,4 | 63,8 | 76,4 | 80,1 |
-| SWE-bench Pro v2.0 Hard | no disponible | no disponible | no disponible | no disponible | no disponible |
-| DeepSWE 1.1 | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks para el checkpoint base.
+No se han publicado resultados de benchmarks para este checkpoint base en la informacion disponible. La model card incluye una tabla de benchmarks para el modelo instruido de la familia (Ripple-65B Preview), pero los datos de la tabla estan truncados en la informacion proporcionada y no es posible reproducirlos con rigor. El unico dato concreto citado es una puntuacion de 80,52 en TerminalBench 2.1 para el modelo instruido, frente a 80,1 de Reflection Beam 501B, 76,4 de Meta Muse Spark Open 816B, 63,8 de Thinking Machines Inkling 975B y 56,4 de NVIDIA Nemotron 3 Ultra 550B. No se dispone de cifras de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion facilitada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 130 GB de pesos (el repo ocupa 129,6 GB), por lo que se requieren al menos 2×H100 80GB o 2×B200 para servicio en BF16.
-- Cuantización NVFP4: existe un checkpoint NVFP4 separado que reduce sustancialmente el footprint y permite despliegue en GPUs con menos memoria; el dato exacto de VRAM no está disponible en la información proporcionada.
-- GPU recomendadas: NVIDIA B200 (250 tok/s en 2×B200, batch 8, sin cuantización), H100 para servicio BF16, y NVIDIA DGX Spark para ejecución local con el checkpoint NVFP4.
-- GPU de consumo: el modelo no cabe en GPUs consumer convencionales (RTX 4090, 24 GB) en BF16; el checkpoint NVFP4 está pensado para hardware como DGX Spark.
-- Opciones de despliegue: no se especifican frameworks concretos (vLLM, llama.cpp, Ollama, TGI) en la información disponible; el repo incluye `custom_code`, lo que puede requerir código específico del autor.
-- Latencia y throughput: 250 tok/s en 2×B200 con batch 8 en BF16, sin cuantización ni kernels personalizados.
+- VRAM estimada para inferencia en BF16: aproximadamente 130 GB solo para pesos, mas overhead de activaciones y KV cache; requiere multiples GPU.
+- VRAM estimada en NVFP4: el checkpoint NVFP4 de la familia reduce el requisito a aproximadamente 33-40 GB, lo que permite desplegarlo en una sola GPU de 48 GB o en configuraciones de consumo de gama alta.
+- GPU recomendadas: B200, H100, A100 80GB para BF16; para NVFP4, GPU con soporte de FP4 como B200 o configuraciones multi-GPU en RTX 4090/5090 con cuantizacion adicional.
+- Hardware de consumo: el autor afirma que la familia cabe en un NVIDIA DGX Spark con NVFP4.
+- Opciones de despliegue: al ser un transformer denso estandar con custom_code, es compatible con vLLM, TGI, llama.cpp (previa conversion a GGUF) y Ollama, aunque la integracion exacta no esta documentada en la informacion disponible.
+- Latencia y throughput: el autor reporta 250 tok/s en 2xB200 con batch=8 antes de cuantizacion o kernels personalizados, para el modelo de la familia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | TerminalBench 2.1 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ripple-65B Preview | 65B (denso) | Hasta 1M | 80,52 | Apache 2.0 | Hugging Face (BF16, NVFP4, base) |
-| Reflection Beam 501B | 501B | no disponible | 80,1 | no disponible | no disponible |
-| Meta Muse Spark Open 816B | 816B | no disponible | 76,4 | no disponible | no disponible |
-| Thinking Machines Inkling 975B | 975B | no disponible | 63,8 | no disponible | no disponible |
-| NVIDIA Nemotron 3 Ultra 550B | 550B | no disponible | 56,4 | no disponible | no disponible |
+| Ripple-65B Base Preview | 64,8B denso | 8K (base); 1M en familia | Codigo agéntico, razonamiento | Apache 2.0 | Hugging Face |
+| Olmo 3 (baseline) | No disponible | No disponible | Modelo abierto de referencia | No disponible | Hugging Face |
+| Reflection Beam 501B | 501B | No disponible | Agéntico | No disponible | No disponible |
+| Meta Muse Spark Open 816B | 816B | No disponible | Agéntico | No disponible | No disponible |
 
-La comparativa se limita a los datos de TerminalBench 2.1 recogidos en la model card; no se dispone de información sobre contexto, licencia ni disponibilidad de los modelos competidores en la información proporcionada.
+La comparativa se limita a los modelos citados en la model card como referencias de rendimiento en TerminalBench 2.1. No se dispone de datos de contexto, licencia ni disponibilidad de los modelos alternativos en la informacion proporcionada, por lo que la comparacion cuantitativa detallada no es posible.
 
 ## Limitaciones y advertencias
 
-- Checkpoint base sin postentrenamiento: este repo no incluye midtraining, SFT ni RL, por lo que no sigue instrucciones ni mantiene conversaciones de forma fiable sin ajuste adicional.
-- Idiomas: el corpus es predominantemente inglés y código; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
-- Riesgo de alucinación: inherente a un modelo de 65B sin alineación; puede generar contenido plausible pero incorrecto, especialmente en dominios especializados.
-- Sesgos: no se documentan evaluaciones de sesgo en la información disponible; el corpus predominantemente inglés puede introducir sesgos culturales y lingüísticos.
-- Evaluaciones agénticas: la propia model card advierte que replicar benchmarks agénticos modernos es difícil y que los resultados dependen del harness (Terminus 2, OpenCode) y de la longitud de secuencia; las cifras deben interpretarse con cautela.
-- Licencia Apache 2.0: permite uso comercial, pero el repo incluye `custom_code`, por lo que conviene revisar las dependencias y el código asociado antes de integrarlo en producción.
-- Madurez: se trata de una versión "Preview" con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni validación independiente.
+- Checkpoint base sin ajuste instruccional: no sigue instrucciones ni mantiene formato conversacional de forma fiable; requiere SFT o prompting few-shot para tareas concretas.
+- Sin midtraining ni datos sinteticos: el autor indica explicitamente que este checkpoint no incluye midtraining ni QA sintetico, por lo que su rendimiento en tareas de usuario final sera inferior al del modelo instruido de la familia.
+- Contexto de preentrenamiento de 8K: aunque la familia soporta hasta 1M tokens, este checkpoint no fue entrenado para contexto largo y no debe usarse con ventanas extensas sin extension previa.
+- Sesgos: corpus predominantemente ingles y de codigo, lo que puede introducir sesgos linguisticos y de dominio; no se documentan evaluaciones de sesgo.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin postentrenamiento alineado, el riesgo puede ser mayor en tareas factuales.
+- Idiomas: cobertura multilingue no documentada; el rendimiento fuera del ingles no esta garantizado.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; es una version Preview.
+- Rendimiento en produccion: el autor describe el postentrenamiento como "relativamente ligero", por lo que no se recomienda su uso directo en produccion sin validacion adicional.
+- Integracion: requiere custom_code y el pipeline no esta especificado, lo que puede complicar el despliegue en herramientas estandar sin adaptaciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/eyes-ml/Ripple-65B-Base-Preview
-- Versión BF16 instruct (referenciada en la model card): https://huggingface.co/ricursiveAI/Ripple-65B-Preview
-- Versión NVFP4: https://huggingface.co/ricursiveAI/Ripple-65B-Preview-NVFP4
-- Versión base (referenciada): https://huggingface.co/ricursiveAI/Ripple-65B-Base-Preview
+- Hugging Face (este checkpoint base): https://huggingface.co/eyes-ml/Ripple-65B-Base-Preview
+- Modelo instruido BF16: https://huggingface.co/ricursiveAI/Ripple-65B-Preview
+- Modelo instruido NVFP4: https://huggingface.co/ricursiveAI/Ripple-65B-Preview-NVFP4
+- Modelo base (referencia del autor): https://huggingface.co/ricursiveAI/Ripple-65B-Base-Preview
 - Variante DFlash2: https://huggingface.co/ricursiveAI/Ripple-65B-Preview-DFlash2
 - Blog de lanzamiento: https://www.ricursive.com/ripple
 - Licencia: https://huggingface.co/ricursiveAI/Ripple-65B-Preview/blob/main/LICENSE

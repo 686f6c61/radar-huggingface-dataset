@@ -2,52 +2,51 @@
 
 ## Resumen
 
-`TRACCERR/gemma-4-E4B-it-FT-GGUF` es una publicacion de pesos cuantizados en formato GGUF de un ajuste fino del modelo `unsloth/gemma-4-E4B-it`, un modelo multimodal de la familia Gemma 4 en su variante "E4B" (aproximadamente 8.000 millones de parametros segun los ficheros safetensors del repositorio). El ajuste fino original fue desarrollado por Prompt48 y entrenado con la libreria Unsloth y TRL, y esta version GGUF la distribuye el usuario TRACCERR para facilitar su despliegue en entornos de inferencia locales. El modelo resuelve el caso de uso de atencion al cliente automatizada en ingles: se ha especializado sobre el dataset Bitext Customer Support LLM Chatbot Training Dataset, que cubre 10 categorias y 27 intenciones de soporte.
+`TRACCERR/gemma-4-E4B-it-FT-GGUF` es un ajuste fino (fine-tuning) del modelo `unsloth/gemma-4-E4B-it`, publicado por el usuario TRACCERR. Se trata de una variante de la familia Gemma 4 de Google, en su version E4B, que combina capacidades de texto e imagen (pipeline `image-text-to-text`). El modelo base ha sido adaptado mediante entrenamiento supervisado sobre el dataset `bitext/Bitext-customer-support-llm-chatbot-training-dataset`, orientado a conversaciones de atencion al cliente, y posteriormente exportado a formato GGUF para facilitar su despliegue en entornos con recursos limitados.
 
-La relevancia de esta ficha radica en que combina tres elementos practicos: una base multimodal (etiqueta `image-text-to-text`), un ajuste fino orientado a un dominio concreto (soporte al cliente) y una distribucion en cuantizaciones ligeras (IQ3_M, IQ4_NL, Q4_K_M) que permiten ejecutar el modelo en hardware de consumo. El repositorio incluye tanto los ficheros GGUF como los safetensors originales del ajuste fino, lo que simplifica la trazabilidad entre la version completa y las versiones cuantizadas.
+El modelo cuenta con aproximadamente 7.996 millones de parametros segun los pesos en safetensors, lo que lo situa en la categoria de modelos de ~8B. La publicacion incluye tanto pesos en safetensors como cuantizaciones GGUF, lo que permite su uso con llama.cpp, Ollama y otras herramientas compatibles. El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-El modelo esta publicado bajo licencia Apache 2.0 y declara soporte unicamente para ingles. No se han publicado resultados de benchmarks en la informacion disponible, por lo que las afirmaciones sobre rendimiento deben tratarse con cautela hasta que existan evaluaciones independientes.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: una base multimodal (texto e imagen), un ajuste especifico para dominio de atencion al cliente y una licencia personalizada (`traccerr-tful-1.1`) que conviene revisar antes de cualquier uso comercial. El modelo esta etiquetado unicamente para ingles, lo que limita su uso directo en castellano sin un ajuste adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Gemma 4, variante E4B); detalles internos no disponibles |
-| Parametros totales | 7.996.156.490 (aprox. 8,0 mil millones) |
-| Parametros activos | No disponible (no se declara como MoE en la informacion) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ3_M (4,4 GB, 5,00 BPW), IQ4_NL (4,9 GB, 5,53 BPW), Q4_K_M (5,0 GB, 5,66 BPW); safetensors originales incluidos |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF y safetensors |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Gemma 4 |
+| Parametros totales | 7.996.156.490 (~8B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (cuantizaciones multiples no detalladas); pesos originales en safetensors |
+| Idiomas soportados | en (ingles) |
+| Licencia | traccerr-tful-1.1 (licencia personalizada, acceso gated) |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base `unsloth/gemma-4-E4B-it` mas alla de su caracter multimodal (pipeline `image-text-to-text`) y de su pertenencia a la familia Gemma 4. No se especifican el numero de capas, la dimension oculta, el mecanismo de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa. Los parametros totales declarados en los ficheros safetensors son 7.996.156.490, lo que situa al modelo en la franja de 8 mil millones de parametros.
+El modelo base `unsloth/gemma-4-E4B-it` pertenece a la familia Gemma 4 de Google, una arquitectura transformer con capacidades multimodales (procesamiento conjunto de texto e imagen). El sufijo "it" indica que se trata de una version instruida (instruction-tuned), es decir, alineada para seguir instrucciones conversacionales. El ajuste fino realizado por TRACCERR parte de esta base y se entrena sobre el dataset Bitext de atencion al cliente, un corpus de conversaciones etiquetadas por intencion y categoria, orientado a sistemas de chatbot de soporte.
 
-El ajuste fino se realizo sobre el dataset Bitext Customer Support LLM Chatbot Training Dataset, compuesto por 26.872 pares pregunta/respuesta (aproximadamente 1.000 por intencion) con un total de 3,57 millones de tokens. Cada muestra incluye los campos `flags`, `instruction`, `category`, `intent` y `response`. El dataset cubre 10 categorias (ACCOUNT, CANCELLATION_FEE, DELIVERY, FEEDBACK, INVOICE, NEWSLETTER, ORDER, PAYMENT, REFUND, SHIPPING_ADDRESS) y 27 intenciones, con 12 etiquetas de variacion linguistica y 30 tipos de entidades o slots. El entrenamiento se realizo con Unsloth y TRL, segun declara la model card, con una aceleracion de 2x respecto al entrenamiento estandar. No se especifican el numero de epochs, la tasa de aprendizaje, el uso de RLHF/DPO ni la composicion completa del dataset de preentrenamiento del modelo base.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset de ajuste, ni si se emplearon tecnicas de RLHF o DPO adicionales. La etiqueta `unsloth` en el modelo base sugiere que el entrenamiento pudo realizarse con las herramientas de Unsloth, optimizadas para fine-tuning eficiente en memoria, pero este dato no se confirma en la informacion proporcionada. Tampoco se detalla si se aplicaron tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, orientada a dominios de soporte al cliente.
-- Procesamiento de entradas de imagen y texto (pipeline `image-text-to-text`), heredado del modelo base Gemma 4.
-- Respuesta a instrucciones estructuradas con categorias e intenciones de soporte (cuenta, cancelacion, entrega, facturacion, pedidos, pagos, reembolsos, direcciones de envio, newsletter y feedback).
-- Manejo de variaciones linguisticas y entidades o slots propios de conversaciones de atencion al cliente.
-- Capacidad multilingue limitada: solo se declara ingles.
-- Soporte de tool calling y function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Modo de razonamiento explicito (thinking mode): no disponible en la informacion.
-- Capacidades de audio: no disponible en la informacion.
+- Generacion de texto conversacional en ingles, con enfasis en dominios de atencion al cliente gracias al ajuste fino.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), heredado del modelo base Gemma 4 E4B.
+- Seguimiento de instrucciones (instruction-tuned) para tareas de respuesta directa.
+- Capacidades multimodales: entrada de imagenes junto con texto, segun la arquitectura del modelo base.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idiomas; el modelo base podria tener capacidades adicionales no reflejadas en esta ficha.
+- Modo "thinking" o razonamiento extendido: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en ingles: el ajuste fino sobre el dataset Bitext permite gestionar consultas de cuentas, pedidos, pagos y reembolsos con respuestas alineadas a las 27 intenciones cubiertas, lo que reduce la necesidad de ingenieria de prompts especifica por dominio.
-- Clasificacion y enrutamiento de tickets: el modelo puede identificar la categoria e intencion de una consulta entrante (por ejemplo, ORDER > cancel o PAYMENT > payment_issue) y derivarla al equipo o flujo adecuado.
-- Generacion de respuestas de primer nivel en chats de soporte: adecuado para borradores de respuesta que un agente humano revisa antes de enviar, gracias a su entrenamiento sobre pares pregunta/respuesta reales de soporte.
-- Extraccion de entidades y slots en conversaciones: los 30 tipos de entidades del dataset permiten usar el modelo para poblar campos estructurados (numero de pedido, metodo de pago, direccion) en sistemas CRM.
-- Prototipado rapido en local: las cuantizaciones IQ3_M, IQ4_NL y Q4_K_M (entre 4,4 y 5,0 GB) permiten desplegar el modelo en estaciones de trabajo con GPU de consumo para pruebas de concepto de chatbots.
-- Analisis de imagenes en contextos de soporte: al heredar la naturaleza multimodal del modelo base, puede procesar capturas de pantalla o documentos enviados por clientes, aunque no se documenta el rendimiento especifico en esta tarea tras el ajuste fino.
-- Evaluacion comparativa de ajustes finos: util para investigadores que quieran medir el efecto de un ajuste fino de dominio sobre una base Gemma 4 E4B frente al modelo original.
+- Atencion al cliente automatizada en ingles: el ajuste sobre el dataset Bitext permite gestionar conversaciones multi-turno de soporte, clasificar intenciones y responder consultas frecuentes con un tono adecuado al dominio.
+- Clasificacion de tickets de soporte: el modelo puede etiquetar automaticamente consultas entrantes por categoria e intencion, aprovechando el entrenamiento especifico sobre conversaciones de atencion al cliente.
+- Generacion de respuestas sugeridas para agentes humanos: integrado en un panel de soporte, el modelo propone borradores de respuesta que el agente revisa y envia, reduciendo el tiempo de gestion.
+- Procesamiento de capturas de pantalla en soporte tecnico: gracias a su capacidad image-text-to-text, puede interpretar imagenes enviadas por el usuario (por ejemplo, capturas de error) y generar una respuesta contextual.
+- Despliegue en entornos con recursos limitados: las cuantizaciones GGUF permiten ejecutar el modelo en CPU o en GPUs de consumo, lo que facilita prototipos y despliegues en edge.
+- Chatbot de FAQ para sitios web: el modelo puede integrarse en un widget de chat para responder preguntas frecuentes en ingles, con cuantizacion GGUF para minimizar el coste de inferencia.
+- Investigacion sobre fine-tuning de modelos multimodales: sirve como ejemplo reproducible de ajuste de Gemma 4 E4B sobre un dataset de dominio especifico, util para estudiar el impacto del fine-tuning en tareas de soporte.
 
 ## Benchmarks y rendimiento
 
@@ -55,38 +54,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB para IQ3_M, 5-6 GB para IQ4_NL y 5,5-6,5 GB para Q4_K_M, considerando pesos mas overhead de contexto y cache KV (estimacion orientativa; no confirmada por el autor).
-- GPU recomendadas: no especificadas por el autor. Por tamano, una RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4090 de 24 GB deberian poder alojar las cuantizaciones con margen; A100 y H100 quedan sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM para las cuantizaciones publicadas.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; los safetensors permiten usar transformers y TGI (etiqueta `text-generation-inference`).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: para un modelo de ~8B parametros, se estima aproximadamente 16 GB en FP16, 8-10 GB en cuantizacion de 8 bits y 4-6 GB en cuantizacion de 4 bits. Estas cifras son estimaciones generales para modelos de este tamano, no datos confirmados para esta variante concreta.
+- GPU recomendadas: A100 o H100 para inferencia en precision completa o alta concurrencia; RTX 4090 (24 GB) o RTX 3090 para cuantizaciones de 8 y 4 bits.
+- Cabe en GPU de consumo: si, en cuantizaciones GGUF de 4-8 bits, en tarjetas con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 3070).
+- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM y TGI para safetensors (la etiqueta `text-generation-inference` sugiere compatibilidad); transformers como via estandar.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TRACCERR/gemma-4-E4B-it-FT-GGUF | ~8,0 B | No disponible | Apache 2.0 | GGUF, safetensors | Ajuste fino de dominio (soporte al cliente), solo ingles |
-| unsloth/gemma-4-E4B-it (base) | ~8,0 B | No disponible | Apache 2.0 (segun modelo base) | safetensors | Modelo base multimodal sin ajuste de dominio |
-| Prompt48/gemma-4-E4B-it-FT | ~8,0 B | No disponible | Apache 2.0 | safetensors | Ajuste fino original del que deriva esta publicacion |
+| TRACCERR/gemma-4-E4B-it-FT-GGUF | ~8B | no disponible | Si (image-text-to-text) | traccerr-tful-1.1 (gated) | Hugging Face (gated) |
+| unsloth/gemma-4-E4B-it (base) | ~8B | no disponible | Si | Gemma (Google) | Hugging Face |
+| Alternativas de ~8B con fine-tuning de dominio | variable | variable | variable | variable | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La comparativa con alternativas concretas no esta disponible en la informacion proporcionada. El modelo base `unsloth/gemma-4-E4B-it` es el referente directo mas claro, ya que esta variante parte de el y lo especializa para atencion al cliente.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte para ingles; su uso en castellano u otros idiomas no esta validado y probablemente degrade la calidad.
-- El ajuste fino esta acotado al dominio de soporte al cliente del dataset Bitext; fuera de ese ambito el rendimiento puede ser inferior al del modelo base.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; en contextos de atencion al cliente puede generar respuestas plausibles pero incorrectas sobre pedidos, pagos o reembolsos.
-- Sesgos conocidos: no documentados por el autor; el dataset Bitext puede introducir sesgos propios de su composicion y de la variacion linguistica recogida.
-- No se han publicado evaluaciones de benchmarks que permitan verificar la calidad del ajuste fino frente al modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el dataset de entrenamiento (Bitext) tiene licencia CDLA-Sharing-1.0, lo que conviene revisar si se redistribuye el modelo o se generan obras derivadas.
-- La model card incluye una imagen y texto sobre escritura cuneiforme que no guarda relacion con el modelo descrito, lo que sugiere posibles errores de publicacion; conviene verificar la procedencia de los pesos antes de usarlos en produccion.
-- El autor del ajuste fino original (Prompt48) y el publicador de esta version GGUF (TRACCERR) son distintos; no se documenta un proceso de validacion por parte del publicador.
-- No se especifican la longitud de contexto ni el rendimiento en tareas multimodales tras el ajuste fino.
+- Sesgos conocidos: no documentados en la informacion disponible; al heredar el modelo base Gemma 4, puede reproducir sesgos presentes en sus datos de entrenamiento originales.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo; el ajuste sobre un dataset de dominio concreto puede aumentar la confianza en respuestas incorrectas fuera de ese dominio.
+- Limitaciones de contexto: la longitud de contexto no esta documentada en la informacion proporcionada, lo que impide garantizar conversaciones multi-turno largas.
+- Limitaciones de idioma: el modelo esta etiquetado unicamente para ingles; su uso en castellano u otros idiomas no esta garantizado y requeriria evaluacion o ajuste adicional.
+- Restricciones de licencia: la licencia `traccerr-tful-1.1` es personalizada y el acceso es gated; es imprescindible revisar los terminos antes de cualquier uso comercial o redistribucion.
+- Caveat para produccion: al ser un fine-tuning de un modelo base multimodal, el rendimiento en tareas fuera del dominio de atencion al cliente puede degradarse respecto al modelo original; conviene evaluar en el caso de uso concreto.
+- El modelo base es de Google (Gemma) y arrastra las condiciones de uso de dicha familia, ademas de la licencia propia del autor del fine-tuning.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/TRACCERR/gemma-4-E4B-it-FT-GGUF
+- Hugging Face: https://huggingface.co/TRACCERR/gemma-4-E4B-it-FT-GGUF
 - Modelo base: https://huggingface.co/unsloth/gemma-4-E4B-it
-- Ajuste fino original: https://huggingface.co/Prompt48/gemma-4-E4B-it-FT
-- Dataset Bitext: https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- Dataset de ajuste: https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset

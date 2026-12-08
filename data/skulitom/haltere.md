@@ -2,110 +2,102 @@
 
 ## Resumen
 
-Haltere es una red neuronal recurrente de control cuyo cableado se copia del conectoma del sistema nervioso central de una mosca de la fruta macho (Janelia male CNS v1.0) y que ha sido entrenada para pilotar un cuadricóptero en el simulador FPV Liftoff. El modelo contiene 30.000 neuronas y 2,77 millones de conexiones sinápticas procedentes del conectoma: la estructura y el signo de cada sinapsis están fijados por los datos biológicos, mientras que se entrenan las ganancias por sinapsis y por neurona, los sesgos, las constantes de tiempo, los codificadores sensoriales y la lectura de salida.
+Haltere es un controlador neuronal recurrente para drones FPV desarrollado por Skulitom, construido a partir de un subgrafo del conectoma del sistema nervioso central del macho de la mosca de la fruta (Drosophila melanogaster). El modelo emplea una red recurrente de 30.000 neuronas cuya estructura sinaptica y signos de conexion siguen el conectoma biologico, mientras que las ganancias de conexion, la dinamica neuronal, los codificadores sensoriales y la lectura motora se aprenden mediante imitacion y retropropagacion a traves de un simulador diferenciable.
 
-Lo desarrolla Skulitom y se publica con licencia MIT. No es un modelo de lenguaje: es un controlador recurrente de unidades de tasa que recibe como entrada señales de los halteros, los campaniformes del ala, el flujo óptico, los ocelos, el órgano de Johnston y células de brújula y de objetivo, y emite las cuatro órdenes de stick leídas de las neuronas motoras del ala y de sus premotoras.
+El modelo resuelve el problema de control de vuelo de un cuadricoptero en el simulador Liftoff, recibiendo entradas sensoriales derivadas de la telemetria y produciendo comandos motores. Es relevante como experimento de neurociencia computacional aplicada: permite evaluar si una arquitectura restringida por datos biologicos reales puede aprender tareas de control complejas, en este caso vueltas de competicion FPV con puertas y obstaculos. El repositorio incluye checkpoints del controlador, detectores de puertas y el grafo de vuelo derivado.
 
-Su relevancia actual está en la neurociencia computacional y en el control robusto: es un ejemplo reproducible de política de control restringida por un conectoma real, entrenada por imitación de un controlador MLP y ajustada después por retropropagación a través de un simulador diferenciable con aleatorización de dominio, y evaluada con 50 ms de latencia añadida.
+El proyecto esta en fase experimental y no se ha desplegado en un dron real. Los resultados publicados corresponden a vuelos en simulacion sobre circuitos de desarrollo vistos durante el entrenamiento, con finalizaciones parciales y numerosos choques documentados. La etiqueta de pipeline `reinforcement-learning` es una categoria amplia; el entrenamiento real combina imitacion y diferenciacion del simulador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal recurrente (RNN) de unidades de tasa, con topología y signo sináptico fijados por conectoma (30.000 neuronas, 2,77 M de sinapsis) |
-| Parámetros totales | no disponible (los checkpoints publicados ocupan unos 12 MB y contienen solo parámetros; el grafo del conectoma se carga aparte) |
-| Longitud de contexto | no aplica: no es un modelo de lenguaje; el estado es la actividad recurrente de las 30.000 neuronas |
-| Tipos de cuantización | no disponible; se publica en la precisión nativa de PyTorch, sin versiones GGUF, AWQ, GPTQ ni similares |
-| Idiomas soportados | no aplica: no procesa lenguaje natural |
-| Licencia | MIT (modelo). El conectoma de origen es CC BY 4.0 y no se redistribuye |
-| Formato de pesos | PyTorch `.pt` (`ftSmooth_best.pt`, `ftRobust_best.pt`, `imJ_best.pt`, `mlp_baseline.pt`) más el grafo en `flight.npz`, `flight.nodes.parquet` y `flight.meta.json` |
-| Framework | PyTorch (instalación de referencia con CUDA 12.8 y Python 3.13) |
-| Pipeline declarado | `reinforcement-learning` |
-| Tamaño del repositorio | 0,1 GB |
+| Arquitectura | Red neuronal recurrente (RNN) con estructura de conectoma (connectome-constrained RNN) |
+| Parametros totales | 30.000 neuronas recurrentes (numero de parametros sinapticos no disponible) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (controlador de vuelo, no procesa lenguaje) |
+| Licencia | MIT |
+| Formato de pesos | checkpoints PyTorch (`.pt`) |
+| Tamano del repositorio | 0,7 GB |
+| Libreria | PyTorch |
+| Tarea | Control de cuadricoptero en simulador Liftoff |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el enfoque de RNN restringida por conectoma de Lappalainen et al. 2024: unidades de tasa cuyos pesos son proporcionales al recuento de sinapsis, con el signo fijado por el neurotransmisor predicho. El sustrato es un subgrafo de 30.000 neuronas del conectoma male CNS v1.0 que incluye todas las neuronas situadas a dos sinapsis de los sentidos de vuelo y de las motoneuronas del ala, además del complejo central y de todas las neuronas descendentes. Las entradas son los halteros, los campaniformes del ala, el flujo óptico, los ocelos, el órgano de Johnston y células de brújula y de objetivo; la salida son las cuatro órdenes de stick leídas de las motoneuronas del ala y sus premotoras.
+La arquitectura es una red recurrente de 30.000 neuronas derivada de un subgrafo del conectoma del CNS del macho de Drosophila. La topologia sinaptica y los signos de las conexiones (excitatorias/inhibitorias) se fijan a partir del conectoma; lo que se aprende son las ganancias de cada conexion, la dinamica de las neuronas, los codificadores que transforman telemetria en corrientes sensoriales y una lectura motora de pocas filas que produce los comandos de control. En las versiones mas recientes (fast-brain06 en adelante) solo cambian las tres filas de lectura motora y sus sesgos respecto al cerebro recurrente, que permanece congelado.
 
-El entrenamiento tiene dos fases. Primero, imitación de un controlador MLP (sin conectoma) dentro de un simulador de cuadricóptero diferenciable por lotes, con tasas al estilo Betaflight y PID de tasa (ganancias Zetaflight de Liftoff). Después, ajuste fino por retropropagación a través del simulador con aleatorización de dominio. La model card no describe un bucle de aprendizaje por refuerzo con función de recompensa, pese a que el pipeline declarado en Hugging Face sea `reinforcement-learning`. El vuelo en Liftoff se realiza enviando telemetría por UDP y una entrada de mando mediante un mando virtual de Xbox (ViGEmBus).
+El entrenamiento combina imitacion de un piloto heuristico (PD y pilotos con reglas de carrera) con retropropagacion a traves de un simulador diferenciable. Existe tambien una variante con adaptador visual aprendido (scene09) y un detector de puertas separado para vuelos guiados por camara. No se especifican en la informacion disponible el numero de tokens ni la composicion del dataset, al no tratarse de un modelo de lenguaje. Tampoco se documenta el uso de RLHF o DPO, que no aplican a este dominio.
 
 ## Capacidades
 
-- Control de vuelo de un cuadricóptero en el simulador Liftoff: hover estacionario, órbita y maniobra de ascenso y picado.
-- Hover a 2 m con error medio de 0,34 m durante 40 s (`ftRobust_best`) y de 0,35 m con un cuarto del jitter de stick (`ftSmooth_best`).
-- Seguimiento de una trayectoria cuadrada de 3 m en Liftoff (`ftRobust_best`).
-- Órbita con 0,75 m de error de seguimiento a 0,8 m/s y ascenso-picado con 1,1 m de error a aproximadamente 1 m/s, sin choques (`ftSmooth_best`).
-- Tolerancia a latencia: `ftSmooth_best` está entrenado y evaluado con 50 ms de retardo añadido (0,30 m de error medio, 95 % de las muestras dentro de 0,5 m).
-- Robustez a perturbaciones de la física: aleatorización de dominio con un 35 % de jitter en el simulador.
-- Entrada sensorial multimodal simulada (halteros, campaniformes del ala, flujo óptico, ocelos, órgano de Johnston, brújula y células de objetivo) y salida de cuatro comandos de stick.
-- Instrumentación e interpretabilidad: el comando `haltere render` genera vídeo de la actividad neuronal junto al vídeo del dron.
-- Tool calling, function calling, agentes multi-paso, razonamiento en lenguaje natural, matemáticas, código y visión real: no aplica, el modelo no es un LLM ni un modelo de visión.
+- Control de vuelo de un cuadricoptero en el simulador Liftoff a partir de entradas de telemetria.
+- Navegacion por circuitos FPV con puertas, pilares y obstaculos, incluyendo frenada ante pilas de obstaculos en las versiones fast-brain09b y 10b.
+- Seguimiento de objetivos proporcionados por un piloto heuristico externo y, en la variante scene09, por un adaptador visual aprendido con detector de puertas.
+- Vuelo suave en descensos sin contacto con el suelo (fast-brain11) y paso por horquillas cerradas como Minus Two.
+- Distintas velocidades de crucero segun el piloto de referencia (hasta 6 m/s en fast-brain06).
+- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingues ni modos de razonamiento tipo thinking: es un controlador motor, no un modelo generativo de texto.
+- No incluye vision, audio ni procesamiento de lenguaje.
 
 ## Casos de uso
 
-- Ablación de circuitos en neurociencia computacional: al estar fijada la topología del conectoma, se pueden silenciar poblaciones concretas (halteros, campaniformes, complejo central) y medir el efecto sobre el error de vuelo, usando `haltere eval` y `haltere render` como instrumentación de medida.
-- Investigación en transferencia sim-to-real: el modelo sirve como punto de partida para estudiar qué parte de una política restringida por conectoma sobrevive al cambio de dinámica, con la aleatorización de dominio y la latencia añadida como variables de control.
-- Desarrollo de controladores robustos a latencia: entrenar y evaluar variantes con retardos crecientes (el caso publicado usa 50 ms) para caracterizar el margen de estabilidad de una política de control antes de llevarla a hardware.
-- Comparación controlado entre arquitecturas: el repositorio incluye `mlp_baseline.pt` como control experimental, de modo que se puede medir cuánto aporta la estructura del conectoma frente a un MLP puro en el mismo simulador y con las mismas condiciones (0,05 m del MLP frente a 0,20-0,30 m de las variantes con conectoma).
-- Docencia de neurociencia y de aprendizaje automático: el pipeline completo (descarga del conectoma, construcción del grafo, entrenamiento, evaluación y visualización) es reproducible con `uv` y un único comando, lo que permite montar prácticas sobre redes biológicamente restringidas.
-- Generación de datos de actividad neuronal etiquetada: `haltere render` produce pares de actividad neuronal y trayectoria de vuelo que se pueden usar para análisis de representaciones, búsqueda de neuronas relevantes o entrenamiento de modelos predictivos del comportamiento.
-- Vuelo autónomo en simulador como demostración pública: integración con Liftoff mediante telemetría UDP y mando virtual de Xbox (ViGEmBus) para exhibir la política volando en tiempo real con `haltere liftoff doctor` como comprobación previa.
-- Pruebas de estrés de robustez: la configuración de dificultad completa (25° de inclinación, 90°/s de rotación, 1 m/s de velocidad, 1 m de desviación inicial y objetivos en una caja de 6 x 6 x 2 m) permite barrer condiciones límite y localizar los modos de fallo del controlador.
+- Investigacion en neurociencia computacional: usar el modelo para estudiar como una topologia derivada de un conectoma real condiciona el aprendizaje de una tarea motora, comparando el rendimiento con controladores PD clasicos.
+- Benchmark de control biologico en simulacion: ejecutar los checkpoints sobre circuitos de Liftoff para medir tiempos de vuelta, suavidad y tasa de choques como metrica de plausibilidad del conectoma.
+- Estudio de destilacion de politicas: analizar como la destilacion de un piloto heuristico en una lectura motora de tres filas afecta a la estabilidad del vuelo, usando los pares fast-brain06 a fast-brain11.
+- Desarrollo de pipelines de simulacion diferenciable: reutilizar el codigo del repositorio para entrenar controladores neuronales con retropropagacion a traves de un simulador fisico.
+- Docencia en sistemas neuromorficos: emplear el modelo como ejemplo reproducible de red recurrente con restricciones estructurales biologicas y entrenamiento por imitacion.
+- Base para experimentos de transferencia a hardware: partir del controlador entrenado en simulacion para investigar tecnicas de adaptacion a dron real, aunque el autor no ha demostrado despliegue fisico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tipo MMLU, HumanEval o GSM8K: no aplican a este modelo. Los únicos datos disponibles son métricas de control en simulador y en Liftoff.
+Los unicos resultados publicados son tiempos de vuelta en circuitos de desarrollo del simulador Liftoff. No hay benchmarks estandar (MMLU, HumanEval, GSM8K) porque el modelo no realiza tareas de lenguaje.
 
-| Controlador | Simulador, dificultad completa | Liftoff |
-|---|---|---|
-| MLP baseline | 0,05 m de error medio; 100 % dentro de 0,5 m | no volado |
-| `imJ_best` (imitación) | 0,22 m; 95 % | deriva de 1,4 m en el sustituto físico |
-| `ftRobust_best` (+ aleatorización de dominio) | 0,20 m; 99,6 % | hover a 2 m, 0,34 m de error medio en 40 s; patrón cuadrado de 3 m |
-| `ftSmooth_best` (+ latencia, suavidad) | 0,30 m; 95 % con 50 ms de retardo | hover a 2 m, 0,35 m de error medio con un cuarto del jitter de stick; órbita (0,75 m de error de seguimiento a 0,8 m/s) y ascenso-picado (1,1 m a ~1 m/s), sin choques |
-
-Condiciones de la dificultad completa: 25° de inclinación, 90°/s de rotación, 1 m/s de velocidad y 1 m de desviación en el arranque, objetivos en cualquier punto de una caja de 6 x 6 x 2 m y física perturbada un 35 %.
+| Version | Circuito | Resultado | Notas |
+|---|---|---|---|
+| fast-brain11 | Straw Bale | Vuelta 1 en 1:42.988 | Primer cerebro con frenada que completa una vuelta; contactos y choques documentados, sin finalizar carrera |
+| fast-brain08 | Straw Bale | 5:17.898 y 5:17.805 | Mejor resultado de carrera hasta la fecha; sin oscilacion de guinada en descenso; Minus Two y Pine Valley no finalizados |
+| fast-brain07 | Straw Bale | 5:45.792 y 5:46.846 | Mas suave tras checkpoints; Minus Two y Pine Valley no finalizados |
+| fast-brain06 | Straw Bale | 5:50.489 y 5:50.204 | A 6 m/s; PD de referencia 5:02.933; Minus Two y Pine Valley no finalizados |
+| motor10 candidate05 | Straw Bale | 3:01.576 (1 de 4 intentos) | Incluye impactos con bandera y pilar en otros intentos |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no publicada. El checkpoint pesa unos 12 MB y el grafo del conectoma está contenido en el repositorio de 0,1 GB, por lo que el consumo de memoria de la red es muy reducido.
-- GPU recomendadas: no se especifican. La instalación de referencia usa PyTorch con CUDA 12.8, lo que implica una GPU NVIDIA compatible; el cuello de botella real es el simulador, no la red.
-- Viabilidad en GPU de consumo: sí, cualquier GPU NVIDIA con soporte CUDA 12.8 debería ser suficiente para la red; también es previsible ejecutarla en CPU, aunque no hay cifras publicadas.
-- Opciones de despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI, porque no es un modelo de lenguaje. El despliegue previsto es la CLI `haltere` (`eval`, `render`, `liftoff doctor`) sobre PyTorch, más la integración con Liftoff vía UDP y ViGEmBus.
-- Latencia y throughput: no disponibles como métrica de inferencia. Como referencia de control, la variante `ftSmooth_best` mantiene 0,30 m de error medio con 50 ms de retardo añadido, y vuela en Liftoff en tiempo real.
+- VRAM estimada: no disponible con precision; el repositorio ocupa 0,7 GB y una red de 30.000 neuronas es pequena, por lo que cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA y al menos unos pocos GB de VRAM; una RTX 3060 o superior es mas que suficiente. Para entrenamiento con simulador diferenciable se recomienda RTX 4090, A100 o H100 por el coste de la diferenciacion.
+- Cabe en GPU de consumo: si, practicamente en cualquier modelo moderno.
+- Opciones de despliegue: PyTorch nativo; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La inferencia de la red recurrente es ligera, pero el bucle de control depende del simulador Liftoff y del piloto externo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base de la política | Error medio (simulador, dificultad completa) | Rendimiento en Liftoff | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ftSmooth_best` | RNN con conectoma de 30.000 neuronas | 0,30 m; 95 % con 50 ms de retardo | Hover a 2 m; órbita y ascenso-picado sin choques | MIT | Hugging Face y GitHub |
-| `ftRobust_best` | RNN con conectoma de 30.000 neuronas | 0,20 m; 99,6 % | Hover a 2 m con 0,34 m de error; cuadrado de 3 m | MIT | Hugging Face y GitHub |
-| `imJ_best` | RNN con conectoma de 30.000 neuronas | 0,22 m; 95 % | Deriva de 1,4 m en el sustituto físico | MIT | Hugging Face y GitHub |
-| `mlp_baseline` | MLP sin conectoma (control experimental) | 0,05 m; 100 % dentro de 0,5 m | No volado | MIT | Hugging Face y GitHub |
-| Lappalainen et al. 2024 | RNN con conectoma (referencia metodológica citada) | no disponible | no disponible | no disponible | Publicación |
+| Haltere (Skulitom) | RNN con conectoma de Drosophila para control de dron | 30.000 neuronas | no aplica | MIT | Hugging Face y GitHub |
+| Controladores PD heuristicos | Reglas de control clasicas | no aplica | no aplica | no disponible | Incluidos como referencia en el proyecto |
+| Otras redes con conectoma (p. ej. variantes de connectome-constrained RNN) | RNN restringida por conectoma | no disponible | no aplica | no disponible | no disponible |
 
-No se han encontrado en la información proporcionada otros controladores comparables con métricas publicadas de vuelo en simulador; la comparativa se limita por tanto a las variantes del propio repositorio y a la referencia metodológica citada.
+No se dispone de datos publicados de modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Validación únicamente en simulación: no hay resultados publicados de vuelo en hardware real, por lo que la transferencia sim-to-real no está demostrada.
-- La variante de imitación `imJ_best` no es robusta fuera del simulador de entrenamiento: deriva 1,4 m en el sustituto físico.
-- El modelo no es autocontenido: todos los checkpoints requieren el grafo construido (`flight.npz`, `flight.nodes.parquet`, `flight.meta.json`) para funcionar.
-- Dependencia de software propietario y de plataforma: el vuelo en Liftoff requiere el simulador (de pago, en Steam) y, para la entrada de mando, ViGEmBus en Windows; los comandos de instalación de la model card usan rutas de Windows y Python 3.13.
-- Dominio de operación acotado: las maniobras documentadas se limitan a una caja de 6 x 6 x 2 m, con 25° de inclinación, 90°/s de rotación y 1 m/s de velocidad; no hay datos sobre condiciones fuera de ese rango.
-- Sin validación independiente en el momento de la consulta: el repositorio de Hugging Face registra 0 descargas y 0 likes, y el tamaño es de 0,1 GB.
-- Licencia del modelo MIT, que permite uso comercial, pero el conectoma de origen es CC BY 4.0, no se redistribuye en el repositorio y debe descargarse con `haltere fetch` desde el bucket `gs://flyem-male-cns`, respetando la atribución a Janelia FlyEM.
-- La fidelidad biológica está acotada por la calidad del conectoma male CNS v1.0: la cobertura de anotación, la predicción de neurotransmisores y el recuento de sinapsis son datos derivados y no una reconstrucción perfecta del circuito.
-- Riesgo de alucinación: no aplica en el sentido habitual, porque el modelo no genera lenguaje; el modo de fallo equivalente es la divergencia o la deriva del controlador fuera del dominio entrenado.
-- Sesgos e idiomas: no aplica, al no tratar lenguaje natural ni datos humanos; no hay sección de sesgos en la model card.
-- Las fechas de creación y actualización registradas en Hugging Face son el 12 de septiembre de 2026, posteriores a la fecha habitual de consulta.
+- Todos los resultados son en simulacion; no hay despliegue demostrado en dron real ni generalizacion a mapas arbitrarios.
+- Los vuelos se han evaluado unicamente en circuitos de desarrollo vistos durante el entrenamiento; no se reclama ningun resultado en circuitos no vistos ni en vuelo libre.
+- La mayoria de versiones experimentales no completan los circuitos Minus Two ni Pine Valley y terminan en choque; fast-brain11 acumula impactos con arco, barra superior y horquilla.
+- El modelo depende de un piloto heuristico externo y, para vision, de un detector de puertas separado; no es autonomo de extremo a extremo.
+- La etiqueta de reinforcement-learning es una categoria amplia; el entrenamiento real es por imitacion con simulador diferenciable, no RL puro.
+- Riesgo de sobreajuste a los circuitos de desarrollo y a la dinamica del simulador Liftoff.
+- No procesa lenguaje, por lo que no aplican sesgos linguisticos ni alucinaciones textuales; los fallos se manifiestan como errores de control y choques.
+- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte y el estado es prototipo de investigacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Skulitom/haltere
-- Repositorio de código, pipeline de entrenamiento, integración con Liftoff y vídeos: https://github.com/skulitom/haltere
-- Release con checkpoints completos (estado del optimizador): https://github.com/skulitom/haltere/releases/tag/v0.1.0
-- Conectoma Janelia male CNS v1.0: https://www.janelia.org/project-team/flyem/male-cns-connectome
-- Simulador Liftoff en Steam: https://store.steampowered.com/app/410340/
-- Bucket del conectoma para `haltere fetch`: `gs://flyem-male-cns`
-- Lappalainen et al. 2024 (referencia metodológica citada en la model card): no disponible el enlace en la información proporcionada.
-- ViGEmBus (mando virtual de Xbox usado para la integración con Liftoff): no disponible el enlace en la información proporcionada.
+- Codigo en GitHub: https://github.com/skulitom/haltere
+- Notas de la version fast-brain11: https://github.com/skulitom/haltere/blob/main/docs/fast_brain_11_release.md
+- Notas de la version fast-brain10: https://github.com/skulitom/haltere/blob/main/docs/fast_brain_10_release.md
+- Notas de la version fast-brain08: https://github.com/skulitom/haltere/blob/main/docs/fast_brain_08_release.md
+- Notas de la version fast-brain07: https://github.com/skulitom/haltere/blob/main/docs/fast_brain_07_release.md
+- Notas de la version fast-brain06: https://github.com/skulitom/haltere/blob/main/docs/fast_brain_06_release.md
+- Procedencia y limites de motor10: https://github.com/skulitom/haltere/blob/main/docs/motor_brain_10_release.md
+- Tarjetas de evaluacion de vuelo: https://github.com/skulitom/haltere/blob/main/docs/flight_cards/README.md

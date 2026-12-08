@@ -5,7 +5,7 @@
   "author": "kevinhermawan",
   "url": "https://huggingface.co/kevinhermawan/whisper-large-CoreAI",
   "created_at": "2026-12-07T12:50:28.000Z",
-  "updated_at": "2026-12-07T12:54:46.000Z",
+  "updated_at": "2026-12-07T16:19:55.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -237,8 +237,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "kevinhermawan/whisper-large-fp16-CoreAI",
+  "renamed_at": "2026-12-08T09:27:07.283Z",
   "benchmarks": [],
   "sources": []
 }

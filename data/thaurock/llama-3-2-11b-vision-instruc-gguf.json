@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1219,
+  "downloads_30d": 1131,
   "trending_score": 0,
   "parameters": 895028756,
   "parameters_human": "895.0M",
@@ -58,8 +58,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Thaurock-z/Llama-3.2-11B-Vision-Instruc-GGUF",
+  "renamed_at": "2026-12-08T05:51:55.466Z",
   "benchmarks": [],
   "sources": []
 }

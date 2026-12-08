@@ -2,93 +2,103 @@
 
 ## Resumen
 
-pokot-tts-v1 es un modelo de síntesis de voz (text-to-audio) publicado en Hugging Face por el usuario speedykom-group bajo el identificador `speedykom-group/pokot-tts-v1`. La model card es la plantilla automática de Hugging Face sin cumplimentar, por lo que no hay información del autor sobre el propósito, los datos de entrenamiento ni las condiciones de uso. Los metadatos del Hub indican que se trata de un modelo basado en la arquitectura VITS (referencia arXiv:1910.09700), con pesos en formato safetensors y compatibilidad con la librería transformers.
+Pokot TTS v1 es un modelo de síntesis de voz (text-to-speech) para el idioma pokot (también llamado kupsapiiny, código ISO 639-3 `kpz`), una lengua nilótica hablada en Kenia y Uganda. Lo desarrolla Speedykom GmbH como parte de la plataforma de alerta temprana Husika, orientada a la difusión de mensajes meteorológicos y de emergencia en comunidades que no disponen de recursos lingüísticos digitales. El modelo parte de `facebook/mms-tts-kpz`, el checkpoint de Meta para este idioma dentro de la familia Massively Multilingual Speech (MMS), y se ha ajustado fino sobre grabaciones de campo recogidas con KoboToolbox.
 
-El recuento real de parámetros en safetensors es de 36.282.288 (aproximadamente 36,3 millones), un tamaño coherente con un modelo TTS ligero del tipo VITS orientado a inferencia en tiempo real o en entornos con recursos limitados. El repositorio ocupa 0,9 GB, lo que sugiere que puede incluir varios checkpoints o artefactos auxiliares además de los pesos principales.
+Técnicamente es un modelo VITS (Variational Inference with adversarial learning for end-to-end TTS), una arquitectura end-to-end que combina un codificador de texto, un predictor de duración y un decodificador generativo con vocoder HiFi-GAN integrado, con 36.282.288 parámetros totales (unos 36,3 millones) y pesos en formato safetensors. El ajuste fino se limitó al `text_encoder`, manteniendo el vocoder congelado, sobre un corpus de 592 clips filtrados por calidad.
 
-La relevancia de este modelo es limitada en el estado actual: no tiene descargas ni likes, la licencia no está declarada y no se han publicado resultados de evaluación. Se documenta aquí como ficha técnica de referencia a partir exclusivamente de los metadatos disponibles, sin inferir capacidades no verificadas.
+Su relevancia es doble: por un lado, demuestra un flujo de trabajo reproducible para adaptar un modelo TTS multilingüe de gran cobertura a una lengua de bajos recursos con muy pocos datos; por otro, es un caso práctico de aplicación humanitaria de la IA open source. El autor lo describe explícitamente como experimental y no listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech), según tag `vits` |
-| Parametros totales | 36.282.288 (≈36,3 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF, ONNX ni cuantizadas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end TTS), con vocoder HiFi-GAN integrado |
+| Parámetros totales | 36.282.288 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS; la entrada es texto fonemizado, no una ventana de contexto de LLM) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF, ONNX ni cuantizadas) |
+| Idiomas soportados | pokot / kupsapiiny (`kpz`) |
+| Licencia | CC BY-NC 4.0 |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | text-to-audio |
-| Tamano del repositorio | 0,9 GB |
-| Compatibilidad | endpoints_compatible, region:us |
+| Modelo base | facebook/mms-tts-kpz |
+| Frecuencia de muestreo | no disponible (accesible vía `model.config.sampling_rate`) |
+| Fecha de creación / actualización | 2026-11-03 / 2026-11-05 |
+| Descargas / likes | 37 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta `vits` y la referencia arXiv:1910.09700 en los metadatos apuntan a la arquitectura VITS (Kim et al., 2021), un modelo generativo condicional de extremo a extremo para síntesis de voz. VITS combina un codificador de texto, un prior variacional, un decoder basado en flujos normalizadores y un decoder de waveform (típicamente HiFi-GAN) entrenado con un objetivo adversario y una pérdida de coincidencia de duración. El resultado es un sistema TTS no autorregresivo que genera audio en un solo paso a partir del texto.
+VITS es un modelo generativo end-to-end que predice la forma de onda directamente a partir del texto, sin pipeline separado de alineamiento y vocoder. Internamente integra un codificador de texto, un predictor de duración estocástico, un módulo de flujo normalizador y un decodificador basado en HiFi-GAN. En este ajuste fino solo se entrenó el `text_encoder`; el vocoder HiFi-GAN se mantuvo congelado, lo que reduce el coste computacional y el riesgo de sobreajuste con un corpus pequeño.
 
-No hay información en la model card ni en los metadatos sobre el conjunto de datos de entrenamiento, el número de tokens o horas de audio, el idioma o idiomas cubiertos, la presencia de RLHF/DPO (no aplicable habitualmente en TTS) ni detalles del procedimiento de entrenamiento. Tampoco se documentan innovaciones adicionales más allá de las propias de la familia VITS. Cualquier afirmación sobre calidad, naturalidad o prosodia sería especulativa.
+El entrenamiento se realizó sobre el dataset `speedykom-group/pokot-speech-dataset-20261103`, con 592 clips filtrados (se excluyeron fragmentos fuera del rango de 2 a 15 segundos, la frase 603 y las frases 1301-1400 por cortes de micrófono confirmados, y se normalizaron las barras en las transcripciones), con particiones 80/10/10 de entrenamiento, validación y test. Se usó AdamW con lr=1e-05, betas=(0.8, 0.99) y weight_decay=0.01, scheduler CosineAnnealingLR, batch efectivo de 16 (4 muestras × 4 pasos de acumulación), hasta 50 épocas con early stopping (paciencia 5 sobre la pérdida mel de validación). La mejor época fue la 10, con una pérdida mel de validación de 4.0650. El entrenamiento se ejecutó en una GPU T4 de Kaggle. No se documenta uso de RLHF ni DPO, algo esperable en un modelo TTS.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (text-to-audio), de acuerdo con el pipeline declarado en el Hub.
-- Generación de waveform de extremo a extremo, propia de la arquitectura VITS.
-- No se documenta soporte de tool calling ni function calling (no aplicable a un modelo TTS).
-- No se documenta soporte de agentes ni razonamiento multi-paso (no aplicable).
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (clonación de voz, control de estilo, emoción, SSML): no disponible.
-- No se documenta modo thinking, visión ni audio de entrada.
+- Síntesis de voz a partir de texto en pokot (kupsapiiny), orientada a mensajes cortos de alerta meteorológica y emergencia.
+- Generación de audio end-to-end con salida de forma de onda lista para guardar en WAV.
+- Integración con la librería `transformers` mediante las clases `VitsModel` y `AutoTokenizer`.
+- Ajuste específico de pronunciación y prosodia para el dominio de grabaciones de campo del proyecto Husika.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo TTS, no un LLM.
+- No dispone de capacidades multimodales de entrada (no procesa imágenes, audio de entrada ni vídeo).
+- Capacidad multilingüe limitada al idioma objetivo; el texto con cambio de código o fuera del vocabulario puede degradar la salida.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos: al ser un modelo TTS ligero de ~36 M de parámetros, podría emplearse para convertir texto plano en audio en aplicaciones de accesibilidad, siempre que se valide previamente la calidad e idioma soportado, hoy no documentados.
-- Asistentes de voz embebidos: el reducido tamaño facilitaría su despliegue en dispositivos con recursos limitados (Raspberry Pi, móviles), aunque no hay confirmación de latencia ni de calidad en producción.
-- Generación de avisos y notificaciones habladas: integración en sistemas de megafonía o alertas automatizadas donde se requiera síntesis rápida y con bajo coste computacional.
-- Prototipado de interfaces conversacionales: uso como componente TTS en pipelines de voz-a-voz durante fases de desarrollo, sustituible por modelos mayores en producción.
-- Audiolibros y podcasts generados: síntesis por lotes de textos largos, previa verificación de prosodia y naturalidad, no evaluadas en la información disponible.
-- Pruebas de integración con transformers: validación del pipeline `text-to-audio` en entornos de CI o demos técnicas, dado que el modelo es `endpoints_compatible`.
-
-En todos los casos, la ausencia de licencia y de documentación sobre idioma y calidad impide recomendar su uso en producción sin una evaluación previa por parte del equipo adoptante.
+- Alertas tempranas de emergencia: generación automática de mensajes de voz en pokot para difusión por radio comunitaria o altavoces en zonas rurales de Kenia y Uganda, aprovechando que el modelo está ajustado al dominio de la plataforma Husika.
+- Avisos meteorológicos localizados: conversión de boletines meteorológicos en texto a audio comprensible para población con baja alfabetización, con vocabulario adaptado al corpus de campo.
+- Preservación lingüística: creación de material sonoro de referencia en pokot para documentación y archivo de la lengua, con la cautela de que la calidad es experimental.
+- Accesibilidad en interfaces comunitarias: lectura en voz alta de formularios o mensajes de KoboToolbox recogidos en campo, integrándose en flujos de trabajo ya existentes del proyecto.
+- Investigación en TTS de bajos recursos: base reproducible para estudiar el ajuste fino de modelos MMS con corpus de menos de 1.000 clips y evaluar técnicas de congelación de vocoder.
+- Prototipado de asistentes de voz locales: generación de respuestas habladas en pokot en aplicaciones de ayuda humanitaria, siempre con validación por hablantes nativos antes de cualquier despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor sobre el conjunto de test reservado, comparando con el modelo base:
+
+| Métrica | Baseline (`facebook/mms-tts-kpz`) | Pokot TTS v1 | Diferencia |
+|---|---|---|---|
+| Pérdida mel-espectrograma (L1) | 4,7645 | 4,0194 | −0,7450 |
+| MCD (dB, menor es mejor) | 20,43 | 17,88 | −2,55 |
+
+No se han publicado resultados de benchmarks adicionales (MOS, WER de ASR inverso, inteligibilidad subjetiva) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 36,3 M de parámetros, los pesos en fp32 ocupan aproximadamente 145 MB; en fp16, unos 73 MB. La VRAM total dependerá de los buffers intermedios y del decoder de waveform, pero en cualquier caso será inferior a 1 GB en la mayoría de configuraciones.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente en principio (GTX 1050 Ti, RTX 3050, RTX 4090, A100, H100); el modelo no requiere hardware de gama alta.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer actuales e incluso en CPU.
-- Opciones de despliegue: transformers (pipeline `text-to-audio`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM, no a TTS). Para TTS, alternativas habituales serían ONNX Runtime o TorchScript, pero no se confirma que el repositorio incluya exportaciones.
-- Latencia y throughput: no disponibles. Al ser un modelo no autorregresivo de ~36 M de parámetros, cabría esperar latencias bajas, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 36,3 millones de parámetros; en la práctica cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una T4, RTX 3060 o superior es más que suficiente. El propio autor entrenó en una T4 de Kaggle.
+- Cabe en GPU consumer: sí, en modelos como GTX 1650, RTX 3050, RTX 4060 y superiores, e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: `transformers` con PyTorch (flujo documentado por el autor); no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, que además no son adecuados para VITS.
+- Latencia y throughput: no disponibles en la información proporcionada; al tratarse de un modelo de 36 millones de parámetros, la inferencia es rápida en GPU, pero no se aportan cifras medidas.
+- Almacenamiento: el repositorio ocupa 1,7 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Idioma | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pokot-tts-v1 | ≈36,3 M | no disponible | no disponible | Hugging Face, 0 descargas | Model card vacía, sin evaluación |
-| VITS (implementaciones de referencia) | variable (≈20-40 M típico) | no aplica | MIT en implementaciones públicas | GitHub, Hugging Face | Arquitectura original; múltiples checkpoints comunitarios |
-| Coqui TTS (modelos VITS) | variable | no aplica | MPL 2.0 / según checkpoint | GitHub, Hugging Face | Framework con tooling de entrenamiento e inferencia |
-| Piper TTS | variable (≈20-60 M) | no aplica | MIT | GitHub | Orientado a dispositivos embebidos, voces múltiples |
+| speedykom-group/pokot-tts-v1 | 36,3 M | Pokot (`kpz`) | VITS | CC BY-NC 4.0 | Hugging Face |
+| facebook/mms-tts-kpz | no disponible | Pokot (`kpz`) | VITS | CC BY-NC 4.0 (según modelo base) | Hugging Face |
+| speedykom-group/pokot-tts-v2 | no disponible | Pokot (`kpz`) | VITS | no disponible | Hugging Face |
+| MMS-TTS (otros idiomas de bajos recursos) | ~36 M por checkpoint | Múltiples | VITS | CC BY-NC 4.0 | Hugging Face |
 
-La comparación se limita a la familia arquitectónica, ya que no hay datos de rendimiento del modelo evaluado. No se dispone de información para comparar calidad, idioma ni latencia con alternativas concretas.
+La comparación directa más relevante es con el modelo base `facebook/mms-tts-kpz`, del que este checkpoint mejora la pérdida mel en 0,745 y el MCD en 2,55 dB. El autor menciona también `speedykom-group/pokot-tts-v2`, una versión posterior que parte de un modelo entrenado con grabaciones bíblicas del pokot occidental, pero no se dispone de sus especificaciones ni métricas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automática de Hugging Face: no hay información sobre datos de entrenamiento, idioma, calidad ni uso previsto.
-- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribución; en ausencia de licencia explícita, los derechos quedan reservados por defecto según la legislación aplicable.
-- Sin descargas ni likes: no hay evidencia de validación por parte de la comunidad.
-- Sin benchmarks ni evaluaciones publicadas: se desconoce la naturalidad, inteligibilidad y prosodia del audio generado.
-- Riesgo de alucinación en TTS: puede producir pronunciaciones incorrectas, saltos de texto o artefactos en palabras fuera del vocabulario de entrenamiento, aunque no se ha documentado.
-- Idiomas soportados desconocidos: no se puede asumir cobertura del castellano ni de ninguna otra lengua.
-- Sesgos: no documentados; en TTS suelen aparecer sesgos de pronunciación y prosodia según el corpus de entrenamiento, pero no hay información al respecto.
-- Para producción: se recomienda auditar el modelo con un conjunto de prueba propio antes de cualquier despliegue, y contactar con el autor para aclarar la licencia.
+- Calidad experimental: el autor indica explícitamente que el modelo no está listo para producción, al haberse ajustado con solo 592 grabaciones de campo.
+- Texto fuera del vocabulario o con cambio de código puede producir audio degradado o inteligibilidad reducida.
+- Pendiente de evaluación por hablantes nativos para una valoración final de calidad; no se han publicado métricas subjetivas (MOS) ni pruebas de inteligibilidad.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial. Cualquier despliegue en producto o servicio de pago requiere autorización expresa del titular.
+- Restricciones de uso declaradas: no debe emplearse para identificación de hablantes ni para procesar datos personales.
+- Riesgo de alucinación en el sentido de prosodia o pronunciación incorrecta en palabras no vistas durante el ajuste fino; no hay mecanismo de verificación interno.
+- El vocoder está congelado y no se ha adaptado al dominio, lo que puede limitar la naturalidad frente a un ajuste completo.
+- Cobertura limitada a un único idioma; no sustituye a un sistema TTS multilingüe.
+- No se documentan sesgos específicos más allá de los derivados del corpus de campo (posible sobrerrepresentación de determinadas voces o acentos regionales).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/speedykom-group/pokot-tts-v1
-- Paper de referencia VITS: https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental (referenciada en la model card): https://mlco2.github.io/impact
-- Lacoste et al. (2019): https://arxiv.org/abs/1910.09700
+- Modelo en Hugging Face: https://huggingface.co/speedykom-group/pokot-tts-v1
+- Dataset de entrenamiento: https://huggingface.co/datasets/speedykom-group/pokot-speech-dataset-20261103
+- Modelo base: https://huggingface.co/facebook/mms-tts-kpz
+- Versión posterior mencionada: https://huggingface.co/speedykom-group/pokot-tts-v2
+- Sitio del autor (Speedykom GmbH): https://speedykom.de
+- Paper de VITS: no disponible en la información proporcionada
+- Paper de MMS (Massively Multilingual Speech): no disponible en la información proporcionada

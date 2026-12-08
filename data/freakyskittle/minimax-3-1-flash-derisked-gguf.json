@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1710,
+  "downloads_30d": 1910,
   "trending_score": 0,
   "parameters": 426174594816,
   "parameters_human": "426.17B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "The-freezer/MiniMax-3.1-Flash-DeRisked-GGUF",
+  "renamed_at": "2026-12-08T08:26:10.019Z",
   "benchmarks": [],
   "sources": []
 }

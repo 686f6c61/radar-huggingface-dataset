@@ -1,90 +1,99 @@
 # lodrick-the-lafted/d24-varloop-exl3
 
 ## Resumen
-d24-varloop-exl3 es una conversión cuantizada a EXL3 (4.1 bits por peso) del modelo de investigación thinkingmachines/TML-d24-varloop-research, publicada por el usuario independiente lodrick-the-lafted. El modelo original lo desarrolla Thinking Machines Lab y es un transformer autoregresivo multimodal con arquitectura de bucle variable: 24 capas decoder-only con capas MoE dispersas, de las cuales las 12 centrales se ejecutan un número variable de veces compartiendo pesos, elegible en tiempo de inferencia (de 1 a 5 pasadas). Acepta texto e imagen y genera texto.
 
-La relevancia de esta ficha es doble. Por un lado, el modelo base explora una idea poco común en la literatura abierta: el cómputo recurrente configurable sobre un mismo conjunto de pesos, lo que permite estudiar cómo afecta el cómputo adicional a las capacidades internas del modelo sin reentrenar. Por otro, esta conversión EXL3 reduce el checkpoint a unos 14,9 GB, lo que facilita su despliegue en hardware de consumo, aunque con las limitaciones propias de una cuantización agresiva y de un modelo marcado como "research".
+d24-varloop-exl3 es una conversión cuantizada a EXL3 (4,1 bits por peso) del modelo de investigación thinkingmachines/TML-d24-varloop-research, publicada por el usuario independiente lodrick-the-lafted. El modelo original lo desarrolla Thinking Machines Lab y es un transformer multimodal autorregresivo con capas "looped": las 12 capas centrales de un total de 24 se ejecutan un número variable de veces con pesos compartidos, elegido en tiempo de inferencia. Esto permite estudiar cómo afecta el cómputo recurrente adicional a las capacidades del modelo sin cambiar los pesos.
 
-El modelo base declara 26,4B parámetros totales con 3,4B activos en una pasada (hasta 7,4B efectivos con 5 pasadas), contexto de hasta 1M tokens y licencia Apache 2.0. Esta conversión concreta no incluye model card propia más allá de la nota de conversión, por lo que muchos detalles técnicos proceden del modelo base y deben tratarse con cautela.
+El modelo base es la variante de investigación de Inkling 2 Mini, un transformer decoder-only con Mixture-of-Experts disperso (8 de 128 expertos por token), atención híbrida local/global y codificador visual, con una ventana de contexto de hasta 1M tokens. El checkpoint original se distribuye en precisión nativa mixta NVFP4/MXFP8 y ocupa unos 20 GB; esta conversión EXL3 reduce el peso a aproximadamente 14,9 GB de repositorio y está pensada para motores de inferencia que soportan Inkling-2-Mini desde la versión 1.6.8.
+
+La relevancia de esta ficha es doble: por un lado documenta un modelo de investigación poco habitual (looping variable sobre pesos compartidos, multimodal nativo, contexto de 1M); por otro, la conversión EXL3 facilita su despliegue en hardware más modesto que el checkpoint nativo. La licencia Apache 2.0 del modelo base se mantiene en esta conversión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con MoE dispersa y bucle variable (12 capas centrales repetidas con pesos compartidos) |
-| Parametros totales | 26,4B (modelo base); 7.430.377.744 en el checkpoint safetensors de esta conversión |
-| Parametros activos | 3,4B por token a 1 pasada; ~5,4B a 3 pasadas; ~7,4B a 5 pasadas (modelo base) |
-| Longitud de contexto | Hasta 1M tokens (modelo base) |
-| Tipos de cuantizacion | EXL3 a 4.1 bpw en esta conversión; el base usa NVFP4 (capas expertas), MXFP8 (últimas cuatro) y BF16 (resto) |
-| Idiomas soportados | Inglés y soporte multilingüe general (según model card del base); no disponible detalle por idioma |
+| Arquitectura | Transformer decoder-only con MoE disperso y capas centrales looped de pesos compartidos; atención híbrida local/global; codificador visual ViT |
+| Parametros totales | 26,4B en el modelo base; 7.430.377.744 en el checkpoint safetensors de esta conversión (no disponible el desglose exacto de la conversión) |
+| Parametros activos | 3,4B con 1 pasada; 5,4B con 3 pasadas; 7,4B con 5 pasadas (cada pasada añade ~1,0B de parámetros activos efectivos) |
+| Longitud de contexto | Hasta 1M tokens |
+| Tipos de cuantizacion | EXL3 a 4,1 bpw (esta conversión); el modelo base usa NVFP4 y MXFP8 de forma nativa, con soporte de GGUF cuantizado vía Unsloth/llama.cpp |
+| Idiomas soportados | Inglés y soporte multilingüe general |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (EXL3); el base también con GGUF cuantizado vía Unsloth/llama.cpp |
+| Formato de pesos | safetensors (EXL3); el base en safetensors con precisión mixta NVFP4/MXFP8 |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer decoder-only de 24 capas con capas feed-forward de tipo Mixture-of-Experts dispersa: cada token se enruta a 8 de 128 expertos por capa. La atención combina capas locales y globales (híbrido). Las 12 capas centrales son "looped": comparten pesos y se ejecutan un número variable de pasadas elegido en inferencia. Es nativamente multimodal: un vision transformer codifica las imágenes y las proyecta junto al texto a un espacio oculto compartido que procesa el decoder.
 
-El entrenamiento comparte preentrenamiento y primera fase de midtraining con Inkling 2 Mini. En el resto del midtraining se entrenó con 1 a 5 pasadas muestreadas en proporción 1:2:6:2:1, y el post-entrenamiento se hizo con 3 pasadas. Como 3 pasadas dominaron tras introducir el bucle, el rendimiento en otros recuentos puede infravalorar lo que lograría un modelo entrenado específicamente para esos valores. La model card advierte explícitamente contra comparar directamente este modelo con Inkling 2 Mini, ya que las etapas finales de entrenamiento difieren. No se detalla el número de tokens de entrenamiento ni si hubo RLHF/DPO.
+El modelo es un transformer autorregresivo de 24 capas con capas feed-forward MoE dispersas: cada token se enruta a 8 de 128 expertos. Las 12 capas centrales se ejecutan un número variable de veces con pesos compartidos, seleccionable en inferencia; el modelo se entrenó con entre 1 y 5 pasadas. La atención combina capas locales y globales, y la multimodalidad es nativa: las imágenes se codifican con un vision transformer y se proyectan junto al texto a un espacio oculto compartido que procesa el decoder.
 
-La conversión EXL3 fija `varloop` a False para satisfacer una aserción de EXL3 y no permite cambiar el número de pasadas por petición, aunque sí se puede modificar `loop_config.num_passes` en `config.json`. Funciona con cualquier EXL3 que soporte Inkling-2-Mini (1.6.8+).
+El entrenamiento comparte preentrenamiento y la primera fase de midtraining con Inkling 2 Mini. En el resto del midtraining se usaron de 1 a 5 pasadas muestreadas en proporción 1:2:6:2:1, y el post-entrenamiento se hizo con 3 pasadas. Los datos incluyen texto, imágenes y vídeo de fuentes públicas, de terceros, internas y sintéticas, con deduplicación y filtrado. La model card advierte de que, al dominar las 3 pasadas en el entrenamiento, el rendimiento con otros números de pasadas puede quedar por debajo de lo que lograría un modelo entrenado específicamente para ese número.
+
+La conversión EXL3 presenta particularidades técnicas: `varloop` se fijó a False para satisfacer una aserción del motor EXL3; el número de pasadas no puede variar por petición, pero puede modificarse `loop_config->num_passes` en config.json (se incluyen configs para distintos números de pasadas); y para MTP, el último valor de `mtp_config->target_layer_ids` debe ser la profundidad total de capas (48, 60, 72, etc.).
 
 ## Capacidades
-- Generación de texto y razonamiento autoregresivo con cómputo recurrente configurable.
-- Comprensión de imágenes (image-text-to-text): entrada de texto e imagen, salida de texto.
-- Procesamiento de contexto largo, hasta 1M tokens según el modelo base.
-- Capacidades multilingües generales (inglés como idioma principal declarado).
-- Ajuste del número de pasadas de las capas en bucle mediante `loop_config.num_passes` en `config.json` (no por petición en esta conversión).
-- No se documenta soporte explícito de tool calling, function calling ni modo thinking en la información disponible.
+
+- Generación de texto y razonamiento multimodal a partir de entradas de texto e imagen.
+- Procesamiento de imágenes con codificador ViT nativo; se recomienda que cada dimensión esté entre 40 px y 4096 px.
+- Razonamiento multi-paso y cómputo recurrente ajustable mediante el número de pasadas por las capas looped.
+- Soporte multilingüe general, con inglés como idioma principal.
+- Conversación multi-turno (pipeline image-text-to-text, tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Capacidad de post-entrenamiento con Miles y SkyRL.
+- No se documenta en la información disponible soporte explícito de tool calling ni de modo thinking.
 
 ## Casos de uso
-- Investigación sobre cómputo recurrente: comparar el comportamiento del mismo conjunto de pesos con distintos números de pasadas para estudiar cómo el cómputo adicional afecta a las representaciones internas y a las capacidades.
-- Análisis de documentos largos con imágenes: usar la ventana de hasta 1M tokens del modelo base para procesar informes, manuales o expedientes que combinen texto e imágenes en una sola pasada.
-- Prototipado de asistentes multimodales en local: desplegar el checkpoint EXL3 en una GPU de consumo o Mac con memoria unificada para experimentar con entrada de imagen y salida de texto sin depender de la nube.
-- Evaluación comparativa de cuantizaciones: medir la degradación de calidad de EXL3 a 4.1 bpw frente a la precisión nativa NVFP4/MXFP8 del modelo base.
-- Extracción de información de capturas y documentos escaneados: pasar imágenes y preguntas en el mismo contexto para obtener respuestas textuales estructuradas.
-- Docencia y experimentación académica: al ser Apache 2.0 y de pesos abiertos, sirve para cursos y trabajos sobre MoE, atención híbrida y bucles de cómputo.
-- Base para post-entrenamiento: el modelo base admite post-entrenamiento con Miles y SkyRL, útil para adaptar el modelo a dominios concretos antes de cuantizar.
+
+- Investigación sobre modelos looped: variar el número de pasadas sobre los mismos pesos permite medir el efecto del cómputo recurrente adicional en capacidades y cómputo interno, que es el objetivo declarado del modelo base.
+- Análisis de documentos largos: con contexto de hasta 1M tokens puede procesar informes, expedientes o bases de código extensas en una sola pasada.
+- Procesamiento de documentos escaneados: al aceptar imagen y texto, puede extraer y razonar sobre contenido de capturas, páginas maquetadas o formularios.
+- Despliegue en hardware de gama alta de consumo: la conversión EXL3 a 4,1 bpw reduce el peso para ejecutarse en GPUs con suficiente VRAM mediante motores EXL3 compatibles con Inkling-2-Mini 1.6.8+.
+- Prototipado de asistentes multimodales: conversaciones multi-turno con imágenes en entornos de investigación, sin depender de API (el modelo base solo se distribuye como pesos abiertos).
+- Experimentos de ajuste fino: el modelo base admite post-entrenamiento con Miles y SkyRL, útil para estudiar el efecto del ajuste sobre modelos con capas recurrente compartidas.
+- Evaluación comparativa de cuantizaciones: comparar la conversión EXL3 frente al checkpoint nativo NVFP4/MXFP8 para medir la pérdida de calidad en tareas multimodales.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: el checkpoint EXL3 ocupa unos 14,9 GB en disco; para inferencia conviene reservar margen para caché KV y activaciones, por lo que se recomienda 24-32 GB de memoria de GPU o unificada.
-- GPU recomendadas: el modelo base cita una NVIDIA DGX Spark, una GPU con 32 GB o más (RTX 5090, RTX PRO 6000 Blackwell) o un Mac con 32 GB o más de memoria unificada. Para esta conversión EXL3, una RTX 4090 (24 GB) puede ser suficiente en función de la longitud de contexto.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090/5090 y en Apple Silicon con memoria unificada suficiente; el contexto de 1M tokens dispara los requisitos de caché KV.
-- Opciones de despliegue: EXL3 requiere un runtime compatible con EXL3 e Inkling-2-Mini 1.6.8+; el modelo base documenta Hugging Face Transformers, SGLang, vLLM, TokenSpeed, NVIDIA Dynamo, Unsloth, llama.cpp (GGUF), Llama App, Ollama y Exo Labs.
-- Latencia y throughput: no disponible.
+
+- El modelo base requiere al menos 32 GB de GPU o memoria unificada: 1x NVIDIA DGX Spark, 1x GPU NVIDIA con 32 GB o más (RTX 5090, RTX PRO 6000 Blackwell) o un Mac con Apple silicon y 32 GB o más de memoria unificada (por ejemplo, Mac mini).
+- Esta conversión EXL3 ocupa 14,9 GB de repositorio, por lo que el requisito de memoria es inferior al del checkpoint nativo de ~20 GB; no se especifica en la información disponible el mínimo exacto para EXL3.
+- Despliegue compatible: Hugging Face transformers, SGLang, vLLM, TokenSpeed, NVIDIA Dynamo, Unsloth, llama.cpp (GGUF cuantizado), Llama App, Ollama y Exo Labs en Apple silicon.
+- Para esta conversión concreta se requiere un motor EXL3 que soporte Inkling-2-Mini (1.6.8+).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| d24-varloop-exl3 (esta ficha) | 26,4B totales / 3,4B activos (base) | 1M (base) | Texto + imagen | Apache 2.0 | Cuantización EXL3 4.1 bpw de un modelo de investigación con bucle variable |
-| thinkingmachines/TML-d24-varloop-research | 26,4B totales / 3,4B activos | 1M | Texto + imagen | Apache 2.0 | Modelo base en precisión nativa NVFP4/MXFP8/BF16 |
-| Inkling 2 Mini | No disponible en la información | No disponible | Texto + imagen | No disponible | Modelo hermano con bucle fijo; la model card desaconseja comparación directa |
+| d24-varloop-exl3 (esta ficha) | 26,4B totales / 3,4B activos (base); checkpoint de 7,43B | 1M | Texto + imagen | Apache 2.0 | Pesos en Hugging Face, cuantización EXL3 |
+| thinkingmachines/TML-d24-varloop-research | 26,4B totales / 3,4B activos | 1M | Texto + imagen | Apache 2.0 | Pesos nativos NVFP4/MXFP8 (~20 GB) |
+| Inkling 2 Mini | No disponible en la información proporcionada | No disponible | Texto + imagen | No disponible | Pesos abiertos |
 
-No se dispone de datos de benchmarks para establecer comparaciones cuantitativas con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Modelo de investigación: la model card del base lo presenta como apoyo a la investigación sobre modelos con bucles, no como modelo listo para producción.
-- Cuantización agresiva: EXL3 a 4.1 bpw puede degradar la calidad respecto a la precisión nativa del base; no se han publicado evaluaciones de esta degradación.
-- Bucle fijo en esta conversión: `varloop` se fijó a False para pasar una aserción de EXL3, y no se puede cambiar el número de pasadas por petición; solo editando `loop_config.num_passes` en `config.json`.
-- Sesgo de entrenamiento hacia 3 pasadas: el rendimiento en otros recuentos puede ser inferior al de un modelo entrenado específicamente para ellos.
-- Riesgo de alucinación: no cuantificado en la información disponible; es esperable en modelos generativos de este tipo.
-- Idiomas: el base declara inglés y soporte multilingüe general sin detalle; el rendimiento en castellano no está verificado.
-- Contexto de 1M tokens: aunque el base lo soporta, el coste de memoria de la caché KV puede hacerlo inviable en hardware de consumo.
-- Licencia Apache 2.0 permite uso comercial, pero el base remite a una política de uso aceptable de Thinking Machines Lab que conviene revisar.
-- Repositorio sin descargas ni likes y con model card mínima: el soporte de la comunidad es prácticamente inexistente.
+
+- Modelo de investigación: la model card lo describe como modelo para investigación sobre modelos looped, no como producto listo para producción.
+- El rendimiento con números de pasadas distintos de 3 puede ser inferior al de un modelo entrenado específicamente para ese número, porque las 3 pasadas dominaron el post-entrenamiento.
+- La conversión EXL3 fija `varloop` a False y no permite cambiar el número de pasadas por petición; solo mediante config.json.
+- Riesgo de alucinación y sesgos: no se documentan análisis específicos en la información disponible; al entrenarse con datos de internet, cabe esperar sesgos propios de esas fuentes.
+- Idiomas: el soporte principal es inglés; el multilingüe es general y no se detalla su calidad.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base remite a la política de uso aceptable de Thinking Machines Lab, que conviene revisar.
+- El repositorio de la conversión tiene muy poca adopción (45 descargas, 0 likes) y fue creado en diciembre de 2026; no hay validación comunitaria del resultado de la cuantización.
+- Requiere motores EXL3 específicos (1.6.8+) y una configuración de MTP concreta; una configuración incorrecta puede impedir la carga.
 
 ## Enlaces
-- Hugging Face (esta conversión): https://huggingface.co/lodrick-the-lafted/d24-varloop-exl3
+
+- Conversión EXL3: https://huggingface.co/lodrick-the-lafted/d24-varloop-exl3
 - Modelo base: https://huggingface.co/thinkingmachines/tml-d24-varloop-research
 - Blog de Inkling 2 Mini en Hugging Face: https://hf.co/blog/inkling2mini
 - Receta de SGLang: https://docs.sglang.io/cookbook/autoregressive/ThinkingMachines/Inkling-2-Mini
 - Receta de vLLM: https://recipes.vllm.ai/thinkingmachines/Inkling-2-Mini
-- TokenSpeed: https://lightseek.org/tokenspeed/recipes/models#inkling-2-mini
-- Unsloth (incluye GGUF): https://unsloth.ai/docs/inkling-2-mini
+- Receta de TokenSpeed: https://lightseek.org/tokenspeed/recipes/models#inkling-2-mini
+- Documentación de Unsloth: https://unsloth.ai/docs/inkling-2-mini
 - Llama App: https://llama.app/
-- Miles (post-entrenamiento): https://miles.radixark.com/docs/models/thinkingmachines/inkling-2-mini
-- SkyRL (post-entrenamiento): https://docs.skyrl.ai/docs/models/inkling2
+- Documentación de Miles: https://miles.radixark.com/docs/models/thinkingmachines/inkling-2-mini
+- Documentación de SkyRL: https://docs.skyrl.ai/docs/models/inkling2
 - Política de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

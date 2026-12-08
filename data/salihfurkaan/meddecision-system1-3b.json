@@ -50,6 +50,25 @@
   "removal_pattern": null,
   "renamed_to": "salihfurkaan/MedDecision-System1-4B",
   "renamed_at": "2026-11-23T12:08:38.786Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Clinical Decision & Abstention Scoring",
+      "dataset": "salihfurkaan/meddecision-clinical-case-corpus (typed_decisions, test split)",
+      "metric": "Per-Decision Accuracy",
+      "value": 0.9446
+    },
+    {
+      "task": "Clinical Decision & Abstention Scoring",
+      "dataset": "salihfurkaan/meddecision-clinical-case-corpus (typed_decisions, test split)",
+      "metric": "Full-Record Exact Match Accuracy",
+      "value": 0.9055
+    },
+    {
+      "task": "Clinical Decision & Abstention Scoring",
+      "dataset": "salihfurkaan/meddecision-clinical-case-corpus (typed_decisions, test split)",
+      "metric": "Expected Calibration Error (ECE)",
+      "value": 0.0152
+    }
+  ],
   "sources": []
 }

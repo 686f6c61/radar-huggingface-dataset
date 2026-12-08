@@ -2,51 +2,51 @@
 
 ## Resumen
 
-I.Good-1.3-max es un modelo de lenguaje de muy pequeno tamano (SLM, *small language model*) desarrollado por i-good-ai y orientado exclusivamente al idioma ruso. Se trata de un transformer entrenado desde cero —sin pesos preentrenados de terceros— con 25.764.480 parametros, 11 capas, dimension oculta de 384 y 6 cabezas de atencion. Su tokenizador es un BPE con un vocabulario de 16.000 tokens y su ventana de contexto es de 1024 tokens.
+I.Good-1.3-max es un modelo de lenguaje de muy pequeno tamano (SLM) desarrollado por i-good-ai, orientado exclusivamente al idioma ruso y entrenado desde cero, sin reutilizar pesos de otros modelos. Con 25,76 millones de parametros, una arquitectura transformer de 11 capas, 384 dimensiones ocultas y 6 cabezas de atencion, se posiciona como un experimento de generacion de texto conversacional de bajo coste computacional. Su ventana de contexto es de 1024 tokens y emplea un tokenizador BPE de 16.000 entradas.
 
-El modelo se publica bajo licencia Apache 2.0 y se distribuye principalmente en formato GGUF F16 (62,1 MB), verificado en KoboldCpp 1.123.1, lo que lo hace ejecutable en practicamente cualquier equipo. El autor es explicito sobre sus limitaciones: el modelo "a veces responde", pero en la mayoria de los casos produce continuaciones de texto simples; no sabe programar, no sirve para uso medico y no debe emplearse como asistente.
+El modelo se distribuye principalmente en formato GGUF (F16, 62,1 MB), pensado para ejecutarse en herramientas de inferencia local ligera como KoboldCpp, y tambien con pesos compatibles con transformers. Su proposito declarado es generar continuaciones de texto y respuestas conversacionales en ruso, aunque el propio autor advierte que en la mayoria de los casos el resultado se asemeja a una continuacion de texto simple mas que a una respuesta de asistente.
 
-Su relevancia es, por tanto, la de un experimento reproducible de entrenamiento desde cero a escala minima (200M+ tokens de dialogos rusos, 7.000 pasos), util como referencia pedagogica o como base para experimentacion con tokenizadores y plantillas de chat en ruso, no como modelo de produccion.
+Es relevante ahora como ejemplo de modelo minimo entrenado desde cero para un idioma concreto, util para experimentacion con pipelines de entrenamiento, cuantizacion y despliegue en entornos con recursos muy limitados. No obstante, sus capacidades practicas son muy reducidas y no esta pensado para tareas de codigo, asistencia medica ni uso como asistente general. El repositorio tiene un tamano de 0,1 GB y acumula 46 descargas en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (11 capas, hidden 384, 6 cabezas) |
-| Parametros totales | 25.764.480 (segun model card); 32.055.936 segun safetensors del repo |
+| Arquitectura | Transformer decoder-only (11 capas, 384 hidden, 6 cabezas) |
+| Parametros totales | 25.764.480 (segun model card); 32.055.936 segun safetensors |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | F16 (unico archivo publicado: GGUF F16) |
-| Idiomas soportados | Ruso |
+| Tipos de cuantizacion | F16 (GGUF); no se documentan otras |
+| Idiomas soportados | Ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (F16, 62,1 MB); pesos originales en el repo de Hugging Face |
+| Formato de pesos | GGUF (F16), safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 11 capas con dimension oculta de 384 y 6 cabezas de atencion, entrenado desde cero sin inicializacion a partir de pesos de terceros. El tokenizador es un BPE con vocabulario de 16.000 tokens y la longitud de contexto maxima es de 1024 tokens. El entrenamiento alcanzo el paso 7.000 sobre un corpus de dialogos en ruso que, segun el autor, supera los 200 millones de tokens.
+El modelo es un transformer decoder-only de 11 capas con 384 dimensiones ocultas y 6 cabezas de atencion, entrenado desde cero sin pesos preentrenados de terceros. Usa un tokenizador BPE con un vocabulario de 16.000 tokens y una longitud de contexto de 1024 tokens. El entrenamiento alcanzo el paso 7000 y se realizo sobre un corpus de dialogos en ruso con un total declarado de mas de 200 millones de tokens.
 
-La model card no documenta el uso de RLHF, DPO ni tecnicas de alineacion; tampoco detalla la composicion exacta del dataset mas alla de "dialogos rusos". Una innovacion practica destacable es el tratamiento de los tokens especiales `<|user|>` y `<|assistant|>` como `USER_DEFINED` en el GGUF, lo que segun el autor corrigio un problema previo por el que el modelo generaba caracteres latinos al inferir con ese formato. La plantilla de prompt es `<|user|>...<|assistant|>` y los tokens de parada son `<|endoftext|>` y `<|user|>`.
+No se documentan innovaciones tecnicas destacables como decodificacion especulativa, atencion lineal o mezclas de expertos. Tampoco se especifica si hubo fases de RLHF, DPO o ajuste por instrucciones; el autor indica que el modelo fue entrenado con datos de dialogos y que su comportamiento se asemeja a una continuacion de texto. Los tokens especiales `<|user|>` y `<|assistant|>` estan registrados como USER_DEFINED, lo que segun el autor corrigio un problema previo en el que el GGUF generaba caracteres latinos.
 
 ## Capacidades
 
-- Generacion de texto en ruso: continuaciones de frases y parrafos coherentes a nivel local.
-- Dialogo basico: con la plantilla `<|user|>`/`<|assistant|>` puede producir respuestas relacionadas con el tema, de forma intermitente.
-- Coherencia oracional limitada: el autor afirma que "a veces" acierta con el tema y encadena frases y oraciones relacionadas.
-- Sin soporte de tool calling ni function calling.
-- Sin soporte de agentes ni razonamiento multi-paso.
-- Sin capacidades de codigo, matematicas, vision ni audio (explicitamente negadas por el autor).
-- Sin capacidades multilingues: solo ruso.
-- Sin modo de razonamiento ni etiquetas think.
+- Generacion de texto en ruso con continuidad tematica ocasional.
+- Produccion de frases y oraciones relacionadas entre si dentro de una conversacion breve.
+- Formato conversacional basico mediante los tokens `<|user|>` y `<|assistant|>`.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No tiene capacidades de codigo, matematicas avanzadas, vision ni audio.
+- Capacidad multilingue practicamente nula: solo ruso.
+- No dispone de modo de razonamiento (thinking) ni etiquetas think.
 
 ## Casos de uso
 
-- Experimentacion educativa con entrenamiento desde cero: sirve para estudiar el comportamiento de un transformer de ~25M parametros entrenado con 200M+ tokens, comparando curvas de perdida y calidad de generacion a lo largo de los pasos.
-- Pruebas de tokenizadores BPE en ruso: su vocabulario de 16k tokens permite evaluar segmentaciones y comparar con tokenizadores mayores en corpus rusos pequenos.
-- Validacion de plantillas de chat y tokens especiales en GGUF: util para verificar como KoboldCpp y llama.cpp manejan tokens `USER_DEFINED` en modelos minimos.
-- Prototipado de pipelines de inferencia local: con 62,1 MB en F16, permite probar integraciones con KoboldCpp o llama.cpp en hardware muy limitado antes de escalar a modelos mayores.
-- Generacion de texto de relleno o continuaciones en demostraciones: para tests de UI o de latencia donde no se requiere calidad real.
-- Base para fine-tuning didactico: al ser Apache 2.0 y entrenado desde cero, puede usarse como punto de partida en cursos o talleres sobre ajuste fino de SLM en ruso.
-- No es adecuado para atencion al cliente, generacion de codigo en produccion, tareas medicas ni asistencia automatizada, tal como advierte el propio autor.
+- Experimentacion educativa con entrenamiento desde cero: sirve para estudiar el pipeline completo de un SLM, desde la tokenizacion BPE hasta la exportacion a GGUF, dado su bajo coste de entrenamiento e inferencia.
+- Pruebas de despliegue en CPU: su tamano de 62,1 MB en F16 permite validar flujos con KoboldCpp o llama.cpp en maquinas sin GPU, usando una configuracion de contexto de 1024 tokens.
+- Generacion de continuaciones de texto en ruso: util para demostraciones de modelos de lenguaje minimos donde se busca ilustrar el comportamiento de un modelo no alineado.
+- Benchmark de referencia para modelos pequenos en ruso: puede emplearse como linea base inferior en evaluaciones comparativas de SLM.
+- Prototipado de interfaces conversacionales de bajo coste: permite montar un endpoint de chat con formato `<|user|>...<|assistant|>` para pruebas de integracion, asumiendo respuestas de baja calidad.
+- Investigacion sobre cuantizacion y formatos: al estar disponible en GGUF F16, sirve para probar conversiones y medir el impacto en la perplejidad de un modelo diminuto.
+- Docencia sobre limitaciones de los LLM: ejemplifica de forma clara por que un modelo de 25M de parametros no puede realizar tareas de asistente, codigo o medicina.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en F16 (62,1 MB de pesos mas overhead de contexto y runtime); cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se requiere GPU; cualquier iGPU o CPU moderna es suficiente. Funciona en CPU sin problemas.
-- Cabe en GPU consumer: si, en cualquier modelo (GTX 1050, RTX 3060, etc.) e incluso en dispositivos de baja potencia.
-- Opciones de despliegue: KoboldCpp 1.123.1 (verificado por el autor), llama.cpp por compatibilidad GGUF, y Transformers con `AutoModelForCausalLM` en float32.
-- Latencia y throughput: no disponibles de forma oficial; por el tamano (25M parametros) se espera generacion en tiempo real incluso en CPU.
+- VRAM estimada para inferencia: inferior a 1 GB en F16 (62,1 MB de pesos); cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU con al menos 1 GB de memoria es suficiente.
+- Cabe en GPU consumer: si, en practicamente todas (GTX 1050, RTX 3050, RTX 4090, etc.).
+- Opciones de despliegue: KoboldCpp (verificado en la version 1.123.1), llama.cpp, transformers con `AutoModelForCausalLM`.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera una latencia muy baja en CPU y GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| I.Good-1.3-max | 25,76M | 1024 | Ruso | Apache 2.0 | GGUF F16 en HF |
-| Modelos SLM rusos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| I.Good-1.3-max | 25,76 M | 1024 | Ruso | Apache 2.0 | Hugging Face (GGUF, transformers) |
+| Modelos SLM comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calidad de generacion muy baja: el autor reconoce que en la mayoria de los casos el modelo produce continuaciones de texto simples y solo "a veces" responde de forma coherente.
-- No apto como asistente: la model card indica explicitamente que no debe usarse como asistente.
-- Sin capacidades de codigo ni medicas: el autor lo declara fuera de alcance.
-- Contexto muy corto: 1024 tokens, insuficiente para conversaciones multi-turno o documentos largos.
-- Un solo idioma: ruso; no hay soporte documentado de castellano ni de otros idiomas.
-- Riesgo alto de alucinacion y de deriva tematica por el entrenamiento limitado (7.000 pasos, 200M+ tokens).
-- Discrepancia en el recuento de parametros: la model card indica 25.764.480, mientras que los safetensors del repo suman 32.055.936; conviene verificar antes de integrar.
-- Licencia Apache 2.0 permite uso comercial, pero el autor advierte "no esperes milagros"; no hay garantia de calidad para produccion.
-- Sin datos de sesgos, evaluaciones de seguridad ni filtros de contenido documentados.
+- El propio autor advierte que el modelo "a veces responde" y que en la mayoria de los casos produce una simple continuacion de texto.
+- No es adecuado como asistente: no escribe codigo ni responde a preguntas de medicina.
+- Riesgo elevado de alucinacion y de respuestas incoherentes o fuera de tema.
+- Ventana de contexto muy limitada (1024 tokens), insuficiente para conversaciones largas o documentos.
+- Solo soporta ruso; no hay capacidades multilingues.
+- No se documentan sesgos especificos, pero al entrenarse con dialogos rusos sin filtrado declarado puede reproducir sesgos presentes en esos datos.
+- Licencia Apache 2.0 permite uso comercial, pero el autor indica explicitamente que no se deben esperar "milagros" de rendimiento.
+- No apto para produccion en tareas que requieran fiabilidad, precision factual o razonamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/i-good-ai/I.Good-1.3-max
-- Repositorio referenciado en el codigo de ejemplo: https://huggingface.co/MatUserMTV/I.Good-1.3-max (referencia del autor, puede no coincidir con el ID publicado)
-- KoboldCpp: https://github.com/LostRuins/koboldcpp
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio referenciado en la model card: https://huggingface.co/MatUserMTV/I.Good-1.3-max
+- KoboldCpp (herramienta de inferencia mencionada): no disponible en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponible

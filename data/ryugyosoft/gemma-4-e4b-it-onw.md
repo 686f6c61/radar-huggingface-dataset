@@ -2,113 +2,101 @@
 
 ## Resumen
 
-ryugyosoft/gemma-4-E4B-it-onw es un empaquetado del modelo multimodal google/gemma-4-E4B-it (texto e imagen) para onw, un motor de inferencia que ejecuta modelos de lenguaje integramente en la NPU de Intel. No es un modelo entrenado desde cero ni un fine-tuning: los pesos del modelo base se recuantizan y reestructuran en grafos estaticos de OpenVINO para que el decodificador, la cabeza LM y el codificador de vision se ejecuten en la NPU, sin GPU dedicada.
+gemma-4-E4B-it-onw es una conversión del modelo multimodal google/gemma-4-E4B-it preparada por el autor ryugyosoft para ejecutarse íntegramente sobre la NPU integrada de los procesadores Intel Core Ultra, mediante el motor propio onw ("ore no NPU ga konna ni ugoku wake nai"). El repositorio contiene únicamente los pesos y grafos compilables; el motor de inferencia se distribuye por separado. El objetivo es claro: permitir inferencia local de un modelo de lenguaje con visión sin GPU dedicada, aprovechando la unidad neural que Intel integra en sus SoC.
 
-El objetivo es llevar un modelo multimodal de la familia Gemma 4 a portatiles con Intel Core Ultra, con un consumo de memoria en torno a 6-8 GB y una velocidad de decodificacion de 6,7-6,8 tok/s medida en una NPU 3720. El repositorio ocupa 5,7 GB y combina pesos INT8 en el token embedding (compartido con la cabeza LM) con una tabla de embedding por capa de 2,7 GB que se consulta en el host.
+La relevancia técnica reside en que, según el autor, es la primera implementación pública que ejecuta el modelo Gemma 4 completo (incluido el codificador de imagen y las tablas de embeddings por capa) sobre la NPU, mientras que OpenVINO GenAI oficial desplaza el codificador visual a la CPU y otras alternativas públicas solo cubren texto. El modelo base es de Google; esta variante es una re-cuantización y reestructuración de los pesos originales, publicada bajo Apache 2.0.
 
-Su relevancia es doble: demuestra que la inferencia multimodal completa, vision incluida, puede residir en una NPU integrada, y a la vez define un formato propietario ligado al motor onw, lo que limita su portabilidad. Publicado el 24 de septiembre de 2026, no registra descargas ni valoraciones en el momento de redactar esta ficha.
+El repositorio ocupa 8,0 GB y la descarga efectiva del modelo es de 4,3 GB tras la optimización v2, que comparte los pesos del decodificador entre los grafos de 1, 16 y 64 tokens y cuantiza a INT4 las tablas de embeddings por capa. Los idiomas declarados son inglés y japonés, y el pipeline es image-text-to-text.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder multimodal (texto + imagen) empaquetado como grafos estaticos de OpenVINO; atencion con head_dim 512 dividida en cabezas de 256 |
-| Parametros totales | no disponible (la nomenclatura E4B del modelo base sugiere parametros efectivos del orden de 4B, sin confirmacion en la informacion proporcionada) |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
+| Arquitectura | Transformer estático optimizado para NPU Intel (decodificador con atención de dimensión de cabeza 512 dividida en anchura 256, más codificador de imagen estático) |
+| Parametros totales | no disponible (el modelo base es Gemma 4 E4B; el autor no publica el recuento exacto) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 en token embedding y cabeza LM; cuantizacion del decodificador no especificada |
-| Idiomas soportados | ingles (en) y japones (ja) |
-| Licencia | Apache 2.0, heredada del modelo base segun la model card |
-| Formato de pesos | OpenVINO IR (archivos .xml de grafos estaticos) mas shared.bin; no se distribuye en safetensors ni GGUF |
-| Tarea (pipeline) | image-text-to-text, conversacional |
-| Modelo base | google/gemma-4-E4B-it |
-| Motor de ejecucion | onw (requiere el repositorio ryugyosoft/onw) |
-| Tamano del repositorio | 5,7 GB |
-| Bloques de tokens soportados | 1, 16 y 64 tokens |
-| Tokens de vision | 280 soft tokens (codificador de vision estatico) |
-| Descargas / likes | 0 / 0 |
+| Tipos de cuantizacion | INT4 por canal y por grupo (redondeo) en expertos y tablas de embeddings por capa; INT8 en embeddings compartidos y entrada de la capa de salida |
+| Idiomas soportados | inglés (en), japonés (ja) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | OpenVINO IR (`.xml` + `.bin`), más `engine.json` y ficheros de tokenizador/configuración |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta ningun proceso de entrenamiento: el autor describe el repositorio como una recuantizacion y reestructuracion de los pesos de google/gemma-4-E4B-it, por lo que no hay informacion sobre numero de tokens de entrenamiento, composicion del dataset, RLHF ni DPO. Lo que si se detalla es la reorganizacion de la arquitectura para la NPU: el decodificador estatico de Gemma 4 se divide en tres variantes segun el tamano de bloque (1, 16 y 64 tokens), la atencion con head_dim 512 se parte en cabezas de 256 anchos y las mascaras se construyen en el host. La cabeza LM, con logit softcapping, se sirve como un unico peso INT8 compartido para todos los tamanos de bloque, y el codificador de vision es un grafo estatico que produce 280 soft tokens.
+El modelo no se entrena desde cero: es una conversión y re-cuantización del checkpoint google/gemma-4-E4B-it. La arquitectura subyacente es un transformer multimodal con decodificador de lenguaje y codificador de imagen, reescrito para inferencia estática sobre NPU. En concreto, el decodificador emplea atención con dimensión de cabeza 512 dividida en anchura 256 y máscaras construidas en el host; el codificador de imagen es estático y produce 280 tokens por imagen. Los embeddings y una tabla de embeddings por capa de 2,7 GB se resuelven en el host (no consumen memoria de NPU), y la capa de salida es INT8 compartida entre todos los tamaños de bloque. El softcap de logits se implementa evitando un fallo conocido del compilador de NPU.
 
-La innovacion principal respecto al repositorio standalone ryugyosoft/gemma-4-E4B-it-npu es el traslado al host de dos componentes que son lecturas de tabla: el token embedding y la tabla de embedding por capa (2,7 GB), lo que elimina el proceso worker de NPU independiente. El motor onw aporta ademas prompt lookup decoding y reutilizacion de prefijo, y el token embedding esta atado (tied) a la cabeza LM. Para evitar descargas corruptas, el autor recomienda usar hf download en lugar de git clone sin Git LFS, ya que este ultimo descarga archivos puntero que onw detecta y reporta.
+La versión v2 comparte los pesos del decodificador entre los grafos de 1, 16 y 64 tokens y cuantiza a INT4 las tablas de embeddings por capa, reduciendo el tamaño de 9,2 a 4,3 GB y el uso de memoria de 16,1 a 14,8 GB, con respuestas idénticas a v1. No se documentan en la información disponible datos sobre número de tokens de entrenamiento, composición del dataset ni etapas de RLHF/DPO del modelo base; esos detalles corresponden a la model card de google/gemma-4-E4B-it, no incluida aquí.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y japones.
-- Comprension de imagen y texto combinados (image-text-to-text): la NPU ejecuta el codificador de vision y responde a preguntas sobre la imagen.
-- Conversacion multi-turno con imagenes: en el segundo turno solo se procesan los tokens nuevos, gracias a la reutilizacion de prefijo del motor (se cita una mejora de 1,7 s frente a 4,8 s en una conversacion con imagen).
-- Procesamiento por bloques de 1, 16 y 64 tokens, con prompt lookup decoding activado para acelerar la decodificacion.
-- No hay informacion publicada sobre soporte de tool calling o function calling.
-- No hay informacion publicada sobre modo de razonamiento explicito (thinking mode).
-- No hay informacion publicada sobre capacidades de audio.
-- No hay informacion publicada sobre soporte de agentes o razonamiento multi-paso.
+- Generación de texto conversacional en inglés y japonés.
+- Comprensión de imágenes (image-text-to-text) mediante codificador visual estático de 280 tokens.
+- Razonamiento y respuesta a preguntas multimodales (imagen + texto).
+- Servicio mediante API compatible con OpenAI (`http://localhost:8000/v1`), lo que facilita integración con clientes existentes.
+- Ejecución íntegra en NPU Intel, sin GPU dedicada.
+- Decodificación con verificación anticipada (prefetch verification) que acelera la generación manteniendo la misma salida que la generación normal.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal local en portatiles sin GPU dedicada: al ejecutarse integramente en la NPU Intel, permite responder preguntas sobre imagenes sin conexion a la nube ni tarjeta grafica, con un consumo de unos 6-8 GB de memoria del sistema.
-- Analisis de documentos escaneados: el modelo puede recibir la imagen de una factura o formulario y responder preguntas sobre su contenido; los 280 soft tokens del codificador de vision fijan el coste de la fase de vision (1,9 s medidos) y el prefill de 284 tokens se resuelve en 2,0 s con bloques de 64 tokens.
-- Soporte tecnico guiado por capturas de pantalla: el usuario envia una captura y el modelo mantiene una conversacion multi-turno sobre ella; la reutilizacion de prefijo evita reprocesar la imagen en cada turno.
-- Descripcion de imagenes para accesibilidad en equipos de usuario final: el modelo cabe en un portatil con Core Ultra y puede generar descripciones en ingles o japones sin enviar la imagen a un servicio externo.
-- Procesamiento de datos con requisitos de privacidad: al residir todo el calculo en el dispositivo, es apto para entornos donde las imagenes no pueden salir del puesto de trabajo, como documentacion medica o legal interna.
-- Clasificacion y revision visual en linea de produccion: integrado en un puesto de inspeccion con NPU, el modelo puede etiquetar o describir capturas de piezas y derivar los casos dudosos a revision humana.
-- Prototipado de asistentes conversacionales en japones: es una de las pocas opciones documentadas que ejecuta un modelo de la familia Gemma 4 en NPU con idioma japones, util para validar flujos de atencion al cliente antes de escalar a infraestructura con GPU.
-- Demostraciones de inferencia edge multimodal: sirve como banco de pruebas para medir latencia de vision (1,9 s) y prefill (2,0 s) en hardware de consumo, con vistas a decidir si conviene migrar a un servidor con GPU.
+- Asistentes locales de escritorio con privacidad estricta: el modelo corre en la NPU del portátil y expone una API OpenAI-compatible en localhost, de modo que aplicaciones internas pueden consultar texto e imágenes sin enviar datos a la nube.
+- Análisis de capturas y documentos escaneados en equipos corporativos sin GPU: el codificador de imagen procesa una imagen en aproximadamente 1,9 segundos y responde en japonés o inglés, útil para extracción de información de facturas o formularios.
+- Atención al cliente en japonés sobre hardware de oficina: con 7,2 tok/s en NPU 3720, es viable para respuestas cortas y conversaciones multi-turno en un portátil Core Ultra, sin coste de GPU.
+- Prototipado de aplicaciones multimodales en portátiles Intel: al usar la API compatible con OpenAI, un desarrollador puede cambiar de un backend en la nube a este modelo local cambiando solo la base URL.
+- Transcripción descriptiva de imágenes para accesibilidad: descripción de contenido visual en inglés o japonés integrada en herramientas de escritorio que ya usan la NPU.
+- Despliegue en entornos con restricciones de consumo energético: al no requerir GPU dedicada, encaja en estaciones de trabajo compactas o equipos de campo con Core Ultra (Meteor Lake, Arrow Lake, Lunar Lake, Panther Lake).
+- Evaluación comparativa de cuantización INT4 en NPU: útil para investigadores que estudien la degradación de calidad frente a bf16 en modelos multimodales pequeños.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card unicamente incluye mediciones de latencia y throughput en hardware concreto, que se recogen en la tabla siguiente y no constituyen una evaluacion de calidad del modelo.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de ejecución medidas en una NPU 3720 (Core Ultra 9 285HX):
 
-| Medicion (NPU 3720, Core Ultra 9 285HX) | Valor |
+| Metrica | Valor medido |
 |---|---|
-| Decodificacion | 6,7-6,8 tok/s con prompt lookup decoding activado |
-| Imagen + pregunta (284 tokens) | vision 1,9 s + prefill 2,0 s, con bloques de 64 tokens y >= 24 GB de RAM |
-| Segundo turno de un chat con imagen | 1,7 s frente a 4,8 s (solo se procesan los tokens nuevos) |
-| Memoria | ~8 GB con bloque de 64 tokens; ~6 GB sin el |
-| Tabla de embedding por capa | 2,7 GB, consultada en el host |
+| Velocidad de generación | 7,2 tok/s (con verificación de prefetch) |
+| Procesamiento de prompt (imagen + pregunta, 284 tokens) | 1,9 s imagen + 2,0 s procesamiento (versión de 64 tokens, RAM ≥ 24 GB) |
+| Tamano de descarga | 4,3 GB |
+| Memoria de trabajo tras carga | ~6 GB (8,5 GB durante procesamiento de imagen) |
+| Primer arranque (compilación para NPU) | ~4 minutos |
+| Arranques posteriores | ~20 segundos |
 
 ## Requisitos de hardware
 
-- Acelerador obligatorio: NPU Intel. La unica configuracion validada en la informacion disponible es la NPU 3720 de un Intel Core Ultra 9 285HX.
-- No hay VRAM dedicada implicada: el modelo consume memoria del sistema compartida con la NPU, estimada en unos 6 GB sin el bloque de 64 tokens y unos 8 GB con el.
-- RAM del sistema: se indican >= 24 GB de RAM para trabajar con bloques de 64 tokens.
-- GPU: no se documenta soporte para A100, H100, RTX 4090 ni ninguna GPU de NVIDIA o AMD.
-- CPU generica: no se documenta ejecucion en CPU.
-- Equipos de consumo: si, en portatiles con Intel Core Ultra que incorporen NPU compatible; no en equipos sin NPU Intel.
-- Despliegue: exclusivamente mediante el motor onw, descargando el modelo con hf download o dejando que onw lo recupere; se ofrecen scripts start.bat (Windows) y start.sh (Ubuntu).
-- Frameworks no soportados segun la informacion disponible: vLLM, llama.cpp, Ollama y TGI, al no distribuirse en safetensors, GGUF u ONNX.
-- Latencia y throughput: 6,7-6,8 tok/s de decodificacion; 1,9 s de codificacion de vision y 2,0 s de prefill para 284 tokens; 1,7 s en el segundo turno de una conversacion con imagen.
+- NPU Intel integrada en Core Ultra series 1 y 2 (Meteor Lake, Arrow Lake, Lunar Lake) y serie 3 (Panther Lake).
+- Sistemas operativos: Windows 11 o Ubuntu 22.04 o superior.
+- Memoria RAM: al menos 24 GB recomendados para la variante de 64 tokens con imagen; el conjunto de trabajo tras la carga ronda los 6 GB y llega a 8,5 GB durante el procesamiento de imagen.
+- No requiere GPU dedicada; toda la inferencia (texto e imagen) se ejecuta en la NPU.
+- Despliegue mediante el motor onw: instalación con un comando en PowerShell (`irm ... | iex`) o `curl ... | bash` en Ubuntu, interfaz gráfica con pestañas de modelos, servidor y ajustes, y API compatible con OpenAI en el puerto 8000.
+- También es posible `hf download ryugyosoft/gemma-4-E4B-it-onw` y arrancar con `onw serve <carpeta>`; no debe usarse `git clone` sin Git LFS porque los pesos no se descargan.
+- Requiere onw 0.3 o superior para la versión v2.
+- Latencia y throughput: 7,2 tok/s medidos en NPU 3720; el rendimiento variará según la NPU y la cantidad de memoria del equipo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y cuantizacion | Hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ryugyosoft/gemma-4-E4B-it-onw | no disponible (base E4B) | no disponible | OpenVINO IR (.xml) + shared.bin, INT8 parcial | NPU Intel (validado en NPU 3720) | Apache 2.0 | Repositorio de 5,7 GB, 0 descargas |
-| ryugyosoft/gemma-4-E4B-it-npu | no disponible (base E4B) | no disponible | Grafos NPU equivalentes, ejecucion standalone | NPU Intel | Apache 2.0 | Mismo autor; usa el mismo conjunto de grafos NPU |
-| google/gemma-4-E4B-it (modelo base) | no disponible (nomenclatura E4B) | no disponible | Pesos originales del modelo base; sin recuantizar, segun la informacion disponible | No especificado para NPU | Apache 2.0 segun la model card de este repositorio | Modelo de referencia de Google en Hugging Face |
+| Modelo | Parametros | Contexto | Ejecucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| gemma-4-E4B-it-onw | no disponible (base Gemma 4 E4B) | no disponible | NPU Intel (texto + imagen) | Apache 2.0 | Hugging Face, 44 descargas |
+| google/gemma-4-E4B-it | no disponible | no disponible | GPU/CPU (formato original) | Apache 2.0 | Hugging Face (modelo base) |
+| ryugyosoft/gemma-4-E4B-it-npu | no disponible | no disponible | NPU Intel (versión autónoma, proceso separado) | Apache 2.0 | Hugging Face |
+| OpenVINO GenAI (implementación oficial) | depende del modelo | depende del modelo | NPU para texto, CPU para codificador de imagen | Apache 2.0 | Intel / OpenVINO |
 
-No se dispone de datos de benchmarks ni de contexto que permitan comparar el rendimiento con alternativas de otros autores de la misma categoria.
+La comparación con alternativas de la misma categoría (modelos multimodales pequeños ejecutables en local) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo derivado, no entrenado: no se publican datos de dataset, tokens de entrenamiento ni fases de RLHF o DPO, y tampoco evaluaciones de calidad.
-- Cuantizacion INT8 del token embedding y de la cabeza LM, junto con la reestructuracion de los grafos, puede degradar la calidad respecto a google/gemma-4-E4B-it; no hay comparativas publicadas.
-- Formato propietario ligado al motor onw: al no distribuirse en safetensors, GGUF u ONNX, no es compatible con vLLM, llama.cpp, Ollama o TGI, lo que complica su integracion en pipelines existentes.
-- Dependencia de hardware muy concreta: requiere una NPU Intel y solo se documenta una medicion en NPU 3720 (Core Ultra 9 285HX); no se garantiza el funcionamiento en otras generaciones.
-- Requisito de memoria elevado para un portatil: >= 24 GB de RAM para el bloque de 64 tokens.
-- Longitud de contexto no especificada: es un riesgo directo para planificar produccion con conversaciones largas o documentos extensos.
-- Cobertura de idiomas limitada a ingles y japones; no se declara soporte de castellano.
-- Riesgo de alucinacion no cuantificado: no hay evaluaciones publicadas, y en tareas de lectura de documentos o imagenes el riesgo es especialmente relevante.
-- Adopcion nula en el momento de la ficha (0 descargas y 0 likes), por lo que no existe validacion independiente ni comunidad que reporte fallos.
-- Restricciones de licencia: la model card declara Apache 2.0 heredada del modelo base, pero conviene verificar los terminos aplicables al modelo original de Google antes de un uso comercial.
-- Detalle operativo: un git clone sin Git LFS descarga archivos puntero en lugar de los pesos; hay que usar hf download o dejar que onw recupere el modelo.
-- Mantenimiento incierto: el repositorio depende de un motor externo mantenido por el mismo autor.
+- Idiomas limitados a inglés y japonés; el rendimiento en castellano no está documentado.
+- La cuantización INT4 provoca divergencias en la formulación a partir de unos pocos tokens respecto al modelo en bf16, aunque la predicción del primer token coincide en las pruebas del autor.
+- El modelo base puede alucinar; no se documentan evaluaciones de sesgo ni de robustez para esta conversión.
+- Dependencia estricta del motor onw 0.3 o superior y de hardware Intel Core Ultra con NPU; no funciona en GPU o CPU de forma directa con este repositorio.
+- El primer arranque requiere compilación para NPU (unos 4 minutos) y consume más memoria durante el procesamiento de imágenes (8,5 GB).
+- El repositorio incluye solo el modelo; el motor debe instalarse por separado.
+- Licencia Apache 2.0, que permite uso comercial, pero los pesos derivan del modelo base de Google y conviene revisar los términos del modelo original.
+- No se dispone de información sobre longitud de contexto efectiva ni sobre soporte de tool calling en esta conversión.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ryugyosoft/gemma-4-E4B-it-onw
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Repositorio del motor onw: https://huggingface.co/ryugyosoft/onw
-- Version standalone para NPU: https://huggingface.co/ryugyosoft/gemma-4-E4B-it-npu
-- Papers, blogs, repositorios adicionales o demos: no disponibles. La busqueda web realizada no devolvio ningun resultado relevante sobre este modelo; los enlaces recuperados corresponden a contenidos no relacionados (foros y guias de otros temas).
+- Motor onw: https://huggingface.co/ryugyosoft/onw
+- Documentación técnica de onw: https://huggingface.co/ryugyosoft/onw/blob/main/TECHNICAL.md
+- Versión autónoma para NPU: https://huggingface.co/ryugyosoft/gemma-4-E4B-it-npu

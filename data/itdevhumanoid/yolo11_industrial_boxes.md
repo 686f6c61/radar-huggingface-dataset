@@ -2,82 +2,88 @@
 
 ## Resumen
 
-YOLO11 Industrial Box Detection es un checkpoint de deteccion de objetos basado en la familia YOLO11 de Ultralytics, publicado por el usuario itdevhumanoid (Bigwaverobotics) en Hugging Face. El modelo esta especializado en la deteccion de cajas y contenedores industriales: no solo cartones corrugados, sino tambien contenedores rigidos de plastico (totes o bins) y otras variantes de envase utilizadas en plantas de produccion y entornos de manipulacion.
+Yolo11 Industrial Boxes es un detector de objetos basado en la arquitectura YOLO11 de Ultralytics, especializado en la deteccion de cajas industriales: cartones de embalaje, contenedores rigidos de plastico y recipientes similares. Lo desarrolla el usuario itdevhumanoid y se distribuye a traves de Hugging Face como un unico artefacto de pesos (`best.pt`, 5,2 MiB), lo que situa al modelo en el rango de variantes YOLO11 de tipo nano o small.
 
-El checkpoint se enmarca dentro de un stack open source de manipulacion de cajas orientado a estaciones de trabajo robotizadas y humanoides. Segun la model card, este detector actua como un componente de percepcion que suministra la localizacion de las cajas a politicas posteriores (por ejemplo, stacks VLA o LeRobot), por lo que su funcion es la deteccion pura y no incluye agarre ni planificacion de movimiento.
+El modelo resuelve una tarea acotada de vision por computador dentro de entornos roboticos e industriales: localizar contenedores en imagenes para tareas de manipulacion, inventario o logistica. Su relevancia es practica y de nicho: se trata de un ajuste fino sobre un dataset propio del autor, publicado junto al modelo, y pensado para integrarse en pipelines de robotica mediante la libreria Ultralytics.
 
-La relevancia del modelo es acotada y muy especifica: no es un modelo de proposito general, sino un detector afinado para un entorno de despliegue concreto. El repositorio es de tamano minimo (0.0 GB reportado, con un unico archivo `best.pt` de aproximadamente 5,2 MiB), no tiene descargas ni likes, y la model card no publica metricas de rendimiento ni detalles del dataset de entrenamiento. La licencia AGPL-3.0, heredada del stack de Ultralytics, condiciona fuertemente su uso comercial.
+No se dispone de informacion sobre el numero exacto de parametros, la longitud de contexto (no aplica, es un modelo de vision), los idiomas soportados ni los resultados de benchmarks. La model card es minima y parte de su contenido esta en coreano, con una nota que indica que la extraccion de metadatos de PyTorch se omitio por un `ModuleNotFoundError`, de modo que la informacion de clases no esta completada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11 (detector de objetos de una etapa, familia Ultralytics) |
-| Parametros totales | no disponible (el checkpoint `best.pt` ocupa ~5,2 MiB) |
+| Arquitectura | YOLO11 (Ultralytics), deteccion de objetos |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch `.pt`; no se documentan exportaciones) |
-| Idiomas soportados | no disponible (no aplica; tarea de vision) |
-| Licencia | AGPL-3.0 (con opcion de Ultralytics Enterprise License) |
-| Formato de pesos | PyTorch (`.pt`, checkpoint de entrenamiento Ultralytics) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | no disponible (pesos en `best.pt` de PyTorch) |
+| Idiomas soportados | no disponible |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | PyTorch (`best.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a YOLO11, un detector de objetos de una sola etapa de la familia Ultralytics, orientado a inferencia en tiempo real. El repositorio solo distribuye el checkpoint de pesos `best.pt` en formato PyTorch; no se incluye informacion sobre el numero de parametros, la variante concreta de YOLO11 (n, s, m, l o x) ni la configuracion del backbone o la cabeza de deteccion. Los nombres de las clases y los hiperparametros de entrenamiento estan almacenados dentro del propio checkpoint y deben inspeccionarse cargandolo con Ultralytics (`model.names` y metadatos de entrenamiento).
+Se trata de un modelo YOLO11 de Ultralytics, una familia de detectores de una sola etapa (single-stage) basada en redes convolucionales con cuello de agregacion de caracteristicas y cabezas de prediccion ancladas. El tamano del artefacto (5,2 MiB) sugiere una variante compacta de la familia YOLO11, aunque la model card no confirma la variante concreta (n, s, m, l o x).
 
-El entrenamiento se realizo con el flujo de trabajo estandar de Ultralytics sobre un dataset de imagenes de cajas industriales (carton corrugado, contenedores rigidos de plastico y otras variantes de envase). La model card indica explicitamente que las imagenes y etiquetas de entrenamiento no se incluyen en el repositorio, que no se publica el mAP exacto y que no se detalla la composicion del dataset ni el numero de imagenes o epocas. No se documenta el uso de tecnicas adicionales como aumentado de datos especifico, destilacion o decodificacion especulativa.
+El entrenamiento se realizo sobre el dataset `itdevhumanoid/yolo11_industrial_boxes_dataset`, publicado por el mismo autor en Hugging Face. No se especifican el numero de imagenes, la composicion del dataset, el numero de clases, las epocas de entrenamiento ni si se aplicaron tecnicas de aumento de datos o ajuste fino desde pesos preentrenados de YOLO11. La model card indica que el entorno de entrenamiento es especifico y recomienda verificar el modelo en el emplazamiento de despliegue antes de usarlo en produccion.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes: localizacion y clasificacion de cajas y contenedores industriales (carton corrugado, totes o bins de plastico rigido y variantes relacionadas).
-- Salida de cajas delimitadoras (bounding boxes) con etiqueta de clase y puntuacion de confianza, consumible por pipelines posteriores.
-- Integracion con el ecosistema Ultralytics: carga mediante `YOLO(weights)`, prediccion por linea de comandos (`yolo predict`) y API de Python.
-- Suministro de localizaciones a politicas de manipulacion robotica (VLA, LeRobot) como componente de percepcion.
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No dispone de capacidades multilingues, vision-lenguaje, audio ni modo de razonamiento extendido.
-- No incluye segmentacion, estimacion de pose ni planificacion de agarre: es exclusivamente un detector.
+- Deteccion de objetos en imagenes: localiza cajas industriales (cartones, contenedores de plastico rigido y recipientes relacionados) con cajas delimitadoras.
+- Integracion con la libreria Ultralytics: carga directa mediante `YOLO(weights)` y prediccion con `model.predict(...)`.
+- Descarga programatica desde Hugging Face mediante `hf_hub_download`.
+- Inferencia sobre imagenes individuales; el pipeline de Ultralytics permite procesar lotes, video o streams si el usuario lo configura.
+- No incluye planificacion de movimiento ni control de robot: es exclusivamente un detector.
+- No dispone de soporte documentado de tool calling, agentes, razonamiento multi-paso, capacidades multilingues ni modos especiales (thinking, vision adicional, audio).
 
 ## Casos de uso
 
-- Percepcion en pipelines de pick-and-place industrial: el detector localiza cajas de carton y contenedores de plastico en la imagen de una camara de estacion de trabajo y entrega las cajas delimitadoras a un brazo robotico o a una politica de manipulacion. Es adecuado porque esta afinado especificamente para los tipos de contenedor presentes en la planta.
-- Suministro de entrada a stacks VLA o LeRobot: las coordenadas de las cajas detectadas se pasan como observacion estructurada a una politica visuomotora que decide el agarre. El modelo encaja porque su unica funcion es la percepcion, delegando la accion en el stack superior.
-- Inventario y conteo de contenedores: procesar imagenes de una zona de almacenamiento para contar cajas y totes por clase. Es adecuado por su naturaleza de detector de una etapa, orientado a inferencia rapida sobre lotes de imagenes.
-- Verificacion de presencia y posicion en cinta transportadora: comprobar que una caja esta correctamente posicionada antes de una operacion de empaquetado o sellado. La deteccion por clase permite distinguir variantes de envase.
-- Prototipado rapido de vision industrial: al ser un checkpoint pequeno (~5,2 MiB) y cargarse con la libreria Ultralytics, permite validar una hipotesis de percepcion en una estacion de trabajo sin infraestructura pesada.
-- Monitorizacion de zonas de carga y descarga: detectar cajas en imagenes de camaras fijas para registrar actividad o alertar de acumulaciones. Es adecuado si el entorno de iluminacion y camara coincide con el de entrenamiento.
+- Manipulacion robotica de contenedores: el detector proporciona las cajas delimitadoras de cartones y contenedores que un brazo robotico necesita para calcular puntos de agarre; encaja en pipelines de robotica porque es un modelo ligero (5,2 MiB) y de inferencia rapida.
+- Inventario y conteo en almacen: procesar imagenes o video de estanterias para contar cajas industriales y verificar stock, usando la API de prediccion de Ultralytics sobre lotes de imagenes.
+- Control de calidad en linea de embalaje: detectar la presencia y posicion de cajas en la cinta transportadora para validar que el embalaje se ha realizado correctamente.
+- Alimentacion de sistemas VLA (vision-language-action): la ruta local del artefacto en la model card (`.../VLA/AI models/boxes/best.pt`) sugiere su uso como modulo de percepcion dentro de un pipeline VLA, aportando las detecciones que el modulo de lenguaje y accion consume.
+- Automatizacion de picking en logistica: integrar el detector en un sistema de vision de un almacen automatizado para localizar el contenedor objetivo antes de que el robot lo recoja.
+- Prototipado rapido en robotica industrial: al ser un modelo pequeno y con licencia AGPL-3.0, sirve para validar pruebas de concepto de deteccion de cajas en un entorno concreto antes de invertir en un modelo mayor o en un dataset propio ampliado.
+- Verificacion en el emplazamiento: dado que el autor advierte que el entrenamiento es especifico de un entorno, un caso de uso realista es evaluar el modelo con imagenes del propio almacen y, si la precision cae, reajustarlo con datos locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el mAP exacto no esta incluido en el repositorio y que las metricas deberian anadirse tras revision.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con un checkpoint de ~5,2 MiB, la huella de pesos es minima (del orden de decenas de MB en memoria contando activaciones), pero la model card no publica cifras de VRAM ni de latencia.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano del checkpoint, es plausible su ejecucion en GPU de consumo, pero no se confirma en la documentacion.
-- Compatibilidad con GPU de consumo: no confirmada explicitamente; el tamano del archivo sugiere que cabe en GPU de gama media, pero no se aporta evidencia.
-- Opciones de despliegue: Ultralytics (Python API y CLI `yolo predict`). No se documentan exportaciones a ONNX, TensorRT, OpenVINO ni integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas no aplicables a un detector de vision).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precision; por el tamano del artefacto (5,2 MiB) es previsible que quepa holgadamente en cualquier GPU de consumo, pero no se confirma la variante YOLO11 ni el consumo real.
+- GPU recomendadas: no disponibles; para un modelo de este tamano bastaria una GPU de consumo moderna (por ejemplo, familia RTX 40), aunque no hay datos que lo confirmen.
+- Cabe en GPU de consumo: muy probablemente si, dado el tamano de los pesos; sin confirmacion oficial.
+- Opciones de despliegue: Ultralytics (Python), exportacion a formatos soportados por Ultralytics (ONNX, TensorRT, etc.) si el usuario la realiza; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un detector de vision.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni comparaciones con otros detectores, y no se dispone de metricas propias del modelo para establecer una comparacion fundamentada con alternativas como otras variantes de YOLO11 o detectores de la familia YOLO. Cualquier comparacion numerica seria inventada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Yolo11 Industrial Boxes | no disponible (pesos de 5,2 MiB) | no aplica | sin benchmarks publicados | AGPL-3.0 | Hugging Face |
+| YOLO11 (Ultralytics, variantes oficiales) | depende de la variante (n/s/m/l/x) | no aplica | benchmarks publicados por Ultralytics | AGPL-3.0 o licencia enterprise | GitHub y documentacion de Ultralytics |
+| YOLOv8 (Ultralytics) | depende de la variante | no aplica | benchmarks publicados por Ultralytics | AGPL-3.0 o licencia enterprise | GitHub y documentacion de Ultralytics |
+
+La comparativa se limita a la familia YOLO de Ultralytics porque no se dispone de informacion sobre otros detectores especializados en cajas industriales. No hay datos de rendimiento del modelo ajustado que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Afinado para un entorno de despliegue concreto: el rendimiento puede degradarse con cambios de iluminacion, camara o tipos de caja no vistos durante el entrenamiento.
-- Es exclusivamente un detector: no realiza agarre, planificacion de movimiento ni control del robot.
-- No se publican el dataset de entrenamiento ni las metricas de evaluacion (mAP), por lo que no es posible verificar su calidad de forma independiente.
-- No se documentan las clases exactas ni el numero de imagenes de entrenamiento; deben inspeccionarse en el checkpoint.
-- Riesgo de falsos positivos y negativos en entornos distintos al de entrenamiento; requiere validacion propia antes de produccion.
-- Licencia AGPL-3.0: el uso comercial o en productos de codigo cerrado sin abrir el trabajo derivado puede requerir una Ultralytics Enterprise License. Los pesos afinados con el stack de Ultralytics quedan sujetos a la misma licencia por defecto. Esto no constituye asesoramiento legal.
-- Repositorio sin descargas ni likes y con fecha de creacion futura respecto a la informacion disponible; no hay senales de adopcion ni mantenimiento verificables.
-- No se documentan sesgos especificos, pero al ser un detector entrenado en un entorno industrial concreto puede tener sesgos de dominio (tipos de caja, condiciones de planta, geografia de fabricacion).
+- Entrenamiento especifico de un entorno: el autor advierte que el modelo se entreno en un entorno concreto y recomienda verificar su comportamiento en el emplazamiento de despliegue.
+- Solo deteccion: no incluye planificacion de movimiento ni control; cualquier uso robotic o logistico requiere un sistema externo que consuma las detecciones.
+- Licencia AGPL-3.0: el uso comercial queda sujeto a las obligaciones de esta licencia copyleft, salvo que se disponga de una licencia enterprise de Ultralytics. Es un caveat relevante para produccion.
+- Informacion de clases incompleta: la model card indica que la extraccion de metadatos de PyTorch se omitio por un error de importacion, por lo que no se documentan las clases del detector.
+- Sin benchmarks ni metricas publicadas (mAP, precision, recall): no es posible evaluar su calidad de forma objetiva sin probarlo con datos propios.
+- Riesgo de alucinacion: en un detector de objetos se traduce en falsos positivos y falsos negativos; sin metricas publicadas no se puede estimar su magnitud.
+- Sesgos: no documentados; al entrenarse en un entorno especifico, es probable que generalice mal a condiciones de iluminacion, tipos de caja o camaras distintas de las del dataset.
+- Idiomas soportados: no aplica ni se documenta; el modelo no procesa texto.
+- Sin informacion sobre cuantizacion ni formatos exportados: el unico artefacto publicado es `best.pt`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/itdevhumanoid/yolo11_industrial_boxes
-- Ultralytics (repositorio y libreria): https://github.com/ultralytics/ultralytics
+- Modelo en Hugging Face: https://huggingface.co/itdevhumanoid/yolo11_industrial_boxes
+- Dataset: https://huggingface.co/datasets/itdevhumanoid/yolo11_industrial_boxes_dataset
 - Licencia AGPL-3.0 de Ultralytics: https://github.com/ultralytics/ultralytics/blob/main/LICENSE
-- Licencia Enterprise de Ultralytics: https://www.ultralytics.com/license
-- Colecciones de Hugging Face (referenciadas en la model card): https://huggingface.co/collections
+- Licencia enterprise de Ultralytics: https://www.ultralytics.com/license
+- Repositorio de Ultralytics: https://github.com/ultralytics/ultralytics

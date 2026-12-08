@@ -2,80 +2,83 @@
 
 ## Resumen
 
-Speech-JEPA Base ASR 1h es un modelo de reconocimiento automático del habla (ASR) desarrollado por el usuario labhamlet, consistente en un encoder Speech-JEPA Base preentrenado de forma auto-supervisada y ajustado finamente para CTC a nivel de carácter sobre una hora de audio etiquetado del split Libri-light 1h (286 enunciados). El modelo forma parte de una familia de checkpoints publicados con distintos volúmenes de datos etiquetados (10 min, 1 h, 10 h y LibriSpeech train-clean-100), lo que permite estudiar el rendimiento del preentrenamiento auto-supervisado en función de la cantidad de supervisión disponible.
+Speech-JEPA Base ASR 1h es un modelo de reconocimiento automático de voz (ASR) desarrollado por el usuario labhamlet, resultado del ajuste fino del encoder Speech-JEPA Base para transcripción a nivel de carácter mediante CTC. El modelo parte de un encoder preentrenado de forma autosupervisada (sin etiquetas) sobre 960 horas de LibriSpeech durante 375.000 actualizaciones, y se afina con tan solo 1 hora de audio etiquetado del split Libri-light 1h (286 enunciados). Esto lo convierte en un caso de estudio de aprendizaje con pocos datos etiquetados sobre una representación preentrenada.
 
-La arquitectura sigue el paradigma JEPA (Joint Embedding Predictive Architecture) aplicado al habla, con un encoder convolucional de características más un Transformer, y una cabeza CTC para decodificación de caracteres. El modelo tiene 89,7 millones de parámetros, opera sobre audio muestreado a 16 kHz y produce un frame cada 20 ms, con un vocabulario de salida de 26 letras mayúsculas, apóstrofo, delimitador de palabra y blank CTC.
+Con 89,7 millones de parámetros, el modelo se sitúa en la gama "base" y está pensado para experimentación e investigación más que para producción de alta precisión. Su relevancia actual radica en el enfoque JEPA (Joint Embedding Predictive Architecture) aplicado al audio, una alternativa a los objetivos enmascarados clásicos de wav2vec 2.0 o HuBERT, y en demostrar qué calidad de ASR se alcanza con solo 60 minutos de transcripciones.
 
-Es relevante por su enfoque de eficiencia en datos: demuestra hasta qué punto un encoder preentrenado sin etiquetas durante 375k actualizaciones sobre 960 h de LibriSpeech puede adaptarse a ASR con tan solo una hora de supervisión. El modelo es de código abierto bajo licencia BSD-3-Clause y requiere `trust_remote_code=True` por incluir código de modelado personalizado.
+El modelo es monolingüe (inglés), opera a 16 kHz y produce una salida CTC con vocabulario de 29 símbolos (26 letras mayúsculas, apóstrofo, delimitador de palabra y blank). Su licencia BSD-3-Clause permite uso comercial y modificación con atribución.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Speech-JEPA (encoder convolucional + Transformer) con cabeza CTC |
+| Arquitectura | Encoder tipo transformer (Speech-JEPA) con cabeza CTC (`SpeechJEPAForCTC`) |
 | Parámetros totales | 89.674.525 (89,7 M) |
 | Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (audio procesado por frames de 20 ms; sin límite explícito documentado) |
-| Tipos de cuantización | No disponible (pesos en safetensors; compatible con cuantización estándar de transformers, no documentada por el autor) |
+| Longitud de contexto | No disponible (procesa audio a 16 kHz; una trama cada 20 ms) |
+| Tipos de cuantización | No disponible (pesos en safetensors; compatible con cuantización estándar de PyTorch) |
 | Idiomas soportados | Inglés (`en`) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | safetensors (`model.safetensors`) con código Python personalizado |
+| Formato de pesos | safetensors (`model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Speech-JEPA, que combina un extractor de características convolucional con un Transformer, y añade una cabeza de clasificación CTC para ASR a nivel de carácter. El encoder fue preentrenado de forma auto-supervisada, sin etiquetas, sobre audio a 16 kHz de LibriSpeech (960 h) durante 375.000 actualizaciones, siguiendo el objetivo de predicción en espacio latente característico de JEPA. En la fase de ajuste fino, el extractor de características convolucional permaneció siempre congelado y el Transformer se congeló durante las primeras 10.000 de las 13.000 actualizaciones totales.
+El modelo sigue una arquitectura de encoder transformer con atención, heredada del preentrenamiento Speech-JEPA Base. El preentrenamiento se realizó sin etiquetas sobre 960 horas de LibriSpeech a 16 kHz durante 375.000 actualizaciones, con un objetivo de tipo JEPA (predicción en espacio de representaciones latentes). Sobre este encoder se añade una cabeza CTC para clasificación de caracteres.
 
-El ajuste fino se realizó sobre el split Libri-light 1h (286 enunciados) con el optimizador Adam (betas 0,9 y 0,98), tasa de aprendizaje pico de 0,0003 y un schedule tri-stage (10 % warm-up, 40 % constante, 50 % decay), en una sola GPU con precisión mixta bf16 y lotes de hasta 480 s de audio. Se aplicaron máscaras de tiempo (`mask_time_prob=0.065`, spans de 10 frames, mínimo 2 por enunciado) y de canal (`mask_feature_prob=0.004`, spans de 64 canales, mínimo 2 por enunciado), dropout de 0,1 antes de la cabeza CTC, dropout de atención/activación/oculto de 0,1 y LayerDrop de 0,05. La selección del checkpoint se basó en el menor WER greedy sobre dev-other.
+El ajuste fino se hizo con 1 hora de audio etiquetado (Libri-light 1h, 286 enunciados) durante 13.000 actualizaciones. El transformer permaneció congelado las primeras 10.000 actualizaciones y el encoder de características estuvo siempre congelado. Se usó Adam con betas (0,9, 0,98), learning rate máximo de 3e-4 y esquema tri-stage (10 % warm-up, 40 % constante, 50 % decaimiento), con bf16 en una sola GPU y lotes de hasta 480 s de audio. Se aplicaron máscaras de tiempo (`mask_time_prob=0.065`, tramos de 10 frames, mínimo 2 por enunciado) y de canal (`mask_feature_prob=0.004`, tramos de 64 canales), dropout de 0,1 y LayerDrop de 0,05. La selección del checkpoint se basó en el menor WER greedy en dev-other.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés mediante decodificación CTC a nivel de carácter.
-- Salida con vocabulario restringido: 26 letras mayúsculas, apóstrofo, `|` como frontera de palabra y `<pad>` (índice 0) como blank CTC.
-- Procesamiento de audio a 16 kHz con normalización por enunciado.
-- Soporte de entrada por lotes con `padding=True`; la `attention_mask` permite ignorar muestras rellenadas, aunque el padding intenso altera ligeramente la salida por la normalización de grupo sobre el tiempo en la primera convolución.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio más allá de ASR.
-- Capacidad multilingüe limitada al inglés.
-- No dispone de modo thinking ni capacidades especiales adicionales.
+- Reconocimiento automático de voz en inglés con salida a nivel de carácter mediante CTC.
+- Transcripción de audio muestreado a 16 kHz con normalización por enunciado.
+- Procesamiento por lotes con `padding=True`; el `attention_mask` garantiza que un enunciado se transcriba igual en lote que de forma aislada, y las tramas de relleno se decodifican como blank.
+- Vocabulario de salida de 29 símbolos: 26 letras mayúsculas, apóstrofo, delimitador de palabra (`|`) y blank CTC (`<pad>`, índice 0).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multimodales (sin visión, sin audio de entrada más allá de la transcripción, sin texto generativo libre).
+- No dispone de modo "thinking" ni etiquetas think.
 
 ## Casos de uso
 
-- Transcripción de audio en inglés con recursos mínimos: el modelo, con solo 89,7 M de parámetros, puede transcribir locuciones en inglés en entornos con poca VRAM, útil para prototipos y validación de pipelines ASR.
-- Investigación sobre eficiencia en datos: sirve como checkpoint de referencia para estudiar cómo varía el WER con 10 min, 1 h, 10 h y 100 h de datos etiquetados, comparando contra los otros checkpoints de la familia.
-- Evaluación de preentrenamiento auto-supervisado: permite medir el impacto del objetivo JEPA frente a otros enfoques (wav2vec 2.0, HuBERT) en un régimen de baja supervisión.
-- Transcripción de audiolibros y corpus de lectura: el ajuste sobre LibriSpeech/Libri-light lo hace adecuado para voz leída en inglés con condiciones acústicas limpias.
-- Baseline en pipelines de ASR embebido: su tamaño reducido y su licencia permisiva (BSD-3-Clause) facilitan su integración en prototipos y productos internos.
-- Generación de transcripciones para anotación asistida: puede preanotar audio en inglés y servir de punto de partida para corrección humana en flujos de etiquetado.
+- Investigación en aprendizaje autosupervisado de audio: sirve como referencia para comparar objetivos JEPA frente a wav2vec 2.0 o HuBERT en regímenes de pocos datos etiquetados, dado que se publican checkpoints con 10 min, 1 h, 10 h, 100 h y 960 h de datos.
+- Prototipado rápido de ASR en inglés: con 89,7 M de parámetros y 0,4 GB de repo, se puede desplegar en una GPU modesta para validar pipelines de transcripción antes de invertir en modelos mayores.
+- Transcripción de audio de baja latencia en entornos con recursos limitados: la salida de una trama cada 20 ms y el tamaño reducido permiten inferencia en CPU o GPU de gama baja para aplicaciones de dictado o subtitulado no crítico.
+- Evaluación de robustez con datos escasos: útil para estudiar cómo degrada el WER al reducir horas de etiquetado, gracias a la familia de checkpoints publicada con distintos volúmenes de datos.
+- Generación de transcripciones aproximadas para etiquetado asistido: puede preanotar audio en inglés que luego se revise manualmente, aceptando un WER mayor que el de modelos entrenados con cientos de horas.
+- Docencia y experimentación con CTC: el vocabulario de caracteres y la configuración de ajuste fino documentada (`finetuning_config.json`) facilitan reproducir el entrenamiento y estudiar el efecto de las máscaras de tiempo y canal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que la selección del checkpoint se hizo por menor WER greedy en dev-other, pero no se proporcionan los valores numéricos de WER ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que la selección del checkpoint se hizo por el menor WER greedy en dev-other, pero no se proporcionan los valores numéricos de WER ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 89,7 M de parámetros (aproximadamente 0,36 GB de pesos); en bf16/fp16 alrededor de 0,18 GB, más memoria para activaciones y audio.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 4090, A100, H100 y GPUs de gama media.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 3060, RTX 4090, etc.) e incluso en CPU para volúmenes pequeños.
-- Opciones de despliegue: transformers con `AutoModelForCTC` y `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (estos motores no están orientados a CTC de audio).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 89,7 M de parámetros; en la práctica, unos 0,4-0,6 GB incluyendo activaciones para audio corto, y algo más para lotes largos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100 o H100 sin problema, aunque el modelo no aprovecha el potencial de las GPU de gama alta.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en CPU para audio de duración moderada.
+- Opciones de despliegue: `transformers` con `AutoModelForCTC` y `trust_remote_code=True` (requerido por el código personalizado); compatible potencialmente con ONNX Runtime o TorchScript tras exportación, aunque no se documenta.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / entrada | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Speech-JEPA Base ASR 1h (este) | 89,7 M | No disponible | Inglés | BSD-3-Clause | Hugging Face |
-| Speech-JEPA Base ASR 10min | No disponible | No disponible | Inglés | BSD-3-Clause | Hugging Face |
-| Speech-JEPA Base ASR 10h | No disponible | No disponible | Inglés | BSD-3-Clause | Hugging Face |
-| Speech-JEPA Base ASR 100h | No disponible | No disponible | Inglés | BSD-3-Clause | Hugging Face |
+| Speech-JEPA Base ASR 1h (este) | 89,7 M | Audio 16 kHz, trama cada 20 ms | Inglés | BSD-3-Clause | Hugging Face |
+| wav2vec 2.0 Base | ~95 M | Audio 16 kHz | Inglés (y multilingüe en variantes) | MIT / Apache-2.0 según checkpoint | Hugging Face, torchaudio |
+| HuBERT Base | ~95 M | Audio 16 kHz | Inglés | MIT | Hugging Face |
+| Whisper Small | ~244 M | Audio 16 kHz, ventana de 30 s | Multilingüe | MIT | Hugging Face, OpenAI |
 
-No se dispone de datos de rendimiento (WER) para establecer una comparación cuantitativa con alternativas como wav2vec 2.0 Base o HuBERT Base. La comparación disponible se limita a los checkpoints de la misma familia con distintos volúmenes de datos etiquetados.
+La comparación con wav2vec 2.0 Base y HuBERT Base es la más directa por tamaño y tarea; sin embargo, no se dispone de cifras de WER de este modelo para comparar rendimiento numérico. Whisper Small es mayor y multilingüe, por lo que no es estrictamente comparable en régimen de pocos datos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre LibriSpeech/Libri-light, hereda los sesgos de dominio de ese corpus (voz leída, acento mayoritariamente estadounidense, condiciones limpias).
-- Riesgo de alucinación: presente en la decodificación CTC, especialmente con audio ruidoso o fuera de dominio; el vocabulario restringido a mayúsculas y apóstrofo limita la salida pero no elimina errores.
-- Limitaciones de contexto e idioma: solo inglés; sin límite de contexto documentado; el padding intenso altera ligeramente la salida por la normalización de grupo sobre el tiempo, por lo que se recomienda agrupar enunciados de longitud similar o transcribir uno a uno.
-- Restricciones de licencia: BSD-3-Clause permite uso comercial con atribución y sin garantías; requiere mantener el aviso de copyright y la cláusula de exención de responsabilidad.
-- Caveats para producción: requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; el modelo está pensado como checkpoint de investigación con solo 1 h de datos etiquetados, por lo que su WER será previsiblemente alto frente a modelos entrenados con cientos o miles de horas; no hay datos publicados de latencia ni throughput.
+- Entrenado únicamente con 1 hora de audio etiquetado: el WER esperado es notablemente superior al de modelos afinados con cientos o miles de horas.
+- Monolingüe (inglés); no transcribe otros idiomas.
+- Requiere audio a 16 kHz; otra frecuencia de muestreo producirá transcripciones incorrectas.
+- La salida es en mayúsculas y sin puntuación más allá del delimitador de palabra; no genera texto con formato natural.
+- Riesgo de alucinación y errores en palabras poco frecuentes, nombres propios y audio con ruido o acento marcado, dado el limitado conjunto de ajuste.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene revisar `modeling_speech_jepa.py` antes de usarlo en producción.
+- La licencia BSD-3-Clause permite uso comercial, pero exige conservar el aviso de copyright y la cláusula de exención de responsabilidad.
+- No se han publicado métricas de sesgo ni evaluaciones de equidad; el modelo puede heredar sesgos de LibriSpeech (audio de lectura en inglés relativamente limpio).
 
 ## Enlaces
 
@@ -84,5 +87,6 @@ No se dispone de datos de rendimiento (WER) para establecer una comparación cua
 - Checkpoint 10 min: https://huggingface.co/labhamlet/speech-jepa-base-asr-10min
 - Checkpoint 10 h: https://huggingface.co/labhamlet/speech-jepa-base-asr-10h
 - Checkpoint 100 h: https://huggingface.co/labhamlet/speech-jepa-base-asr-100h
+- Checkpoint 960 h: https://huggingface.co/labhamlet/speech-jepa-base-asr-960h
 - Código y recetas: https://github.com/labhamlet/SpeechJEPA
-- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
+- Dataset de preentrenamiento y ajuste: https://huggingface.co/datasets/openslr/librispeech_asr

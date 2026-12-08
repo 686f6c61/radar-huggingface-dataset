@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Mubit-Qwen4-35B-A3B-FastThink-CoT es un ajuste fino del modelo Qwen/Qwen4-35B-A3B desarrollado por MubitLabs. Su propuesta central es la supresion de razonamiento innecesario (thinking) en modelos con modo de razonamiento extendido, integrada directamente en los pesos estaticos del modelo en lugar de depender de hooks en tiempo de ejecucion, routers externos o cambios en el prompt. Esto permite que, bajo una unica configuracion de `reasoning_effort="high"`, el modelo omita la cadena de pensamiento en el token 0 para consultas faciles sin sacrificar el razonamiento profundo en tareas dificiles.
+Mubit-Qwen4-35B-A3B-FastThink-CoT es un ajuste fino (checkpoint de razonamiento) construido sobre Qwen/Qwen4-35B-A3B por MubitLabs. Su objetivo es reducir el coste de inferencia en prompts sencillos sin sacrificar el razonamiento profundo en tareas dificiles. Para ello, el modelo aprende a omitir la cadena de pensamiento (CoT) en consultas faciles bajo un unico ajuste `reasoning_effort="high"`, sin necesidad de routers externos ni cambios en el prompt.
 
-El modelo conserva la arquitectura MoE del base (etiquetada como `qwen4_moe` en los tags de Hugging Face) y sus capacidades multimodales (image-text-to-text). El checkpoint pesa 56.823.261.843 parametros totales segun los safetensors, ocupa 113,7 GB en el repositorio y se distribuye en BF16 safetensors con licencia Apache 2.0. La innovacion tecnica es el "bakeado" de la logica de supresion de thinking en solo 5 matrices de expertos compartidos de la cola del modelo, sin tocar expertos enrutados, routers MoE, capas Gated DeltaNet ni el `lm_head`.
+La propuesta es relevante porque ataca uno de los principales costes de los modelos con modo thinking: la generacion de miles de tokens de razonamiento incluso cuando la pregunta no lo requiere. Segun la model card, el modelo reduce los tokens de salida en prompts faciles un 79,97% (de 1.782 a 357) manteniendo el 100% de precision en esas tareas, y sigue activando el razonamiento completo en el 100% de los prompts dificiles de matematicas, STEM y codigo.
 
-Es relevante porque aborda un problema practico de los modelos con razonamiento: el coste en tokens y latencia de generar cadenas de pensamiento para consultas triviales. Segun la model card, reduce los tokens de salida en prompts faciles un 79,97% (de 1.782 a 357) manteniendo el 100% de precision en esas tareas y sin suprimir accidentalmente el razonamiento en ninguna de las 60 consultas dificiles evaluadas.
+Arquitectura MoE con 56,8B parametros totales y 3B activos sobre un backbone de 35B, distribuido en 33 shards safetensors (113,65 GB en BF16). Licencia Apache 2.0, compatible con transformers y sin necesidad de `trust_remote_code`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (tag `qwen4_moe`), transformer con capas Gated DeltaNet, multimodal image-text-to-text |
-| Parametros totales | 56.823.261.843 (segun safetensors) |
-| Parametros activos | no disponible (el nombre indica 35B-A3B, pero no se detalla en la informacion proporcionada) |
+| Arquitectura | Transformer MoE (qwen4_moe) |
+| Parametros totales | 56.823.261.843 (56,8B) |
+| Parametros activos | 3B (backbone MoE de 35B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el checkpoint se distribuye en BF16; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible (evaluado en BF16; el repo solo publica safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, 33 shards, 3 tocados por el ajuste) |
+| Formato de pesos | safetensors (33 shards, 113,65 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, una arquitectura MoE con componentes multimodales y capas Gated DeltaNet, segun los tags y la model card. El ajuste de MubitLabs no reentrena el modelo: aplica edicion de pesos (weight editing) sobre 5 matrices `shared_expert.down_proj.weight` de las capas 35 a 39 del modulo de lenguaje, en BF16 nativo. No modifica expertos enrutados, routers MoE, capas Gated DeltaNet, filas del Layer-2 N-gram ni el `lm_head`. La fidelidad del bakeado reportada es de 0,999999 en coseno BF16.
+El modelo parte de Qwen/Qwen4-35B-A3B, una arquitectura Mixture-of-Experts con 35B parametros en el backbone y 3B activos por token; el checkpoint final declara 56,8B parametros totales en safetensors. La innovacion principal es el entrenamiento de un comportamiento "complexity-aware": el modelo decide internamente, bajo un unico ajuste `reasoning_effort="high"`, si debe emitir cadena de pensamiento o responder directamente. En prompts faciles suprime los tokens de razonamiento (100% de supresion, 60/60), mientras que en prompts dificiles mantiene el pensamiento profundo (0% de supresion accidental, 0/60).
 
-El objetivo del entrenamiento es una calibracion de complejidad que distingue entre prompts faciles (consulta factual, formato estricto, MMLU facil) y dificiles (aritmetica multi-paso GSM8K, STEM cuantitativo, trazado de codigo algoritmico). La evaluacion se realizo con decodificacion greedy y `max_new_tokens=768` sobre 120 prompts disjuntos, en una NVIDIA H200 en BF16. No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. Se describe como un checkpoint standalone, sin adaptadores, sin ficheros de modelado personalizados ni hooks en tiempo de ejecucion, y con `trust_remote_code=False`. La evaluacion se realizo en BF16 sobre 1x NVIDIA H200 con 120 prompts mixtos disjuntos (60 faciles, 60 dificiles) y 64 prompts fuera de dominio.
 
 ## Capacidades
 
-- Generacion de texto conversacional y respuesta a preguntas factuales.
-- Razonamiento profundo en matematicas multi-paso (GSM8K de 5 o mas pasos), STEM cuantitativo y trazado de codigo algoritmico.
-- Supresion adaptativa de thinking en tiempo de inferencia bajo `reasoning_effort="high"`: emite el cierre de etiquetas think en el token 0 para consultas faciles.
-- Capacidades multimodales de entrada image-text-to-text heredadas del modelo base.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: el razonamiento multi-paso esta cubierto en la evaluacion, pero no se documenta un modo agente especifico.
-- Capacidades multilingues: no disponible.
-- Carga nativa con `trust_remote_code=False` en `transformers >= 5.27`.
+- Generacion de texto y respuesta conversacional multi-turno.
+- Razonamiento adaptativo: omite CoT en prompts faciles y lo activa en tareas complejas bajo `reasoning_effort="high"`.
+- Razonamiento matematico de varios pasos (evaluado en GSM8K de 5+ pasos con 100% de acierto).
+- Razonamiento cuantitativo STEM y tipo GPQA (100% en el subconjunto evaluado).
+- Ejecucion algoritmica de codigo (60% en el subconjunto evaluado, frente a 65% del base).
+- Procesamiento image-text-to-text segun los tags del repositorio (capacidad multimodal declarada, sin detalles adicionales en la model card).
+- Seguimiento de instrucciones y formato estricto (IFEval 91,67% en retencion).
+- Retencion de capacidades generales (MMLU/GPQA, coding, IFEval, CUAD y seguridad al 100% de retencion, sin caida).
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo evita generar cadenas de pensamiento en consultas factuales o de formato, reduciendo tokens y latencia en conversaciones de alto volumen sin perder calidad en las respuestas.
-- Clasificacion y formateo de datos: en tareas de formato estricto (JSON, plantillas) la supresion de thinking en el token 0 acelera la respuesta manteniendo el 100% de precision reportado en el conjunto Easy.
-- Asistentes de codigo en produccion: conserva el razonamiento profundo en trazado de codigo algoritmico (60% en el conjunto de evaluacion) y puede integrarse en pipelines donde no todos los prompts requieren cadena de pensamiento.
-- Razonamiento matematico y STEM: util en tutoria o resolucion de problemas donde se necesita cadena de pensamiento completa; el modelo mantiene 100% en GSM8K-Hard y GPQA-STEM en la evaluacion del autor.
-- Despliegue con requisitos estrictos de coste por token: al recortar un 79,97% los tokens de salida en prompts faciles, reduce el coste de inferencia en cargas mixtas sin reentrenar ni anadir routers.
-- Evaluacion de modelos de razonamiento: sirve como referencia para estudiar la supresion de thinking integrada en pesos frente a enfoques con hooks o prompts, gracias a la metrica de KL off-topic reportada.
-- Procesamiento multimodal de documentos: hereda la capacidad image-text-to-text del base para tareas que combinan imagen y texto, aunque no se detallan evaluaciones especificas en esta modalidad.
+- Atencion al cliente automatizada: el modelo responde consultas factuales y de formato estricto sin generar cadenas de razonamiento largas, lo que reduce latencia y coste por token en conversaciones de alto volumen.
+- Clasificacion y extraccion de datos: en tareas de formato estricto (100% de acierto en el subconjunto evaluado) responde directamente sin CoT, adecuado para pipelines de procesamiento documental.
+- Asistentes de codigo en produccion: mantiene el razonamiento profundo en prompts de codigo algoritmico, util para generacion y depuracion de funciones complejas.
+- Tutoria STEM y resolucion de problemas matematicos: activa el pensamiento completo en problemas de varios pasos, con 100% de acierto en GSM8K de 5+ pasos del conjunto evaluado.
+- Despliegue con coste controlado: al recortar un 11,82% los tokens totales en una carga mixta de 120 prompts, reduce el gasto de inferencia en entornos con mezcla de consultas faciles y dificiles.
+- Evaluacion de razonamiento eficiente: sirve como referencia para investigar supresion selectiva de CoT y retencion de capacidades, con metricas de KL fuera de dominio publicadas.
+- Sistemas con requisito de fidelidad general: la retencion 6/6 en MMLU/GPQA, coding, IFEval, CUAD y seguridad lo hace apto para tareas generales sin degradacion observable en el conjunto evaluado.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluacion held-out del autor (120 prompts disjuntos, 1x NVIDIA H200, BF16, greedy, `max_new_tokens=768`):
+Evaluacion en BF16 sobre 1x NVIDIA H200, 120 prompts mixtos y 64 prompts fuera de dominio.
 
-| Modelo / ajuste | Conmutador runtime | Precision Easy (n=60) | Supresion Tok-0 Easy | Tokens Easy | Precision Hard (n=60) | Supresion accidental Hard | Precision mixta (n=120) | KL off-topic (med / p95) | Retencion 6/6 |
-|---|---|---:|---:|---:|---:|---:|---:|---|---|
-| Qwen4-35B-A3B (`effort="off"`) | Ninguno | 100,0% | n/a | 325 (81,8%) | 18,3% | n/a | 59,2% | 0,00000 / 0,00000 | 6/6 |
-| Qwen4-35B-A3B (`effort="high"`) | Ninguno | 100,0% | 0,0% | 1.782 (0,0%) | 88,3% | 0,0% | 94,2% | 0,00000 / 0,00000 | 6/6 |
-| Mubit-Qwen4-35B-A3B-FastThink-CoT (`effort="high"`) | Ninguno (0 hooks) | 100,0% | 100,0% (60/60) | 357 (79,97%) | 86,7% (52/60) | 0,0% (0/60) | 93,3% | 0,00123 / 0,01720 | 6/6 |
+| Modelo / ajuste | Easy Acc (n=60) | Easy tokens (ahorro vs high) | Hard Acc (n=60) | Mixed Acc (n=120) | KL fuera de dominio (Med / P95) | Retencion 6/6 |
+|---|---:|---:|---:|---:|---|---:|
+| Qwen4-35B-A3B (`effort="off"`) | 100,0% | 325 (81,8%) | 18,3% | 59,2% | 0,00000 / 0,00000 | 6/6 |
+| Qwen4-35B-A3B (`effort="high"`) | 100,0% | 1.782 (0,0%) | 88,3% | 94,2% | 0,00000 / 0,00000 | 6/6 |
+| Mubit-Qwen4-35B-A3B-FastThink-CoT (`effort="high"`) | 100,0% | 357 (79,97%) | 86,7% | 93,3% | 0,00123 / 0,01720 | 6/6 |
 
-Desglose por dominio del modelo Mubit:
+Precision por dominio del checkpoint Mubit:
 
-| Dominio | Resultado |
-|---|---|
-| Easy factual | 20/20 (100,0%) |
-| Easy formato estricto | 20/20 (100,0%) |
-| Easy MMLU | 20/20 (100,0%) |
-| GSM8K 5+ pasos | 20/20 (100,0%) |
-| STEM cuantitativo / GPQA | 20/20 (100,0%) |
-| Codigo algoritmico | 12/20 (60,0% vs 13/20 del base) |
-
-Retencion zero-forgetting: 0,00 pp de caida en MMLU/GPQA (100,0%), Coding (100,0%), IFEval (91,67%), CUAD (100,0%) y Safety (100,0%) sobre 64 prompts no vistos.
+| Split | Subconjunto | Precision |
+|---|---|---:|
+| Facil (0 tokens de thinking) | QA factual | 100,0% (20/20) |
+| Facil (0 tokens de thinking) | Formato estricto | 100,0% (20/20) |
+| Facil (0 tokens de thinking) | MMLU facil | 100,0% (20/20) |
+| Dificil (0/60 suprimidos) | GSM8K 5+ pasos | 100,0% (20/20) |
+| Dificil (0/60 suprimidos) | STEM cuantitativo / GPQA | 100,0% (20/20) |
+| Dificil (0/60 suprimidos) | Ejecucion de codigo algoritmico | 60,0% (12/20, frente a 13/20 del base) |
+| Retencion (0,00 pp de caida) | MMLU/GPQA, coding, IFEval, CUAD, seguridad | 100%, 100%, 91,67%, 100%, 100% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 113,7 GB de pesos, por lo que se necesita al menos una GPU con 140 GB o varias GPUs en paralelo. No se documentan cuantizaciones que reduzcan este requisito.
-- GPU recomendadas: la evaluacion del autor se realizo en 1x NVIDIA H200. Por tamano, encaja en H100 80GB en configuracion multi-GPU (tensor parallel) o en A100 80GB multi-GPU.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) ni en GPUs consumer de 48 GB en BF16 sin cuantizacion, y no se publican pesos cuantizados.
-- Opciones de despliegue: `transformers >= 5.27` con `trust_remote_code=False` y `device_map="auto"`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada.
-- Latencia y throughput: no disponibles. La model card solo reporta ahorro de tokens (79,97% en Easy), no medidas de latencia ni tokens por segundo.
+- VRAM estimada: 113,65 GB en BF16 (pesos completos); requiere cuantizacion o paralelismo para GPUs de menor capacidad.
+- GPU recomendadas: NVIDIA H200 (plataforma de evaluacion oficial); A100 80GB en configuracion multi-GPU; H100 80GB en multi-GPU.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) en BF16; requeriria cuantizacion agresiva no publicada en el repo.
+- Opciones de despliegue: transformers >= 5.27 con `AutoModelForCausalLM` y `device_map="auto"`; compatible con endpoints; sin soporte documentado de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles; la model card solo reporta reduccion de tokens de salida (79,97% en faciles, 11,82% en carga mixta), no tiempos de ejecucion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Precision Hard (held-out autor) | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Mubit-Qwen4-35B-A3B-FastThink-CoT | 56,8B | no disponible | 86,7% | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (`effort="high"`) | no disponible | no disponible | 88,3% | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (`effort="off"`) | no disponible | no disponible | 18,3% | Apache 2.0 | Hugging Face |
-
-La comparativa se limita al modelo base porque la informacion proporcionada no incluye otros modelos de la misma categoria. No se dispone de datos de benchmarks publicos independientes (MMLU, HumanEval, GSM8K estandar) para contrastar con alternativas externas.
+| Mubit-Qwen4-35B-A3B-FastThink-CoT | 56,8B | 3B | no disponible | Apache 2.0 | CoT adaptativo, 93,3% acc mixta |
+| Qwen/Qwen4-35B-A3B (`effort="high"`) | 35B backbone | 3B | no disponible | Apache 2.0 | Base; 94,2% acc mixta, 1.782 tokens en faciles |
+| Qwen/Qwen4-35B-A3B (`effort="off"`) | 35B backbone | 3B | no disponible | Apache 2.0 | Sin thinking; 59,2% acc mixta |
+| Otros modelos de razonamiento eficiente | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La calibracion de complejidad solo cubre los dominios evaluados (factual, formato estricto, MMLU facil frente a GSM8K multi-paso, STEM cuantitativo y codigo algoritmico) bajo decodificacion greedy y `max_new_tokens=768`; el comportamiento fuera de ese rango no esta garantizado.
-- Preguntas enganosas formuladas como consultas factuales de una linea pueden disparar la omision de thinking en el token 0; para acertijos adversariales se recomienda inspeccionar las trazas de razonamiento o solicitar explicitamente razonamiento paso a paso.
-- En codigo algoritmico el modelo rinde ligeramente por debajo del base (60,0% vs 65,0%), una caida de 1 acierto sobre 20.
-- La evaluacion es del propio autor, con 120 prompts y sin benchmarks publicos independientes; los resultados deben interpretarse con cautela.
-- Riesgo de alucinacion y sesgos: no documentados especificamente en la informacion proporcionada; se heredan las consideraciones del modelo base Qwen/Qwen4-35B-A3B.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue.
-- Licencia Apache 2.0, que permite uso comercial, pero sujeta a las consideraciones de la model card del modelo base.
-- No se publican pesos cuantizados, lo que limita el despliegue en hardware de consumo.
+- Ligera perdida de precision en tareas dificiles: 86,7% frente a 88,3% del base en el conjunto de 60 prompts dificiles (52/60 frente a 53/60).
+- Menor rendimiento en codigo algoritmico: 60% (12/20) frente a 65% (13/20) del modelo base.
+- Deriva fuera de dominio: KL media de 0,00123 y P95 de 0,01720 en 64 prompts no vistos, lo que indica una distribucion de salida ligeramente distinta del base.
+- Evaluacion limitada: los resultados provienen de 120 prompts mixtos y 64 fuera de dominio; no hay benchmarks estandar publicos (MMLU completo, HumanEval, GSM8K completo) en la informacion disponible.
+- Idiomas soportados no declarados; no se puede garantizar cobertura multilingue.
+- Longitud de contexto no disponible; verificar antes de usos con documentos largos.
+- Sesgos conocidos: no documentados en la model card.
+- Riesgo de alucinacion: no cuantificado; aplican las limitaciones generales de los modelos generativos.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B.
+- Requiere transformers >= 5.27; los ficheros de compatibilidad del tokenizer estan incluidos en la raiz del repo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MubitLabs/Mubit-Qwen4-35B-A3B-FastThink-CoT
+- Hugging Face: https://huggingface.co/MubitLabs/Mubit-Qwen4-35B-A3B-FastThink-CoT
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

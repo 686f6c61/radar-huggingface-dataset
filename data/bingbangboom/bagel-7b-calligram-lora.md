@@ -2,51 +2,52 @@
 
 ## Resumen
 
-BAGEL-7B-MoT Calligram LoRA es un adaptador PEFT (LoRA) sobre el modelo base ByteDance-Seed/BAGEL-7B-MoT, desarrollado por el usuario bingbangboom. Su proposito es transformar un tema breve, por ejemplo "an owl in winter", en un caligrama: prosa compuesta en una cuadricula monoespaciada de 22 filas cuya silueta reproduce el sujeto indicado. El adaptador no modifica la generacion de imagen del modelo base; solo ajusta los expertos de comprension para que escriban texto que encaje fila a fila en la forma dibujada.
+BAGEL-7B-MoT Calligram LoRA es un adaptador LoRA de bajo rango publicado por el usuario bingbangboom sobre el modelo multimodal ByteDance-Seed/BAGEL-7B-MoT, un transformer de mezcla (Mixture-of-Transformers) de 14.200 millones de parametros que combina expertos separados para comprension y generacion. El adaptador convierte un tema breve, por ejemplo "an owl in winter", en un caligrama: prosa en tipografia monoespaciada dispuesta de modo que el texto rellene la silueta del sujeto.
 
-La relevancia del proyecto es acotada pero tecnica: demuestra como un LoRA pequeno (80,7 M parametros entrenables, el 0,57 % de los 14,2 B totales) puede especializar un modelo multimodal Mixture-of-Transformers en una tarea creativa muy concreta sin tocar los expertos de generacion de imagen. El pipeline completo combina generacion de imagen, un juez SigLIP para seleccionar la mejor silueta y decodificacion restringida para forzar que cada linea de prosa respete el ancho de su fila.
+El flujo de trabajo combina las capacidades nativas de BAGEL para dibujar siluetas con un pequeno LoRA de 80,7 millones de parametros entrenables (0,57 % del total) aplicado exclusivamente a las proyecciones del experto de comprension (`und`). La generacion de imagen queda intacta: el adaptador nunca toca los parametros `*_moe_gen`, y una comprobacion en tiempo de carga lo garantiza.
 
-El modelo esta pensado para poesia concreta, arte ASCII y escritura creativa en ingles. No es un modelo de proposito general: es un adaptador de tarea unica que depende del checkpoint completo de BAGEL-7B-MoT (unos 29 GB) para funcionar.
+El modelo resulta relevante como ejemplo de adaptacion creativa de un modelo multimodal grande mediante PEFT, con decodificacion restringida a nivel de fila y verificacion de siluetas mediante SigLIP. Su licencia Apache 2.0 y su tamano reducido (0,3 GB el repositorio del adaptador) lo hacen accesible para experimentacion, aunque su nicho es muy especifico: poesia concreta y escritura creativa en ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre Mixture-of-Transformers (base BAGEL-7B-MoT con expertos separados `und` y `moe_gen` en cada capa Qwen2MoTDecoderLayer) |
-| Parametros totales | 14,2 B (modelo base); adaptador LoRA de 80,7 M entrenables (0,57 %) |
-| Parametros activos | no disponible (el modelo base es MoT, no MoE clasico; la model card no desglosa activos por forward) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base en su formato original) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT, no fusionado) |
+| Arquitectura | LoRA sobre Mixture-of-Transformers (BAGEL-7B-MoT); expertos `und` y `moe_gen` separados en cada Qwen2MoTDecoderLayer |
+| Parametros totales | 14.200 millones (modelo base); 80,7 millones entrenables en el adaptador (0,57 %) |
+| Parametros activos | No aplica (no es MoE disperso en el sentido de activacion por token; el Mixture-of-Transformers separa expertos por modalidad) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors de precision completa) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA, adaptador sin fusionar) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica exclusivamente sobre las proyecciones del experto de comprension (`und`) del modelo base: `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` en las 28 capas del decoder, lo que suma 196 proyecciones adaptadas. Los expertos de generacion de imagen (`*_moe_gen`) no se tocan: el regex objetivo no puede alcanzarlos y una comprobacion `assert_no_moe_gen_lora` lo verifica en tiempo de carga. El rango es 32, alpha 64 y dropout 0,05. El adaptador se distribuye sin fusionar, de modo que las etapas de planificacion visual y dibujo de silueta se ejecutan dentro de `disable_adapter()` y producen exactamente la salida del BAGEL-7B-MoT original.
+El modelo base BAGEL-7B-MoT emplea una arquitectura Mixture-of-Transformers en la que cada capa decodificadora (Qwen2MoTDecoderLayer, 28 capas) mantiene proyecciones separadas para el experto de comprension (`und`) y el de generacion (`moe_gen`). El adaptador aplica LoRA unicamente sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` del experto `und`, lo que suma 196 proyecciones adaptadas. Los parametros `*_moe_gen` no se adaptan en ningun caso; una expresion regular de destino no puede coincidir con ellos y la funcion `assert_no_moe_gen_lora` lo verifica en tiempo de carga.
 
-El pipeline tiene cuatro etapas. Primero, el base elige un sujeto concreto y dibujable de una a cuatro palabras a partir del tema. Segundo, genera K siluetas candidatas en blanco y negro a 512x512 con 30 pasos (K = 2 por defecto). Tercero, cada silueta se convierte en un plano de 22 filas con spans de longitud de ejecucion y SigLIP (`ViT-SO400M-14-SigLIP-384`) clasifica cada plano valido contra el sujeto y los sustantivos distractores de `siglip_labels.json`, priorizando el reconocimiento estricto y luego una recompensa densa de rango/margen. Cuarto, el LoRA escribe las lineas `ending:` y `beats:` y, mediante decodificacion restringida (Decoder v1.5, con lookahead exacto de fila, final fijado y spans con mascara de longitud), genera un `<row>` por fila del plano. La model card no detalla el volumen ni la composicion del dataset de entrenamiento del adaptador.
+La configuracion del LoRA es rango 32, alpha 64 y dropout 0,05. El adaptador se adjunta sin fusionar, y las etapas 1 y 2 del pipeline (seleccion del sujeto visual y generacion de siluetas) se ejecutan dentro de `disable_adapter()`, por lo que son numericamente equivalentes al BAGEL-7B-MoT original. La generacion de prosa se apoya en una decodificacion restringida (Decoder v1.5) con lookahead exacto por fila, final fijado y spans enmascarados por longitud. La seleccion de silueta usa SigLIP (`ViT-SO400M-14-SigLIP-384`) para puntuar de forma zero-shot cada candidato contra el sujeto y las etiquetas distractoras de `siglip_labels.json`. No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generacion de caligramas: convierte un tema corto en prosa monoespaciada de 22 filas que rellena la silueta del sujeto.
-- Planificacion visual: delega en el BAGEL base la eleccion del sujeto dibujable y la generacion de siluetas candidatas.
-- Seleccion Best-of-K con SigLIP: clasifica y ordena siluetas por reconocibilidad zero-shot frente al sujeto y distractores.
-- Decodificacion restringida: garantiza que cada linea respete el ancho de su fila y permite fijar la frase final (`--ending`).
-- Escritura creativa en ingles: prosa breve con estructura de beats y final planificados.
-- Renderizado a imagen: genera el caligrama como texto, como PNG con DejaVu Sans Mono y como panel comparativo con la silueta cruda.
-- Control de generacion: parametros de temperatura y top-p para prosa, temperatura de planificacion, semilla, override de sujeto y relleno solido de huecos.
-- No soporta tool calling, function calling ni razonamiento multi-paso general; es un adaptador de tarea unica.
+- Generacion de caligramas: convierte un tema breve en prosa monoespaciada que rellena la silueta del sujeto.
+- Generacion de imagen delegada al modelo base: BAGEL dibuja las siluetas candidatas (30 pasos, 512x512) sin intervencion del adaptador.
+- Planificacion de prosa: produce las lineas `ending:` y `beats:` que estructuran el poema antes de escribir cada fila.
+- Escritura restringida por forma: genera una etiqueta de fila por cada fila del blueprint de silueta, respetando los spans de longitud.
+- Razonamiento visual auxiliar: el modelo base selecciona el sujeto concreto y dibujable a partir del tema.
+- Clasificacion zero-shot de siluetas: SigLIP puntua la recognoscibilidad de cada candidato frente al sujeto y a distractores.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad general; el pipeline interno tiene cuatro etapas fijas.
+- Capacidades multilingues: limitadas al ingles.
 
 ## Casos de uso
 
-- Poesia concreta generativa: dado un tema, producir un caligrama listo para publicacion en texto o PNG. El pipeline completo gestiona sujeto, silueta y composicion sin intervencion manual.
-- Arte ASCII y tipografico: usar el texto monoespaciado de 22 filas como base para carteles, portadas o piezas de diseno generativo, con el PNG y el panel de comparacion como material de revision.
-- Prototipado de instalaciones interactivas: integrar `generate.py` en una aplicacion que reciba un tema del usuario y devuelva el caligrama renderizado, aprovechando la semilla y el override de sujeto para resultados reproducibles.
-- Investigacion en decodificacion restringida: el Decoder v1.5 con lookahead exacto de fila y spans enmascarados sirve como referencia para estudiar generacion con restricciones estructurales estrictas.
-- Evaluacion de adaptadores PEFT sobre arquitecturas MoT: el diseno `und`-only con comprobacion en carga es un ejemplo reproducible de como especializar solo un subconjunto de expertos sin alterar el resto.
-- Docencia y demostraciones de IA creativa: el flujo de cuatro etapas (sujeto, silueta, plano, prosa) es didactico para explicar como se combinan vision, seleccion zero-shot y generacion de texto en un solo sistema.
-- Generacion de material editorial tematico: producir caligramas por lotes con semillas fijas para suplementos, blogs o redes, controlando el sujeto con `--subject-override`.
+- Generacion de poesia concreta automatizada: a partir de un tema como "an owl in winter", el pipeline produce un caligrama completo en formato monoespaciado listo para publicar en texto plano o en una web con fuente de ancho fijo.
+- Prototipado de contenido creativo para editoriales: permite generar variantes de caligramas sobre un mismo tema cambiando la semilla de silueta (K candidatos), utiles para maquetacion de revistas o fanzines.
+- Educacion y talleres de escritura creativa: sirve para demostrar de forma tangible la relacion entre forma y contenido en poesia concreta, con el blueprint de filas como material didactico.
+- Generacion de arte ASCII y shape poetry: el formato de salida es directamente compatible con terminales, README y documentacion tecnica que use fuentes monoespaciadas.
+- Investigacion en decodificacion restringida: el codigo de Decoder v1.5 (lookahead exacto, final fijado, spans enmascarados) es un caso de estudio aplicable a otras tareas de generacion con restricciones estructurales.
+- Experimentacion con PEFT sobre modelos multimodales: el adaptador ilustra como aislar el experto de comprension de un Mixture-of-Transformers sin alterar el de generacion, reutilizable como plantilla para otros ajustes.
+- Generacion de material promocional o de marca: caligramas tematicos para campanas, con la silueta como elemento visual y el texto como mensaje.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +55,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: en GPUs de 40 GB o mas (A100 80 GB o 40 GB+) todo el modelo reside en GPU. En GPUs de 24 GB como la L4, el flag `--offload-moe-gen auto` (por defecto) mantiene los expertos `*_moe_gen` en RAM de CPU fijada y los transmite a la GPU en cada forward; se recomiendan al menos 40 GB de RAM de sistema.
-- GPUs recomendadas: A100 80 GB o 40 GB+ para ejecucion completa en GPU; L4 de 24 GB con offload de los expertos de generacion.
-- Consumer GPU: no se documenta soporte en GPUs de consumo; el checkpoint base pesa unos 29 GB y el offload exige 40 GB de RAM de sistema.
-- Despliegue: el repositorio incluye `generate.py` como punto de entrada CLI y `runtime.py` para la carga de BAGEL y el attach LoRA seguro para MoT. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Aceleracion: `flash-attn` nativo es opcional; si falta, `generate.py` instala un shim de PyTorch SDPA antes de importar BAGEL.
-- Latencia y throughput: no disponibles. La model card solo indica que con offload la generacion de imagen es mas lenta y que los resultados son identicos.
+- VRAM estimada para inferencia: el modelo base BAGEL-7B-MoT ocupa aproximadamente 29 GB en el cache de Hugging Face; en precision completa (bf16) requiere del orden de 28-30 GB de VRAM, y el adaptador anade unos 0,3 GB.
+- GPU recomendadas: A100 40 GB o H100 para ejecutar el pipeline completo sin cuantizacion; una RTX 4090 (24 GB) queda por debajo del requisito en bf16 y requeriria cuantizacion del modelo base, no documentada en la informacion disponible.
+- Cabe en GPU de consumo: no de forma directa en bf16; se desconoce si existe una ruta de cuantizacion validada para el adaptador.
+- Opciones de despliegue: el repositorio incluye un script `generate.py` que depende del codigo oficial de ByteDance-Seed/Bagel (commit a2fa77dd8caeefc41e6607ae0ec17408d3f4ee9) y de un fichero `requirements.txt`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BAGEL-7B-MoT Calligram LoRA | 14,2 B base + 80,7 M adaptador | no disponible | Caligramas (texto + imagen) | apache-2.0 | Hugging Face |
-| ByteDance-Seed/BAGEL-7B-MoT | 14,2 B | no disponible | Multimodal generacion de imagen y texto | no disponible en la informacion | Hugging Face |
-| Alternativas de poesia concreta o arte ASCII | no disponible | no disponible | no disponible | no disponible | no disponible |
+| BAGEL-7B-MoT Calligram LoRA | 80,7 M entrenables sobre 14,2 B | No disponible | LoRA de poesia concreta sobre BAGEL | Apache 2.0 | Hugging Face (65 descargas) |
+| ByteDance-Seed/BAGEL-7B-MoT | 14,2 B | No disponible | Mixture-of-Transformers multimodal | Apache 2.0 (segun model card del base) | Hugging Face |
+| Alternativas de poesia concreta o caligrama | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 No se dispone de informacion sobre otros adaptadores o modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Tarea unica: el adaptador solo produce caligramas en ingles; no es un modelo de proposito general ni soporta conversacion, codigo o razonamiento.
-- Dependencia del base: requiere descargar ByteDance-Seed/BAGEL-7B-MoT (unos 29 GB) y clonar el repositorio oficial de BAGEL para funcionar.
-- Idioma: solo ingles; no se documenta soporte multilingue.
-- Riesgo de alucinacion: la prosa la genera el LoRA bajo restricciones de longitud por fila, pero la coherencia semantica con el sujeto no esta garantizada por el pipeline.
-- Calidad visual variable: la seleccion de silueta depende de SigLIP y del numero de candidatos K; con `--no-siglip` se usa el primer candidato valido, lo que puede degradar el reconocimiento.
-- Restricciones de licencia: apache-2.0, lo que permite uso comercial, pero la licencia del modelo base BAGEL-7B-MoT no se detalla en la informacion disponible y debe verificarse por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion externa ni de mantenimiento continuado.
-- En GPUs de 24 GB el offload de los expertos de generacion ralentiza la generacion de imagen y exige RAM de sistema suficiente.
+- Idioma: el adaptador solo declara soporte para ingles; la generacion de prosa en castellano no esta validada.
+- Nicho muy estrecho: el modelo solo produce caligramas a partir de un tema; no es un generador de texto general ni un asistente conversacional.
+- Dependencia del pipeline completo: requiere el modelo base BAGEL-7B-MoT (unos 29 GB) y el repositorio oficial de ByteDance en un commit concreto; no funciona como un modelo autonomo.
+- Riesgo de alucinacion: la prosa generada puede desviarse del tema o producir siluetas poco reconocibles; el ranking SigLIP mitiga pero no elimina este riesgo.
+- Restricciones de forma: la decodificacion restringida impone spans de longitud fija, lo que puede forzar frases poco naturales o cortes bruscos en palabras.
+- Sin datos de benchmarks: no hay evaluacion cuantitativa publicada del adaptador.
+- Advertencia de licencia: aunque el adaptador es Apache 2.0, el uso comercial depende tambien de la licencia y condiciones del modelo base BAGEL-7B-MoT.
+- Baja adopcion: 65 descargas y 0 likes en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
+- Fecha de creacion futura en los metadatos (2026-12-03): conviene verificar la vigencia y el mantenimiento del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bingbangboom/bagel-7b-calligram-lora
 - Modelo base: https://huggingface.co/ByteDance-Seed/BAGEL-7B-MoT
 - Repositorio oficial de BAGEL: https://github.com/ByteDance-Seed/Bagel
-- Ejemplo visual (showcase): https://huggingface.co/bingbangboom/bagel-7b-calligram-lora/blob/main/examples/showcase.png
+- Commit de referencia del codigo: a2fa77dd8caeefc41e6607ae0ec17408d3f4ee9f

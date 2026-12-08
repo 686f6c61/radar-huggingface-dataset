@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Qwen3.8-27B-Fable-5-Coding-Distilled-i1-GGUF",
   "created_at": "2026-09-16T14:20:21.000Z",
-  "updated_at": "2026-09-17T07:00:05.000Z",
+  "updated_at": "2026-12-07T20:00:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -34,8 +34,8 @@
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
-  "storage_bytes": 218553901312,
-  "storage_human": "218.6 GB",
+  "storage_bytes": 311601234368,
+  "storage_human": "311.6 GB",
   "context_length": 262144,
   "base_model": "khazarai/Qwen3.8-27B-Fable-5-Coding-Distilled",
   "formats": [
@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ольга Бородина жена Артура Далалояна ...",
-      "url": "https://www.bolshoyvopros.ru/questions/4846332-olga-borodina-zhena-artura-dalalojana-kto-starshe-i-naskolko-chto-izvestno.html",
-      "snippet": "Точной информации о том, сколько лет Ольге Бородиной, я в интернете не нашел. В одних местах пишут, что ей 34 года, в …"
-    },
-    {
-      "title": "«Московский зоопарк онлайн ...",
-      "url": "https://www.bolshoyvopros.ru/questions/4865737-moskovskij-zoopark-onlajn-orangutany-kakie-voprosy-otvety-gde-najti.html",
-      "snippet": "Викторина «Московский зоопарк онлайн: орангутаны» какие вопросы и ответы, где смотреть? Где смотреть вопросы и ответы …"
-    },
-    {
-      "title": "Woman.ru",
-      "url": "https://www.woman.ru/horoscope/thread-pomogite-pozhaluysta-s-traktovkoy-rasklada-taro-id6295842/",
-      "snippet": ""
-    },
-    {
-      "title": "Woman.ru",
-      "url": "https://www.woman.ru/horoscope/thread-astrologiya-dzhyotish-id6286769/",
-      "snippet": ""
-    },
-    {
-      "title": "Кто такая Мария Эстер Трубицына ...",
-      "url": "https://www.bolshoyvopros.ru/questions/4734287-kto-takaja-marija-ester-trubicyna-biografija-karera-socseti-semja.html",
-      "snippet": "Мария-Эстер Трубицына живет в Израиле, но путешествует по всему миру. Была спортсменкой - пловчихой, потом …"
-    }
-  ]
+  "sources": []
 }

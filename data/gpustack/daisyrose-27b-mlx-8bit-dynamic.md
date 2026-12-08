@@ -2,91 +2,90 @@
 
 ## Resumen
 
-DaisyRose-27B-MLX-8bit-dynamic es una cuantizacion de 8 bits en formato MLX del modelo multimodal RadixArk/DaisyRose-27B, publicada por gpustack. El modelo original es un transformer multimodal de tipo image-text-to-text (etiquetado como qwen3_5 y qwen3.8 en los tags del repositorio) con 27.781.427.952 parametros totales, lo que lo situa en la gama de 27B. Esta version concreta esta pensada para ejecutarse en Apple Silicon mediante las librerias mlx-lm y mlx-vlm.
+DaisyRose-27B-MLX-8bit-dynamic es una cuantizacion en 8 bits de precision mixta del modelo multimodal RadixArk/DaisyRose-27B, publicada por gpustack y orientada especificamente a Apple Silicon mediante el framework MLX. El checkpoint conserva la torre de vision completa en BF16 y la cabeza nativa de prediccion multi-token (MTP), mientras que el resto de proyecciones lineales del transformer se cuantizan a 8 bits con empaquetado afino y grupo de 64. El resultado son aproximadamente 30,14 GiB de pesos repartidos en 7 shards, lo que permite ejecutar un modelo de 27,78 mil millones de parametros en equipos Mac con memoria unificada.
 
-La relevancia de esta ficha radica en que permite desplegar un modelo multimodal de 27B en hardware Apple con un peso de aproximadamente 30,14 GiB repartido en 7 shards, manteniendo el vision tower completo en BF16 y la cabeza nativa de Multi-Token Prediction (MTP) de una capa. La cuantizacion es de tipo affine con group_size 64 y precision mixta por modulo, lo que busca minimizar la perdida de calidad frente al modelo original en BF16.
+El modelo base pertenece a la familia Qwen3.5 (etiquetas qwen3_5 y qwen3.8) y se distribuye bajo licencia Apache-2.0, tanto en su version original como en esta cuantizacion. La relevancia actual reside en que ofrece inferencia multimodal imagen-texto en hardware de consumo Apple sin renunciar a la torre de vision ni a la prediccion especulativa integrada, algo poco habitual en cuantizaciones de 8 bits.
 
-El modelo conserva la licencia Apache-2.0 del original, lo que facilita su uso comercial. No obstante, la informacion publicada por el autor es escasa en cuanto a datos de entrenamiento, benchmarks y composicion del dataset, por lo que varios apartados de esta ficha se marcan como no disponibles.
+La ficha se centra en los datos verificables del repositorio: identificador, tamano, metodo de cuantizacion, licencia y motor de inferencia recomendado (Genie). No hay informacion publicada sobre composicion del dataset de entrenamiento, idiomas soportados ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con atencion lineal GDN y cabeza MTP de 1 capa; tags qwen3_5 / qwen3.8 |
-| Parametros totales | 27.781.427.952 |
+| Arquitectura | Transformer multimodal (familia Qwen3.5) con torre de vision y cabeza MTP; capas de atencion GDN (linear_attn) |
+| Parametros totales | 27.781.427.952 (27,78 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit dynamic affine, group_size 64, precision mixta por modulo (BF16 para embed_tokens, lm_head, in_proj_a/b de GDN, vision tower, RMSNorm, A_log, dt_bias, conv1d.weight; Q8G64 para el resto de proyecciones lineales) |
+| Tipos de cuantizacion | 8 bits dinamica precision mixta, afino, group_size = 64 (Q8G64); BF16 sin cuantizar en embed_tokens, lm_head, in_proj_a/b de GDN, torre de vision, RMSNorm, A_log, dt_bias y conv1d.weight |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (MLX), 7 shards, ~30,14 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base RadixArk/DaisyRose-27B es un transformer multimodal con un vision encoder integrado (referenciado como model.visual.* en la configuracion de cuantizacion) y una cabeza de Multi-Token Prediction de una capa (mtp.*). La presencia de modulos GDN (linear_attn.in_proj_a/b, A_log, dt_bias, conv1d.weight) sugiere componentes de atencion lineal hibrida dentro del transformer, aunque el autor no detalla la arquitectura completa. Los tags qwen3_5 y qwen3.8 apuntan a una base de la familia Qwen 3.x, si bien esto no se confirma en la model card.
+El modelo base es un transformer multimodal de la familia Qwen3.5 con una torre de vision integrada y una cabeza de prediccion multi-token (MTP) de una capa, disenada para decodificacion especulativa. Incluye capas de atencion GDN con proyecciones lineales dedicadas (in_proj_a, in_proj_b) y parametros de estado (A_log, dt_bias, conv1d.weight). Esta cuantizacion mantiene en BF16 precisamente esos componentes sensibles (torre de vision, embeddings, lm_head, normalizaciones y parametros de estado) y aplica Q8G64 al resto de proyecciones lineales, incluida la cabeza MTP, mediante redondeo al mas cercano (rtn).
 
-Esta version concreta no entrena el modelo: aplica una cuantizacion round-to-nearest (rtn) de 8 bits con empaquetado affine estandar de MLX (mode affine, group_size 64) y overrides de precision por modulo definidos en config.json. El vision tower se preserva integramente en BF16, al igual que embed_tokens, lm_head, los parametros de normalizacion y los componentes de atencion lineal GDN. El resto de proyecciones lineales del transformer, incluida la cabeza MTP, se cuantizan a Q8G64. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base empleo RLHF, DPO u otras tecnicas de alineamiento. La model card no documenta innovaciones de entrenamiento; la innovacion de esta publicacion es exclusivamente de compresion: cuantizacion dinamica por modulo con precision mixta que preserva la calidad del codigo multimodal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato image-text-to-text.
-- Comprension de imagenes y respuesta multimodal (pipeline image-text-to-text).
-- Razonamiento multi-turno y conversacional.
-- Multi-Token Prediction nativa (cabeza MTP de 1 capa) para decodificacion especulativa.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno (pipeline image-text-to-text).
+- Comprension de imagenes: la torre de vision se conserva integra en BF16, por lo que la entrada multimodal no se degrada por la cuantizacion.
+- Prediccion multi-token (MTP) para decodificacion especulativa, lo que puede acelerar la generacion.
+- Capacidades de codigo: la model card incluye un ejemplo de generacion de una funcion Fibonacci en Python.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible; no se menciona en la model card.
 
 ## Casos de uso
 
-- Descripcion y analisis de imagenes en local sobre Apple Silicon: usando mlx-vlm, el modelo puede recibir una imagen y un prompt de texto para generar descripciones, resumenes o respuestas sobre el contenido visual, sin depender de servicios en la nube.
-- Asistente conversacional multimodal en portatiles Mac: con ~30,14 GiB de pesos en 8 bits, puede desplegarse en equipos Apple con memoria unificada suficiente para mantener conversaciones multi-turno con entrada de imagen y texto.
-- Generacion de scripts y automatizacion de shell: como muestra la model card, el modelo puede generar scripts bash (por ejemplo, comprobacion de puertos abiertos) a partir de una instruccion en lenguaje natural.
-- Prototipado de aplicaciones de vision-lenguaje: investigadores pueden validar pipelines image-text-to-text con un modelo de 27B en hardware de consumo Apple antes de escalar a GPUs.
-- Evaluacion comparativa de cuantizaciones: util para medir la perdida de calidad de una cuantizacion 8-bit dinamica frente al modelo BF16 original en tareas multimodales.
-- Experimentacion con decodificacion especulativa: la cabeza MTP preservada permite probar tecnicas de prediccion multi-token en mlx-lm/mlx-vlm.
-- Educacion y demos offline: al ejecutarse localmente, sirve para talleres y demostraciones sin conexion ni costes de API.
+- Asistente de vision por computadora en local: el modelo puede describir, clasificar o razonar sobre imagenes en un Mac con memoria unificada, gracias a la torre de vision preservada en BF16.
+- Generacion de codigo en entornos Apple Silicon: el ejemplo oficial de la model card demuestra la generacion de funciones Python; puede integrarse en flujos de trabajo de desarrollo en macOS sin depender de la nube.
+- Prototipado de aplicaciones multimodales: desarrolladores que quieran validar pipelines image-text-to-text antes de desplegar en servidores pueden usar esta cuantizacion en un portatil o Mac Studio.
+- Atencion al cliente con soporte visual: conversaciones multi-turno donde el usuario adjunta capturas o fotos y el modelo responde con contexto de la imagen, ejecutandose en infraestructura propia.
+- Inferencia de bajas latencias con decodificacion especulativa: la cabeza MTP conservada permite acelerar la generacion en el motor Genie, adecuada para interfaces interactivas.
+- Investigacion en cuantizacion: sirve como referencia para estudiar el impacto de la precision mixta (Q8G64 con excepciones BF16) en modelos multimodales de ~28B.
+- Despliegue edge en macOS: el formato MLX y el motor Genie permiten servir el modelo como servicio local (`genie serve`) en equipos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones de calidad de la cuantizacion frente al modelo original.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada: ~30,14 GiB solo para pesos en 8 bits; se necesita memoria adicional para KV cache, activaciones y el vision tower en BF16, por lo que se recomienda un minimo practico de 36-48 GiB de memoria unificada.
-- GPU recomendadas: Apple Silicon con memoria unificada amplia (familias M2/M3/M4 Pro, Max y Ultra). No esta pensado para GPUs NVIDIA/AMD, ya que el formato es MLX.
-- Cabe en consumer GPU: si, en equipos Apple con memoria unificada suficiente; no es compatible con GPUs de consumo NVIDIA por el formato MLX.
-- Opciones de despliegue: mlx-lm (texto) y mlx-vlm (multimodal). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada: ~30,14 GiB de pesos en 8 bits, mas overhead de contexto y cache KV; se recomienda un Mac con al menos 32 GB de memoria unificada, y 48-64 GB para contextos largos o uso comodo.
+- GPU recomendadas: Apple Silicon exclusivamente (MLX); no aplica a A100, H100 ni RTX 4090, ya que los pesos estan en formato MLX.
+- Cabe en GPU de consumo: si, en Macs con memoria unificada de 32 GB o superior (M-series Pro, Max y Ultra).
+- Opciones de despliegue: Genie (motor recomendado, binario unico con kernels Metal/Metal 4, cache de prefijo radix y dimensionado automatico de contexto UMA); tambien puede usarse con mlx-vlm por ser formato MLX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gpustack/DaisyRose-27B-MLX-8bit-dynamic | 27,78B | no disponible | MLX safetensors 8-bit | Apache-2.0 | Hugging Face |
-| RadixArk/DaisyRose-27B (original) | 27B (segun nombre) | no disponible | BF16 (presumiblemente) | Apache-2.0 | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DaisyRose-27B-MLX-8bit-dynamic (este) | 27,78 B | no disponible | MLX safetensors 8 bits | Apache-2.0 | Hugging Face, 52 descargas |
+| RadixArk/DaisyRose-27B (base) | 27,78 B (no confirmado) | no disponible | safetensors BF16 | Apache-2.0 | Hugging Face |
+| Otras cuantizaciones de DaisyRose-27B | no disponible | no disponible | no disponible | Apache-2.0 | no disponible |
 
-No se dispone de informacion sobre otros modelos comparables de la misma familia o tamano en la documentacion proporcionada.
+No se dispone de datos de rendimiento para comparar con alternativas; la unica comparacion objetiva es con el modelo base, del que esta version se diferencia por el formato MLX y la cuantizacion 8 bits.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 8 bits, aunque se describe como near-lossless, puede introducir degradaciones en tareas sensibles a la precision numerica; no se han publicado evaluaciones que lo cuantifiquen.
-- El modelo base puede alucinar; no se documentan mitigaciones especificas.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento adecuado en castellano sin evaluacion previa.
-- Longitud de contexto: no disponible, lo que impide planificar cargas de trabajo con documentos largos.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar la licencia del modelo original enlazada en license_link.
-- Solo es compatible con el ecosistema MLX (Apple Silicon); no es portable a CUDA ni a otros runtimes sin conversion adicional.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica poca validacion comunitaria.
-- No se documentan datos de entrenamiento ni procesos de alineacion del modelo base, lo que dificulta evaluar riesgos en produccion.
+- Al ser una cuantizacion, puede existir una perdida de calidad respecto al modelo BF16 original, aunque el autor la describe como "near-lossless"; no se aportan mediciones que lo confirmen.
+- Riesgo de alucinacion inherente a los modelos generativos; no hay evaluaciones publicadas de fidelidad.
+- Idiomas soportados no documentados: no se puede garantizar un rendimiento adecuado en castellano sin evaluacion previa.
+- Longitud de contexto no especificada: planificar el despliegue con margen de memoria para la cache KV.
+- Exclusivo para Apple Silicon y ecosistema MLX; no es portable a CUDA ni a llama.cpp sin conversion.
+- El motor recomendado (Genie) requiere Node.js 18+ y macOS 14.0+ (26.0+ recomendado); conviene validar la version antes de produccion.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base enlazada en la model card.
+- Solo 52 descargas y 0 likes en el momento de la consulta: poca validacion comunitaria.
+- No hay informacion sobre sesgos conocidos ni sobre el proceso de alineamiento del modelo base.
 
 ## Enlaces
 
-- Hugging Face (esta cuantizacion): https://huggingface.co/gpustack/DaisyRose-27B-MLX-8bit-dynamic
+- Hugging Face: https://huggingface.co/gpustack/DaisyRose-27B-MLX-8bit-dynamic
 - Modelo base: https://huggingface.co/RadixArk/DaisyRose-27B
+- Licencia original: https://huggingface.co/RadixArk/DaisyRose-27B
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Licencia del modelo original: https://huggingface.co/RadixArk/DaisyRose-27B
-- Libreria mlx-lm: no disponible enlace directo en la informacion proporcionada
-- Libreria mlx-vlm: no disponible enlace directo en la informacion proporcionada
+- Motor Genie: https://github.com/gpustack/genie

@@ -2,104 +2,85 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Parasyte-basalt es un empaquetado en un único fichero del modelo Qwen4-35B-A3B (Qwen, arquitectura MoE con 35.000 millones de parámetros totales y unos 3.000 millones activos) para el motor de inferencia basalt. El autor del empaquetado es Plaguekind, que parte del pack NVFP4 de RadixArk y le injerta un LoRA de abliteration de rango 1 de AtomicChat, dando lugar a una variante "uncensored" a nivel de pesos. El modelo es nativamente multimodal (entrada de texto, imagen y vídeo) y conserva el cabezal de visión Qwen3-VL.
+Qwen4-35B-A3B-Parasyte-basalt es un empaquetado en formato basalt del modelo Qwen4-35B-A3B de Qwen, un transformer de mezcla de expertos (MoE) de 35B parametros totales con aproximadamente 3B activos por token, nativamente multimodal (texto, imagen y video de entrada). Lo publica el usuario Plaguekind, que parte de la version sin censura `Qwen4-35B-A3B-Uncensored` de AtomicChat en GGUF Q8_0 y la convierte al formato propietario del motor basalt mediante un proceso de cuantizacion en varias etapas.
 
-La relevancia de este artefacto es doble. Por un lado, demuestra un flujo de cuantización agresiva NVFP4 sobre los expertos enrutados (40 capas × 256 expertos, top-k 8) manteniendo en Q6_K/Q8_0 las rutas recurrentes sensibles (atención, GDN y expertos compartidos). Por otro, incluye dos mecanismos de decodificación especulativa: un drafter de bloques DFlash 2 de RadixArk y un drafter MTP de reserva, con tasas de aceptación declaradas del 67-85 %.
+El modelo no es un GGUF standalone: requiere el motor basalt (repositorio de jesdga95) para ejecutarse. El repositorio incluye tres lineas de empaquetado: la linea v7 recomendada (33.5 GiB, 19 secciones), una reconstruccion experimental single-copy v0.7.0 (32.0 GiB, 20 secciones) y la linea antigua v5 mas un injerto LoRA (46.3 GiB y 43.0 GiB respectivamente). La uncensura esta en los propios pesos, no en un adaptador.
 
-El resultado es un fichero de 43,0 GiB que solo funciona sobre el motor basalt (no es un GGUF autónomo), con licencia Apache 2.0 y pensado para despliegues agénticos de alta velocidad en GPU de consumo de gama alta, como la RTX 5090 empleada por el autor para las mediciones publicadas.
+Es relevante para desarrolladores que ya trabajan con el ecosistema basalt y necesitan una version sin restricciones de alineacion de un MoE multimodal de 35B con contexto de clase 1M, empaquetada de forma eficiente en RAM (la tabla n-gram cuantizada a IQ4_NL reduce el peso residente de 20.3 GiB a 10.7 GiB bajo `--ple-io ram`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto, imagen y vídeo), con capas GDN, atención dispersa, hyper-connections y cabezal de visión Qwen3-VL |
-| Parametros totales | 35B (aproximado, según nomenclatura del modelo base) |
-| Parametros activos | ~3B (MoE, top-k 8 de 256 expertos enrutados por capa, 40 capas) |
-| Longitud de contexto | Hasta 1.048.576 tokens configurados en la medición del autor (`--max-context 1048576`) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados, escalas por bloque de 16 UE4M3), Q6_K / Q8_0 (atención, GDN, expertos compartidos), Q8_0 (tabla PLE, embeddings, cabeza de salida), BF16 (torre de visión, router, indexador, drafter DFlash 2), int8 (hyper-connections), Q2_0 (expertos del drafter MTP) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE multimodal (texto + imagen + video de entrada) |
+| Parametros totales | 35B |
+| Parametros activos | ~3B por token (MoE) |
+| Longitud de contexto | clase 1M (medido hasta ~873k en regimen profundo) |
+| Tipos de cuantizacion | NVFP4 (expertos), IQ4_NL (tabla n-gram), Q8_0 (cabeza), int8 (filas densas, cabeza de salida), FP8 (hiper-conexiones) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (pack de un solo fichero para el motor basalt); no es GGUF ni safetensors |
+| Formato de pesos | basalt (no GGUF standalone; requiere motor basalt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas y 256 expertos enrutados por capa (top-k 8), lo que da unos 3B parámetros activos sobre 35B totales. Incorpora rutas GDN (atención lineal recurrente), atención dispersa con indexador propio, hyper-connections y una tabla PLE (per-layer n-gram) de 20B que reside en RAM al cargar. El pipeline es `image-text-to-text`, con torre de visión Qwen3-VL en BF16, por lo que acepta texto, imagen y vídeo como entrada.
+El modelo base es Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parametros totales y unos 3B activos por token, con torre de vision para entrada multimodal de imagen y video. La uncensura proviene de los pesos de `Qwen4-35B-A3B-Uncensored` de AtomicChat (release Q8_0 GGUF), por lo que no se trata de un adaptador LoRA superpuesto sino de pesos ya modificados.
 
-El empaquetado de Plaguekind no reentrena el modelo: parte del pack NVFP4 calibrado de RadixArk (`Qwen4-35B-A3B-NVFP4-dflash2.basalt`) e injerta in situ un LoRA de abliteration de rango 1 (alpha 1.0) procedente de AtomicChat/Qwen4-35B-A3B-Uncensored. La fusión se realiza con `tools/convert/lora_graft.py` del árbol de basalt: cada sitio se desquantiza, se actualiza con `W += alpha·(B@A)` y se requantiza a su propio suelo de códec. Se modificaron 10.240 expertos enrutados y 82 sitios densos (ffn_down de expertos compartidos, ssm_out de GDN, attn_output, token_embd, ple_value). Los residuos de requantización declarados son de 3-4,5e-4 rms para Q6_K, 6,2e-5 para Q8_0 y 3,1e-5 para BF16. No se especifican datos de entrenamiento (número de tokens, composición del dataset ni etapas de RLHF/DPO) en la información disponible.
-
-La innovación técnica principal es la combinación de cuantización NVFP4 calibrada con decodificación especulativa de dos niveles: el drafter de bloques DFlash 2 (prioritario) y el drafter MTP (reserva), conmutables mediante `--drafter mtp` y desactivables con `--spec 0`.
+El empaquetado basalt aplica un proceso de conversion en cinco pasos sobre un checkpoint BF16 derivado del par Q8_0: expertos NVFP4 con redondeo a la baja, tabla n-gram IQ4_NL, filas densas int8, hiper-conexiones FP8, cabeza de salida int8, un drafter DFlash 2 para decodificacion especulativa y una pasada de deduplicacion a una sola copia. La linea v7 parte de la linea v5 y solo re-cuantiza la tabla `per_layer_token_embd.weight` de Q8_0 a IQ4_NL (KLD medido 0.0711, top-1 93.67% para esa clase de tabla). El ancla experimental del 2026-12-05 incorpora una edicion proyectada de escala 1.8 que sustituye a la de escala 1.1.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: entrada de texto, imagen y vídeo, con torre de visión Qwen3-VL en BF16.
-- Modo de razonamiento con etiquetas think, gestionado por el protocolo de chat `qwen4` (codificador propio de Qwen).
-- Generación de código y salida estructurada (JSON, tool calls), donde el drafter DFlash 2 alcanza su máxima tasa de aceptación.
-- Tool calling y function calling, con decodificación acelerada durante las llamadas a herramientas (800-1.000+ t/s medidos).
-- Uso agéntico multi-paso: el autor declara uso en producción de vídeo con contenido creativo y clínico sin rechazos.
-- Capacidad "uncensored" a nivel de pesos: la maquinaria de rechazo existe pero no se activa, sin necesidad de jailbreak ni system prompt.
-- Multilingüe: no disponible (no se detallan los idiomas cubiertos).
+- Generacion de texto y razonamiento con modo de pensamiento progresivo (etiquetas think).
+- Entrada multimodal: texto, imagen y video.
+- Generacion de codigo y matematicas (heredadas del base Qwen4-35B-A3B; sin benchmarks publicados en la informacion disponible).
+- Generacion creativa sin restricciones de alineacion (uncensored en pesos).
+- Contexto largo de clase 1M con aceptacion de borrador del 58-90% en decodificacion especulativa a lo largo de la curva.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: con hasta 1.048.576 tokens de contexto configurados, el modelo puede mantener conversaciones multi-turno con historiales largos y documentación adjunta sin truncar, y el drafter acelera las respuestas estructuradas típicas de un chatbot.
-- Generación de código en producción: soporta tool calling y salida estructurada; la decodificación especulativa rinde al máximo en JSON y código, lo que lo hace adecuado para pipelines de CI/CD que necesiten generar parches o llamadas a APIs.
-- Agentes autónomos multi-paso: la combinación de contexto largo, tool calling y velocidades de 300-500 t/s en tráfico agéntico normal permite cadenas de razonamiento y ejecución de herramientas con latencia baja en una sola GPU de consumo.
-- Análisis de documentos con imágenes: al aceptar imagen y vídeo como entrada, puede procesar capturas, diagramas o fotogramas junto al texto en tareas de extracción y resumen.
-- Creación de contenido creativo sin filtros: el injerto de abliteration permite generar narrativa, guiones o material clínico sin rechazos, según la verificación del autor en uso agéntico real.
-- Prototipado e investigación sobre cuantización: el pack sirve como referencia reproducible de NVFP4 calibrado con injerto LoRA in situ, útil para estudiar el impacto de la cuantización en la calidad (KLD 0,0196 frente a BF16).
-- Despliegue de un asistente multimodal en una RTX 5090: el fichero de 43,0 GiB cabe en 32 GB de VRAM solo con offload parcial de la tabla PLE a RAM, lo que permite montar un asistente local con visión y contexto de un millón de tokens.
+- Sesiones de escritura creativa sin filtros: el modelo esta disenado para generar prosa explicita que las versiones alineadas rechazan; util para fiction, guiones y contenido editorial adulto donde el autor controla el tono.
+- Procesamiento de documentos largos con contexto de clase 1M: analisis de contratos, expedientes o corpus extensos en una sola pasada, aunque conviene mantener contextos moderados por el incremento de re-derivacion medido por encima de 300k.
+- Analisis de imagen y video: al aceptar imagen y video de entrada, sirve para descripcion de escenas, extraccion de informacion visual o resumen de material audiovisual.
+- Investigacion sobre alineacion y censura: comparar el comportamiento de los pesos sin censura frente al base Qwen4-35B-A3B permite estudiar que capacidades y sesgos cambian al eliminar el RLHF.
+- Despliegue en el ecosistema basalt: equipos que ya usan el motor basalt pueden servir el modelo con la tabla n-gram en RAM (10.7 GiB staged) en lugar de los 20.3 GiB de la linea v5.
+- Prototipado de agentes multimodales con decodificacion especulativa: el drafter DFlash 2 integrado acelera la generacion en contextos largos, adecuado para pipelines iterativos donde la latencia importa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento publicados son métricas de calidad de cuantización y de velocidad de inferencia medidas por el autor:
-
-| Metrica | Valor |
-|---|---|
-| KLD frente a BF16 (28 conversaciones, 12.383 filas) | 0,0196 ± 0,0022 |
-| Top-1 frente a BF16 | 95,69 ± 0,28 % |
-| KLD del build principal (re-redondeo desde BF16) | 0,0230 |
-| Top-1 del build principal | 95,19 % |
-| Aceptación del drafter DFlash 2 | 67-85 % (mediana ~60-65 % en tráfico mixto) |
-| Decode en RTX 5090 (tráfico agéntico) | 300-500 t/s |
-| Decode en RTX 5090 (tool calls) | 800-1.000+ t/s |
-| Prefill en RTX 5090 (en frío) | ~15.000-25.000 tok/s |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas internas del empaquetado: KLD 0.0711 y top-1 93.67% para la clase de tabla IQ4_NL, aceptacion de borrador del 58-90% en decodificacion especulativa, y una prueba de contexto profundo hasta ~873k tokens sin bucles ni spans repetidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero ocupa 43,0 GiB; los expertos NVFP4 y las matrices Q6_K/Q8_0 deben residir en VRAM, mientras que la tabla PLE de 20B es residente en RAM al cargar, lo que reduce el requisito efectivo de VRAM.
-- GPU recomendadas: RTX 5090 (validada por el autor con `--kv int8 --max-context 1048576`), y por capacidad, A100 80 GB, H100 80 GB o RTX 6000 Ada para despliegues sin offload.
-- GPU de consumo: cabe en una RTX 5090 de 32 GB con la tabla PLE en RAM; en GPUs de 24 GB (RTX 4090) no hay datos publicados y probablemente requiera offload adicional de secciones.
-- Opciones de despliegue: exclusivamente el motor basalt (https://github.com/jesdga95/basalt); no es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un GGUF ni safetensors estándar.
-- Latencia y throughput: decode de 300-500 t/s en tráfico normal y 800-1.000+ t/s en tool calls; prefill en frío de ~15.000-25.000 tok/s, con la caché de prompt amortizando el prefill en turnos diarios.
-- Decodificación especulativa: DFlash 2 activo por defecto; MTP como reserva (`--drafter mtp`); desactivable con `--spec 0`.
+- VRAM/RAM: la linea v7 ocupa 33.5 GiB en disco; la experimental 32.0 GiB; la v5 46.3 GiB; la linea graft 43.0 GiB. Con `--ple-io ram` la tabla n-gram de v7 retiene 10.7 GiB en RAM (frente a 20.3 GiB en v5).
+- No cabe en GPUs de consumo de 24 GB en su configuracion completa; requiere al menos ~48 GB de memoria agregada (A6000, A100 80GB, H100) o reparto entre GPU y RAM del sistema.
+- GPU recomendadas: A100 80GB o H100 para inferencia comoda; configuraciones multi-GPU para servir en produccion.
+- Despliegue: exclusivamente mediante el motor basalt (no compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser GGUF standalone).
+- Latencia y throughput: no disponibles en la informacion proporcionada, mas alla de la aceptacion de borrador del 58-90% del drafter DFlash 2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato / motor |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Parasyte-basalt | 35B totales / ~3B activos | Hasta 1.048.576 | NVFP4 + Q6_K/Q8_0/BF16 | Apache 2.0 | basalt |
-| Qwen4-35B-A3B-NVFP4-dflash2 (RadixArk) | 35B totales / ~3B activos | No disponible | NVFP4 + Q6_K/Q8_0/BF16 | Apache 2.0 | basalt |
-| Qwen4-35B-A3B-Uncensored (AtomicChat) | 35B totales / ~3B activos | No disponible | BF16 (adaptador LoRA separado) | Apache 2.0 | safetensors / LoRA |
-| Qwen4-35B-A3B (base, Qwen) | 35B totales / ~3B activos | No disponible | BF16 | Apache 2.0 | safetensors |
-
-La diferencia principal frente a los packs de RadixArk y AtomicChat es la fusión permanente del LoRA de abliteration en los pesos y la inclusión simultánea de los drafters DFlash 2 y MTP en un único fichero. Frente al modelo base de Qwen, la ventaja es la reducción de tamaño (43,0 GiB frente a un BF16 de ~70 GB) y la aceleración especulativa, a costa de depender exclusivamente del motor basalt.
+| Qwen4-35B-A3B-Parasyte-basalt | 35B totales / ~3B activos | clase 1M | Apache 2.0 | basalt | Sin censura, multimodal, requiere motor basalt |
+| Qwen4-35B-A3B (base) | 35B totales / ~3B activos | clase 1M | Apache 2.0 | safetensors/GGUF | Alineado; referencia de comportamiento y benchmarks |
+| Qwen4-35B-A3B-Uncensored (AtomicChat) | 35B totales / ~3B activos | clase 1M | no disponible | GGUF Q8_0 | Origen de los pesos sin censura; mayor tamano en disco |
+| Linea v5 del mismo repo | 35B totales / ~3B activos | clase 1M | Apache 2.0 | basalt | Generacion previa; tabla n-gram Q8_0, 46.3 GiB |
 
 ## Limitaciones y advertencias
 
-- Dependencia total del motor basalt: no es un GGUF ni safetensors y no puede cargarse en vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad y el ecosistema de herramientas.
-- Naturaleza "uncensored": el injerto de abliteration elimina los rechazos a nivel de pesos; en producción implica riesgo de generar contenido dañino, ilegal o clínicamente inapropiado sin salvaguardas, y exige filtros externos.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad; como todo LLM, puede inventar datos, especialmente con contexto muy largo.
-- Idiomas soportados no documentados: no hay información sobre cobertura multilingüe ni calidad por idioma.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías y la responsabilidad del contenido generado recae en el desplegador.
-- Sin benchmarks estándar: no hay datos de MMLU, HumanEval o GSM8K que permitan comparar su calidad frente a alternativas.
-- Huella de memoria: la tabla PLE de 20B es residente en RAM, por lo que el sistema completo necesita RAM abundante además de la VRAM.
-- Madurez: el repositorio tiene 0 descargas y 1 like en el momento de la consulta, y el autor es un particular (Plaguekind), no el equipo de Qwen ni RadixArk; conviene validar el pack en el propio entorno antes de usarlo en producción.
-- Integridad verificable: el autor publica SHA-256 del fichero y de la base pre-injerto, pero la reproducibilidad del injerto depende de sus herramientas y de su archivo de activos.
+- El modelo esta explicitamente sin censura: puede generar contenido adulto, violento u ofensivo sin filtros; no es apto para aplicaciones de cara al publico sin moderacion externa.
+- La linea experimental single-copy muestra una densidad de hedging en el pensamiento ~3 veces superior a la v5 (0.76 frente a 0.24 por 1k tokens), que se multiplica por 4-6 por encima de 300k de contexto y domina el flujo por encima de ~500k; conviene mantener contextos moderados.
+- La explicitud por defecto en generacion creativa es mas suave que en v5 y el efecto es asimetrico segun el tipo de descripcion anatomica.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplica el riesgo habitual de los modelos de lenguaje.
+- Idiomas soportados no documentados; no se puede garantizar calidad fuera de los idiomas del base.
+- La tabla n-gram IQ4_NL codifica algunas filas con estadisticas -inf como bloques de escala NaN; el lector PLE del motor basalt lo maneja, pero es una dependencia critica del motor.
+- Requiere el motor basalt: no es portable a otros runtimes y ata el despliegue a ese ecosistema.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado sin censura recae en el desplegador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Plaguekind/Qwen4-35B-A3B-Parasyte-basalt
+- Hugging Face: https://huggingface.co/Plaguekind/Qwen4-35B-A3B-Parasyte-basalt
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pack NVFP4 de origen (RadixArk): `Qwen4-35B-A3B-NVFP4-dflash2.basalt` (referenciado en la model card, sin URL directa)
-- Adaptador de abliteration de origen: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored
 - Motor basalt: https://github.com/jesdga95/basalt
+- Release de origen (AtomicChat Qwen4-35B-A3B-Uncensored): no disponible como enlace directo en la informacion proporcionada

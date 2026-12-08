@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Sico-GUI-4B-GGUF es la version cuantizada en formato GGUF del modelo microsoft/Sico-GUI-4B, publicada por el usuario mradermacher mediante su pipeline habitual de conversion estatica. El modelo base procede de Microsoft y, por su nombre, esta orientado a tareas de interfaz grafica (GUI), probablemente generacion o comprension de acciones sobre pantallas, aunque la model card disponible no detalla la tarea concreta. Este repositorio es unicamente un artefacto de distribucion: no anade entrenamiento ni modificaciones sobre los pesos originales, solo los convierte a un formato optimizado para inferencia en CPU y GPU con llama.cpp y derivados.
+Sico-GUI-4B es un modelo multimodal de tipo vision-language disenado especificamente para actuar como agente de interfaz grafica (GUI agent) en entornos de escritorio y moviles. Lo desarrolla Microsoft y esta construido sobre una arquitectura transformer de 4.205.751.296 parametros (aproximadamente 4,2 mil millones). Su proposito es interpretar capturas de pantalla y generar acciones sobre la interfaz (toques, clics, texto, desplazamientos), lo que lo convierte en una pieza clave para automatizacion de tareas en Android y computer-use.
 
-El dato mas relevante es la discrepancia entre el nombre comercial ("4B") y el recuento real de parametros en safetensors, que asciende a 333.514.240 (unos 334 millones). Esto sugiere que el modelo base no es un transformer denso de 4.000 millones de parametros, sino una arquitectura mas pequena o con un esquema de parametros compartidos, o bien que el sufijo "4B" no corresponde al numero de parametros. El repositorio ocupa 1,0 GB e incluye 12 variantes de cuantizacion, desde Q2_K hasta F16.
+La version aqui descrita es una cuantizacion GGUF realizada por mradermacher a partir del modelo original `microsoft/Sico-GUI-4B`. Esta publicada bajo licencia MIT y ofrece un abanico de cuantizaciones estaticas (desde Q2_K hasta f16) junto con el proyector multimodal (`mmproj`) en Q8_0 y f16, lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp u otros motores compatibles con GGUF.
 
-La ficha se limita a lo verificable en la informacion disponible. No hay licencia, idiomas, pipeline ni benchmarks publicados en los metadatos, por lo que muchos campos se marcan como no disponibles.
+Su relevancia actual radica en la creciente demanda de agentes capaces de operar interfaces reales sin APIs especificas, y en que un modelo de solo 4B parametros cuantizado a 4 bits ocupa unos 2,8 GB, haciendolo viable en GPUs de consumo y en entornos con recursos limitados. La ficha se centra en la version GGUF; los datos de la model card original de Microsoft no estan incluidos en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, sin confirmar) |
-| Parametros totales | 333.514.240 (segun safetensors del repo) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer multimodal vision-language (detalle no disponible) |
+| Parametros totales | 4.205.751.296 (aprox. 4,2B) |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors como referencia del modelo base) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (safetensors en el modelo base original) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base microsoft/Sico-GUI-4B en los datos proporcionados. El nombre sugiere un modelo especializado en tareas de GUI (interaccion con interfaces, posiblemente vision-lenguaje o generacion de acciones), pero no se confirma ni la modalidad ni la estructura. El recuento de parametros en safetensors (333,5 millones) no concuerda con un modelo denso de 4.000 millones, lo que apunta a una arquitectura compacta o a un conteo parcial.
+La informacion proporcionada no detalla la arquitectura interna mas alla de que se trata de un modelo transformer multimodal de tipo vision-language orientado a agentes GUI. El modelo base es `microsoft/Sico-GUI-4B`, con 4.205.751.296 parametros reales segun los safetensors del repositorio original. La model card de la cuantizacion no incluye datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Respecto al entrenamiento, no hay datos sobre volumen de tokens, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas. La model card del repositorio GGUF es puramente tecnica: lista las cuantizaciones generadas y referencia el modelo original de Microsoft, sin describir el proceso de entrenamiento. Tampoco se documentan metadatos de conversion mas alla de `convert_type: hf` y `quantize_version: 2`.
+El repositorio GGUF incluye un proyector multimodal separado (`mmproj`) en dos precisiones (Q8_0 y f16), lo que confirma que el modelo procesa imagenes (capturas de pantalla) ademas de texto. Las cuantizaciones son estaticas (no imatrix); el autor indica que las versiones ponderadas/imatrix estan disponibles en un repositorio aparte (`mradermacher/Sico-GUI-4B-i1-GGUF`). No se dispone de informacion sobre innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada explicitamente, pero esperable en un modelo de lenguaje.
-- Razonamiento y codigo: no disponible.
-- Capacidades GUI: el nombre del modelo sugiere orientacion a interfaces graficas, sin detalle en la informacion.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de acciones sobre interfaces graficas: interpreta capturas de pantalla y produce comandos de interaccion (toques, clics, entrada de texto, desplazamientos) propios de un GUI agent.
+- Comprension visual: al ser un modelo vision-language, procesa imagenes de pantalla como entrada principal.
+- Automatizacion de tareas en Android y entornos de escritorio (computer-use).
+- Razonamiento multi-paso orientado a agentes: la etiqueta `agent` sugiere soporte para cadenas de acciones, aunque el detalle no esta en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo `language: en`.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Despliegue en entornos con recursos limitados: al tratarse de un GGUF de ~334 millones de parametros, puede ejecutarse en CPU o en GPU de gama baja con llama.cpp, lo que permite prototipar rapidamente sin infraestructura dedicada.
-- Pruebas de concepto de automatizacion de GUI: si el modelo base esta especializado en interfaces, la version Q4_K_M o Q5_K_M permite validar flujos de interaccion en local antes de escalar a un modelo mayor.
-- Inferencia en el borde (edge): el tamano reducido y las cuantizaciones Q2_K/Q3_K posibilitan ejecucion en dispositivos con poca memoria, util para demos o entornos embebidos.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes, lo que permite medir el impacto de la cuantizacion en calidad y velocidad sobre el mismo modelo base.
-- Integracion en pipelines con Ollama o llama.cpp: el formato GGUF es directamente compatible con estas herramientas, facilitando su inclusion en scripts de automatizacion.
-- Fine-tuning ligero o experimentacion: al ser un modelo pequeno, sirve como base para experimentos de adaptacion con LoRA en hardware consumer.
+- Automatizacion de pruebas de interfaz en Android: el modelo puede recibir capturas de pantalla de una app y generar las acciones necesarias para recorrer flujos de usuario, sustituyendo scripts de UI fragiles por un agente visual.
+- Asistentes de accesibilidad: un agente que observa la pantalla y ejecuta acciones en nombre de usuarios con dificultades motoras, traduciendo instrucciones en lenguaje natural a toques y gestos concretos.
+- RPA (automatizacion robotica de procesos) en moviles: ejecucion de tareas repetitivas como rellenar formularios, navegar menus o extraer datos de apps sin API, usando el modelo como motor de decision visual.
+- Computer-use en escritorio: integracion en pipelines que controlan aplicaciones de escritorio mediante capturas y eventos de raton/teclado, util para tareas de soporte y operaciones.
+- Agentes de navegacion web guiada: interpretacion de paginas renderizadas para decidir el siguiente clic o campo a rellenar en flujos de compra, reserva o consulta.
+- Despliegue en dispositivos con recursos limitados: gracias a las cuantizaciones Q4_K_M (2,8 GB) y Q2_K (2,1 GB), el modelo puede ejecutarse en portatiles o mini-PCs con GPU modesta para prototipos de agentes GUI.
+- Investigacion en agentes multimodales: base ligera para experimentar con politicas de accion sobre interfaces sin depender de modelos de decenas de miles de millones de parametros.
 
 ## Benchmarks y rendimiento
 
@@ -52,28 +53,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en F16, aproximadamente 0,7 GB para los pesos (334 M parametros x 2 bytes); en Q4_K_M, en torno a 0,2-0,3 GB; en Q2_K, menos de 0,2 GB. Hay que sumar el espacio para el contexto KV.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobrada; tambien funciona en iGPU y CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (koboldcpp, LM Studio). vLLM y TGI no soportan GGUF de forma nativa para este tipo de artefactos.
-- Latencia y throughput: no disponibles; por el tamano, se espera baja latencia incluso en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~2,1 GB
+  - Q3_K_M: ~2,4 GB
+  - Q4_K_S / IQ4_XS: ~2,7 GB
+  - Q4_K_M: ~2,8 GB
+  - Q5_K_M: ~3,2 GB
+  - Q6_K: ~3,6 GB
+  - Q8_0: ~4,6 GB
+  - f16: ~8,5 GB
+- Proyector multimodal adicional: ~0,5 GB (mmproj-Q8_0) o ~0,8 GB (mmproj-f16).
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para cuantizaciones Q4/Q5; RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 o A100/H100 para f16 y cargas concurrentes.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas modernas con 6 GB o mas usando Q4_K_M o inferiores.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF y `mmproj` para entrada visual. El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI, aunque no se detalla.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (GUI) ni de tamano similar con datos verificables.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni modelos comparables de la misma categoria (GUI agents multimodales de ~4B) que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Discrepancia entre el nombre "4B" y los parametros reales (333,5 M): conviene verificar el modelo base antes de asumir capacidades.
-- Licencia no disponible: no se puede confirmar el uso comercial; hay que consultar la licencia del modelo original microsoft/Sico-GUI-4B.
-- Idiomas no documentados: riesgo de comportamiento deficiente fuera del idioma de entrenamiento, que se desconoce.
-- Sin benchmarks ni evaluacion publicada: no hay evidencia de calidad en tareas concretas.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay datos especificos de mitigacion.
-- Modelo cuantizado: las variantes Q2_K y Q3_K pueden degradar notablemente la calidad frente a F16.
-- Repositorio con 0 descargas y 0 likes: sin validacion de la comunidad; usar con cautela en produccion.
-- La model card no documenta sesgos conocidos ni limitaciones de contexto.
+- Idioma: el modelo esta etiquetado unicamente para ingles (`language: en`); el rendimiento en castellano no esta garantizado.
+- Contexto: la longitud de contexto no esta documentada en la informacion disponible, lo que impide planificar tareas con historiales largos de interaccion.
+- Alucinacion: como modelo de 4B orientado a acciones, puede generar comandos incorrectos o coordenadas erroneas sobre la interfaz; en produccion conviene validar cada accion contra el estado real de la pantalla.
+- Sesgos: no se documentan sesgos especificos; al entrenarse probablemente con capturas de apps concretas, puede degradarse en interfaces no vistas.
+- Licencia MIT: permite uso comercial y modificacion, pero se recomienda revisar la licencia del modelo base original de Microsoft por si hubiera terminos adicionales no reflejados en la cuantizacion.
+- Cuantizaciones agresivas (Q2_K, Q3_K_S) pueden degradar notablemente la precision en tareas de localizacion visual; para produccion se recomienda Q4_K_M o superior.
+- Las cuantizaciones son estaticas; el autor ofrece variantes imatrix en otro repositorio, que suelen preservar mejor la calidad a igual tamano.
+- No hay datos publicados de benchmarks en esta ficha, por lo que las afirmaciones de calidad deben validarse con evaluaciones propias.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Sico-GUI-4B-GGUF
-- Modelo base: https://huggingface.co/microsoft/Sico-GUI-4B
+- Modelo base original: https://huggingface.co/microsoft/Sico-GUI-4B
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Sico-GUI-4B-i1-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#Sico-GUI-4B-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png

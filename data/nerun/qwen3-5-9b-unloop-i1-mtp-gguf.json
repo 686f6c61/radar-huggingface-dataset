@@ -32,8 +32,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 54968272608,
+  "storage_human": "55.0 GB",
   "context_length": null,
   "base_model": "occ-ai/Qwen3.5-9B-Unloop",
   "formats": [

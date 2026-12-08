@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Ornith-1.5-9B-Tenstorrent-Tensix-BFP4 es una versión cuantizada del modelo de lenguaje Ornith-1.5-9B (desarrollado por Ornith AI) preparada por Xylolabs para su ejecución en aceleradores Tenstorrent Tensix. Se trata de un modelo de generación de texto de 9.653.104.368 parámetros totales, construido sobre la arquitectura Qwen3.5, que combina capas de atención con capas DeltaNet (atención lineal de estado recurrente). El repositorio publica únicamente los pesos en formato BFP4 (bfloat4/bfloat8) empaquetados para el hardware Tensix, no un modelo listo para GPU convencional.
+Ornith-1.5-9B-Tenstorrent-Tensix-BFP4 es una cuantización del modelo base ornith-ai/Ornith-1.5-9B, publicada por Xylolabs y optimizada para su ejecución sobre aceleradores NPU Tensix de Tenstorrent. El modelo base, desarrollado por Ornith Team, es un transformer de 9.653.104.368 parámetros (aproximadamente 9,65 mil millones) construido sobre la arquitectura Qwen3.5, e incluye componentes DeltaNet y de atención clásica, además de capacidades multimodales (la model card emplea `AutoModelForImageTextToText`).
 
-La relevancia de esta ficha radica en que es un ejemplo de cuantización específica para NPU: no se distribuye en GGUF ni en safetensors bf16 estándar, sino en un formato de bloque de coma flotante (bfloat4_b para entradas de DeltaNet, Q/K/V y MLP; bfloat8_b para salidas de DeltaNet y atención; el resto en bf16) que el runtime de Tenstorrent puede consumir directamente. El repo ocupa 19,3 GB, aunque la carpeta empaquetada `bfp4/` ocupa 8,231 GB.
+El problema que resuelve esta variante es el despliegue eficiente del modelo en hardware Tensix: aplica una cuantización de precisión mixta (BFP4/BFP8) que reduce el peso empaquetado a 8,231 GB frente a los aproximadamente 19,3 GB del repositorio completo, con una divergencia media de KL de 0,0545 respecto a BF16. Está pensada para desarrolladores que trabajan con NPUs de Tenstorrent y necesitan un modelo de ~9B con licencia permisiva (MIT) y soporte de plantilla de chat.
 
-El modelo base soporta generación de texto con modo de razonamiento (thinking) y plantilla de chat propia, y está orientado a inglés y coreano. La licencia es MIT, heredada del modelo base, con la salvedad de que el modelo base deriva de Qwen3.5 (Apache 2.0) y que las herramientas de empaquetado (`pack_tensix.py`, `verify_grid.py`) son Apache 2.0.
+La relevancia actual radica en la combinación de tres factores: licencia MIT heredada del modelo base, soporte de cuantización de 4 bits específica para hardware (bfloat4_b y bfloat8_b) y una arquitectura híbrida con DeltaNet que reduce el coste de atención en contextos largos. El modelo declara soporte de inglés y coreano, y ofrece un modo de razonamiento activable mediante plantilla (`enable_thinking`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido Qwen3.5: atención + capas DeltaNet (atención lineal) |
-| Parametros totales | 9.653.104.368 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Transformer híbrido basado en Qwen3.5, con capas DeltaNet y de atención |
+| Parametros totales | 9.653.104.368 (≈9,65B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP4: bfloat4_b (entradas DeltaNet, Q/K/V, MLP) + bfloat8_b (salidas DeltaNet y atención) + bf16 (resto); referencia Q4_K_M-imat en llama.cpp para comparación |
+| Tipos de cuantizacion | BFP4 (bfloat4_b) en entradas DeltaNet, Q/K/V de atención y MLP; BFP8 (bfloat8_b) en salidas DeltaNet y atención; resto en BF16 |
 | Idiomas soportados | en, ko |
-| Licencia | MIT (modelo base); Qwen3.5 upstream Apache 2.0; herramientas de empaquetado Apache 2.0 |
-| Formato de pesos | safetensors empaquetados para Tensix (`bfp4/`); no GGUF en este repo |
+| Licencia | MIT |
+| Formato de pesos | safetensors (carpeta `bfp4/`), con scripts `pack_tensix.py` y `verify_grid.py` para empaquetado en Tensix |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ornith-1.5-9B se construye sobre la arquitectura Qwen3.5, que combina bloques de atención estándar con capas DeltaNet, un mecanismo de atención lineal de estado recurrente que reduce el coste computacional en secuencias largas. La model card de esta versión cuantizada no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO; esa información correspondería a la model card del modelo base `ornith-ai/Ornith-1.5-9B`, no incluida en la información proporcionada.
+El modelo base Ornith-1.5-9B se apoya en Qwen3.5 (licencia Apache 2.0, con aviso de copyright incluido en `UPSTREAM_QWEN_LICENSE`). La model card de esta cuantización menciona explícitamente capas DeltaNet y de atención, lo que sugiere una arquitectura híbrida: DeltaNet aporta un mecanismo de estado lineal recurrente que reduce el coste cuadrático de la atención en secuencias largas, mientras que las capas de atención clásica mantienen la capacidad de recuperación exacta de contexto. El pipeline declarado es `text-generation`, aunque el código de ejemplo usa `AutoModelForImageTextToText`, lo que indica capacidades multimodales en el modelo base.
 
-La innovación técnica de esta ficha es la cuantización BFP4 para Tensix: Xylolabs aplica un esquema de bloque de coma flotante con mantisa de 4 bits (bfloat4_b) a las entradas de DeltaNet, las proyecciones Q/K/V y las capas MLP, y bfloat8_b a las salidas de DeltaNet y atención, dejando el resto en bf16. La model card reporta una divergencia media de KL respecto a BF16 de 0,0545 para `bfp4/`, frente a 0,0375 para Q4_K_M-imat de llama.cpp, lo que indica una pérdida de fidelidad algo mayor que la cuantización de 4 bits convencional pero con un empaquetado orientado al hardware Tensix. El repo incluye scripts `pack_tensix.py` y `verify_grid.py` para empaquetar y verificar los pesos en el dispositivo.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) en la información proporcionada. La model card del modelo base se titula "From Self-Scaffolding to Self-Improvement", lo que apunta a técnicas de auto-mejora y andamiaje automático durante el post-entrenamiento, pero no se detallan metodologías ni volúmenes. La innovación técnica destacable de esta publicación es la cuantización BFP (block floating point) de precisión mixta para Tensix, con métrica de fidelidad KL frente a BF16 documentada.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con plantilla de chat propia (`apply_chat_template`).
-- Modo de razonamiento (thinking) activable o desactivable mediante el parámetro `enable_thinking` de la plantilla de chat.
-- Capacidad multimodal declarada en el código de ejemplo: se carga con `AutoModelForImageTextToText`, lo que sugiere soporte de entrada de imagen y texto, aunque la model card no detalla las capacidades de visión.
-- Idiomas: inglés y coreano según los metadatos; no se declara soporte de castellano.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de audio: no disponible.
+- Generación de texto y razonamiento, con modo de razonamiento activable mediante `enable_thinking` en la plantilla de chat.
+- Procesamiento multimodal: el ejemplo de carga usa `AutoModelForImageTextToText`, lo que implica soporte de entrada imagen-texto en el modelo base.
+- Plantilla de chat integrada (`apply_chat_template`) con roles de sistema, usuario y asistente.
+- Capacidades multilingües limitadas a inglés y coreano según los metadatos declarados.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita, aunque el modo thinking del modelo base está orientado a razonamiento.
+- Capacidades de código y matemáticas: no disponible en la información proporcionada.
+- Ejecución sobre NPUs Tensix de Tenstorrent mediante empaquetado BFP específico.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent: el caso principal es ejecutar el modelo en NPUs Tensix mediante los scripts de empaquetado incluidos, aprovechando el formato BFP4 para reducir el espacio de pesos a 8,231 GB empaquetados frente a 17,91 GB en bf16.
-- Inferencia de texto en inglés y coreano: el modelo puede usarse para generación de texto y asistentes conversacionales en esos dos idiomas, con la plantilla de chat del modelo base.
-- Razonamiento con modo thinking: para tareas que requieren cadena de razonamiento explícita, se puede activar `enable_thinking=True` en la plantilla de chat y desactivarlo en consultas de baja latencia.
-- Evaluación de cuantización: sirve como referencia para medir el impacto de BFP4 frente a Q4_K_M en tareas de generación, usando la métrica de KL reportada (0,0545 frente a 0,0375).
-- Investigación en hardware alternativo: útil para estudiar el rendimiento de modelos de 9B en NPUs Tensix frente a GPU convencionales.
-- Prototipado de pipelines multimodales: dado que se carga con `AutoModelForImageTextToText`, puede emplearse en experimentos de entrada imagen-texto, aunque la model card no detalla el alcance de visión.
-- Verificación de integridad de pesos: los scripts `verify_grid.py` permiten validar el empaquetado antes de desplegar en producción.
+- Despliegue en hardware Tenstorrent: el caso de uso principal de esta variante es ejecutar un modelo de ~9,65B en NPUs Tensix con pesos BFP4/BFP8, reduciendo el peso empaquetado a 8,231 GB y aprovechando el empaquetado nativo mediante `pack_tensix.py` y `verify_grid.py`.
+- Generación de texto en inglés y coreano: el modelo declara soporte de ambos idiomas, por lo que es adecuado para asistentes conversacionales y resúmenes en esos mercados lingüísticos.
+- Razonamiento con modo thinking: para tareas que requieren cadena de razonamiento (análisis, resolución de problemas), se puede activar `enable_thinking=True` en la plantilla de chat y separar la fase de razonamiento de la respuesta final.
+- Procesamiento de entradas multimodales: dado el uso de `AutoModelForImageTextToText`, puede emplearse en tareas de descripción de imágenes o preguntas sobre documentos visuales, siempre que el modelo base lo soporte plenamente.
+- Prototipado e investigación en cuantización: la métrica de KL (0,0545) y la estructura de precisión mixta lo convierten en un banco de pruebas para estudiar el impacto de BFP4 en capas DeltaNet frente a capas de atención.
+- Integración en pipelines de transformers: al cargarse con `transformers` estándar (`dtype=torch.bfloat16`, `device_map="auto"`), puede integrarse en flujos existentes de generación por lotes y evaluación automática.
+- Evaluación comparativa de cuantizaciones: útil para comparar fidelidad BFP4 frente a BF16 en tareas de generación, usando el script de verificación incluido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta la divergencia media de KL respecto a BF16:
+| Metrica | Valor |
+|---|---|
+| Tamano empaquetado (GB) | 8,231 |
+| KL media frente a BF16 | 0,0545 |
 
-| Formato | Tamano empaquetado (GB) | KL media a BF16 |
-|---|---|---|
-| `bfp4/` (Tensix) | 8,231 | 0,0545 |
-| bf16 (original) | 17,91 | 0 |
-| Q4_K_M-imat (llama.cpp) | 5,780 | 0,0375 |
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card remite a `BENCHMARKS.md` para la comparación completa, pero no se incluyen cifras en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa; el repo empaquetado ocupa 8,231 GB, y el repo completo 19,3 GB.
-- GPU recomendadas: no aplica para el formato BFP4, que está destinado a NPUs Tenstorrent Tensix; para el modelo base en bf16 se requeriría hardware con al menos ~18 GB de memoria.
-- Cabe en GPU consumer: el formato BFP4 no está pensado para GPU consumer; el modelo base en bf16 podría caber en GPUs con 24 GB o más, pero no se confirma en la información disponible.
-- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` para carga en bf16; scripts `pack_tensix.py` y `verify_grid.py` para Tensix; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este repo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el peso empaquetado BFP4 ocupa 8,231 GB; en carga con `transformers` y `dtype=torch.bfloat16` el modelo puede requerir del orden de 19-20 GB de memoria, dependiendo de la implementación de la cuantización.
+- Hardware objetivo: NPUs Tensix de Tenstorrent, con empaquetado nativo mediante `pack_tensix.py` y verificación con `verify_grid.py`.
+- GPU consumer: con 8,231 GB de pesos empaquetados, podría caber en GPUs de 12-16 GB si la implementación respeta el formato BFP; no confirmado en la información disponible.
+- GPU de datacenter: A100, H100 y similares son adecuadas para la carga en BF16 de referencia (≈19,3 GB de repositorio).
+- Opciones de despliegue: `transformers` (con `AutoModelForImageTextToText`), scripts de empaquetado Tensix; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Ornith-1.5-9B-Tenstorrent-Tensix-BFP4 | 9,65B | no disponible | MIT | BFP4 Tensix | Hugging Face (157 descargas) |
-| Ornith-1.5-9B (base) | 9,65B | no disponible | MIT | bf16 safetensors | Hugging Face |
-| Qwen3.5 (upstream) | no disponible | no disponible | Apache 2.0 | no disponible | no disponible |
+| Ornith-1.5-9B-Tenstorrent-Tensix-BFP4 | 9,65B | no disponible | MIT | Hugging Face (161 descargas) | Cuantización BFP4/BFP8 para Tensix; KL 0,0545 |
+| ornith-ai/Ornith-1.5-9B (base) | 9,65B | no disponible | MIT | Hugging Face | Pesos originales en BF16; referencia de fidelidad |
+| Qwen3.5 (upstream) | no disponible | no disponible | Apache 2.0 | Hugging Face | Arquitectura base del modelo Ornith |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El formato BFP4 está acoplado al hardware Tenstorrent Tensix; no es directamente ejecutable en GPU convencional sin conversión.
-- La divergencia KL de 0,0545 frente a BF16 es superior a la de Q4_K_M (0,0375), lo que implica mayor degradación de la distribución de salida.
-- Solo se declaran los idiomas inglés y coreano; no hay soporte declarado de castellano.
-- No se detalla la longitud de contexto, lo que impide planificar casos de uso con ventanas largas.
-- No se documentan sesgos conocidos, riesgo de alucinación ni evaluaciones de seguridad en la información disponible.
-- La licencia MIT del modelo base convive con la Apache 2.0 de Qwen3.5 upstream; es necesario conservar `UPSTREAM_QWEN_LICENSE` y `NOTICE` en la redistribución.
-- El repo tiene 0 likes y 157 descargas, lo que indica baja validación comunitaria.
-- La model card fue renombrada y recortada en noviembre de 2026; conviene verificar la versión vigente antes de desplegar.
+- La cuantización BFP4/BFP8 introduce una divergencia media de KL de 0,0545 frente a BF16, lo que puede degradar la calidad en tareas sensibles a la precisión numérica.
+- El soporte lingüístico declarado se limita a inglés y coreano; el rendimiento en castellano no está garantizado.
+- No se documentan sesgos conocidos, pero al derivar de Qwen3.5 y de un post-entrenamiento no detallado, pueden heredarse sesgos del corpus original.
+- Riesgo de alucinación inherente a modelos de ~9B; no se han publicado evaluaciones de factualidad.
+- La licencia MIT del modelo base se mantiene, pero el componente upstream Qwen3.5 está bajo Apache 2.0 con su propio aviso de copyright; es necesario conservar `UPSTREAM_QWEN_LICENSE` y `NOTICE` en redistribuciones.
+- Los scripts `pack_tensix.py` y `verify_grid.py` están bajo Apache 2.0 (`CODE_LICENSE`), licencia distinta a la de los pesos.
+- El modelo está optimizado para hardware Tensix; su uso en GPU requiere verificar que la implementación de BFP4 sea compatible con el runtime estándar de `transformers`.
+- No se especifica la longitud de contexto soportada, lo que impide planificar despliegues con ventanas largas.
+- El repositorio tiene pocas descargas (161) y ningún "like", lo que sugiere validación comunitaria limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix-BFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix-BFP4
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Repositorio de código: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
-- Documentación Tenstorrent: https://docs.tenstorrent.com
-- Página de Ornith-1.5: https://ornith.ai/ornith_1_5.html
+- Repositorio de código tensix-bfp-gptq v0.1.0: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
+- Herramientas de empaquetado: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0/tools
+- Documentación de Tenstorrent: https://docs.tenstorrent.com
+- Página de release de Ornith-1.5: https://ornith.ai/ornith_1_5.html
+- Benchmarks del autor: https://huggingface.co/Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix-BFP4/blob/main/BENCHMARKS.md
+- Licencia del modelo: https://huggingface.co/Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix/blob/main/LICENSE

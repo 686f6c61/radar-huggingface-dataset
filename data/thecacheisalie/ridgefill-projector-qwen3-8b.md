@@ -2,104 +2,105 @@
 
 ## Resumen
 
-RidgeFill-Projector-Qwen3-8B es un artefacto de investigación publicado por TheCacheIsALie que contiene los mapas ridge del estudio de referencia del método RidgeFill para el modelo Qwen3-8B de Alibaba. No es un modelo de lenguaje completo, sino un conjunto de proyectores lineales ajustados en forma cerrada que permiten acelerar la fase de prefill de Qwen3-8B rellenando la caché KV de las capas superiores a partir del estado de una capa intermedia, sin reentrenar el modelo base.
+RidgeFill-Projector-Qwen3-8B es un conjunto de "mapas ridge" (proyectores lineales) para el modelo Qwen3-8B de Alibaba, publicados por el usuario TheCacheIsALie. No es un modelo de lenguaje en si: son pesos auxiliares que permiten acelerar la fase de prefill en llama.cpp mediante la tecnica RidgeFill, descrita en el articulo de Dylan Johnston y Robert P Smith (preprint, 2026). El paquete contiene cuatro variantes de mapas en safetensors (correspondientes a los splits 9, 13, 18 y 22 de 36 capas) y dos conversiones a GGUF del split 13, que es el recomendado por el autor.
 
-El interés técnico reside en que RidgeFill es un método training-free: los mapas se ajustan una sola vez mediante regresión ridge sobre texto de calibración (845.043 filas, λ = 0,01) y luego se aplican en inferencia. Según la model card, esto produce una mejora de +49,6 puntos RULER en la región rellenada con split 13 sobre una ventana de 8K a 32K, en comparación con el relleno identidad, manteniendo una cola exacta de 4.096 tokens.
+La idea central es que las capas inferiores del transformer se ejecutan de forma exacta hasta un punto de corte (split). Para el resto de capas superiores, un mapa ridge por capa predice la entrada de esa capa a partir del estado de la capa de corte, y la capa escribe su cache KV a partir de esa prediccion en lugar de ejecutarse completa. Los mapas se ajustan una sola vez en forma cerrada sobre texto de calibracion, sin entrenamiento adicional ni descarte de tokens. La cola final del prompt y todos los pasos de decodificacion se ejecutan con el modelo completo.
 
-El repositorio incluye mapas en cuatro profundidades de split (9, 13, 18 y 22 de 36 capas) en formato safetensors, más la versión del split 13 convertida a GGUF (bf16 y Q8_0) para el fork de llama.cpp del proyecto. El modelo base subyacente es Qwen3-8B, por lo que hereda su tokenizador, vocabulario y capacidades lingüísticas; los proyectores en sí suman 385.970.176 parámetros y el repo ocupa 3,9 GB.
+El interes practico es que se trata de un metodo de aceleracion del prefill sin reentrenar el modelo base, con una mejora reportada de +49,6 puntos en RULER de region rellenada frente al relleno identidad. El precio es un aumento medible de la perplejidad (de 8,1460 a 9,2040 en F16 a -c 8192, por ejemplo), por lo que es una herramienta de compromiso entre velocidad y fidelidad, no una mejora gratuita.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Proyectores lineales ridge (mapas por capa) sobre Qwen3-8B; no es un transformer completo |
-| Parámetros totales | 385.970.176 (solo los mapas; el modelo base Qwen3-8B no está incluido) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Depende de Qwen3-8B; los mapas están validados en ventanas de 8K a 32K con cola exacta de 4.096 tokens |
-| Tipos de cuantización | bf16 (safetensors y GGUF), Q8_0 (GGUF) |
-| Idiomas soportados | No disponible (heredados de Qwen3-8B) |
+| Arquitectura | Mapas ridge lineales (proyectores) sobre Qwen3-8B; el modelo base es un transformer denso |
+| Parametros totales | 385.970.176 (pesos del proyector, safetensors); el modelo base Qwen3-8B tiene 8B |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no especificada para el proyector; el ejemplo de uso emplea -c 32768 con cola exacta de 8192 tokens |
+| Tipos de cuantizacion | bf16 y Q8_0 (GGUF del split 13); safetensors en bf16 |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-RidgeFill no entrena parámetros del modelo base. Para cada capa posterior al punto de split, ajusta un mapa ridge por capa que predice la entrada de esa capa a partir del estado de la capa de split. Las proyecciones key y value originales de la capa se ejecutan sin cambios sobre la predicción, de modo que la capa escribe su caché KV sin ejecutarse en su totalidad. Los mapas se ajustan en forma cerrada con una sola pasada sobre texto de calibración; no hay descenso de gradiente ni RLHF/DPO asociado a este artefacto.
+El proyector no es un modelo generativo, sino un conjunto de matrices ridge ajustadas en forma cerrada. Para cada capa posterior al split se ajusta un mapa que predice la entrada de esa capa a partir del estado de la capa de corte. El ajuste se realizo sobre 845.043 filas con lambda = 0,01 (0,003 en el split 18), en una sola pasada sobre texto de calibracion, usando la implementacion de referencia `code/kva` del repositorio de datos. No hay entrenamiento por gradiente, ni RLHF, ni DPO.
 
-El diseño proviene de DeepSeek-V4.1-Flash, donde la proyección se entrena dentro del modelo; aquí se retrofita sobre Qwen3-8B de forma training-free. La cola exacta de los últimos miles de tokens del prompt, las filas exactas seleccionadas y todos los pasos de decodificación ejecutan el modelo completo. Según la model card, en Qwen3-8B el error se concentra conjuntamente en keys y values, y el modelo normaliza sus keys. Se advierte que en este modelo la selección de filas exactas por atención degrada el retrieval en la región rellenada (de 93,7 a 89,9), por lo que debe usarse el relleno simple con cola exacta.
+El diseno procede de DeepSeek-V4.1-Flash, donde la proyeccion se entrena dentro del modelo. La variante de kishida (Q3-8B-KVA-Projector) la retrofito sobre Qwen3-8B con cabezas de clave y valor entrenadas; RidgeFill, en cambio, usa una solucion en forma cerrada. En Qwen3-8B el error se concentra tanto en claves como en valores, y el modelo normaliza sus claves. El articulo senala que, en este modelo, la seleccion de filas exactas por atencion reduce la recuperacion en la region rellenada (de 93,7 a 89,9), mientras que filas aleatorias del mismo numero no lo hacen, por lo que debe usarse el relleno simple.
 
 ## Capacidades
 
-- Aceleración de prefill de Qwen3-8B mediante relleno de caché KV en capas superiores, sin reentrenamiento.
-- Cuatro profundidades de split disponibles (9, 13, 18 y 22 de 36 capas) para distintos compromisos entre ahorro computacional y fidelidad.
-- Integración con el fork de llama.cpp del proyecto mediante el flag `--ridgefill` y `--ridgefill-tail`.
-- Conversión GGUF lista para usar en el fork (bf16 y Q8_0) en el split 13.
-- No incorpora tool calling, agentes, visión, audio ni modo thinking por sí mismo: esas capacidades dependen del modelo base Qwen3-8B sobre el que se aplique.
-- Capacidades multilingües no documentadas en este artefacto; heredadas de Qwen3-8B.
+- Aceleracion del prefill de Qwen3-8B en llama.cpp mediante el fork `llama.cpp-ridgefill`.
+- Prediccion de la cache KV de capas superiores a partir de una capa de corte, sin ejecutar esas capas completas.
+- Cuatro profundidades de split (9, 13, 18 y 22 de 36 capas) para distintos compromisos velocidad/fidelidad.
+- Conversion GGUF del split 13 en bf16 y Q8_0, lista para el fork.
+- Soporte de cola exacta configurable (`--ridgefill-tail`) para preservar los ultimos tokens del prompt.
+- No aporta capacidades generativas propias: hereda las de Qwen3-8B (texto, razonamiento, codigo, tool calling, multilingue) con la fidelidad degradada descrita.
 
 ## Casos de uso
 
-- Aceleración de prefill en producción con llama.cpp: aplicar los mapas del split 13 con cola exacta de 8.192 tokens para reducir el coste de procesar prompts largos en despliegues de Qwen3-8B sobre una sola RTX 4090.
-- Investigación en compresión de caché KV: usar los cuatro splits como referencia reproducible para estudiar el equilibrio entre velocidad de prefill y degradación de perplejidad.
-- Evaluación de métodos training-free: comparar RidgeFill contra el relleno identidad y contra aproximaciones entrenadas (como el proyector KVA de kishida) sobre el mismo modelo base.
-- Despliegue de contexto largo en hardware consumer: con Q4_K_M del modelo base y mapas Q8_0, procesar ventanas de 32K en una GPU de 24 GB, aceptando el incremento de perplejidad documentado.
-- Reproducción de resultados del paper: cargar los safetensors en la implementación de referencia (`code/kva`) para replicar las métricas RULER y de pérdida de tokens clave.
-- Base para experimentos de relleno selectivo: aunque la selección por atención no funciona en este modelo, los mapas permiten probar otras estrategias de selección de filas exactas.
+- Servicio de inferencia con prompts largos: en escenarios de RAG o resumen de documentos donde el prefill domina la latencia, aplicar RidgeFill con split 13 reduce el trabajo de las capas superiores y puede bajar el tiempo hasta el primer token, a costa de una perplejidad algo mayor.
+- Procesamiento por lotes de documentos extensos: para tareas de extraccion o clasificacion donde la calidad tolera pequenas perdidas, el relleno simple con cola exacta de 8192 tokens permite procesar ventanas de 32K en una RTX 4090.
+- Evaluacion comparativa de tecnicas de aceleracion: el paquete incluye mapas a cuatro splits, lo que permite medir el compromiso velocidad/fidelidad de forma controlada en un mismo modelo base.
+- Despliegue en hardware de consumo: el GGUF Q8_0 del split 13 (410 MB) se suma a una cuantizacion Q4_K_M del modelo base, manteniendo el conjunto dentro de los 24 GB de una RTX 4090 segun las mediciones del autor.
+- Investigacion sobre cache KV y prefill: sirve como material reproducible (con hashes SHA256 y ajuste documentado) para estudiar metodos de relleno de cache sin entrenamiento.
+- Prototipado de pipelines de agentes con contexto largo: al reducir el coste del prefill, facilita iterar sobre prompts de decenas de miles de tokens en entornos de desarrollo con una sola GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados del estudio de referencia del paper (cola exacta de 4.096 tokens):
+Resultados del estudio de referencia del articulo (cola exacta de 4096 tokens):
 
 | Medida | Valor |
 |---|---|
-| RULER región rellenada, RidgeFill − identidad, split 13 (138 muestras, 8K–32K) | +49,6 [+43,3, +56,2] puntos |
-| Pérdida de tokens clave, RidgeFill − identidad, split 13 | −0,400 [−0,634, −0,159] nats |
-| Pérdida de tokens nuevos vs exacto, splits 9/13/18/22 | +0,042 / +0,044 / +0,030 / +0,023 nats |
+| RULER de region rellenada, RidgeFill menos relleno identidad, split 13 (138 muestras, 8K a 32K) | +49,6 [+43,3, +56,2] puntos |
+| Perdida de tokens clave, RidgeFill menos relleno identidad, split 13 | -0,400 [-0,634, -0,159] nats |
+| Perdida de tokens nuevos frente a exacto, splits 9 / 13 / 18 / 22 | +0,042 / +0,044 / +0,030 / +0,023 nats |
 
-Mediciones en llama.cpp (RTX 4090 24 GB, CUDA 12.4, flash attention, KV F16, wikitext-2, T = 4096), perplejidad stock → RidgeFill:
+Mediciones en llama.cpp (RTX 4090 24 GB, CUDA 12.4, flash attention, cache KV F16, wikitext-2, T = 4096; ejecucion parcial, sin medidas de velocidad):
 
 | Modelo, mapas | -c 8192 | -c 16384 | -c 32768 |
 |---|---|---|---|
-| F16, bf16 | 8,1460 → 9,2040 | 7,8723 → 8,5907 | no ejecutado |
-| F16, Q8_0 | 8,1460 → 9,1869 | 7,8723 → 8,5772 | no ejecutado |
-| Q4_K_M, bf16 | 8,2910 → 9,3850 | 8,0030 → 8,8144 | 8,6749 → 9,2728 |
-| Q4_K_M, Q8_0 | 8,2910 → 9,3602 | 8,0030 → 8,8038 | 8,6749 → 9,2676 |
+| F16, mapas bf16 | 8,1460 → 9,2040 | 7,8723 → 8,5907 | no ejecutado |
+| F16, mapas Q8_0 | 8,1460 → 9,1869 | 7,8723 → 8,5772 | no ejecutado |
+| Q4_K_M, mapas bf16 | 8,2910 → 9,3850 | 8,0030 → 8,8144 | 8,6749 → 9,2728 |
+| Q4_K_M, mapas Q8_0 | 8,2910 → 9,3602 | 8,0030 → 8,8038 | 8,6749 → 9,2676 |
 
-NLL de cola (últimos 4.095 tokens), Q4_K_M, 8K, 35 ventanas: 2,112 → 2,236 nats por token. Acuerdo con la implementación de referencia PyTorch (bf16 GGUF, últimas 256 posiciones): KL 0,0016 a 8K (suelo de ruido 0,0008) y 0,0018 a 16K (suelo 0,0010). La velocidad de procesamiento de prompt no se midió.
+NLL de cola (ultimos 4095 tokens, Q4_K_M, 8K, 35 ventanas): 2,112 → 2,236 nats por token. Concordancia con la implementacion de referencia en PyTorch (GGUF bf16, ultimas 256 posiciones): KL 0,0016 a 8K (suelo de ruido 0,0008) y 0,0018 a 16K (suelo 0,0010).
 
 ## Requisitos de hardware
 
-- VRAM: los mapas del split 13 en bf16 ocupan 772 MB; en Q8_0, 410 MB. A esto se suma el modelo base Qwen3-8B en su cuantización elegida (Q4_K_M ronda los 5 GB; F16, unos 16 GB).
-- GPU recomendadas: RTX 4090 24 GB es la plataforma medida en la model card; también viable en A100, H100 y GPUs consumer con suficiente VRAM para el modelo base.
-- Cabe en GPU consumer: sí, siempre que quepa Qwen3-8B en la cuantización elegida más los mapas.
-- Despliegue: exclusivamente el fork de llama.cpp del proyecto (`Approximate-Science/llama.cpp-ridgefill`); no es compatible con vLLM, TGI ni Ollama estándar. Los safetensors requieren la implementación de referencia `code/kva`.
-- Latencia y throughput: no medidos en la información disponible; la ejecución de llama.cpp se detuvo antes de las mediciones de velocidad.
+- VRAM adicional para los mapas: 772 MB en bf16 y 410 MB en Q8_0 para el split 13; los splits 9, 18 y 22 ocupan entre 906 MB y 470 MB en safetensors.
+- GPU recomendada segun las mediciones del autor: una RTX 4090 de 24 GB con CUDA 12.4 y flash attention activado.
+- Cabe en GPU de consumo: si, el ejemplo oficial usa una RTX 4090 con Qwen3-8B en Q4_K_M y contexto de 32768.
+- Despliegue: exclusivamente mediante el fork `llama.cpp-ridgefill` (compilado segun RIDGEFILL.md); no se documenta soporte en vLLM, TGI ni Ollama.
+- Latencia y throughput: no medidos (la ejecucion se detuvo antes de las pruebas de velocidad).
 
 ## Comparativa con modelos similares
 
-| Artefacto | Base | Enfoque | Parámetros | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RidgeFill-Projector-Qwen3-8B | Qwen3-8B | Mapas ridge en forma cerrada, training-free | 385.970.176 | Apache 2.0 | HF + fork llama.cpp |
-| Q3-8B-KVA-Projector (kishida) | Qwen3-8B | Cabezas key/value entrenadas | No disponible | No disponible | HF |
-| DeepSeek-V4.1-Flash (proyección interna) | Propio | Proyección entrenada en el modelo | No disponible | No disponible | No disponible |
-
-No se dispone de datos de rendimiento comparables de los otros dos artefactos en la información proporcionada.
+| RidgeFill-Projector-Qwen3-8B | 386 M (proyector) | no especificado | Relleno de cache en forma cerrada, sin entrenamiento | Apache 2.0 | Hugging Face |
+| Q3-8B-KVA-Projector (kishida) | no disponible | no disponible | Cabezas de clave y valor entrenadas sobre Qwen3-8B | no disponible | Hugging Face |
+| DeepSeek-V4.1-Flash (proyeccion integrada) | no disponible | no disponible | Proyeccion entrenada dentro del modelo | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere Qwen3-8B y el fork de llama.cpp o la implementación de referencia para funcionar.
-- Degrada la perplejidad respecto al modelo stock: en Q4_K_M a 8K sube de 8,2910 a 9,3602 con mapas Q8_0.
-- La selección de filas exactas por atención empeora el retrieval en este modelo (93,7 → 89,9); debe usarse el relleno simple con cola exacta.
-- La salida no es idéntica a la de llama.cpp estándar.
-- Solo el split 13 tiene conversión GGUF; los demás splits requieren la implementación de referencia en safetensors.
-- El paper está en preparación; las cifras deben citarse a través del data release.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-8B tiene sus propios términos que deben respetarse.
-- No hay datos sobre sesgos, alucinación o cobertura idiomática específicos de este artefacto; dependen enteramente de Qwen3-8B.
+- No es un modelo autonomo: requiere Qwen3-8B y el fork de llama.cpp; sin ambos no tiene utilidad.
+- Degrada la fidelidad: la perplejidad sube de forma consistente (por ejemplo, de 8,1460 a 9,2040 en F16 a 8K) y el NLL de cola empeora de 2,112 a 2,236 nats por token.
+- La salida no es identica a la de llama.cpp estandar, segun el propio autor.
+- Solo aplica el relleno simple con cola exacta; los modos de seleccion del port a Qwen3.8-27B no son validos para este modelo.
+- La seleccion de filas exactas por atencion empeora la recuperacion en este modelo (93,7 a 89,9), por lo que no debe usarse.
+- Las mediciones de velocidad no se completaron; no hay datos de latencia ni throughput.
+- El ajuste depende de la revision concreta del modelo base (b968826d); cambios en Qwen3-8B pueden invalidar los mapas.
+- Riesgo de alucinacion y sesgos: heredados de Qwen3-8B, no caracterizados en la informacion disponible.
+- Idiomas soportados: no disponibles.
+- Licencia Apache 2.0 permite uso comercial, pero el fork de llama.cpp y el articulo deben citarse segun corresponda.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TheCacheIsALie/RidgeFill-Projector-Qwen3-8B
-- Repositorio de datos y código: https://github.com/Approximate-Science/ridgefill-data
+- Modelo en Hugging Face: https://huggingface.co/TheCacheIsALie/RidgeFill-Projector-Qwen3-8B
+- Repositorio de datos y codigo: https://github.com/Approximate-Science/ridgefill-data
 - Fork de llama.cpp: https://github.com/Approximate-Science/llama.cpp-ridgefill
-- Instrucciones del fork: https://github.com/Approximate-Science/llama.cpp-ridgefill/blob/main/RIDGEFILL.md
+- Instrucciones de compilacion del fork: https://github.com/Approximate-Science/llama.cpp-ridgefill/blob/main/RIDGEFILL.md
 - Perfil del autor: https://huggingface.co/TheCacheIsALie
+- Articulo (DOI): https://doi.org/10.5281/zenodo.23890247
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

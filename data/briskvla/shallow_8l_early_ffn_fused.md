@@ -2,90 +2,109 @@
 
 ## Resumen
 
-`briskVLA/shallow_8L_early_ffn_fused` es un checkpoint de investigación para robótica de manipulación, derivado por destilación estructural de `lerobot/smolvla_libero` (el SmolVLA ajustado para el benchmark LIBERO). No es un modelo de lenguaje general: es un "action expert" (experto de acción) reducido en profundidad, pensado para generar secuencias de acciones motrices a partir de observaciones visuales y de instrucción en tareas de manipulación robótica.
+BriskVLA shallow_8L_early_ffn_fused es un checkpoint de investigación del "action expert" de SmolVLA, destilado a partir del modelo base lerobot/smolvla_libero mediante reducción de profundidad. Lo publica el usuario briskVLA (los tags de W&B apuntan a la Universidad Carnegie Mellon) como parte de una línea de trabajo sobre variantes comprimidas de SmolVLA para manipulación robótica en el benchmark LIBERO. No es un modelo de lenguaje general, sino una política visuomotora: recibe observaciones visuales y estado del robot y emite acciones (chunks de comandos de control) para tareas de manipulación.
 
-El modelo pertenece a la familia BriskVLA, cuyo objetivo es comprimir el experto de acción de SmolVLA manteniendo el comportamiento del profesor. En este caso se conservan 8 de las capas del experto original (índices 0 a 7), con un layout canónico "early" y fusión de las capas FFN, lo que deja un experto de 84,51 M de parámetros. El checkpoint completo, incluyendo el resto de componentes del pipeline SmolVLA, suma 436.313.056 parámetros y ocupa 0,9 GB en el repositorio.
+La arquitectura combina el backbone VLM de SmolVLA con un experto de acción reducido a 8 capas (frente a las capas del profesor), con un ancho de FFN de 4096 y 84,51 millones de parámetros en el experto. El repositorio contiene 436.313.056 parámetros en total en formato safetensors (1,8 GB). El objetivo es medir el compromiso entre coste de inferencia (latencia) y calidad de política, manteniendo el layout canónico "early" y aplicando fusión de FFN.
 
-Es relevante para quien investigue destilación de políticas visomotoras y despliegue de VLA (vision-language-action) en hardware modesto: el autor publica métricas de validación concretas (mejor `chunk_mse_teacher` de 0,2930 en el paso 4000) y scripts para evaluar en LIBERO, medir latencia y seguir comprimiendo (por ejemplo, de 8L a 4L). No obstante, es un artefacto de investigación sin licencia declarada, sin datos de benchmarks de éxito publicados en la información disponible y con cero descargas.
+Es relevante ahora porque la inferencia de políticas VLA en tiempo real es un cuello de botella en robótica: reducir profundidad y parámetros puede habilitar despliegue en hardware más modesto, a costa de un aumento medible del error de chunk respecto al profesor (chunk_mse_teacher de 0,2646 en el mejor punto de validación). Es material claramente orientado a investigación y ablación, no a producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SmolVLA (VLA basado en transformer) con experto de acción reducido a 8 capas; layout "early", FFN fusionadas |
+| Arquitectura | SmolVLA (VLM + action expert transformer) con experto de acción reducido a 8 capas |
 | Parametros totales | 436.313.056 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no es MoE; el experto de acción tiene 84,51 M) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo orientado a instrucciones de tareas robóticas en LIBERO) |
+| Idiomas soportados | no disponible (modelo de robótica, no de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería `lerobot`) |
+| Formato de pesos | safetensors |
+| Rol / variante | shallow, 8 capas `[0..7]` |
+| Layout canónico | early |
+| Ancho FFN del experto | 4096 |
+| Modelo base | lerobot/smolvla_libero (commit a24f1f380461) |
+| Pasos de entrenamiento | 5000, batch 8 |
+| Pesos de pérdida | velocity=0.0, hidden=0.0, output=0.0, gt=1.0 |
+| Hidden map | same_depth |
+| Mejor val chunk_mse_teacher | 0,2646 (step 5000) |
+| Val chunk_mse_gt en el mejor punto | 0,3235 |
+| Tamaño del repo | 1,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un checkpoint de destilación de un VLA de tipo SmolVLA. El experto de acción se ha reducido a 8 capas (índices `[0, 1, 2, 3, 4, 5, 6, 7]`) con layout canónico `early` y anchura FFN de 4096, resultando en 84,51 M de parámetros en el experto. El profesor es `lerobot/smolvla_libero` en el commit `a24f1f380461`, y el mapa oculto utilizado es `same_depth`. La etiqueta `ffn_fusion` indica que las capas FFN se han fusionado como parte del proceso de compresión.
+El modelo es una política visuomotora basada en SmolVLA. Conserva el backbone visual-lenguaje del modelo base y sustituye el experto de acción por una versión de menor profundidad: 8 capas seleccionadas del profesor (índices 0 a 7), con layout "early" y FFN fusionada de ancho 4096. El experto resultante tiene 84,51 millones de parámetros. El mapeo de estados ocultos es "same_depth", es decir, las capas del estudiante se alinean con las del profesor en la misma profundidad.
 
-El entrenamiento se realizó durante 5000 pasos con batch de 8. La función de pérdida se configuró con pesos `velocity=0.0`, `hidden=0.0`, `output=0.0`, `gt=1.0`, es decir, se supervisa únicamente la salida de acción contra el ground truth (no contra el profesor en velocidad ni estados ocultos). La mejor validación registrada es `chunk_mse_teacher=0.2930` en el paso 4000, con `chunk_mse_gt=0.3519` en ese mismo punto. El run de entrenamiento está disponible en W&B con el identificador `50cca719`.
+El entrenamiento consistió en 5000 pasos con batch 8, con una configuración de pérdidas que asigna todo el peso a la señal ground-truth (gt=1.0) y anula velocity, hidden y output (0.0). Esto indica un ajuste supervisado directo sobre las acciones de referencia más que una destilación por coincidencia de estados ocultos o de velocidad. El mejor checkpoint en validación se alcanzó en el paso 5000, con un chunk_mse_teacher de 0,2646 y un chunk_mse_gt de 0,3235. La model card documenta además la posibilidad de seguir comprimiendo (por ejemplo, de 8L a 4L) mediante scripts de destilación y construcción de estudiantes.
 
 ## Capacidades
 
-- Generación de acciones motrices para manipulación robótica a partir de observaciones e instrucciones, en el entorno del benchmark LIBERO.
-- Ejecución de políticas de acción por chunks (el autor evalúa con K=10 y K=1), lo que permite distintos compromisos entre frecuencia de replanificación y latencia.
-- Destilación adicional: el checkpoint puede usarse como estudiante para seguir comprimiendo (por ejemplo, de 8L a 4L) mediante los scripts `distill_student.py` y `build_student.py`.
-- Evaluación reproducible en LIBERO mediante `run_eval.sh` y medición de latencia con `latency.py`.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo "thinking"; su alcance es la política visomotora.
+- Generación de acciones robóticas en forma de chunks para manipulación, condicionadas a observaciones visuales y estado del robot.
+- Evaluación sobre el benchmark LIBERO con horizontes de chunk K=10 y K=1.
+- Política de control para tareas de manipulación de objetos en entornos simulados.
+- Compatible con el ecosistema LeRobot para entrenamiento, evaluación y despliegue.
+- Punto de partida para destilación y compresión adicional (scripts distill_student.py y build_student.py).
+- Medición de latencia de inferencia mediante el script latency.py del proyecto.
+- No soporta tool calling, agentes de texto, visión general, audio ni capacidades multilingües: es un modelo de acción, no un LLM.
 
 ## Casos de uso
 
-- Investigación en destilación de políticas VLA: usar este checkpoint como estudiante de referencia para comparar estrategias de reducción de profundidad (8L frente al profesor completo) midiendo `chunk_mse_teacher` y `chunk_mse_gt`.
-- Compresión iterativa de modelos robóticos: partir de este 8L para generar variantes de 4L con `build_student.py --group 2 --keep alternate --ffn fuse`, evaluando la degradación en LIBERO.
-- Evaluación comparativa de latencia en LIBERO: ejecutar `latency.py` para cuantificar el coste de inferencia con K=10 y K=1 y decidir la frecuencia de replanificación en un bucle de control real.
-- Reproducción de experimentos: el run de W&B y los scripts permiten reproducir el entrenamiento y validar los valores de MSE reportados (0,2930 frente al profesor en el paso 4000).
-- Prototipado de políticas ligeras en robótica de manipulación: al ser un checkpoint de 0,9 GB y 436 M de parámetros totales, sirve para experimentar en entornos de simulación LIBERO con requisitos de cómputo moderados.
-- Estudio de layouts y fusión FFN: comparar el layout `early` con otras variantes de la familia BriskVLA para analizar el impacto del recorte de capas en la calidad de la política.
+- Investigación en compresión de políticas VLA: sirve como estudiante de referencia para medir cuánta calidad se pierde al reducir el experto de acción a 8 capas, usando chunk_mse_teacher y chunk_mse_gt como métricas de control.
+- Ablación de profundidad y layout: comparar esta variante "early" con otras configuraciones del mismo proyecto (distintos números de capas, layouts o anchos de FFN) para aislar el efecto de cada decisión de diseño.
+- Evaluación en LIBERO: ejecutar run_eval.sh con K=10 y K=1 para obtener tasas de éxito en tareas de manipulación simuladas y compararlas con el profesor.
+- Benchmarking de latencia: usar latency.py para cuantificar el coste de inferencia de un experto de 8 capas frente al modelo completo, útil para decidir si un despliegue en hardware limitado es viable.
+- Base para destilación adicional: emplear distill_student.py para continuar el ajuste o build_student.py para generar un estudiante de 4 capas a partir de este checkpoint.
+- Prototipado de pipelines de robótica con LeRobot: integrar el checkpoint en flujos de entrenamiento y evaluación existentes para validar infraestructura antes de escalar a modelos mayores.
+- Estudio de la relación entre error de chunk y éxito de tarea: analizar si un chunk_mse_teacher de 0,2646 se traduce en degradación aceptable en tareas concretas de LIBERO.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de éxito (success rate) en LIBERO en la información disponible. Los únicos datos de rendimiento son métricas de validación de destilación:
+No se han publicado resultados de benchmarks de tasa de éxito en la información disponible. Los únicos datos numéricos son métricas de validación del entrenamiento:
 
 | Metrica | Valor |
 |---|---|
-| Mejor `chunk_mse_teacher` | 0,2930 (paso 4000) |
-| `chunk_mse_gt` en el mejor paso | 0,3519 |
+| chunk_mse_teacher (mejor, step 5000) | 0,2646 |
+| chunk_mse_gt (mejor, step 5000) | 0,3235 |
 | Pasos de entrenamiento | 5000 |
 | Batch | 8 |
 
+No hay comparación publicada con el profesor ni con otras variantes en términos de tasa de éxito en LIBERO.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 436 M de parámetros totales, en FP16 rondaría los 0,9 GB de pesos, más overhead de activaciones y del resto del pipeline SmolVLA (no cuantificado en la información disponible).
-- GPU recomendadas: no disponible; por tamaño, el checkpoint es compatible con GPUs consumer, aunque el pipeline completo de SmolVLA incluye componentes adicionales cuyo coste no se detalla.
-- Cabe en GPU consumer: previsiblemente sí por tamaño de pesos, sin datos oficiales de VRAM total del pipeline.
-- Opciones de despliegue: librería `lerobot`; los scripts del autor (`run_eval.sh`, `latency.py`, `distill_student.py`, `build_student.py`) se ejecutan con `uv run python`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor proporciona un script para medirla (`latency.py`) pero no publica resultados en la información disponible.
+- El repositorio pesa 1,8 GB en safetensors, con 436 M de parámetros totales; la inferencia en precisión completa requiere del orden de 1-2 GB de VRAM para los pesos, más el coste del backbone visual y del procesamiento de observaciones.
+- VRAM estimada para inferencia: no disponible de forma oficial; por tamaño, cabe con holgura en GPUs de consumo como RTX 3060, RTX 4060 o superiores, asumiendo que el backbone visual no exija más memoria.
+- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU con al menos 8 GB de VRAM debería ser suficiente para los pesos, aunque el rendimiento real depende del pipeline de LeRobot.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño del checkpoint; no confirmado por el autor.
+- Opciones de despliegue: LeRobot (librería declarada); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: el autor proporciona un script latency.py para medirlos, pero no publica cifras en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `briskVLA/shallow_8L_early_ffn_fused` | 436.313.056 | no disponible | no disponible | Hugging Face (0 descargas) | Experto de acción 8L destilado, layout early, FFN fusionadas |
-| `lerobot/smolvla_libero` (profesor) | no disponible | no disponible | no disponible | Hugging Face | SmolVLA ajustado para LIBERO; profesor de esta destilación |
-| Otras variantes BriskVLA | no disponible | no disponible | no disponible | Hugging Face | Familia con distintos recortes de profundidad y layouts |
+| briskVLA/shallow_8L_early_ffn_fused | 436,3 M (experto 84,51 M) | no disponible | Política VLA para LIBERO | no disponible | Hugging Face, 45 descargas |
+| lerobot/smolvla_libero (profesor) | no disponible en la información | no disponible | Política VLA para LIBERO | no disponible | Hugging Face |
+| Otras variantes briskVLA (p. ej. 4L) | no disponible | no disponible | Política VLA para LIBERO | no disponible | Hugging Face (referenciadas en scripts) |
 
-No se dispone de datos suficientes para comparar rendimiento (success rate, latencia) con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse sobre LIBERO, el comportamiento está acotado a las tareas y distribuciones de ese benchmark.
-- Riesgo de alucinación: no aplica en el sentido de texto libre, pero sí existe riesgo de acciones erróneas fuera de la distribución de entrenamiento.
-- Limitaciones de contexto e idioma: no se especifican longitud de contexto ni idiomas; las instrucciones están orientadas a las tareas de LIBERO.
-- Licencia: no declarada en la información disponible, lo que impide confirmar condiciones de uso comercial. Verificar antes de cualquier uso en producción.
-- Es un artefacto de investigación con 0 descargas y 0 likes, sin validación externa conocida.
-- El rendimiento se reporta solo como MSE de destilación; no hay tasas de éxito en LIBERO publicadas en la información disponible.
-- La supervisión se hizo únicamente contra ground truth (`gt=1.0`), sin pérdidas de velocidad ni de estados ocultos, lo que puede limitar la fidelidad al profesor más allá de la salida final.
-- No se documentan cuantizaciones soportadas ni despliegue en motores de inferencia estándar (vLLM, TGI, llama.cpp).
+- Modelo de investigación: sin licencia declarada, lo que impide confirmar si el uso comercial está permitido; debe tratarse como no apto para producción hasta aclarar la licencia.
+- Especializado en LIBERO: no es un modelo de lenguaje general ni un asistente; su uso fuera de manipulación robótica simulada no está soportado.
+- Sin datos de idiomas: no aplica soporte multilingüe.
+- Error de chunk respecto al profesor de 0,2646 y respecto a ground-truth de 0,3235; la degradación en tasa de éxito real no está cuantificada en la información disponible.
+- Entrenamiento corto (5000 pasos, batch 8) y con pérdidas parciales anuladas: puede no haber convergido a su máximo potencial.
+- Sin benchmarks de éxito publicados: no se puede afirmar que supere o iguale al profesor en tareas reales.
+- Riesgo de sobreajuste al benchmark LIBERO y a la distribución de tareas del profesor.
+- Sin datos de sesgos: no aplica en el sentido habitual de LLM, pero la política puede heredar sesgos del dataset de demostraciones del modelo base.
+- Sin garantías de robustez ante cambios de cámara, iluminación o morfología del robot distintos a los de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/briskVLA/shallow_8L_early_ffn_fused
-- Modelo base (profesor): https://huggingface.co/lerobot/smolvla_libero
-- Run de entrenamiento en W&B: https://wandb.ai/djonnala-carnegie-mellon-university/briskVLA/runs/50cca719
+- Hugging Face: https://huggingface.co/briskVLA/shallow_8L_early_ffn_fused
+- Modelo base: https://huggingface.co/lerobot/smolvla_libero
+- Run de entrenamiento en W&B: https://wandb.ai/djonnala-carnegie-mellon-university/briskVLA/runs/7f9febb7
+- LeRobot (librería): https://github.com/huggingface/lerobot
+- Benchmark LIBERO: no disponible en la información proporcionada.

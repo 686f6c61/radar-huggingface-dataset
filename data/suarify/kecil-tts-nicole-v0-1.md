@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Kecil-TTS Nicole v0.1 es un modelo de síntesis de voz (text-to-speech) en bahasa melayu (malayo de Malasia) con voz femenina, desarrollado por Suarify. Se trata de un modelo extremadamente compacto: 7,9 millones de parámetros y un único fichero ONNX de 8,47 MB con pesos cuantizados a int8. Su propuesta de valor es la inferencia totalmente local: funciona en una pestaña del navegador mediante transformers.js (WebGPU o WASM) o en un solo hilo de CPU en Python, sin enviar datos a ningún servidor.
+Kecil-TTS Nicole v0.1 es un modelo de síntesis de voz (text-to-speech) en bahasa melayu (malasio) con voz femenina, desarrollado por Suarify. Se trata de un modelo destilado extremadamente pequeño: 7,9 millones de parámetros y un único archivo ONNX de 8,47 MB con pesos cuantizados a int8. Su propuesta principal es la eficiencia: cabe en una pestaña del navegador mediante transformers.js (WebGPU o WASM) o se ejecuta en un solo hilo de CPU en Python a aproximadamente 19 veces el tiempo real, sin enviar datos a ningún servidor.
 
-El modelo deriva de Paradee-8M-v1.3 de Sahil Mahendrakar y se ha especializado mediante conversión de voz: se generaron 948 clips a partir del modelo limpio Yati v0.4.1, convertidos a la referencia de voz `af_nicole`, y sobre ellos se entrenaron durante 12.000 pasos la parte textual y el decodificador. La salida es audio mono a 24 kHz y la entrada son `input_ids` (int64) más un parámetro escalar `speed` (float32).
+El modelo deriva de Paradee-8M-v1.3 (Sahil Mahendrakar) y se entrenó sobre 948 clips generados por conversión de voz a partir de la voz limpia Yati v0.4.1, convertida a la referencia `af_nicole`. El texto y el decodificador se entrenaron durante 12.000 pasos sobre esos clips. La salida es audio mono a 24 kHz y la entrada son `input_ids` (int64, `[1,T]`) más un parámetro `speed` (float32, `[1]`).
 
-Es relevante por su perfil de despliegue: un TTS de 8,5 MB que corre offline en el dispositivo abre la puerta a interfaces web accesibles, aplicaciones de asistencia sin conectividad y prototipos de bajo coste en malayo, un idioma con poca cobertura en el ecosistema TTS abierto. El autor lo describe explícitamente como una versión temprana con artefactos de calidad pendientes de corregir.
+Es relevante ahora porque demuestra que es viable desplegar TTS neuronal de calidad comprensible en entornos con recursos mínimos y completamente offline, a coste cero de inferencia. No obstante, el propio autor lo etiqueta como una versión temprana: persiste una textura ligeramente "aguada" o con fase en algunas palabras y aún no hay métricas publicadas de tasa de error de caracteres (CER).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS derivado de Paradee-8M; detalles de capas no publicados) |
+| Arquitectura | No disponible (modelo TTS destilado de Paradee-8M-v1.3; detalles de capas no publicados) |
 | Parametros totales | 7,9 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de texto `input_ids` de longitud variable `[1,T]`) |
-| Tipos de cuantizacion | int8 (pesos cuantizados en el fichero ONNX distribuido) |
-| Idiomas soportados | Bahasa Melayu (Malasia), con palabras inglesas de uso comun en el habla malasia |
-| Licencia | CC BY 4.0 (el lexico `lexicon_e.json` es CC BY-SA 4.0) |
-| Formato de pesos | ONNX (`onnx/model_quantized.onnx`, 8,47 MB) |
-| Muestreo de salida | 24 kHz mono |
-| Entradas | `input_ids` (int64 `[1,T]`) y `speed` (float32 `[1]`) |
-| Libreria | transformers.js |
-| Tarea | text-to-speech |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 (archivo `onnx/model_quantized.onnx`) |
+| Idiomas soportados | Bahasa Melayu (Malasia), con palabras inglesas comunes en el habla malasia |
+| Licencia | CC BY 4.0 (el lexicon derivado de Wiktionary es CC BY-SA 4.0) |
+| Formato de pesos | ONNX (un único archivo de 8,47 MB); distribución adicional como wheel de Python |
+| Frecuencia de salida | 24 kHz mono |
+| Entradas | `input_ids` (int64 `[1,T]`), `speed` (float32 `[1]`) |
+| Velocidad en CPU | ~19x tiempo real (1 hilo de onnxruntime) |
+| Soporte en navegador | WebGPU y WASM vía transformers.js |
 
 ## Arquitectura y entrenamiento
 
-La información pública no detalla la arquitectura interna más allá de su linaje: el modelo base es Paradee-8M-v1.3, un TTS de 8 millones de parámetros, y el modelo se distribuye como un único grafo ONNX con pesos int8. La model card menciona que se entrenaron "la parte textual y el decodificador" durante 12.000 pasos, lo que sugiere una arquitectura en dos etapas (codificación de texto y decodificación de audio) típica de los TTS neuronales ligeros, aunque no se especifica si emplea difusión, autoregresión o un vocoder neuronal.
+La información disponible no detalla la arquitectura interna (número de capas, tipo de atención o composición del codificador de texto y decodificador). Se sabe que el modelo base es Paradee-8M-v1.3 y que Kecil-TTS se construye como un estudiante pequeño destilado de habla sintética: el lado del texto y el decodificador se entrenaron 12.000 pasos sobre 948 clips.
 
-El proceso de creación de datos es destacable: 948 clips sintéticos generados por conversión de voz desde Yati v0.4.1 hacia la referencia `af_nicole` (lo que la card llama "Path B"). Es decir, el modelo no se entrenó sobre grabaciones humanas directas, sino sobre audio derivado de otro modelo TTS. La exportación incorpora correcciones concretas: colocación de ruido "FIX H", suavizado de ganancia y un shelf de agudos de +6 dB. No se documentan fases de RLHF ni DPO, algo esperable en un TTS.
+Los clips de entrenamiento se generaron con Chatterbox Multilingual (Resemble AI, MIT) leyendo frases malayas de Tatoeba, Wikipedia en malayo y plantillas propias, en una voz de referencia sintética de Kokoro. Para esta voz, los clips se obtuvieron por conversión de voz desde Yati v0.4.1 a la referencia `af_nicole` (denominada "Path B"). No se usaron grabaciones de personas reales. La exportación incorpora colocación de ruido "FIX H", suavizado de ganancia y un estante de agudos ("air shelf") de +6 dB. El módulo de marca de agua Perth de Resemble AI se desactivó en el entorno de generación, por lo que el audio de entrenamiento podría no llevarla.
 
 ## Capacidades
 
-- Síntesis de voz femenina en bahasa melayu a partir de texto, con salida mono a 24 kHz.
-- Control de velocidad mediante el parámetro de entrada `speed`.
-- Manejo de palabras inglesas comunes en el habla malasia.
-- Inferencia en navegador mediante transformers.js con backend WebGPU o WASM.
-- Inferencia en CPU con onnxruntime, aproximadamente 19 veces más rápido que tiempo real en un solo hilo.
-- Funcionamiento totalmente offline: un único fichero, sin llamadas a servidor ni API.
-- Distribución como paquete Python instalable (`kecil_tts`) además del uso vía transformers.js.
-- No soporta tool calling, agentes, visión, audio de entrada ni modo de razonamiento; es exclusivamente un modelo TTS.
+- Síntesis de voz a partir de texto en bahasa melayu, con voz femenina única (`af_nicole`).
+- Control de velocidad mediante el parámetro `speed`.
+- Manejo de palabras inglesas comunes integradas en el habla malasia.
+- Inferencia totalmente offline en un único archivo ONNX.
+- Ejecución en navegador con transformers.js (WebGPU o WASM) y en Python con onnxruntime.
+- Salida de audio mono a 24 kHz.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo de razonamiento; es exclusivamente TTS.
 
 ## Casos de uso
 
-- Lectura por voz de contenido web en malayo: integrado con transformers.js, el modelo puede narrar artículos o interfaces directamente en el navegador del usuario, sin enviar el texto a un servidor y con un coste de inferencia nulo.
-- Asistentes de voz offline en aplicaciones móviles o de escritorio: al ocupar 8,47 MB y correr en CPU, cabe en dispositivos con recursos limitados y funciona sin conectividad, útil en zonas con cobertura intermitente.
-- Accesibilidad para personas con discapacidad visual: lectura de pantalla en malayo con una voz femenina comprensible, ejecutada localmente para preservar la privacidad del contenido leído.
-- Prototipado rápido de productos de voz: el paquete Python permite generar muestras en segundos durante el desarrollo de un asistente conversacional antes de invertir en un TTS de mayor calidad.
-- Señalización y avisos en aplicaciones de transporte o comercio: anuncios cortos y preguntas de atención al cliente ("Selamat pagi, boleh saya bantu encik hari ini?") generados en el dispositivo, sin coste por petición.
-- Investigación y docencia sobre TTS de bajo coste: su tamaño y licencia permisiva lo hacen útil para experimentar con conversión de voz, destilación y despliegue en navegador en un contexto académico.
-- Demos web interactivas: al soportar WebGPU y WASM, puede incrustarse en una página estática sin backend, lo que simplifica la publicación de demostraciones de voz en malayo.
+- Lectura por voz en aplicaciones web malayas: integración vía transformers.js para narrar contenido en el navegador sin backend, aprovechando WebGPU o WASM y el tamaño de 8,47 MB.
+- Asistentes de voz embebidos en dispositivos de bajos recursos: al ejecutarse en un solo hilo de CPU a ~19x tiempo real, es apto para Raspberry Pi o móviles sin GPU.
+- Accesibilidad para hablantes de malayo: conversión de texto a voz para lectores de pantalla o interfaces de accesibilidad, con inferencia local que preserva la privacidad.
+- Prototipado rápido de productos de voz: el wheel de Python y la API `KecilTTS.from_pretrained` permiten generar muestras en pocas líneas para validar ideas antes de invertir en modelos mayores.
+- Sistemas de anuncios o notificaciones offline: generación de avisos pregrabados o dinámicos en kioscos y terminales sin conexión a internet.
+- Investigación en destilación de TTS: sirve como referencia de modelo estudiante ultrapequeño para experimentos de compresión y despliegue en el borde.
+- Aplicaciones educativas de aprendizaje de malayo: reproducción de frases con control de velocidad para práctica de pronunciación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que todavía no existe una cifra de CER (character error rate) para esta versión y que la evaluación con Whisper large-v3 está pendiente; advierte explícitamente de que la tabla CER de Yati v0.4.1 no es aplicable a esta voz.
-
-Los únicos datos de rendimiento publicados son de velocidad:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no existe todavía un número de CER para esta versión y que la evaluación con Whisper large-v3 está pendiente; advierte de que la tabla de CER de v0.4.1 no es aplicable a esta voz.
 
 | Metrica | Nicole v0.1 | Yati v0.4.1 |
 |---|---|---|
-| Tamano del fichero | 8,47 MB | 8,46 MB |
+| Tamano del archivo | 8,47 MB | 8,46 MB |
 | Parametros | 7,9 M | 7,9 M |
-| Velocidad en CPU (1 hilo onnxruntime) | ~19x tiempo real | ~21x tiempo real |
-| Navegador (WebGPU / WASM) | soportado | soportado |
-| Coste de inferencia | 0 (sin servidor ni API) | 0 |
-| Offline | si (un fichero) | si |
+| Velocidad en CPU (1 hilo) | ~19x tiempo real | ~21x tiempo real |
+| Navegador (WebGPU/WASM) | Soportado | Soportado |
+| CER publicado | No disponible | No aplicable a esta voz |
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en cualquier configuración; el fichero de pesos ocupa 8,47 MB en int8 y el grafo ONNX es mínimo.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en cualquier GPU integrada o discreta compatible con WebGPU (por ejemplo, RTX 4090 o A100 no aportan ventaja práctica frente a CPU para este tamaño).
-- Cabe en cualquier GPU de consumo e incluso en CPU de un solo núcleo; la card reporta ~19x tiempo real con un hilo de onnxruntime.
-- Opciones de despliegue: onnxruntime en Python mediante el paquete `kecil_tts`, y transformers.js en navegador con WebGPU o WASM. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: aproximadamente 19 veces más rápido que tiempo real en CPU de un hilo; no se publican cifras de latencia absoluta ni de throughput en GPU.
+- VRAM: no requiere GPU; el modelo opera en CPU. En navegador puede usar WebGPU si está disponible.
+- GPU recomendadas: no aplica; cualquier GPU compatible con WebGPU puede acelerar la inferencia en navegador, pero no es un requisito.
+- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU: el archivo es de 8,47 MB y los pesos son int8.
+- Opciones de despliegue: onnxruntime en Python (vía el paquete `kecil_tts`), transformers.js en navegador (WebGPU o WASM).
+- Latencia y throughput: aproximadamente 19x tiempo real en un solo hilo de onnxruntime; el coste de inferencia es cero en servidor (sin API).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/idioma | Licencia | Despliegue | Notas |
 |---|---|---|---|---|---|
-| Kecil-TTS Nicole v0.1 | 7,9 M | no disponible | ~19x tiempo real en CPU; CER no publicado | CC BY 4.0 | Hugging Face, ONNX, transformers.js |
-| Kecil-TTS Yati v0.4.1 | 7,9 M | no disponible | ~21x tiempo real en CPU; tabla CER publicada (no aplicable a Nicole) | no disponible en la informacion proporcionada | Hugging Face |
-| Paradee-8M-v1.3 (modelo base) | ~8 M | no disponible | no disponible | no disponible en la informacion proporcionada | Hugging Face |
+| Kecil-TTS Nicole v0.1 | 7,9 M | Malayo (ms) | CC BY 4.0 | ONNX, navegador, CPU | Voz única, versión temprana, sin CER publicado |
+| Kecil-TTS Yati v0.4.1 | 7,9 M | Malayo (ms) | No disponible en la informacion | ONNX, navegador, CPU | Mismo linaje; ~21x tiempo real; CER de referencia del proyecto |
+| Paradee-8M-v1.3 | ~8 M (por nombre) | No disponible | No disponible en la informacion | No disponible | Modelo base del que deriva Kecil-TTS |
+| Kokoro-82M | 82 M | Multilingüe (no confirmado aquí) | No disponible en la informacion | No disponible | Usado como referencia de voz sintética en el pipeline de datos |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada, por lo que la comparación se limita a tamaño, velocidad y licencia.
+No se dispone de datos de rendimiento comparativo (CER, MOS) para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Calidad temprana: el autor reconoce que la voz es comprensible y con volumen adecuado, pero conserva una textura "aguada" o con fase en algunas palabras y no alcanza la fidelidad del audio profesor.
-- Sin métrica objetiva de calidad: no hay CER publicado para esta versión; no debe asumirse la calidad de Yati v0.4.1.
-- Datos de entrenamiento sintéticos: los 948 clips provienen de conversión de voz sobre otro TTS, lo que puede amplificar artefactos del modelo de origen.
-- Cobertura lingüística limitada al malayo de Malasia, con algunos préstamos del inglés; no es un modelo multilingüe.
-- Riesgo de pronunciación incorrecta en palabras no vistas, nombres propios y términos técnicos, dado el tamaño reducido del modelo y su léxico derivado.
-- Licencia CC BY 4.0: permite uso comercial con atribución; el léxico `lexicon_e.json` es CC BY-SA 4.0, lo que impone condiciones de compartir igual sobre ese componente derivado de Wiktionary.
-- Es voz sintética: el autor pide indicarlo explícitamente al usarla, lo que afecta a su empleo en medios y aplicaciones públicas.
-- El repositorio se actualizará o sustituirá cuando llegue el plan de mejora anunciado (log-F0, predicción voiced/unvoiced, entrenamiento del decodificador guiado por profesor y etapa adversarial), por lo que conviene fijar la versión en producción.
-- Sin soporte de tool calling, agentes ni otras modalidades; cualquier uso conversacional requiere orquestación externa.
+- Versión temprana: el autor reconoce una textura ligeramente "aguada" o con fase en algunas palabras; la calidad aún no iguala al audio docente de origen.
+- Sin métrica de calidad publicada: no hay CER ni MOS para esta versión; no debe asumirse la validez de tablas de versiones anteriores.
+- Una sola voz y un solo idioma: únicamente voz femenina `af_nicole` en malayo; no es multilingüe más allá de palabras inglesas comunes.
+- Riesgo de alucinación acústica: como todo TTS generativo, puede producir artefactos o pronunciaciones incorrectas en texto fuera de dominio.
+- Sesgos: al entrenarse con habla sintética generada por otros modelos, puede heredar sesgos de pronunciación o prosodia de esos sistemas; no se documentan sesgos específicos.
+- Licencia: CC BY 4.0 exige atribución; el lexicon derivado de Wiktionary es CC BY-SA 4.0, lo que impone condiciones de compartir igual sobre ese componente.
+- Marca de agua: el módulo Perth se desactivó en la generación de datos, por lo que la salida podría no llevar marca de agua; se recomienda disclosar que es voz sintética.
+- Sin soporte de tool calling, agentes ni otras modalidades; su uso en producción debe limitarse a síntesis de voz.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Suarify/kecil-tts-nicole-v0.1
-- Modelo base Paradee-8M-v1.3: https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3
-- Modelo de origen de la voz (Yati v0.4.1): https://huggingface.co/Suarify/kecil-tts-yati-v0.4.1
-- Paquete Python (wheel): https://huggingface.co/Suarify/kecil-tts-nicole-v0.1/resolve/main/dist/kecil_tts-0.1.0-py3-none-any.whl
+- Modelo base: https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3
+- Voz de origen Yati v0.4.1: https://huggingface.co/Suarify/kecil-tts-yati-v0.4.1
+- Wheel de Python: https://huggingface.co/Suarify/kecil-tts-nicole-v0.1/resolve/main/dist/kecil_tts-0.1.0-py3-none-any.whl

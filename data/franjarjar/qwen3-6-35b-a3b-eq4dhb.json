@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Franjarjar/Qwen3.6-35B-A3B-EQ4DHB · Hugging Face",
-      "url": "https://huggingface.co/Franjarjar/Qwen3.6-35B-A3B-EQ4DHB",
-      "snippet": "Qwen3.6-35B-A3B · EQ4DHB Qwen/Qwen3.6-35B-A3B quantized to EQ4DHB for Espetero, a native Metal inference engine for Apple silicon. EQ (LaneQuant) is the quantization format native to Espetero. It stores 4-bit codes with a 16-entry codebook and 5- and 8-bit codes, with a signed 8-bit scale per 16 inputs and an fp16 scale per 256, the 16 inputs of a scale chosen so that every lane of the Apple ..."
-    },
-    {
-      "title": "qwen3.6-35b-a3b Model Info - Alibaba Cloud",
-      "url": "https://www.alibabacloud.com/help/en/model-studio/qwen3-6-35b-a3b",
-      "snippet": "The Qwen3.6 35B-A3B native vision-language model is built on a hybrid architecture that integrates linear attention mechanisms with a sparse mixture-of-experts framework, achieving higher inference efficiency. Compared with the 3.5-35B-A3B, this model demonstrates significantly improved agentic coding capabilities, mathematical and code reasoning abilities, spatial intelligence, as well as ..."
-    }
-  ]
+  "sources": []
 }

@@ -38,8 +38,8 @@
     "model-index",
     "region:us"
   ],
-  "likes": 1,
-  "downloads_30d": 42,
+  "likes": 0,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": 21486211,
   "parameters_human": "21.5M",
@@ -58,6 +58,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Image Deraining",
+      "dataset": "Rain100L",
+      "metric": "PSNR (dB)",
+      "value": 30.96
+    },
+    {
+      "task": "Image Deraining",
+      "dataset": "Rain100L",
+      "metric": "SSIM",
+      "value": 0.932
+    },
+    {
+      "task": "Image Deraining",
+      "dataset": "SPA-Data",
+      "metric": "PSNR (dB)",
+      "value": 39.01
+    },
+    {
+      "task": "Image Deraining",
+      "dataset": "SPA-Data",
+      "metric": "SSIM",
+      "value": 0.98
+    },
+    {
+      "task": "Image Deraining",
+      "dataset": "RealRain-1k-H",
+      "metric": "PSNR (dB)",
+      "value": 35.98
+    },
+    {
+      "task": "Image Deraining",
+      "dataset": "RealRain-1k-H",
+      "metric": "SSIM",
+      "value": 0.971
+    }
+  ],
   "sources": []
 }

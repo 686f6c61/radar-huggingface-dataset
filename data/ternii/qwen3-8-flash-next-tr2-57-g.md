@@ -2,55 +2,58 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-TR2.57-G es una cuantización ternaria del modelo Qwen3.8-Flash-Next, publicada por el usuario Ternii (Wai Chung) bajo la licencia Qwen Community 1.0. No se trata de un modelo nuevo entrenado desde cero, sino de una traducción de los pesos originales en BF16 a un formato de trits (dígitos ternarios) con una media de 2,57 trits por peso, sin reentrenamiento ni ajuste fino: la arquitectura, el tokenizador y la plantilla de chat son los de Qwen. El objetivo es reducir el espacio en memoria y acelerar la decodificación para poder servir un modelo de gran tamaño en hardware modesto, concretamente en una única NVIDIA DGX Spark de 128 GB.
+Qwen3.8-Flash-Next TR2.57-G es una cuantizacion experimental del modelo Qwen/Qwen3.8-Flash-Next, publicado por el usuario Ternii (Wai Chung) bajo la licencia Qwen Community 1.0. Se trata de una traduccion de pesos a ternario (trits, digitos de base 3) mediante una tecnica propia denominada TR Quantisation, con una media de 2,57 trits por peso y escalas de 16 bits por grupo. El objetivo es reducir el peso en memoria y acelerar la decodificacion sin reentrenar ni ajustar el modelo base: la arquitectura, el tokenizador y la plantilla de chat son los de Qwen.
 
-El modelo base, Qwen3.8-Flash-Next, es un transformer de tipo Mixture-of-Experts (MoE) de aproximadamente 180B parámetros totales, con 125B en el modelo principal (6B activados por token) más 51B de embeddings n-gram y 4B de cabeza MTP (multi-token prediction). Esta cuantización conserva los enrutadores, las normas, las conexiones hiperbólicas y la cabeza MTP en BF16, y almacena los expertos enrutados con dos profundidades distintas: los expertos más usados por el enrutador se guardan con 3 trits y el resto con 2, cada uno con una escala de 16 bits por grupo de pesos.
+El modelo base es un Mixture-of-Experts de aproximadamente 180.000 millones de parametros totales (125B con 6B activados, mas 51B de embedding n-gram y 4B de cabeza MTP, segun el desglose de Qwen). El repositorio contiene 40.165.408.163 parametros en safetensors y ocupa 104,3 GB, frente a los 132,73 GB del checkpoint NVFP4 de NVIDIA. La variante aqui descrita esta pensada para servirse con vLLM 0.32.0 y el plugin `tritq-qwen38`, en una unica DGX Spark de 128 GB.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de cuantización extrema (por debajo de 3 bits por peso) aplicada a un MoE de gran escala; por otro, muestra un caso de despliegue real en hardware de consumo profesional. El repositorio ocupa 104,3 GB, los pesos en memoria de GPU con la cabeza MTP suman 63,84 GiB y el modelo se sirve con vLLM 0.32.0 mediante el plugin `tritq-qwen38`. El modelo solo declara soporte de inglés y no admite inferencia directa en el hub (`inference: false`).
+Su relevancia actual es practica: demuestra que una cuantizacion ternaria calibrada con GPTQ puede igualar en precision a FP8 y NVFP4 en varias suites (GSM8K, HumanEval+, MBPP+, IFEval, MGSM, BFCL v4, LiveCodeBench) y, al mismo tiempo, duplicar el throughput de decodificacion respecto al checkpoint NVFP4 de NVIDIA en el mismo hardware. Es, sin embargo, un artefacto de investigacion con `inference: false` en la model card y sin soporte en llama.cpp para esta variante concreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con embeddings n-gram y cabeza MTP; pesos cuantizados a trits |
-| Parametros totales | 40.165.408.163 (safetensors del repo); el modelo base declara ~180B totales (125B principales + 51B n-gram + 4B MTP) |
-| Parametros activos | 6B por token (modelo base) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con embedding n-gram y cabeza de prediccion multi-token (MTP); pesos en ternario (TR Quantisation) |
+| Parametros totales | 40.165.408.163 en safetensors (modelo base: ~180B segun desglose de Qwen: 125B con 6B activos + 51B embedding n-gram + 4B MTP) |
+| Parametros activos | 6B (segun el desglose de Qwen para el modelo base) |
 | Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de despliegue usa `--max-model-len 8192`) |
-| Tipos de cuantizacion | TR Quantisation: media de 2,57 trits por peso, rejilla simétrica de 9 o 27 niveles, una escala de 16 bits por grupo; expertos enrutados a 3 o 2 trits según frecuencia de uso; códigos calibrados con GPTQ (-G) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Qwen Community License 1.0 (`qwen-community-1.0`) |
-| Formato de pesos | Safetensors (tensores trit empaquetados) + `ngram_tq27.bin` (tabla de embeddings n-gram empaquetada en filas de 3 trits) |
+| Tipos de cuantizacion | Ternario (trits) con 2,57 trits por peso de media; rejilla simetrica de 9 o 27 niveles; escala de 16 bits por grupo; calibracion GPTQ; expertos enrutados a 3 trits (frecuentes) o 2 trits (resto) |
+| Idiomas soportados | Ingles (`language: [en]`); el benchmark MGSM cubre 11 idiomas pero no se declaran como soportados |
+| Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
+| Formato de pesos | Safetensors (tensores trit empaquetados) + `ngram_tq27.bin` (tabla de embedding n-gram empaquetada a 3 trits por fila) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 125B parámetros en el modelo principal y 6B activados por token, complementado con 51B de embeddings n-gram y una cabeza de predicción multi-token (MTP) de 4B. La cuantización TR no modifica la arquitectura: mantiene los enrutadores, las conexiones hiperbólicas, las normas y la cabeza MTP en BF16, y solo transforma los pesos de los expertos enrutados a trits empaquetados. La tabla de embeddings n-gram se almacena aparte en `ngram_tq27.bin` y el runtime la lee desde el SSD, de modo que no necesita caber en memoria. Los códigos ternarios se calibraron con GPTQ, de ahí el sufijo `-G` del nombre.
+El modelo base es un transformer MoE con atencion estandar, enrutadores, pesos de hiper-conexion, normas y una cabeza MTP que se conservan en BF16 tal cual vienen del checkpoint de Qwen. La cuantizacion TR sustituye unicamente los pesos de las capas lineales por tensores trit empaquetados, con una escala de 16 bits por grupo. Los expertos enrutados se mantienen a dos profundidades segun la frecuencia de uso del router: los mas utilizados a 3 trits y el resto a 2 trits, lo que da la media de 2,57 trits por peso. Los codigos se calibran con GPTQ, sin reentrenamiento ni fine-tuning posterior.
 
-No hay reentrenamiento ni ajuste fino: los pesos se derivan directamente del checkpoint BF16 de Qwen (revisión `de4b8e4d`) y no de ningún checkpoint de NVIDIA. Los datasets listados en las etiquetas del repositorio (OpenCodeInstruct, Hendrycks Math, GSM8K, OASST2) corresponden al material de calibración y evaluación, no a un entrenamiento nuevo. La innovación técnica principal es la decodificación especulativa mediante MTP con umbral de confianza (`num_speculative_tokens: 6`, `draft_confidence_threshold: 0.7`, `draft_confidence_fallback_depth: 3`), que el autor mide como el principal responsable de la velocidad de decodificación.
+La innovacion principal es la separacion de la tabla de embedding n-gram (`ngram_tq27.bin`, 51B de parametros) del resto del modelo: el runtime la lee desde el SSD en lugar de mantenerla en memoria, lo que permite que un modelo de ~180B quepa en una DGX Spark de 128 GB. El despliegue usa decodificacion especulativa con la cabeza MTP (6 tokens de borrador, umbral de confianza 0,7 y profundidad de fallback 3) y backend Triton para las capas MoE. No se documentan en la informacion proporcionada los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO); los datasets listados en los tags (OpenCodeInstruct, hendrycks_math, gsm8k, oasst2) parecen corresponder a la calibracion de la cuantizacion, no al entrenamiento original.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés.
-- Razonamiento matemático, incluido multilingüe en 11 idiomas según la evaluación MGSM del autor (aunque el modelo solo declara inglés como idioma soportado).
-- Generación de código y resolución de problemas de programación (HumanEval+, MBPP+, LiveCodeBench).
-- Function calling / tool calling, evaluado con BFCL v4.
-- Seguimiento de instrucciones estrictas (IFEval).
-- Modo de razonamiento explícito ("thinking"), desactivable mediante `chat_template_kwargs: {"enable_thinking": false}`; la evaluación con thinking activo se realizó en LiveCodeBench con 32k tokens.
-- Decodificación especulativa con cabeza MTP integrada.
-- Sin capacidades de visión: el codificador visual fue eliminado del repositorio (`--language-model-only`).
+- Generacion de texto conversacional en ingles, con plantilla de chat de Qwen.
+- Razonamiento matematico: 92,11 en GSM8K y 89,96 en MGSM (11 idiomas) segun los resultados publicados por el autor.
+- Generacion de codigo: 92,07 en HumanEval+ y 79,10 en MBPP+; 64,54 en LiveCodeBench con modo thinking y 32k tokens.
+- Function calling: 74,04 en BFCL v4.
+- Seguimiento de instrucciones: 83,73 en IFEval (prompt strict).
+- Modo thinking opcional, desactivable mediante `chat_template_kwargs` (`enable_thinking: false`); los benchmarks se ejecutaron con thinking desactivado salvo LiveCodeBench.
+- Decodificacion especulativa con cabeza MTP integrada en el runtime.
+- Capacidades multimodales: el encoder de vision ha sido eliminado en este repositorio; solo texto.
+- Capacidades de agente multi-paso: no documentadas explicitamente en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia de código en producción: el modelo obtiene 92,07 en HumanEval+ y 79,10 en MBPP+, y soporta function calling (74,04 en BFCL v4), por lo que puede integrarse en pipelines de CI/CD o en asistentes de IDE que necesiten invocar herramientas externas.
-- Razonamiento matemático y tutoría: con 92,11 en GSM8K y 89,96 en MGSM (11 idiomas), es adecuado para resolución de problemas paso a paso y para escenarios educativos donde se requiera verificación de cálculos.
-- Agentes multi-paso con herramientas: la combinación de function calling, modo thinking y contexto de 8k tokens en el despliegue de referencia permite construir agentes que encadenen llamadas a APIs con razonamiento intermedio.
-- Despliegue en hardware de una sola máquina: al ocupar 63,84 GiB de pesos en GPU, cabe en una DGX Spark de 128 GB y permite servir un MoE de escala ~180B sin clúster, lo que lo hace útil para prototipado y entornos de investigación con presupuesto limitado.
-- Evaluación comparativa de técnicas de cuantización: sirve como referencia para estudiar el impacto de la cuantización ternaria frente a NVFP4 o FP8 en tareas de código, matemáticas e instrucciones.
-- Servicio de inferencia compatible con OpenAI: al exponerse mediante vLLM con API compatible con OpenAI en `http://localhost:8000/v1`, puede conectarse a clientes existentes sin cambios en la aplicación.
-- Generación de código con razonamiento extendido: con thinking activo y hasta 32k tokens, es adecuado para tareas de LiveCodeBench donde se requiere exploración de soluciones antes de responder.
+- Despliegue de un modelo de ~180B en hardware de un solo nodo: la tabla n-gram leida desde SSD y los pesos ternarios permiten servir el modelo en una DGX Spark de 128 GB, algo inviable con el checkpoint BF16 o FP8 original.
+- Inferencia de bajada latencia en ingles: con 84,3 tokens/s por usuario y 95,2 tokens/s agregados con 6 usuarios, es adecuado para asistentes interactivos donde el coste por token importa.
+- Generacion de codigo en pipelines internos: los resultados en HumanEval+ (92,07) y MBPP+ (79,10) lo hacen util para autocompletado y generacion de tests en entornos con GPU limitada.
+- Razonamiento matematico multilingue: MGSM a 89,96 en 11 idiomas permite usarlo en tutoria o resolucion de problemas, aunque la model card solo declara ingles como idioma soportado.
+- Function calling en agentes: BFCL v4 a 74,04 permite integrarlo como backend de herramientas en flujos con llamadas a APIs, siempre que se valide el comportamiento en produccion.
+- Evaluacion e investigacion en cuantizacion: sirve como referencia reproducible para comparar tecnicas ternarias frente a FP8 y NVFP4 en el mismo hardware y con las mismas suites.
+- Experimentacion con decodificacion especulativa MTP: el runtime expone configuracion de `num_speculative_tokens`, umbral de confianza y profundidad de fallback, util para estudiar el equilibrio latencia/calidad.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | TR2.57-G | NVIDIA NVFP4 | Qwen FP8 (original) |
+Resultados publicados por el autor (medias de dos servidores donde se ejecutaron dos; thinking desactivado salvo LiveCodeBench):
+
+| Suite | TR2.57-G | NVIDIA NVFP4 | Qwen FP8 (original) |
 |---|---|---|---|
 | GSM8K (1.319, 8 peticiones en vuelo) | 92,11 | 91,85 | 91,96 |
 | HumanEval+ | 92,07 | 93,90 | 92,68 |
@@ -58,56 +61,59 @@ No hay reentrenamiento ni ajuste fino: los pesos se derivan directamente del che
 | IFEval (prompt strict) | 83,73 | 84,84 | no ejecutado |
 | MGSM (11 idiomas) | 89,96 | 89,13 | no ejecutado |
 | BFCL v4 function calling | 74,04 | 72,20 | no ejecutado |
-| LiveCodeBench, thinking, 32k tokens (454) | 64,54 | 61,45 | 64,98 |
+| LiveCodeBench (thinking, 32k, 454) | 64,54 | 61,45 | 64,98 |
 
-| Métrica de eficiencia | TR2.57-G | NVIDIA NVFP4 | Qwen FP8 |
+Rendimiento y tamano:
+
+| Metrica | TR2.57-G | NVIDIA NVFP4 | Receta NVFP4 de la comunidad |
 |---|---|---|---|
-| Pesos en GPU con cabeza MTP | 63,84 GiB | 75,63 GiB | no disponible |
-| Descarga del repositorio | 104,35 GB | 132,73 GB | no disponible |
-| Decodificación, 1 usuario (tokens/s) | 84,3 | 40,5 | no ejecutado |
-| Decodificación, 6 usuarios (tokens/s totales) | 95,2 | 62,0 | no disponible |
+| Pesos en GPU (con cabeza MTP) | 63,84 GiB | 75,63 GiB | 73,51 GiB |
+| Descarga | 104,35 GB | 132,73 GB | no disponible |
+| Decodificacion, 1 usuario (tokens/s) | 84,3 | 40,5 | 71,9 |
+| Decodificacion, 6 usuarios (tokens/s totales) | 95,2 | 62,0 | 85,2 |
+| Procesamiento de prompt | no comparado | no comparado | no comparado |
 
-El autor indica que las diferencias de precisión no son estadísticamente significativas y advierte que, con estos tamaños de test, una diferencia de 2-3 puntos en HumanEval+ o LiveCodeBench no sería detectable. La velocidad se midió solo con prompts en inglés y no se comparó el procesamiento de prompt (prompt processing). El checkpoint de NVIDIA se ejecutó sin ajustar y con la tabla n-gram leída mediante la búsqueda respaldada por disco del autor, no con una configuración estándar.
+El autor advierte que "sin diferencia significativa" no equivale a igualdad: con estos tamanos de test, una diferencia de 2-3 puntos en HumanEval+ o LiveCodeBench no seria detectable. La velocidad se midio solo con prompts en ingles y el checkpoint de NVIDIA se ejecuto sin ajustar, con su tabla n-gram leida mediante el lookup en disco del propio autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 63,84 GiB de pesos en memoria de GPU incluyendo la cabeza MTP; el ejemplo de despliegue reserva 10 GiB de caché KV (`--kv-cache-memory-bytes 10737418240`) y usa `--gpu-memory-utilization 0.85`.
-- GPU recomendadas: NVIDIA DGX Spark de 128 GB (configuración de referencia, un servidor por máquina). No se documentan otras GPU en la información disponible.
-- Cabe en GPU de consumo: no se confirma; 63,84 GiB de pesos exceden la VRAM de las GPU de consumo habituales (RTX 4090 con 24 GB, por ejemplo). No disponible para otras configuraciones.
-- Almacenamiento: se recomienda mantener el modelo en un NVMe local, ya que la tabla n-gram (`ngram_tq27.bin`) se lee desde el SSD durante la ejecución.
-- Opciones de despliegue: vLLM 0.32.0 con el plugin `tritq-qwen38` (imagen Docker `ghcr.io/ternii-ai/tritq-qwen38:0.3`), API compatible con OpenAI. Para Mac y llama.cpp existe una variante experimental distinta (`Ternii/Qwen3.8-Flash-Next-TR3-G-GGUF`, con todos los pesos a 3 trits).
-- Arranque: la primera ejecución tarda unos 11-12 minutos por compilación de kernels, salvo que se monte un directorio de caché.
-- Latencia y throughput: 84,3 tokens/s en decodificación con 1 usuario y 95,2 tokens/s totales con 6 usuarios, medidos en una DGX Spark.
+- VRAM estimada: 63,84 GiB de pesos en GPU (incluida la cabeza MTP) mas cache KV; el ejemplo oficial reserva 10 GiB para KV cache (`--kv-cache-memory-bytes 10737418240`).
+- GPU recomendada: NVIDIA DGX Spark de 128 GB (un servidor por instancia, `--tensor-parallel-size 1`). No se documenta soporte para A100, H100 ni RTX 4090 en la informacion proporcionada.
+- GPU de consumo: no cabe en GPUs consumer convencionales por el tamano de pesos y la dependencia del runtime; la variante GGUF para Mac y llama.cpp es otro fichero distinto (todo a 3 trits) y experimental.
+- Almacenamiento: es necesario mantener el modelo en un NVMe local, ya que la tabla n-gram se lee desde disco durante la inferencia.
+- Despliegue: vLLM 0.32.0 con el plugin `tritq-qwen38` (imagen Docker `ghcr.io/ternii-ai/tritq-qwen38:0.3`); API compatible con OpenAI en `http://localhost:8000/v1`.
+- Arranque: la primera ejecucion tarda 11-12 minutos por compilacion de kernels, salvo que se monte un directorio de cache.
+- Throughput: 84,3 tokens/s con 1 usuario y 95,2 tokens/s totales con 6 usuarios en DGX Spark.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión (GSM8K / HumanEval+) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-TR2.57-G | ~180B totales, 6B activos | no disponible (despliegue a 8k) | 92,11 / 92,07 | Qwen Community 1.0 | Hugging Face, vLLM con plugin |
-| NVIDIA NVFP4 (checkpoint del mismo base) | ~180B totales, 6B activos | no disponible | 91,85 / 93,90 | según checkpoint de NVIDIA | checkpoint NVFP4 |
-| Qwen3.8-Flash-Next FP8 (original) | ~180B totales, 6B activos | no disponible | 91,96 / 92,68 | Qwen Community 1.0 | Hugging Face (Qwen) |
-| Qwen3.8-Flash-Next BF16 (base) | ~180B totales, 6B activos | no disponible | no disponible | Qwen Community 1.0 | Hugging Face (Qwen) |
+| Qwen3.8-Flash-Next TR2.57-G | 40,2B en safetensors (base ~180B) | no disponible | qwen-community-1.0 | Safetensors trit + bin n-gram | Hugging Face, runtime propio |
+| Qwen/Qwen3.8-Flash-Next (BF16) | ~180B (6B activos) | no disponible | qwen-community-1.0 | Safetensors BF16 | Hugging Face |
+| Checkpoint NVFP4 de NVIDIA (base Qwen3.8-Flash-Next) | ~180B (6B activos) | no disponible | qwen-community-1.0 | NVFP4 | Referenciado en la model card |
+| Qwen FP8 (release oficial) | ~180B (6B activos) | no disponible | qwen-community-1.0 | FP8 | Referenciado en la model card |
 
-La comparación se limita a las variantes del mismo modelo base, ya que no se proporcionan datos de modelos de otros desarrolladores con características equiparables.
+En precision, las tres variantes cuantizadas se mantienen dentro del margen de ruido en las suites medidas; en tamano y velocidad, TR2.57-G ocupa un 16 % menos de VRAM y decodifica 2,08 veces mas rapido que el checkpoint NVFP4 de NVIDIA en el mismo hardware.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de inglés; el rendimiento en otros idiomas no está garantizado pese a la evaluación MGSM multilingüe.
-- El modelo no admite inferencia directa en el hub (`inference: false`); requiere el runtime específico `tritq-qwen38` con vLLM 0.32.0.
-- El procesamiento de prompt (prompt processing) no se comparó con las alternativas, por lo que el rendimiento en cargas con prompts largos es desconocido.
-- Las mediciones de velocidad se realizaron únicamente con prompts en inglés y sobre una sola DGX Spark; no hay datos de escalado a otras configuraciones.
-- Riesgo de alucinación no cuantificado en la información disponible; como todo modelo generativo, puede producir contenido incorrecto, especialmente en modo thinking con contextos largos.
-- La licencia Qwen Community 1.0 impone condiciones de uso comercial que deben revisarse en el archivo `LICENSE` del repositorio; no es una licencia permisiva tipo Apache 2.0.
-- El modelo elimina el codificador visual; no admite entradas de imagen.
-- La tabla n-gram se lee desde disco en tiempo de ejecución, lo que introduce dependencia de un NVMe local y puede afectar a la latencia si el almacenamiento es lento.
-- El arranque inicial requiere compilación de kernels (11-12 minutos) salvo que se monte un directorio de caché.
-- La cuantización ternaria es agresiva; aunque el autor reporta diferencias no significativas, no se garantiza equivalencia exacta con el modelo BF16 en todas las tareas.
-- No se han publicado datos de sesgos en la información disponible.
+- Modelo experimental: la model card marca `inference: false` y el autor lo describe como artefacto de investigacion; no hay garantia de soporte a largo plazo.
+- Solo texto: el encoder de vision ha sido eliminado del repositorio.
+- Idioma: solo se declara ingles; el resto de idiomas no estan garantizados aunque MGSM se evaluara en 11 idiomas.
+- Dependencia de runtime propietario: requiere vLLM 0.32.0 con el plugin `tritq-qwen38`; no funciona en llama.cpp ni en Ollama para esta variante.
+- Requiere NVMe local para la tabla n-gram; sin el, el modelo no puede servirse.
+- Precaucion del propio autor: las diferencias de 2-3 puntos en HumanEval+ o LiveCodeBench no son detectables con los tamanos de test usados; "sin diferencia significativa" no implica igualdad.
+- La velocidad se midio solo con prompts en ingles y el checkpoint NVFP4 de NVIDIA se ejecuto sin ajustar, lo que puede favorecer a TR en la comparacion.
+- Procesamiento de prompt no comparado: no hay datos de latencia en prefill.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion proporcionada; al ser una cuantizacion del modelo base, hereda los del original.
+- Licencia Qwen Community 1.0: conviene revisar las restricciones de uso comercial antes de desplegar en produccion.
+- Primera ejecucion lenta (11-12 minutos) por compilacion de kernels.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Ternii/Qwen3.8-Flash-Next-TR2.57-G
+- Hugging Face: https://huggingface.co/Ternii/Qwen3.8-Flash-Next-TR2.57-G
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio del modelo base en GitHub: https://github.com/QwenLM/Qwen3.8-Flash-Next/
-- Runtime y plugin de vLLM: https://github.com/ternii-ai/tritq-vllm
-- Variante GGUF experimental (3 trits): https://huggingface.co/Ternii/Qwen3.8-Flash-Next-TR3-G-GGUF
+- Runtime (plugin vLLM + Docker): https://github.com/ternii-ai/tritq-vllm
+- Variante GGUF experimental: https://huggingface.co/Ternii/Qwen3.8-Flash-Next-TR3-G-GGUF
+- Imagen Docker: ghcr.io/ternii-ai/tritq-qwen38:0.3

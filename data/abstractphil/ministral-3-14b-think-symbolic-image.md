@@ -2,94 +2,91 @@
 
 ## Resumen
 
-Ministral 3 14B think symbolic image es un adaptador LoRA (rango 32, 121,9 millones de parámetros entrenables, guardado en fp32) sobre el modelo vision-language `mistralai/Ministral-3-14B-Instruct-2512-BF16` de Mistral AI, que combina un codificador visual Pixtral de 0,4B parámetros y 24 capas con el modelo de lenguaje Ministral 3 de 40 capas. Lo desarrolla el autor independiente AbstractPhil dentro de una familia de cinco adaptadores entrenados junto a las líneas Lucia (Qwen3.5) y Ulisse (Gemma 4) bajo la misma receta, y su función es generar descripciones estructuradas de imágenes en forma de cadena de pensamiento simbólica: una secuencia de pasos nombrados (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say), seguida de un caption, un prompt, etiquetas, una crítica por profundidad y una lista de preguntas pendientes con su respuesta y su justificación.
+Ministral 3 14B, think symbolic image es un adaptador LoRA de tipo vision-language desarrollado por AbstractPhil sobre el modelo base mistralai/Ministral-3-14B-Instruct-2512-BF16, el modelo multimodal de 14.000 millones de parametros de Mistral AI. El adaptador especializa al modelo base en una tarea muy concreta: mirar una imagen y producir una "cadena de pensamiento simbolica" estructurada, es decir, una secuencia de pensamientos en lenguaje natural con un paso nombrado por linea (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say), seguida de una caption, un prompt, etiquetas, una critica y una serie de preguntas con sus respuestas y su justificacion.
 
-El adaptador está especializado en imágenes de arte, fotografía y museo, y produce filas de anotación pensadas para ser legibles y verificables: cada pregunta se etiqueta como `[record]` (hecho de la imagen), `[chain]` (deducido por la cadena) o `[unknown]`. Según la model card, nombra el medio al nivel de la línea Lucia y describe tanto como ella, pero es el que menos respaldo obtiene de los captions propios de la imagen de los cinco de su familia.
+El modelo forma parte de una familia de cinco "lookers" entrenados junto a las lineas Lucia (Qwen3.5) y Ulisse (Gemma 4) bajo la misma receta, y esta pensado para tareas de descripcion y analisis de imagenes artisticas y fotograficas, con enfasis en museos, pintura, grabado y fotografia. El adaptador tiene rango 32 y 121,9 millones de parametros entrenables, guardado en fp32, y se distribuye como repositorio PEFT de 0,5 GB.
 
-Es relevante ahora porque ejemplifica una tendencia concreta: adaptadores de bajo rango que convierten un VLM instruct estándar en un anotador estructurado y auditable, con un formato de salida fijo y trazabilidad de la evidencia. El repositorio ocupa 0,5 GB, tiene licencia Apache 2.0, soporta únicamente inglés y, en el momento de la consulta, registra 0 descargas y 0 likes.
+Es relevante ahora porque propone un formato de salida estructurado y auditable para la descripcion de imagenes: cada afirmacion se clasifica como hecho de la imagen (`[record]`), inferencia de la cadena (`[chain]`) o desconocido (`[unknown]`), lo que facilita la verificacion y el uso en catalogacion, archivo y analisis critico de imagenes. Requiere transformers 5 y peft 0.18 o superior, y no dispone de fine-tune completo: solo existe el adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 32) sobre VLM transformer: codificador visual Pixtral de 0,4B parámetros y 24 capas + LM Ministral 3 de 40 capas |
-| Parametros totales | 14B en el modelo base; 121,9 M entrenables en el adaptador |
+| Arquitectura | Adaptador LoRA sobre transformer multimodal (encoder de vision Pixtral de 0,4B y 24 capas + modelo de lenguaje Ministral 3 de 40 capas) |
+| Parametros totales | 14B (modelo base) + 121,9 M entrenables (adaptador LoRA, rango 32) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (adaptador guardado en fp32; el base se distribuye en BF16) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | no disponible (el adaptador se guarda en fp32; el base se carga en bf16 en los ejemplos) |
+| Idiomas soportados | ingles (en) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el base en BF16 |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un VLM compuesto por un encoder visual Pixtral de 0,4B parámetros con 24 capas y un modelo de lenguaje Ministral 3 de 40 capas, con 14B parámetros totales. El adaptador LoRA tiene rango 32, 121,9 M parámetros entrenables y se guarda en fp32; no existe un fine-tune completo. Requiere transformers 5 (las lecturas se hicieron con 5.21.0) y peft 0.18 o superior.
+El adaptador se aplica sobre Ministral-3-14B-Instruct-2512-BF16, un modelo multimodal compuesto por un encoder de vision Pixtral de 0,4B parametros y 24 capas y un modelo de lenguaje Ministral 3 de 40 capas. El adaptador LoRA tiene rango 32, 121,9 millones de parametros entrenables y se guarda en fp32; no existe version de fine-tune completo. El pipeline declarado es image-text-to-text y la libreria de carga es PEFT.
 
-El entrenamiento se realizó sobre los datasets `AbstractPhil/thought-symbolic-image-captions` y `AbstractPhil/qwen-thinking-images`, con un formato de fila estricto: pasos de pensamiento nombrados (de 1 a 2 en una mirada rápida, 3 a 5 en una mirada cercana, 6 a 10 en una mirada larga), caption, prompt, etiquetas, crítica por profundidad y preguntas con su etiqueta de evidencia. La model card indica que se entrenó con las formas exactas de prompt del paquete (`prompts.full` y `prompts.short`) y que una petición reformulada constituye una entrada distinta. No se especifican el número de tokens de entrenamiento, la composición completa del dataset ni si hubo RLHF o DPO; tampoco se detalla la estrategia de congelación de capas más allá de que solo se entrena el adaptador.
-
-Una innovación destacable es el formato de salida auditable: cada afirmación se clasifica como hecho de la imagen, deducción de la cadena o incógnita, lo que facilita la verificación posterior. La model card advierte además de un comportamiento problemático del vision tower del base: empaqueta todas las imágenes de un lote en una sola secuencia y, en lotes de 64 en bf16 sobre una RTX PRO 6000, las imágenes posteriores a las primeras salen mal (el medio se nombra 322 veces de 500 frente a 415 procesando una a una). El paquete ofrece `family.prepare_model` y `family.prepare_processor` (desde v0.1.38) para procesar el vision tower imagen a imagen y dejar que el procesador haga padding de tamaños distintos.
+El entrenamiento se realizo sobre los datasets AbstractPhil/thought-symbolic-image-captions y AbstractPhil/qwen-thinking-images, con un formato de salida fijo: pasos de pensamiento nombrados, caption, prompt, etiquetas, critica por profundidad y preguntas con respuesta clasificada como `[record]`, `[chain]` o `[unknown]`. La receta es compartida con otras cuatro familias de modelos (lineas Lucia y Ulisse), evaluadas sobre los mismos conjuntos held-out. El adaptador fue entrenado sin system prompt propio (la plantilla inserta el mensaje de sistema por defecto de Mistral), con decodificacion greedy, y sus filas terminan en `</s>`, el id en el que se detiene su configuracion de generacion. El tokenizer emite una advertencia de transformers sobre un patron de pre-tokenizador incorrecto (`fix_mistral_regex`), aunque en las filas de entrenamiento ese flag no cambia ningun token (1.000 filas, 142.575 tokens en ambos casos).
 
 ## Capacidades
 
-- Generación de descripciones estructuradas de imágenes en formato de cadena de pensamiento simbólica con pasos nombrados.
-- Producción de caption, prompt de generación, etiquetas y crítica por profundidad de mirada.
-- Formulación de preguntas pendientes sobre la imagen, cada una con respuesta y etiqueta de evidencia (`[record]`, `[chain]`, `[unknown]`).
-- Identificación del medio y del tipo de imagen (pintura, grabado, dibujo, fotografía) en el primer término de la línea de prompt.
-- Descripción de composición, forma, luz, color, tono emocional, intención y narrativa.
-- Análisis de imágenes de arte, fotografía y museo.
-- Conversación multimodal de un turno con imagen y texto (pipeline image-text-to-text).
-- No dispone de tool calling, function calling, modo de agente ni capacidades de audio según la información disponible.
-- Capacidad multilingüe limitada al inglés.
+- Descripcion estructurada de imagenes con cadena de pensamiento simbolica: pasos nombrados (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say) en orden fijo.
+- Generacion de caption, prompt, etiquetas y critica por profundidad de analisis (vista rapida de 1 a 2 pensamientos, vista cercana de 3 a 5, vista larga de 6 a 10).
+- Formulacion de preguntas sobre la imagen con respuesta y justificacion clasificada como hecho (`[record]`), inferencia (`[chain]`) o desconocida (`[unknown]`).
+- Identificacion del medio artistico (pintura, grabado, dibujo, fotografia) a nivel de la linea Lucia.
+- Capacidades de vision heredadas del modelo base Pixtral + Ministral 3.
+- Soporte de conversacion multi-turno segun el pipeline declarado (conversational).
+- Capacidades de tool calling, agentes, matematicas o codigo: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Catalogación de fondos museísticos: el adaptador genera para cada pieza una fila con medio, composición, color y tono, más un caption normalizado, lo que permite poblar fichas de catálogo de forma semiautomática y revisar después solo las preguntas marcadas como `[unknown]`.
-- Generación de metadatos para bancos de imágenes: la línea de prompt y las etiquetas sirven directamente como metadatos de búsqueda y como prompts reutilizables en herramientas de generación, con la ventaja de que el formato es fijo y parseable.
-- Auditoría de descripciones automáticas: al separar hechos (`[record]`) de deducciones (`[chain]`) e incógnitas (`[unknown]`), permite construir un pipeline que marque qué afirmaciones necesitan verificación humana antes de publicarse.
-- Documentación de archivo y patrimonio digital: para lotes de fotografías de objetos, el modelo produce descripciones con nivel de detalle ajustable (mirada rápida, cercana o larga), lo que facilita generar versiones cortas y largas de la misma ficha.
-- Investigación en evaluación de VLMs: al ser uno de cinco adaptadores entrenados con la misma receta sobre bases distintas, sirve para comparar cuánto retiene cada modelo base del formato simbólico, con métricas de respaldo en captions ya definidas por el autor.
-- Enseñanza y crítica de arte asistida: la crítica por profundidad y las preguntas pendientes pueden usarse como material de partida en talleres de análisis visual, siempre con revisión humana.
-- Preprocesado para pipelines de visión: las descripciones estructuradas pueden alimentar índices de búsqueda semántica sobre colecciones de imágenes, ya que el formato consistente simplifica el parseo y la indexación por campos.
+- Catalogacion de fondos artisticos en museos y archivos: el modelo genera una ficha descriptiva estructurada con medio, composicion, color y estado de animo, y separa explicitamente los hechos observados de las inferencias, lo que facilita la revision por parte de documentalistas.
+- Generacion de metadatos para bancos de imagenes y bibliotecas digitales: produce caption, prompt y etiquetas en un formato consistente, util para poblar campos de busqueda y sistemas de recomendacion visual.
+- Analisis critico asistido de obras: la critica por profundidad y las preguntas con respuesta clasificada permiten construir informes de lectura de imagen con trazabilidad de cada afirmacion.
+- Creacion de descripciones accesibles: la caption y el prompt generados pueden alimentar sistemas de texto alternativo para personas con discapacidad visual, con la ventaja de que el modelo distingue lo que ve de lo que infiere.
+- Investigacion en vision-lenguaje: el formato de salida etiquetado (`[record]`, `[chain]`, `[unknown]`) sirve como corpus de evaluacion para estudiar la fidelidad de las descripciones generadas respecto a la imagen.
+- Preprocesado para pipelines de generacion de imagen: el campo prompt del modelo, con el primer termino indicando el tipo de imagen, puede reutilizarse como entrada para modelos texto-a-imagen en flujos de trabajo creativos.
+- Analisis de fotografia documental o de prensa: la distincion entre hechos e inferencias ayuda a redactar pies de foto prudentes, marcando como desconocida la identidad de personas o lugares no confirmados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta comparaciones cualitativas dentro de la familia: el adaptador nombra el medio al nivel de la línea Lucia, describe tanto como ella y es el que menos respaldo obtiene de los captions propios de la imagen de los cinco. También reporta una métrica operativa del base: en un lote de 64 en bf16 sobre RTX PRO 6000, el medio se nombra 322 veces de 500 con el vision tower empaquetado, frente a 415 procesando una imagen a la vez y 414 con el procesado corregido del paquete.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye observaciones cualitativas comparativas con las otras familias entrenadas bajo la misma receta (nombra el medio al nivel de Lucia y describe tanto como ella, pero es la que menos respaldo tiene en las captions propias de la imagen, la mas baja de las cinco), sin cifras numericas de benchmarks estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el base tiene 14B parámetros y se carga en bf16, lo que sitúa el peso en torno a 28 GB, más el encoder visual y las activaciones.
-- GPU recomendadas: la model card cita una RTX PRO 6000 para las pruebas en bf16; por tamaño, el base en bf16 encaja en A100 40/80 GB, H100 y GPUs profesionales con 48 GB o más.
-- En GPU de consumo: no cabe en bf16 en tarjetas de 24 GB; requeriría cuantización del base, cuyos formatos no se detallan en la información disponible.
-- Opciones de despliegue: transformers 5 con peft 0.18 o superior, cargando el base y fusionando el adaptador con `merge_and_unload()`; el paquete del autor incluye utilidades (`family.prepare_model`, `family.prepare_processor`) para el procesado correcto de lotes. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card solo indica que el entrenamiento usó lotes de 8 y que los lotes grandes requieren procesar el vision tower imagen a imagen.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base de 14B en bf16 requiere del orden de 28 GB solo para pesos, mas el encoder de vision y el coste de activaciones.
+- GPU recomendadas: la model card menciona ejecuciones en una RTX PRO 6000 en bf16; por tamano, son adecuadas A100 40/80 GB, H100 y L40S.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; un modelo de 14B en bf16 no cabe en GPUs de 16-24 GB sin cuantizacion, y no se documentan recetas de cuantizacion del adaptador.
+- Opciones de despliegue: transformers 5 (probado en 5.21.0) con peft 0.18 o superior, cargando el adaptador con `PeftModel.from_pretrained(...).merge_and_unload()`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Se documenta un problema de lectura por lotes: en un lote de 64 en RTX PRO 6000 (bf16) las imagenes posteriores a las primeras salieron incorrectas (el medio se nombro 322 veces en 500 frente a 415 procesando una imagen a la vez); los lotes de entrenamiento de 8 se leen correctamente. Para lotes grandes se recomienda ejecutar el vision tower imagen a imagen y dejar que el procesador de imagen rellene las imagenes de distinto tamano (utilidades `family.prepare_model` y `family.prepare_processor` del paquete, desde v0.1.38); con ello, en lote de 64 el medio se lee 414 veces.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ministral 3 14B think symbolic image (este) | 14B base + 121,9 M LoRA | no disponible | Anotación simbólica de imágenes con cadena de pensamiento | apache-2.0 | Hugging Face, 0 descargas |
-| Ministral-3-14B-Instruct-2512-BF16 (base) | 14B | no disponible | VLM instruct generalista | no disponible en la información | Hugging Face (Mistral AI) |
-| Línea Lucia (Qwen3.5), mismo recetario | no disponible | no disponible | Anotación simbólica de imágenes | no disponible | Referenciada en la model card |
-| Línea Ulisse (Gemma 4), mismo recetario | no disponible | no disponible | Anotación simbólica de imágenes | no disponible | Referenciada en la model card |
+| Ministral 3 14B, think symbolic image (este) | 14B + LoRA 121,9 M | no disponible | Adaptador LoRA de descripcion simbolica de imagenes | apache-2.0 | Hugging Face, 44 descargas |
+| mistralai/Ministral-3-14B-Instruct-2512-BF16 | 14B | no disponible | Modelo base multimodal instruct | no disponible en la informacion | Hugging Face |
+| Linea Lucia (Qwen3.5) | no disponible | no disponible | Familia entrenada con la misma receta | no disponible | no disponible |
+| Linea Ulisse (Gemma 4) | no disponible | no disponible | Familia entrenada con la misma receta | no disponible | no disponible |
 
-La model card sitúa a este adaptador, dentro de su familia, al nivel de Lucia en identificación del medio y volumen de descripción, pero como el que menos respaldo obtiene de los captions de la imagen. No se aportan datos cuantitativos que permitan una comparación numérica con alternativas de la misma categoría.
+La model card situa a este adaptador como el que menos respaldo tiene en las captions propias de la imagen de las cinco familias, aunque nombra el medio al nivel de Lucia y describe tanto como ella. No se aportan datos numericos de rendimiento para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado para unas formas de prompt exactas; una petición reformulada constituye una entrada distinta y puede degradar la salida.
-- Debe ejecutarse sin system prompt propio y con decodificación greedy, tal como se entrenó; el modelo Instruct base no piensa por sí mismo.
-- El vision tower del base falla en lotes grandes: en lotes de 64 las imágenes posteriores a las primeras salen incorrectas, por lo que es necesario procesar imagen a imagen o usar las utilidades del paquete.
-- Solo soporta inglés; no hay capacidades multilingües declaradas.
-- La model card reconoce que es el adaptador de su familia con menor respaldo en los captions propios de la imagen, lo que implica mayor riesgo de descripciones no fundamentadas en el contenido visual.
-- Riesgo de alucinación en las preguntas marcadas como `[chain]`, que son deducciones y no hechos verificados; conviene revisar especialmente esas líneas en producción.
-- No se detallan sesgos conocidos, número de tokens de entrenamiento ni composición completa del dataset.
-- El tokenizador emite una advertencia de transformers sobre un patrón de pre-tokenizador incorrecto (`fix_mistral_regex`); según la model card, en estas filas el flag no cambia ningún token y el adaptador se entrenó sin él.
-- Licencia Apache 2.0, que permite uso comercial, pero al ser un adaptador sobre un base de Mistral AI conviene verificar las condiciones del modelo base antes de desplegarlo en producción.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni validación externa.
+- Solo existe el adaptador LoRA; no hay fine-tune completo ni pesos fusionados publicados en el repositorio.
+- El modelo esta entrenado unicamente en ingles; el resto de idiomas no esta soportado de forma declarada.
+- Requiere transformers 5 y peft 0.18 o superior; versiones anteriores pueden no cargar el adaptador correctamente.
+- Debe ejecutarse como se entreno: sin system prompt propio (la plantilla inserta el de Mistral por defecto), decodificacion greedy y con los prompts exactos de entrenamiento; una peticion reformulada es una entrada distinta y puede degradar la salida.
+- El tokenizer emite una advertencia sobre un patron de pre-tokenizador incorrecto (`fix_mistral_regex`); el adaptador se entreno sin ese flag.
+- Lectura por lotes problematico: en lotes grandes el vision tower empaqueta todas las imagenes en una secuencia y las imagenes posteriores a las primeras salen incorrectas; es necesario procesar imagen a imagen o usar las utilidades del paquete.
+- Menor respaldo en las captions de la propia imagen respecto a las otras cuatro familias de la receta, segun la propia model card.
+- Riesgo de alucinacion en las inferencias marcadas como `[chain]`: el formato distingue hechos de inferencias, pero no garantiza que estas ultimas sean correctas.
+- No se documentan sesgos conocidos, limitaciones de contexto ni restricciones adicionales de licencia para uso comercial mas alla de la licencia apache-2.0 declarada.
+- El modelo base no "piensa": el modo de pensamiento procede del formato de salida aprendido por el adaptador, no de un modo de razonamiento nativo del Instruct.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/AbstractPhil/ministral-3-14b-think-symbolic-image
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-BF16
 - Dataset de captions: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-captions
-- Dataset de imágenes de pensamiento: https://huggingface.co/datasets/AbstractPhil/qwen-thinking-images
+- Dataset de imagenes de pensamiento: https://huggingface.co/datasets/AbstractPhil/qwen-thinking-images
+- Papers, blogs, repositorios o demos adicionales: no disponibles en la informacion proporcionada.

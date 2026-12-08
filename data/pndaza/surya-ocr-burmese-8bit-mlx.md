@@ -2,90 +2,90 @@
 
 ## Resumen
 
-surya-ocr-burmese-8bit-MLX es un ajuste fino del modelo de OCR de documentos surya-ocr-2 de Datalab, especializado en birmano (Myanmar) y, en particular, en texto en pali (ပါဠိ) y en el estilo de comentario nissaya (နိဿယ), que combina texto pali con glosas en birmano y domina la imprenta religiosa birmana. El modelo lo publica el usuario pndaza y se distribuye en formato MLX cuantizado a 8 bits, pensado para servir en hardware Apple Silicon mediante la libreria mlx-vlm.
+surya-ocr-burmese-8bit-MLX es un ajuste fino (fine-tune) del modelo de OCR documental datalab-to/surya-ocr-2, especializado en birmano (myanmar) y en textos pali con glosa birmana (nissaya), el estilo que domina la impresión religiosa birmana. Lo desarrolla el usuario pndaza y se distribuye en formato MLX de 8 bits, pensado para servir en hardware Apple Silicon mediante la librería mlx-vlm. El modelo resuelve el problema de que el surya-ocr-2 original, entrenado mayoritariamente con escrituras latinas, degrada su precisión sobre escritura birmana: el ajuste reduce la tasa de error por carácter (CER) de en torno al 1,9-2,9 % a aproximadamente 0,2-0,5 % sobre un libro no visto.
 
-La arquitectura subyacente es la del modelo base (etiquetado como qwen3_5 en los tags del repositorio) con capacidades de vision, adaptada a una tarea de OCR de pagina completa que devuelve HTML con etiquetas `data-label` y `data-bbox` por bloque, es decir, el formato `high_accuracy_bbox` de surya. El repositorio pesa 0,8 GB y contiene 665.701.440 parametros segun los safetensors, con la LoRA de ajuste ya fusionada en los pesos, de modo que el modelo carga de forma autonoma sin necesidad de aplicar adaptadores.
+La arquitectura subyacente es la del modelo base surya-ocr-2, con pipeline image-text-to-text, y el repositorio declara 665.701.440 parámetros reales según los safetensors (unos 666 millones). El modelo emite OCR de página completa en el formato `high_accuracy_bbox` de surya: HTML con un `div` por bloque, cada uno con atributos `data-label` y `data-bbox` en coordenadas normalizadas de 0 a 1000, además de tablas como HTML nativo `<table>` y soporte de maquetación multicolumna.
 
-Su relevancia es practica: el autor reporta una tasa de error de caracter (CER) de aproximadamente 0,2-0,5 % en un libro birmano no visto, frente al 1,9-2,9 % del surya-ocr-2 original, con un rendimiento de unos 260 tokens/s en decodificacion sobre chips de la serie M. Es, por tanto, una pieza muy especifica para digitalizacion de corpus birmanos y pali, no un modelo de proposito general.
+Es relevante ahora porque cubre un hueco poco atendido (OCR de calidad para birmano y pali en ediciones impresas) y porque ofrece una versión 8-bit que, según el autor, mantiene el CER idéntico al bf16 con una decodificación aproximadamente un 50 % más rápida, con el adaptador LoRA ya fusionado en los pesos. Existe además una variante GGUF para llama.cpp publicada por el mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con vision (etiqueta qwen3_5 en los tags; base surya-ocr-2 de Datalab) |
-| Parametros totales | 665.701.440 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base surya-ocr-2, pipeline image-text-to-text; tag de arquitectura qwen3_5) |
+| Parametros totales | 665.701.440 (~666 M) |
+| Parametros activos | no disponible (no se declara como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (MLX); existe variante GGUF en repositorio aparte |
-| Idiomas soportados | Birmano (Myanmar) y pali; no se detalla cobertura adicional |
-| Licencia | OpenRAIL-M (modificada), heredada de surya-ocr-2 |
-| Formato de pesos | safetensors (MLX), con LoRA de 41 MB en el subdirectorio `adapter/` |
+| Tipos de cuantizacion | 8 bits (MLX); el autor referencia bf16 como referencia de precisión |
+| Idiomas soportados | birmano (my) y pali (pi) |
+| Licencia | openrail (hereda OpenRAIL-M modificada de surya) |
+| Formato de pesos | safetensors (MLX, 8-bit), con adaptador LoRA de ~53 MB en el subdirectorio adapter/ |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de datalab-to/surya-ocr-2, un modelo de vision-lenguaje para OCR de documentos, y se ajusta mediante LoRA sobre la tarea concreta de OCR de pagina completa en birmano. La salida no es texto plano sino HTML estructurado: cada bloque detectado se emite como un `div` con `data-label` (tipo de bloque) y `data-bbox` (coordenadas x0 y0 x1 y1 normalizadas en el rango 0-1000), siguiendo el formato `high_accuracy_bbox` de surya. En este repositorio la LoRA ya esta fusionada en los pesos, y se conserva una copia del adaptador de 41 MB para quien quiera continuar el entrenamiento sobre el modelo base.
+El modelo parte de datalab-to/surya-ocr-2 (Datalab) y se ajusta mediante LoRA, que en esta versión 8-bit aparece ya fusionado en los pesos. La arquitectura concreta del backbone no se detalla en la información disponible; la model card solo declara el pipeline image-text-to-text y la librería MLX, y los tags de Hugging Face incluyen `qwen3_5`. El modelo procesa una imagen de página y genera HTML estructurado bloque a bloque, con etiquetas y cajas delimitadoras normalizadas, e incluye tablas como HTML nativo.
 
-Los datos de entrenamiento combinan tres fuentes: el corpus pndaza/surya-ocr-burmese-books, con libros birmanos escaneados reales (sermones, textos pali y glosas nissaya) con ground truth revisado manualmente; el dataset freococo/myanmar_complex_document_layouts, con maquetaciones documentales complejas convertidas de forma automatica; y un corpus sintetico propio de paginas renderizadas con ocho fuentes birmanas y degradaciones de escaneo simuladas. Las paginas reservadas para evaluacion estan en los splits `validation` y `test` del dataset de entrenamiento. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
-
-La cuantizacion a 8 bits en MLX es la recomendada por el autor para servir el modelo: segun la model card, mantiene una CER identica a bf16 y acelera la decodificacion en torno a un 50 %.
+El entrenamiento se apoya en tres fuentes: libros birmanos escaneados reales con revisión manual de la verdad de referencia (sermones, textos pali y glosas nissaya), el conjunto freococo/myanmar_complex_document_layouts con maquetaciones complejas convertidas automáticamente, y un corpus sintético propio de páginas renderizadas (prosa, tablas, revistas) con ocho fuentes birmanas y degradación de escaneo simulada. El autor documenta una actualización del 7 de diciembre de 2026 que reentrena el modelo para corregir regresiones de maquetación de la primera versión: las páginas multicolumna colapsaban en bloques de ancho completo y las tablas podían degenerar en líneas repetidas; ahora las columnas se delimitan correctamente y las tablas emiten `<table>` con todas sus filas y celdas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
 
 ## Capacidades
 
-- OCR de pagina completa de documentos birmanos, con salida en HTML estructurado por bloques y coordenadas normalizadas.
-- Reconocimiento especifico de texto pali y de glosas nissaya, un registro tipografico poco cubierto por modelos de OCR generalistas.
-- Deteccion de maquetacion compleja (etiquetas por bloque y bounding boxes), lo que permite reconstruir la estructura del documento ademas del texto.
-- Generacion determinista recomendada: el ejemplo de la model card usa `temperature=0.0` y hasta 4096 tokens de salida.
-- Soporte de inferencia local en Apple Silicon mediante mlx-vlm (version 0.6 o superior), tanto en Python como con el servidor integrado.
-- No se documentan capacidades de tool calling, agentes, audio ni modos de razonamiento extendido; el modelo esta orientado exclusivamente a OCR.
+- OCR de página completa en birmano, con salida HTML estructurada en formato `high_accuracy_bbox` (un `div` por bloque con `data-label` y `data-bbox` en coordenadas normalizadas 0-1000).
+- Reconocimiento de texto pali y de glosas nissaya (pali con glosa birmana), el estilo dominante en la impresión religiosa birmana.
+- Extracción de tablas como HTML nativo `<table>`, con filas y celdas estructuradas.
+- Manejo de maquetaciones multicolumna y de revistas, con delimitación correcta de columnas tras el reentrenamiento.
+- Salida determinista recomendada con temperatura 0.0 y hasta 4096 tokens por página.
+- Capacidad conversacional e image-text-to-text según el pipeline declarado.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de audio o visión general más allá del OCR documental: no disponibles.
 
 ## Casos de uso
 
-- Digitalizacion de corpus religiosos birmanos: el modelo esta entrenado sobre sermones, textos pali y nissaya, por lo que puede convertir paginas escaneadas de estas colecciones en HTML estructurado con bloques y coordenadas, reduciendo la revision manual frente al surya base.
-- Preservacion digital en bibliotecas y archivos: la salida con `data-bbox` permite conservar la relacion entre texto y posicion en la pagina, util para visores de documentos y para auditoria de la transcripcion.
-- Investigacion en filologia pali: la baja CER reportada en texto pali con glosas birmanas facilita crear ediciones buscables de comentarios nissaya que de otro modo requeririan transcripcion manual.
-- Procesamiento local en portatiles Mac: al ejecutarse con mlx-vlm sobre chips de la serie M, permite montar un flujo de OCR sin enviar documentos a servicios externos, relevante para material con restricciones de difusion.
-- Extraccion de texto para pipelines de busqueda: el HTML por bloques se puede parsear para indexar contenido en motores de busqueda o bases documentales, manteniendo la segmentacion original.
-- Prototipado rapido en equipos pequenos: el servidor de mlx-vlm (`python -m mlx_vlm.server`) levanta una API local en un puerto concreto, lo que simplifica integrar el OCR en aplicaciones internas sin infraestructura de GPU dedicada.
-- Conversion a otros entornos: para despliegues fuera de Apple Silicon existe la variante GGUF publicada por el mismo autor, pensada para llama.cpp.
+- Digitalización de fondos bibliográficos birmanos: el modelo convierte páginas escaneadas de libros en HTML estructurado con bloques y coordenadas, lo que permite reconstruir el orden de lectura y las regiones de cada página en pipelines de preservación digital.
+- OCR de textos religiosos pali y nissaya: al estar entrenado específicamente sobre sermones, textos pali y glosas nissaya con verdad de referencia revisada manualmente, es adecuado para digitalizar ediciones religiosas birmanas que los modelos genéricos transcriben con errores frecuentes.
+- Extracción de tablas de documentos birmanos: la salida `<table>` nativa permite alimentar bases de datos o hojas de cálculo a partir de tablas impresas, evitando postprocesado de líneas degeneradas.
+- Procesamiento de revistas y publicaciones multicolumna: el reentrenamiento corrige el colapso de columnas, de modo que el modelo sirve para maquetaciones complejas con bloques paralelos.
+- Archivística y búsqueda full-text: al generar bloques etiquetados y con cajas, se puede indexar el texto por región y construir buscadores sobre colecciones escaneadas sin reescaneo.
+- Despliegue local en Mac para investigación: con mlx-vlm y un servidor local en el puerto indicado, un investigador puede ejecutar OCR sobre lotes de páginas en un Apple Silicon sin depender de servicios en la nube, con un rendimiento declarado de unos 260 tokens/s y unos 6,5 s por página densa.
+- Prototipado de pipelines documentales: la existencia de una variante GGUF para llama.cpp permite integrar el modelo en entornos no Apple y comparar resultados con la versión MLX.
 
 ## Benchmarks y rendimiento
 
-La model card reporta CER sobre un libro birmano no visto (split de test del repositorio de datos de entrenamiento), con decodificacion greedy y 4096 tokens:
+El autor publica una única métrica, la tasa de error por carácter (CER) en decodificación greedy con 4096 tokens, sobre un libro birmano no visto (split de test del repositorio de datos de entrenamiento):
 
 | Modelo | CER |
 |---|---|
 | surya-ocr-2 original | ~1,9-2,9 % |
 | surya-ocr-burmese-8bit | ~0,2-0,5 % |
 
-Rendimiento declarado: aproximadamente 260 tokens/s en decodificacion sobre chips de la serie M y unos 6,5 s por pagina completa densa de extremo a extremo. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de proposito general en la informacion disponible, y no procede aplicarlos a un modelo de OCR.
+Rendimiento declarado: aproximadamente 260 tokens/s de decodificación en Apple Silicon de la serie M y unos 6,5 s por página densa de extremo a extremo. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: el repositorio ocupa 0,8 GB en 8 bits, por lo que la inferencia cabe holgadamente en la memoria unificada de cualquier Mac con 8 GB o mas.
-- GPU recomendadas: chips de Apple Silicon de la serie M (requisito de facto por el uso de MLX); el autor reporta unos 260 tokens/s de decodificacion en esta familia.
-- Cabe en GPU de consumo: si, en el ecosistema Apple Silicon. Para GPUs NVIDIA se deberia usar la variante GGUF con llama.cpp; no se proporcionan cifras de VRAM para ese caso.
-- Opciones de despliegue: mlx-vlm 0.6 o superior (Python y servidor integrado); llama.cpp mediante la variante GGUF; no se mencionan vLLM ni TGI.
-- Latencia: aproximadamente 6,5 s por pagina completa densa de extremo a extremo en hardware de la serie M, segun el autor.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 1,7 GB y los pesos son de 8 bits sobre ~666 M de parámetros, por lo que la huella de memoria es reducida y apta para equipos de consumo.
+- GPU recomendadas: el formato MLX está orientado a Apple Silicon (serie M); no se documentan requisitos para GPU NVIDIA.
+- Cabe en GPU de consumo: sí, por tamaño y cuantización; en el ecosistema Apple se ejecuta en memoria unificada de equipos M-series.
+- Opciones de despliegue: mlx-vlm (versión 0.6 o superior) con `python -m mlx_vlm.server`; para llama.cpp existe la variante GGUF en pndaza/surya-ocr-burmese-8bit-GGUF.
+- Latencia y throughput: ~260 tokens/s de decodificación y ~6,5 s por página densa completa en M-series, según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER (birmano, test reportado) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | CER (birmano) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| surya-ocr-burmese-8bit-MLX | 665.701.440 | no disponible | ~0,2-0,5 % | OpenRAIL-M modificada | MLX en Hugging Face; GGUF en repo aparte |
-| datalab-to/surya-ocr-2 (base) | no disponible | no disponible | ~1,9-2,9 % | OpenRAIL-M modificada | Hugging Face |
-| Otros modelos de OCR birmano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| surya-ocr-burmese-8bit-MLX | ~666 M | no disponible | ~0,2-0,5 % | OpenRAIL-M modificada | MLX 8-bit y GGUF |
+| surya-ocr-2 (base) | no disponible | no disponible | ~1,9-2,9 % | OpenRAIL-M modificada | safetensors originales |
+| surya-ocr-burmese-8bit-GGUF | ~666 M (mismo ajuste) | no disponible | mismo ajuste | OpenRAIL-M modificada | GGUF para llama.cpp |
 
-La comparacion directa solo es posible con el modelo base, del que este ajuste mejora la CER en un orden de magnitud segun los datos del autor. No se dispone de informacion sobre alternativas especializadas en OCR birmano con las que contrastar.
+La comparación con otros modelos de OCR multilingüe de la misma categoría no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en birmano y pali; no se documenta su comportamiento en otros idiomas y probablemente degrade fuera de ese dominio.
-- La evaluacion se limita a un unico libro no visto del split de test del propio corpus de entrenamiento; no hay validacion independiente con documentos de otras procedencias.
-- Riesgo de alucinacion y de omision en paginas con degradaciones de escaneo no representadas en el corpus sintetico (ocho fuentes birmanas y degradaciones simuladas).
-- La licencia OpenRAIL-M modificada heredada de surya restringe el uso: es libre para investigacion, uso personal y pequenas startups, pero el uso comercial mas amplio requiere una licencia de Datalab. Conviene revisar los terminos antes de integrarlo en un producto.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, y fue creado en noviembre de 2026; se trata de una publicacion reciente sin validacion comunitaria.
-- No se especifican la longitud de contexto, los idiomas soportados de forma oficial ni los detalles del entrenamiento (tokens, composicion, alineamiento), lo que dificulta estimar su robustez en produccion.
-- El formato de salida es HTML con atributos concretos; los consumidores deben implementar un parser tolerante a variaciones y validar las coordenadas antes de usarlas.
+- Sesgos conocidos: el ajuste está centrado en birmano y pali; su comportamiento fuera de esos idiomas no está documentado y probablemente herede el sesgo del corpus de entrenamiento hacia materiales religiosos y libros escaneados.
+- Riesgo de alucinación: como modelo generativo de OCR, puede producir texto plausible no presente en la imagen, especialmente en tablas y maquetaciones complejas; la primera versión ya mostró degeneración en tablas, corregida en el reentrenamiento del 7 de diciembre de 2026.
+- Limitaciones de contexto o idioma: la longitud de contexto no se declara; el autor recomienda 4096 tokens por página, lo que puede ser insuficiente para páginas muy densas.
+- Restricciones de licencia: hereda la OpenRAIL-M modificada de surya; es libre para investigación, uso personal y pequeñas startups, pero el uso comercial más amplio requiere una licencia de Datalab.
+- Caveat de producción: si se descargó la versión inicial del 25 de noviembre de 2026, hay que volver a descargar los pesos para obtener las correcciones de maquetación; además, el despliegue MLX requiere mlx-vlm 0.6 o superior.
+- El adaptador LoRA de ~53 MB en el subdirectorio adapter/ solo es necesario para continuar el entrenamiento sobre el modelo base, no para la inferencia.
 
 ## Enlaces
 

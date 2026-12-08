@@ -59,6 +59,7 @@
     "dataset:openlanguagedata/flores_plus",
     "dataset:ai4bharat/IN22-Gen",
     "dataset:ai4bharat/IN22-Conv",
+    "doi:10.57967/hf/12302",
     "license:apache-2.0",
     "model-index",
     "endpoints_compatible",

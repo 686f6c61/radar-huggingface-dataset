@@ -2,107 +2,122 @@
 
 ## Resumen
 
-LemonDecider-4B-preview es un modelo de decisión especializado publicado por inclusionAI bajo el identificador `lemonjev-4b-decision-20261202-v1`. No es un modelo generativo conversacional: responde preguntas tipadas sobre un estado de entrada (texto libre o JSON estructurado) devolviendo probabilidades calibradas sobre opciones, una probabilidad de sí/no o una puntuación ordinal, todo en un único forward pass. Está construido sobre el backbone híbrido de Qwen3.5-4B (atención lineal combinada con atención completa periódica) y añade una cabeza de lectura lineal sobre el último estado oculto, con capacidad para hasta 255 opciones por pregunta.
+LemonDecider-4B-preview es un modelo de decisión (decision model) desarrollado por inclusionAI, publicado bajo el identificador `inclusionAI/LemonDecider-4B-preview` y con nombre interno `lemonjev-4b-decision-20261202-v1`. No es un modelo conversacional: responde preguntas tipadas sobre un estado de texto o JSON y devuelve probabilidades calibradas de elección, una probabilidad sí/no (campo `noul`) o una puntuación ordinal, todo en un único forward pass, sin generar texto libre ni mantener un bucle de chat.
 
-El paquete se distribuye como un directorio autónomo de inferencia local: incluye pesos BF16 en dos ficheros safetensors, código de carga (`modeling_lemondecider.py`), runtime de protocolo (`decision_runtime.py`), API Python y CLI (`model.py`), servicio HTTP local (`serve.py`) y un verificador de integridad SHA256. No requiere descargar el modelo base ni adaptadores externos, pero exige `trust_remote_code=True` por el uso de código personalizado.
+El modelo se construye sobre el backbone `Qwen/Qwen3.5-4B`, una arquitectura híbrida con capas de atención lineal y capas periódicas de atención completa, y añade una cabeza de decisión lineal sobre el estado oculto final con capacidad para hasta 255 opciones. El paquete se distribuye como un directorio autocontenido de inferencia local: no requiere descargar el modelo base ni adaptadores externos, e incluye runtime de protocolo, servicio HTTP y utilidades de verificación de integridad.
 
-Su relevancia radica en el nicho que cubre: clasificación y decisión estructurada de alta capacidad (262.144 tokens por pregunta, hasta 256 preguntas por petición, cada una viendo el estado completo) sin generación de texto ni bucles de chat, lo que reduce latencia y variabilidad frente a un LLM generativo usado como clasificador. El modelo declara un Decision Index público de 74,16 sobre 140.178 peticiones puntuables en 43 benchmarks.
+Su relevancia radica en el enfoque: en lugar de forzar a un LLM generativo a producir una respuesta y parsearla, expone directamente la distribución de probabilidad sobre un conjunto cerrado de opciones, lo que facilita la integración en pipelines de clasificación, enrutamiento y agentes donde se necesita una señal numérica calibrada y determinista en lugar de texto. El modelo cuenta con 4.539.918.336 parámetros (aproximadamente 4,54 mil millones) y un límite duro de 262.144 tokens por pregunta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido Qwen3.5-4B (atención lineal + atención completa periódica) con cabeza de decisión lineal |
-| Parámetros totales | 4.539.918.336 (4,54 B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens por pregunta |
-| Tipos de cuantización | no disponible (pesos publicados en BF16; post-procesado de probabilidades en FP32) |
-| Idiomas soportados | no disponible (la model card incluye ejemplos en chino; no declara lista de idiomas) |
-| Licencia | no disponible (el paquete incluye `LICENSE`, `LICENSE.code` y `NOTICE`, pero el tipo no se especifica en la información disponible) |
-| Formato de pesos | safetensors (BF16, dos shards) + código Python personalizado |
+| Arquitectura | Backbone Qwen3.5-4B híbrido (atención lineal + atención completa periódica) con cabeza de decisión lineal sobre el estado oculto final |
+| Parametros totales | 4.539.918.336 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens por pregunta (límite duro; las peticiones que lo exceden fallan explícitamente) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; posprocesado de probabilidades en FP32) |
+| Idiomas soportados | no disponible en la información proporcionada (el ejemplo de la model card usa chino) |
+| Licencia | no disponible como identificador estándar; el paquete incluye `LICENSE`, `LICENSE.code` y `NOTICE` |
+| Formato de pesos | safetensors (BF16, dos shards: `model-00001-of-00002.safetensors`, `model-00002-of-00002.safetensors`) con índice `model.safetensors.index.json` |
 | Capacidad de opciones | 1–255 opciones por pregunta; 1–256 preguntas por petición |
-| Modalidades | Solo texto y JSON estructurado; rechaza imagen y vídeo |
+| Modalidades | Solo texto y JSON estructurado; rechaza imágenes y vídeo |
 | Posición de lectura | Último token no de padding |
-| Carga | `LemonDeciderForDecisionClassification` con `trust_remote_code=True` |
-| Tamaño del repo | 9,1 GB |
+| Carga | `modeling_lemondecider.LemonDeciderForDecisionClassification` con `trust_remote_code=True` |
+| Tamano del repo | 9,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El backbone es el transformer híbrido de Qwen3.5-4B, que intercala capas de atención lineal con capas de atención completa periódica. Sobre ese backbone, el modelo sustituye la cabeza de lenguaje por una lectura lineal sobre el estado oculto final, aplicada en el último token no de padding. La atención en las capas de atención completa es no causal, lo que permite que la representación del token de lectura agregue información de toda la secuencia de entrada. La inferencia usa SDPA y el post-procesado de probabilidades se hace en FP32 para estabilidad numérica.
+El modelo parte del backbone Qwen3.5-4B, que combina capas de atención lineal con capas de atención completa periódicas. Sobre ese backbone, LemonDecider añade una cabeza de lectura lineal que se aplica al estado oculto del último token no de padding y produce una distribución sobre hasta 255 opciones. En las capas de atención completa se usa atención no causal con SDPA, de modo que cada pregunta ve el estado completo de la petición. El runtime incluido se encarga del renderizado del protocolo, la plantilla de chat y la temperatura; la model card advierte explícitamente de que no debe añadirse una plantilla de chat propia ni dividir las probabilidades por una temperatura.
 
-El protocolo de decisión admite tres tipos de pregunta: `choice` (un objeto de 1–255 opciones con nombre, devuelve distribución de probabilidades, opción seleccionada y confianza en [0, 1]), `noul` (probabilidad de respuesta afirmativa) y `score` (lista ordenada de 2–255 descripciones, devuelve el nivel esperado con base cero y su distribución, que no tiene por qué ser entera). El renderizado, la plantilla de chat y la temperatura los aplica el runtime incluido; la model card advierte explícitamente de no añadir plantilla de chat ni dividir probabilidades por temperatura. Las entradas no se truncan: si una petición supera el contexto, se lanza un error en lugar de descartar contenido silenciosamente.
+Cada pregunta se responde de forma independiente: no hay razonamiento conjunto entre preguntas de una misma petición ni generación de texto intermedio. El modelo soporta tres tipos de pregunta: `choice` (con un objeto de 1–255 opciones nombradas, devuelve probabilidades por opción, la elección seleccionada y una confianza en [0, 1]), `noul` (probabilidad de respuesta afirmativa, con criterios opcionales para los significados falso/verdadero) y `score` (lista ordenada de 2–255 descripciones, devuelve el nivel esperado con base cero y su distribución, que no tiene por qué ser entera).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card sí advierte de que los datos de entrenamiento incluyen muestras derivadas de evaluaciones públicas (nota de "benchmark-track"), lo que es un caveat relevante para interpretar los resultados que reporta.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card tampoco detalla innovaciones de decodificación especulativa ni mecanismos de atención adicionales más allá del esquema híbrido heredado del backbone. Sí se especifica que los pesos se publican en BF16 y que el posprocesado de probabilidades se realiza en FP32, lo que sugiere una preocupación por la estabilidad numérica de las salidas calibradas.
 
 ## Capacidades
 
-- Clasificación de decisión tipada sobre estados de texto o JSON, con salida de probabilidades calibradas en un único forward pass.
-- Preguntas de elección múltiple (`choice`) con hasta 255 opciones con nombre y confianza asociada.
-- Preguntas booleanas (`noul`) que devuelven la probabilidad de la respuesta afirmativa.
-- Puntuación ordinal (`score`) sobre escalas de 2 a 255 niveles, con nivel esperado y distribución completa.
-- Procesamiento de estados heterogéneos: cadena de texto, lista o objeto JSON.
-- Respuesta a múltiples preguntas independientes (hasta 256) sobre el mismo estado, cada una viendo el estado completo.
-- Contexto largo de 262.144 tokens por pregunta, útil para documentos extensos o registros estructurados grandes.
-- Servicio HTTP local con endpoints `/health` y `/v1/systemone` para integración en pipelines.
-- No genera texto libre, no soporta tool calling ni razonamiento multi-paso encadenado, y no procesa imagen ni vídeo.
+- Clasificación de decisión tipada: responde preguntas `choice`, `noul` y `score` sobre un estado de texto o JSON, devolviendo probabilidades calibradas en lugar de texto generado.
+- Salida estructurada por pregunta: para `choice`, devuelve probabilidades por opción, la opción seleccionada y una confianza en [0, 1]; para `noul`, la probabilidad afirmativa; para `score`, el nivel esperado y su distribución.
+- Procesamiento de estado completo: cada una de las 1–256 preguntas de una petición ve el estado completo, sin truncamiento silencioso; si se excede el límite de contexto, la petición falla con error.
+- Entrada multimodal limitada a texto y JSON estructurado; rechaza explícitamente imágenes y vídeo.
+- Soporte de tool calling / function calling: no disponible como capacidad declarada; el modelo no genera llamadas a herramientas, solo decisiones.
+- Soporte de agentes y razonamiento multi-step: no disponible como capacidad generativa; puede usarse como componente de decisión dentro de un agente, pero no razona en varios pasos por sí mismo.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidad especial: inferencia en un único forward pass sin bucle de chat, con protocolo de renderizado y posprocesado incluidos en el paquete.
+- Verificación de integridad: manifiesto `SHA256SUMS` y script `verify.py` para comprobar todos los ficheros del paquete.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: enviar el texto del ticket como `state` y definir preguntas `choice` para categoría (facturación, envío, cuenta) y `score` para urgencia; el modelo devuelve distribuciones calibradas que permiten enrutar por umbral de confianza sin generar texto.
-- Moderación y etiquetado de contenido: usar preguntas `noul` ("¿el texto contiene lenguaje de acoso?") sobre lotes de comentarios, aprovechando el forward pass único para alta throughput y la confianza en [0, 1] para derivar a revisión humana los casos límite.
-- Extracción de intención en asistentes conversacionales: dado el historial completo como `state` (hasta 262.144 tokens), clasificar la intención del turno actual con `choice` y evitar el coste y la variabilidad de un LLM generativo como clasificador.
-- Validación de formularios y datos estructurados: pasar el JSON de un pedido o expediente como `state` y formular preguntas `noul` sobre reglas de negocio ("¿el importe supera el límite?", "¿faltan campos obligatorios?") para construir un motor de reglas probabilístico.
-- Enrutamiento en pipelines RAG: clasificar la consulta del usuario y el documento recuperado con preguntas `choice` (relevancia, tema, tipo de respuesta esperada) antes de invocar un modelo generativo, reduciendo llamadas caras.
-- Evaluación automática de respuestas: puntuar con `score` la calidad, corrección o tono de una respuesta candidata respecto a un contexto, usando la distribución ordinal para calibrar umbrales de aceptación.
-- Análisis de sentimiento y satisfacción a escala: aplicar preguntas `score` sobre reseñas o encuestas para obtener una puntuación esperada continua en lugar de una etiqueta discreta, útil para métricas agregadas.
+- Clasificación de intención en atención al cliente: a partir de un estado con el historial de conversación y los datos del pedido, se define una pregunta `choice` con criterios como `refund`, `delivery` o `account`; el modelo devuelve la distribución de probabilidad y la confianza, lo que permite enrutar el ticket al equipo adecuado y aplicar umbrales de derivación a humano cuando la confianza es baja.
+- Moderación y etiquetado de contenido: se plantea una pregunta `noul` del tipo "¿el texto contiene una amenaza?" sobre cada documento; la probabilidad afirmativa sirve como señal calibrada para un sistema de revisión por umbrales, sin necesidad de parsear texto generado.
+- Extracción de señales de estado en JSON: dado un objeto JSON con datos de un pedido o una cuenta, se lanzan varias preguntas `choice` y `score` en una sola petición (hasta 256), aprovechando que cada pregunta ve el estado completo y que el límite de 262.144 tokens permite incluir documentos largos.
+- Priorización de incidencias: con una pregunta `score` de criterios ordenados como "baja", "media", "alta", el modelo devuelve el nivel esperado y su distribución, lo que permite ordenar una cola de incidencias por urgencia y calibrar el coste de cada nivel.
+- Enrutamiento en pipelines de agentes: el modelo actúa como componente de decisión determinista que selecciona la siguiente acción o herramienta a invocar dentro de un agente, sustituyendo a un LLM generativo cuando se necesita una señal numérica reproducible y de baja latencia en un único forward pass.
+- Evaluación de respuestas y control de calidad: se define una pregunta `score` sobre la calidad de una respuesta generada por otro modelo, con criterios ordenados; la distribución resultante permite filtrar salidas de baja calidad antes de publicarlas.
+- Servicio HTTP local: el paquete incluye `serve.py`, que expone `/health` y `/v1/systemone` en GPU local, lo que facilita desplegar el modelo como microservicio de decisión dentro de una infraestructura existente.
 
 ## Benchmarks y rendimiento
 
-Datos reportados en la model card (Decision Index 0.3, suite pública completa, 140.178 peticiones puntuables sobre 43 benchmarks; puntuaciones corregidas por azar y ajustadas por cobertura):
+La model card publica resultados del Decision Index 0.3 sobre el conjunto público completo: 140.178 peticiones puntuables sobre 43 benchmarks, con puntuaciones corregidas por azar y ajustadas por cobertura (las peticiones no soportadas o sin respuesta cuentan como incorrectas). El índice es la media ponderada fija de cinco áreas, con los benchmarks gold ponderados por 1,2 dentro de cada área.
 
-| Modelo | Index | Raw | Knowledge | Language | Retrieval | Tools | Arts |
+| Métrica | Puntuación |
+|---|---:|
+| Decision Index (público) | 74,16 |
+| Índice bruto (raw) | 80,07 |
+| Breadth skill | 74,02 |
+
+| Área (peso) | Skill | Raw |
+|---|---:|---:|
+| Knowledge & Reasoning (25,8 %) | 77,65 | 81,69 |
+| Language Understanding (25,8 %) | 68,77 | 76,94 |
+| Retrieval & Classification (20,0 %) | 72,33 | 78,28 |
+| Tools & Automation (18,3 %) | 81,61 | 83,72 |
+| Arts & Human Taste (10,0 %) | 69,09 | 80,83 |
+
+| Modelo (Decision Index 0.3, suite pública completa) | Índice | Raw | Knowledge | Language | Retrieval | Tools | Arts |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| LemonDecider-4B-preview | 74,16 | 80,07 | 77,65 | 68,77 | 72,33 | 81,61 | 69,09 |
+| Este modelo | 74,16 | 80,07 | 77,65 | 68,77 | 72,33 | 81,61 | 69,09 |
 | LemonDecider 4B v3.1 | 63,78 | 72,09 | 46,39 | 70,04 | 73,14 | 72,99 | 57,01 |
 | LemonDecider 4B v3 | 60,07 | 69,37 | 40,61 | 68,00 | 68,24 | 74,38 | 47,41 |
 
-Desglose por área del modelo (peso entre paréntesis): Knowledge & Reasoning (25,8 %) 77,65; Language Understanding (25,8 %) 68,77; Retrieval & Classification (20,0 %) 72,33; Tools & Automation (18,3 %) 81,61; Arts & Human Taste (10,0 %) 69,09. El índice público es el 20 % de la puntuación Full del board; no se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la información disponible; las cifras anteriores corresponden al índice propio de la familia y no son directamente comparables con esos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos BF16 suman aproximadamente 9,1 GB; con overhead de activaciones y caché para contextos largos, se recomienda al menos 16 GB de VRAM para uso con contexto moderado y 24 GB o más para aprovechar ventanas cercanas a 262.144 tokens.
-- GPU recomendadas: A100 (40/80 GB) o H100 para contexto máximo y servicio concurrente; RTX 4090 (24 GB) como opción de gama alta consumer para contextos largos; RTX 3090 (24 GB) como alternativa.
-- Cabe en GPU consumer: sí, en tarjetas con 16 GB o más para contextos moderados; el modelo no publica versiones cuantizadas, por lo que no hay ruta GGUF/4-bit oficial en la información disponible.
-- Opciones de despliegue: el paquete incluye `serve.py` como servicio HTTP local en GPU con endpoints `/health` y `/v1/systemone`, y `model.py` como API Python y CLI (`--device auto` selecciona el primer acelerador y cae a CPU si no hay). No se documenta soporte de vLLM, TGI, llama.cpp ni Ollama; el uso de código personalizado (`trust_remote_code=True`) complica la integración con servidores de inferencia estándar.
-- Latencia y throughput: no disponibles. La model card menciona mediciones de recursos a 256K en `DEPLOYMENT.md`, pero no se incluyen cifras en la información proporcionada.
+- VRAM estimada para inferencia: los pesos se publican en BF16 con 4.539.918.336 parámetros, lo que supone aproximadamente 9,1 GB solo para pesos; el repo ocupa 9,1 GB. A ello hay que sumar el estado de activaciones y la ventana de contexto, que puede crecer de forma significativa con entradas cercanas a 262.144 tokens. No se dispone de mediciones oficiales de VRAM para el límite de contexto completo en la información proporcionada.
+- GPU recomendadas: no disponible de forma explícita en la model card; el paquete soporta `--device cuda:0` y `--device auto`, que selecciona el primer acelerador disponible y recurre a CPU si no hay ninguno. Por tamaño de pesos, una GPU con 16 GB o más debería alojar los pesos en BF16, aunque el contexto largo exige más memoria.
+- ¿Cabe en GPU consumer? Los pesos en BF16 caben en GPUs consumer de 16 GB o más, como una RTX 4090 (24 GB) o una RTX 4080 (16 GB), siempre que el contexto utilizado sea moderado. Para contextos cercanos al límite de 256K no se dispone de datos de viabilidad en consumer.
+- Opciones de despliegue: el paquete incluye su propio runtime (`model.py` con API Python y CLI, `serve.py` con servicio HTTP local en GPU con endpoints `/health` y `/v1/systemone`). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI; dado que usa `trust_remote_code=True` y código de modelado propio (`modeling_lemondecider.py`), el despliegue está pensado para el runtime incluido.
+- Latencia y throughput: no disponible. La model card indica que cada pregunta se responde en un único forward pass y que `DEPLOYMENT.md` incluye mediciones de recursos para 256K, pero no se reproducen cifras en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LemonDecider-4B-preview | 4,54 B | 262.144 tokens | Decisión tipada con cabeza lineal, sin generación | no disponible | Hugging Face, paquete autónomo |
-| LemonDecider 4B v3.1 | no disponible | no disponible | Decisión tipada (versión anterior) | no disponible | Referenciado en la model card |
-| LemonDecider 4B v3 | no disponible | no disponible | Decisión tipada (versión anterior) | no disponible | Referenciado en la model card |
-| Qwen3.5-4B (modelo base) | ~4 B | no disponible | LLM generativo | no disponible | Hugging Face |
+La model card solo compara con versiones anteriores de la misma familia. No se dispone de información sobre modelos comparables de otros autores en la categoría de modelos de decisión.
 
-Las alternativas más directas son las versiones anteriores del propio LemonDecider, que el modelo supera en el índice global (74,16 frente a 63,78 y 60,07) y en cuatro de las cinco áreas, aunque pierde ligeramente en Language Understanding y Retrieval frente a v3.1. Frente al Qwen3.5-4B base, la diferencia es de propósito: el base genera texto y el LemonDecider solo clasifica y decide. No se dispone de datos de benchmarks comparables con clasificadores especializados de otros fabricantes en la información proporcionada.
+| Modelo | Parámetros | Contexto | Decision Index (público) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LemonDecider-4B-preview | 4.539.918.336 | 262.144 tokens | 74,16 | no disponible (ficheros `LICENSE`, `LICENSE.code`, `NOTICE`) | Hugging Face, 510 descargas, 3 likes |
+| LemonDecider 4B v3.1 | no disponible | no disponible | 63,78 | no disponible | versión anterior de la familia |
+| LemonDecider 4B v3 | no disponible | no disponible | 60,07 | no disponible | versión anterior de la familia |
+
+No se dispone de comparación con alternativas de otros desarrolladores (por ejemplo, modelos de clasificación o cabezas de decisión sobre backbones similares) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo clasificación de decisión: no es un modelo conversacional de propósito general y no genera respuestas en texto libre.
-- Solo texto y JSON; rechaza entradas de imagen y vídeo.
-- Una lectura por pregunta y preguntas respondidas de forma independiente, no conjunta; no hay razonamiento multi-paso entre preguntas.
-- Las entradas no se truncan: una petición que exceda los 262.144 tokens lanza un error, lo que exige validación previa en producción.
-- Requiere `trust_remote_code=True` y código Python personalizado, lo que implica revisión de seguridad y limita el despliegue en servidores de inferencia estándar.
-- Los datos de entrenamiento incluyen muestras derivadas de evaluaciones públicas, según la propia model card, lo que puede inflar los resultados reportados en benchmarks públicos.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero las probabilidades pueden estar mal calibradas en dominios alejados de los datos de entrenamiento; conviene validar la confianza con un conjunto propio antes de fijar umbrales.
-- Sesgos conocidos: no documentados en la información disponible.
-- Licencia no especificada en los metadatos; antes de uso comercial es imprescindible revisar `LICENSE`, `LICENSE.code` y `NOTICE` incluidos en el paquete.
-- Idiomas soportados no declarados; los ejemplos de la model card están en chino, por lo que el rendimiento en castellano requiere evaluación propia.
-- No hay versiones cuantizadas oficiales publicadas, lo que encarece el despliegue en hardware limitado.
+- Clasificación de decisión únicamente: no es un modelo de chat de propósito general y no genera respuestas en texto libre.
+- Solo texto: la versión publicada rechaza entradas de imagen y vídeo.
+- Una lectura por pregunta: las preguntas se responden de forma independiente, no conjunta, por lo que no hay razonamiento cruzado entre ellas.
+- Límite duro de 262.144 tokens por pregunta; las peticiones más largas fallan explícitamente en lugar de truncar el contenido, lo que puede romper pipelines que esperen un truncamiento silencioso.
+- El modelo no genera llamadas a herramientas ni razonamiento multi-step; si se usa dentro de un agente, debe ser como componente de decisión, no como planificador.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no aplica en el sentido habitual, ya que no genera texto; el riesgo se traslada a la calibración de las probabilidades y a la selección de opciones, para lo que se recomienda usar la confianza devuelta y umbrales de derivación.
+- Restricciones de licencia para uso comercial: no disponible; la licencia no aparece como identificador estándar y debe consultarse en los ficheros `LICENSE`, `LICENSE.code` y `NOTICE` del paquete antes de cualquier uso en producción.
+- Idiomas soportados: no disponible; el ejemplo de la model card está en chino, pero no se confirma cobertura multilingüe.
+- El modelo requiere `trust_remote_code=True` y código de modelado propio, lo que implica revisar el código incluido antes de desplegarlo en entornos de producción.
+- La puntuación del índice público es solo el 20 % del Full score del board; el 60 % restante corresponde a misma habilidad privada y el 40 % a dominio nuevo privado, por lo que el rendimiento en dominios no vistos no está cubierto por las cifras publicadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/inclusionAI/LemonDecider-4B-preview
-- Modelo base referenciado: https://huggingface.co/Qwen/Qwen3.5-4B
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos adicionales.

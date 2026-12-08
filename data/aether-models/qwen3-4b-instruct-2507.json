@@ -12,6 +12,7 @@
   "library": null,
   "languages": [],
   "tags": [
+    "coreai",
     "aether",
     "core-ai",
     "apple",
@@ -19,12 +20,12 @@
     "ios",
     "text-generation",
     "base_model:Qwen/Qwen3-4B-Instruct-2507",
-    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:quantized:Qwen/Qwen3-4B-Instruct-2507",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 5,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

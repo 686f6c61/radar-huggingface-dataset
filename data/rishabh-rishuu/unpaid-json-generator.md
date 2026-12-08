@@ -2,87 +2,95 @@
 
 ## Resumen
 
-Unpaid JSON Generator es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-1.5B, desarrollado por el usuario rishabh-rishuu, especializado en una única tarea: convertir datos no estructurados (CSV desordenados, volcados de errores, notas libres) en objetos JSON válidos y conformes con RFC, sin ningún tipo de texto conversacional adicional. El modelo parte de la arquitectura transformer de Qwen2.5 (1.543.714.304 parámetros, aproximadamente 1,54B) y ha sido entrenado mediante SFT completo en BF16 sobre 15.000 pares esquema-JSON verificados con AST.
+Unpaid JSON Generator es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-1.5B de Alibaba, publicado por el usuario rishabh-rishuu en Hugging Face. Su proposito es muy concreto: convertir datos no estructurados (CSV desordenados, volcados de errores de servidor, notas libres) en objetos JSON validos y conformes a RFC, sin ningun tipo de texto conversacional alrededor. El modelo ha sido deliberadamente "lobotomizado" para eliminar la cortesia y el dialogo, de modo que el primer token generado sea siempre `{` o `[`.
 
-La propuesta de valor es la eliminación total del "chatter": el primer token generado es siempre `{` o `[`, no emite bloques de código Markdown y respeta los tipos de datos nativos (números, cadenas, booleanos) en lugar de entrecomillar todo. Esto lo hace adecuado para pipelines de datos donde el post-procesado de la salida del LLM es un cuello de botella. La ventana de contexto es reducida (1.024-2.048 tokens), lo que limita su uso a entradas cortas.
+Tecnicamente es un transformer decoder-only denso de aproximadamente 1.540 millones de parametros, derivado de la familia Qwen2.5, con una receta de SFT completo en BF16 sobre 15.000 pares esquema-JSON verificados con AST. Su ventana de contexto operativa es reducida (entre 1.024 y 2.048 tokens), lo que refleja su enfoque en tareas de serializacion cortas y no en conversaciones largas.
 
-El modelo se distribuye con licencia Apache 2.0, en formatos safetensors y GGUF (compatible con llama.cpp), con un peso cuantizado Q4_K_M de aproximadamente 980 MB. Es relevante ahora por la creciente demanda de modelos pequeños, especializados y desplegables en CPU para tareas de extracción estructurada en producción.
+Su relevancia practica esta en el nicho de la generacion de salidas estructuradas: elimina la necesidad de post-procesado para limpiar bloques de codigo Markdown o prefacios del tipo "Aqui tienes el JSON", y respeta los tipos de dato (numeros frente a cadenas frente a booleanos). Es un modelo pequeno, con licencia Apache 2.0, disponible tambien en GGUF para inferencia en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder) |
+| Arquitectura | Transformer decoder-only denso (familia Qwen2.5) |
 | Parametros totales | 1.543.714.304 (~1,54B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 - 2.048 tokens |
-| Tipos de cuantizacion | GGUF (Q4_K_M documentado, ~980 MB); safetensors en BF16 |
-| Idiomas soportados | en (inglés) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 1.024 - 2.048 tokens (segun model card) |
+| Tipos de cuantizacion | GGUF Q4_K_M (~980 MB); pesos safetensors en BF16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-Coder-1.5B, con atención causal estándar. El ajuste se realizó mediante SFT completo en BF16 sobre 15.000 pares de esquema a JSON verificados con AST (árbol de sintaxis abstracta), lo que garantiza que las salidas de entrenamiento eran JSON sintácticamente válidos. Se aplicó un enmascaramiento agresivo de entropía cruzada con valor `-100` sobre todas las etiquetas conversacionales (tokens de ChatML como `<|im_start|>`, `<|im_end|>` y texto de cortesía), de modo que el modelo no aprende a generar diálogo sino únicamente la serialización JSON.
+El modelo parte de Qwen2.5-Coder-1.5B, un transformer decoder-only denso con atencion causal estandar. El ajuste fino se realizo mediante SFT completo en BF16 sobre 15.000 pares de esquema y JSON verificados con AST (arbol de sintaxis abstracta), lo que garantiza que las salidas de entrenamiento eran JSON sintacticamente validos. Se aplico un enmascaramiento agresivo con `-100` en la entropia cruzada sobre todas las etiquetas conversacionales, de modo que la funcion de perdida solo penaliza los tokens del JSON y no los del prompt ni los de control de ChatML.
 
-No se documenta el uso de RLHF, DPO ni decodificación especulativa. La innovación principal es el enmascaramiento de prompt y la verificación AST del corpus de entrenamiento, orientados a forzar la estructura de salida. El modelo usa el formato de prompt ChatML, con un mensaje de sistema que instruye al modelo a responder solo con JSON válido.
+El resultado es un modelo que conserva la tokenizacion y el formato de chat ChatML de Qwen2.5, pero cuya distribucion de salida esta fuertemente sesgada hacia la serializacion JSON. No se documenta en la informacion disponible el uso de RLHF, DPO ni decodificacion especulativa. La model card no detalla la composicion exacta del dataset mas alla de los 15.000 pares y su verificacion AST.
 
 ## Capacidades
 
-- Generación de JSON válido y conforme a RFC a partir de entradas no estructuradas (CSV, volcados de texto, notas).
-- Garantía de primer token `{` o `[`, sin prefijos conversacionales ni bloques Markdown.
-- Respeto de tipos de datos nativos: distingue número (`42`), cadena (`"42"`) y booleano (`true`).
-- Serialización guiada por esquema: el usuario indica las claves objetivo en el prompt.
-- Generación de texto condicionada por prompt ChatML con mensaje de sistema estricto.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio según la información disponible.
-- Capacidad multilingüe limitada al inglés.
+- Generacion de JSON valido y conforme a RFC a partir de datos no estructurados.
+- Garantia practica de que el primer token es `{` o `[`, sin prefacios conversacionales.
+- Ausencia de bloques de codigo Markdown en la salida, lo que elimina el post-procesado.
+- Respeto de tipos de dato: distingue numeros (`42`), cadenas (`"42"`) y booleanos (`true`).
+- Serializacion de CSV, volcados de errores y notas libres a objetos JSON con claves definidas.
+- Soporte del formato de chat ChatML con roles system, user y assistant.
+- Capacidad multilingue limitada al ingles.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Extracción estructurada de CSV: el modelo recibe una cabecera y una fila de CSV desordenada y devuelve un objeto JSON con las claves y tipos correctos, eliminando el parseo manual en pipelines ETL.
-- Normalización de volcados de errores: a partir de un log de caída de servidor en texto libre, genera un JSON con campos como código de error, timestamp y mensaje, listo para ingesta en sistemas de observabilidad.
-- Generación de payloads para APIs: dado un esquema de claves, produce el cuerpo JSON de una petición HTTP sin texto adicional, integrándose directamente en clientes automatizados.
-- Conversión de notas libres a registros: transforma notas de texto libre (por ejemplo, partes meteorológicos) en registros JSON con tipos numéricos correctos, útil para bases de datos ligeras.
-- Preprocesado en pipelines de datos: al no emitir Markdown ni cortesía, la salida puede insertarse directamente en un parser JSON sin pasos de limpieza (`strip()`), reduciendo la latencia y los errores en producción.
-- Despliegue en entornos con recursos limitados: con ~980 MB en Q4_K_M y velocidades de 14-55 tok/s en CPU, puede ejecutarse en servidores sin GPU para tareas de serialización de alto volumen.
-- Validación de formularios y pruebas de API: genera datos mock estructurados a partir de esquemas para testing automatizado.
+- Normalizacion de CSV a JSON en pipelines de datos: el modelo recibe cabeceras y filas de un CSV y devuelve objetos JSON con los tipos correctos, lo que permite insertar directamente en una base de datos o en un bus de eventos sin limpieza intermedia.
+- Parseo de volcados de errores de servidor: dado un log desordenado, el modelo extrae campos como codigo de error, marca temporal y mensaje en un JSON estructurado util para sistemas de monitorizacion.
+- Extraccion de entidades de notas libres: convierte texto no estructurado en objetos JSON con claves predefinidas, adecuado para enriquecer registros en CRM o sistemas de ticketing.
+- Generacion de payloads para APIs: al garantizar JSON valido desde el primer token, el modelo puede alimentar directamente llamadas HTTP en backends sin capa de validacion adicional.
+- Preprocesado para pipelines de LLM: actua como etapa de estructuracion previa que transforma entradas caoticas en JSON limpio antes de pasarlas a un modelo mayor.
+- Inferencia en el borde o en CPU: con su cuantizacion Q4_K_M de ~980 MB y velocidades de 14-55 tok/s en CPU, es viable en dispositivos sin GPU para tareas de serializacion en tiempo real.
+- Generacion de fixtures de prueba: produce objetos JSON de ejemplo a partir de esquemas, util para tests automatizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card reporta un unico benchmark medido con TPN Workbench (lm-eval, temperatura 0) sobre el commit `0b91045`:
+
+| Benchmark | Puntuacion | ± stderr | Ajuste |
+|---|---:|---:|---|
+| ARC-Challenge | 41,0 | 1,4 | – |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de evaluaciones especificas de validez JSON. El dato de ARC-Challenge debe interpretarse con cautela: es un modelo especializado en serializacion y no en razonamiento de sentido comun, por lo que su puntuacion refleja en gran medida el modelo base subyacente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3 GB en BF16 (1,54B parámetros × 2 bytes) más overhead; ~1 GB en Q4_K_M GGUF.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090); A100/H100 no son necesarias para este tamaño.
-- Cabe en GPU consumer: sí, en GTX 1650 4 GB o superiores; también en CPU.
-- Opciones de despliegue: llama.cpp (formato GGUF documentado), Ollama, vLLM y TGI para safetensors; endpoints compatibles según los tags del repo.
-- Latencia y throughput estimados: ~14-55 tok/s en CPU; 120+ tok/s en hardware moderno (según la model card).
+- VRAM estimada para inferencia en BF16: aproximadamente 3,1 GB solo para pesos, mas overhead de activaciones y cache KV (del orden de 4-5 GB en total).
+- VRAM estimada en Q4_K_M: alrededor de 1 GB para pesos, por lo que cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM para BF16 (RTX 3060, RTX 4060, RTX 4090, A100, H100). Para Q4_K_M basta con 2 GB.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas, incluidas las integradas con suficiente memoria compartida.
+- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM y TGI para safetensors; compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
+- Latencia y throughput estimados segun la model card: ~14-55 tok/s en CPU y 120+ tok/s en hardware moderno con GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Unpaid JSON Generator | ~1,54B | 1.024-2.048 | JSON estricto | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-1.5B (base) | ~1,54B | 32.768 (según modelo base) | Código general | Apache 2.0 | Hugging Face |
-| Modelos JSON genéricos de terceros | no disponible | no disponible | JSON | no disponible | no disponible |
+| Unpaid JSON Generator | ~1,54B | 1.024-2.048 | JSON estricto | Apache 2.0 | Hugging Face (safetensors, GGUF) |
+| Qwen2.5-Coder-1.5B (base) | ~1,54B | 32.768 (segun modelo base) | Codigo y texto general | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | ~1,54B | 32.768 (segun modelo base) | Chat e instrucciones | Apache 2.0 | Hugging Face |
 
-La comparación con alternativas específicas de generación JSON no está disponible en la información proporcionada. Frente a su modelo base, la diferencia principal es la eliminación del texto conversacional y la reducción drástica de la ventana de contexto.
+La ventaja del modelo frente a su base es la garantia de salida JSON limpia sin post-procesado; la contrapartida es la perdida de capacidades conversacionales y de contexto largo. Frente a Qwen2.5-1.5B-Instruct, el modelo especializado no sirve para dialogo general pero elimina la necesidad de tecnicas de constrained decoding o de limpieza de Markdown. No se dispone en la informacion proporcionada de comparativas de rendimiento medidas entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto muy reducida (1.024-2.048 tokens): no apta para entradas largas ni conversaciones multi-turno.
-- Solo soporta inglés; el rendimiento en otros idiomas no está documentado.
-- Riesgo de alucinación en la estructura: si el esquema de entrada es ambiguo, puede inventar claves o tipos.
-- Sin soporte de tool calling, agentes ni razonamiento multi-paso.
-- El modelo está "lobotomizado" deliberadamente: no responde a preguntas conversacionales y puede devolver errores JSON ante entradas no estructuradas.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder-1.5B también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha: sin validación comunitaria ni evidencia de robustez en producción.
-- El repositorio ocupa 8,8 GB, lo que incluye pesos en BF16 y GGUF; verificar el espacio antes de descargar.
+- Modelo especializado: no es adecuado para conversacion, razonamiento general ni tareas fuera de la serializacion JSON.
+- Ventana de contexto muy reducida (1.024-2.048 tokens), insuficiente para documentos largos o conversaciones multi-turno.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta documentado y probablemente sea deficiente.
+- Riesgo de alucinacion: puede inventar claves o valores si el esquema de entrada es ambiguo o incompleto.
+- No se documentan evaluaciones especificas de validez JSON ni de robustez ante entradas malformadas.
+- Sesgos conocidos: no se documentan en la model card; al derivar de Qwen2.5-Coder hereda los sesgos del corpus de entrenamiento original.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
+- El tono de la model card es informal y no sustituye a una evaluacion tecnica rigurosa; conviene validar la salida en produccion con un validador de esquema.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rishabh-rishuu/Unpaid-JSON-Generator
+- Modelo en Hugging Face: https://huggingface.co/rishabh-rishuu/Unpaid-JSON-Generator
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B
-- Herramienta JSON genérica (referencia de búsqueda): https://musely.ai/tools/json-generator
-- Herramienta JSON genérica (referencia de búsqueda): https://rynaai.com/en/ai/json-generator
+- TPN Workbench (evaluacion): https://bench.trueperformancenetwork.com
+- Modelos con tag tpn-workbench: https://huggingface.co/models?other=tpn-workbench

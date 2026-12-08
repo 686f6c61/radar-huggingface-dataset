@@ -59,91 +59,91 @@
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Accuracy@1",
-      "value": 0.76
+      "value": 0.8
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Accuracy@3",
-      "value": 0.82
+      "value": 0.88
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Accuracy@5",
-      "value": 0.86
+      "value": 0.88
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Accuracy@10",
-      "value": 0.9
+      "value": 0.88
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Precision@1",
-      "value": 0.76
+      "value": 0.8
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Precision@3",
-      "value": 0.2733333333333333
+      "value": 0.29333333333333333
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Precision@5",
-      "value": 0.172
+      "value": 0.176
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Precision@10",
-      "value": 0.09
+      "value": 0.088
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Recall@1",
-      "value": 0.76
+      "value": 0.8
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Recall@3",
-      "value": 0.82
+      "value": 0.88
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Recall@5",
-      "value": 0.86
+      "value": 0.88
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Recall@10",
-      "value": 0.9
+      "value": 0.88
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Ndcg@10",
-      "value": 0.8245548465278664
+      "value": 0.8478557852142875
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Mrr@10",
-      "value": 0.8011666666666666
+      "value": 0.8366666666666666
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo val",
       "metric": "Cosine Map@100",
-      "value": 0.8055821123321124
+      "value": 0.8435364268874704
     },
     {
       "task": "Information Retrieval",
@@ -155,13 +155,13 @@
       "task": "Information Retrieval",
       "dataset": "finmodern val",
       "metric": "Cosine Accuracy@3",
-      "value": 0.96
+      "value": 1
     },
     {
       "task": "Information Retrieval",
       "dataset": "finmodern val",
       "metric": "Cosine Accuracy@5",
-      "value": 0.98
+      "value": 1
     },
     {
       "task": "Information Retrieval",
@@ -179,13 +179,13 @@
       "task": "Information Retrieval",
       "dataset": "finmodern val",
       "metric": "Cosine Precision@3",
-      "value": 0.32
+      "value": 0.33333333333333326
     },
     {
       "task": "Information Retrieval",
       "dataset": "finmodern val",
       "metric": "Cosine Precision@5",
-      "value": 0.19599999999999995
+      "value": 0.19999999999999996
     },
     {
       "task": "Information Retrieval",
@@ -203,13 +203,13 @@
       "task": "Information Retrieval",
       "dataset": "finmodern val",
       "metric": "Cosine Recall@3",
-      "value": 0.96
+      "value": 1
     },
     {
       "task": "Information Retrieval",
       "dataset": "finmodern val",
       "metric": "Cosine Recall@5",
-      "value": 0.98
+      "value": 1
     },
     {
       "task": "Information Retrieval",
@@ -221,139 +221,139 @@
       "task": "Information Retrieval",
       "dataset": "finmodern val",
       "metric": "Cosine Ndcg@10",
-      "value": 0.9322595080256448
+      "value": 0.9378557852142875
     },
     {
       "task": "Information Retrieval",
       "dataset": "finmodern val",
       "metric": "Cosine Mrr@10",
-      "value": 0.9101904761904762
+      "value": 0.9166666666666665
     },
     {
       "task": "Information Retrieval",
       "dataset": "finmodern val",
       "metric": "Cosine Map@100",
-      "value": 0.9101904761904761
+      "value": 0.9166666666666665
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Accuracy@1",
-      "value": 0.78
+      "value": 0.68
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Accuracy@3",
-      "value": 0.86
+      "value": 0.78
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Accuracy@5",
-      "value": 0.88
+      "value": 0.86
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Accuracy@10",
-      "value": 0.92
+      "value": 0.9
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Precision@1",
-      "value": 0.78
+      "value": 0.68
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Precision@3",
-      "value": 0.2866666666666667
+      "value": 0.26
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Precision@5",
-      "value": 0.176
+      "value": 0.17199999999999996
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Precision@10",
-      "value": 0.092
+      "value": 0.08999999999999998
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Recall@1",
-      "value": 0.78
+      "value": 0.68
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Recall@3",
-      "value": 0.86
+      "value": 0.78
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Recall@5",
-      "value": 0.88
+      "value": 0.86
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Recall@10",
-      "value": 0.92
+      "value": 0.9
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Ndcg@10",
-      "value": 0.8490262826368533
+      "value": 0.7831139260877029
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Mrr@10",
-      "value": 0.8265
+      "value": 0.7461666666666666
     },
     {
       "task": "Information Retrieval",
       "dataset": "investo test",
       "metric": "Cosine Map@100",
-      "value": 0.8301596588990207
+      "value": 0.7520951544429806
     },
     {
       "task": "Information Retrieval",
       "dataset": "finmodern test",
       "metric": "Cosine Accuracy@1",
-      "value": 0.82
+      "value": 0.9
     },
     {
       "task": "Information Retrieval",
       "dataset": "finmodern test",
       "metric": "Cosine Accuracy@3",
-      "value": 0.96
+      "value": 0.94
     },
     {
       "task": "Information Retrieval",
       "dataset": "finmodern test",
       "metric": "Cosine Accuracy@5",
-      "value": 0.98
+      "value": 0.96
     },
     {
       "task": "Information Retrieval",
       "dataset": "finmodern test",
       "metric": "Cosine Accuracy@10",
-      "value": 0.98
+      "value": 1
     },
     {
       "task": "Information Retrieval",
       "dataset": "finmodern test",
       "metric": "Cosine Precision@1",
-      "value": 0.82
+      "value": 0.9
     }
   ],
   "sources": []

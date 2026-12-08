@@ -35,9 +35,10 @@
     "cpu",
     "image-to-text",
     "license:other",
+    "eval-results",
     "region:us"
   ],
-  "likes": 528,
+  "likes": 529,
   "downloads_30d": 5445,
   "trending_score": 11,
   "parameters": 1250566,

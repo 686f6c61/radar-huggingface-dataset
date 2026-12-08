@@ -77,31 +77,5 @@
       "value": 45.61
     }
   ],
-  "sources": [
-    {
-      "title": "README.md · dronefreak/visdrone-yolov10l at main - Hugging Face",
-      "url": "https://huggingface.co/dronefreak/visdrone-yolov10l/blob/main/README.md",
-      "snippet": "YOLOv10l Finetuned on VisDrone Fine-tuned YOLOv10l object detector for aerial imagery using the VisDrone benchmark dataset. This model is part of the VisDrone Detection Model Zoo, a collection of YOLO models trained and evaluated under a common pipeline for aerial object detection."
-    },
-    {
-      "title": "VisDrone Detection Model Zoo - a dronefreak Collection",
-      "url": "https://huggingface.co/collections/dronefreak/visdrone-detection-model-zoo",
-      "snippet": "A collection of YOLO-based object detection models fine-tuned on the VisDrone benchmark for aerial imagery."
-    },
-    {
-      "title": "GitHub - SkyWxxk/V10Drone-YOLOv10: The source code of &#x27;V10Drone ...",
-      "url": "https://github.com/SkyWxxk/V10Drone-YOLOv10",
-      "snippet": "The source code of &#x27;V10Drone: Improved YOLOv10 with KAN for Small Object Detection in Aerial Images&#x27; - SkyWxxk/V10Drone-YOLOv10"
-    },
-    {
-      "title": "GitHub - dronefreak/VisDrone-dataset-python-toolkit: VisDrone aerial ...",
-      "url": "https://github.com/dronefreak/VisDrone-dataset-python-toolkit",
-      "snippet": "VisDrone aerial object detection toolkit with 33 models (Torchvision + YOLO), training, evaluation, video inference, benchmarking, and annotation conversion. - dronefreak/VisDrone-dataset-python-to..."
-    },
-    {
-      "title": "V10Drone: Improved YOLOv10 with KAN for Small Object Detection in ...",
-      "url": "https://ieeexplore.ieee.org/abstract/document/10914641",
-      "snippet": "Experiments on the VisDrone dataset demonstrate that V10Drone achieves mAP50 of 43.4% and mAP of 36.3%, and these results exceed the baseline of the YOLOv10s model by 4.9% and 3.3%, respectively. In addition, V10Drone exhibits higher accuracy than the M-scale model."
-    }
-  ]
+  "sources": []
 }

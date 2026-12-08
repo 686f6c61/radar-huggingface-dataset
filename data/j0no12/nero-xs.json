@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 19,
+  "downloads_30d": 23,
   "trending_score": 0,
   "parameters": 2996480,
   "parameters_human": "3.0M",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nerology/Nero-XS",
+  "renamed_at": "2026-12-08T09:04:47.697Z",
   "benchmarks": [
     {
       "task": "Zero-shot multiple-choice language modeling",

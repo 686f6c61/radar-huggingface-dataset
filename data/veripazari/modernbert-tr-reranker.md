@@ -2,58 +2,57 @@
 
 ## Resumen
 
-modernbert-tr-reranker es un cross-encoder de reordenamiento (reranker) especializado en turco, desarrollado originalmente por ytu-ce-cosmos y archivado en el repositorio veripazari/modernbert-tr-reranker. Su funcion es puntuar la relevancia de pares (consulta, documento) para refinar los resultados de un recuperador de primera etapa. Con 149.365.249 parametros, se construye sobre el modelo base ytu-ce-cosmos/modernbert-tr-base y se destila a partir de Qwen/Qwen3-Reranker-8B.
+ModernBERT-TR Reranker es un modelo cross-encoder de reordenación (reranking) especializado en turco, desarrollado originalmente por ytu-ce-cosmos y archivado por VeriPazarı. Su función es puntuar la relevancia de pares (consulta, documento) para refinar los resultados de un sistema de recuperación de información en dos etapas. Con 149,3 millones de parámetros, se construye sobre el encoder ModernBERT turco y se destila a partir de Qwen3-Reranker-8B, lo que le permite aproximar la calidad de un modelo mucho mayor con un coste de inferencia muy inferior.
 
-El modelo resuelve un problema concreto en pipelines RAG y busqueda documental en turco: los embedders de primera etapa recuperan candidatos con ruido, y un cross-encoder que procesa consulta y documento conjuntamente puede reordenarlos con mucha mayor precision. La model card reporta una mejora media de +9,20 puntos de NDCG@10 al reordenar el top-100 del embedder ytu-ce-cosmos/modernbert-tr-embed, con incrementos de hasta +17,74 puntos en ArguAnaTR.
+El modelo resuelve un problema concreto: los recuperadores densos de primera etapa devuelven candidatos ordenados por similitud de embeddings, pero esa señal es ruidosa. Un cross-encoder que procesa conjuntamente consulta y documento captura interacciones finas que la similitud coseno no ve. En los conjuntos turcos de MTEB, el reranker aporta una mejora media de +9,20 puntos de NDCG@10 sobre el recuperador de primera etapa, con incrementos de hasta +17,74 puntos en ArguAnaTR.
 
-Es relevante porque combina un tamano contenido (150M parametros) con licencia Apache 2.0, soporte de ONNX, sentence-transformers y Text Embeddings Inference, lo que facilita su despliegue en produccion sin las restricciones de licencia de los rerankers multilingues de gran tamano. El contexto de entrenamiento declarado alcanza los 8192 tokens, aunque el autor advierte de degradacion en entradas de formato largo.
+Es relevante ahora porque el ecosistema de recuperación en turco está mucho menos maduro que en inglés, y este modelo ofrece una pieza de infraestructura ligera (1,3 GB de repo, exportable a ONNX) que encaja en pipelines RAG y de búsqueda semántica sin requerir GPUs de gran tamaño. Su licencia Apache 2.0 facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) como cross-encoder de clasificacion de secuencias |
+| Arquitectura | Cross-encoder basado en ModernBERT (transformer encoder bidireccional) |
 | Parametros totales | 149.365.249 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens (max_length usado en el ejemplo de inferencia de la model card) |
-| Tipos de cuantizacion | ONNX int8 (el autor advierte perdida de calidad en el reordenamiento); fp32 recomendado para ranking sensible a la calidad; float16 en TEI |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 8192 tokens en la tokenización de ejemplo; el autor advierte de falta de datos de texto largo en el entrenamiento |
+| Tipos de cuantizacion | ONNX int8 (el autor advierte de pérdida de calidad); fp32 recomendado para ranking sensible; fp16 en TEI |
 | Idiomas soportados | turco (tr) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un encoder transformer ModernBERT adaptado como cross-encoder: recibe el par (consulta, documento) de forma conjunta y emite un logit de relevancia mediante una cabeza de clasificacion de secuencias. ModernBERT incorpora atencion con RoPE, alternancia de atencion global y local, y soporte nativo de secuencias largas, lo que permite procesar pares de hasta 8192 tokens.
+El modelo es un cross-encoder: recibe un par (consulta, documento) concatenado y emite un logit de relevancia mediante una cabeza de clasificación de secuencias (`AutoModelForSequenceClassification`). Se apoya en `ytu-ce-cosmos/modernbert-tr-base`, un encoder ModernBERT adaptado al turco. ModernBERT incorpora mejoras sobre el transformer clásico como atención con rotación posicional (RoPE), alternancia de atención global y local, y un contexto nativo amplio; el autor no detalla la configuración exacta de capas ni la ventana local en esta ficha.
 
-El entrenamiento se basa en destilacion del reranker Qwen/Qwen3-Reranker-8B sobre datos turcos de question answering y recuperacion de informacion: msmarco-tr, squad-tr, fiqa-tr, nfcorpus-tr, quora-tr y scifact-tr. Ademas se emplearon pares de contraargumento en turco procedentes de ArguAna, traducidos automaticamente con TranslateGemma-27B. La destilacion usa perdida KL listwise (Reddi et al., 2021), de modo que el modelo aprende la distribucion de relevancia del profesor de 8B, no solo etiquetas binarias. Todos los datos de entrenamiento se verificaron mediante hash de texto contra cada split de test de MTEB en turco para evitar filtracion.
+El entrenamiento se basa en destilación del modelo Qwen3-Reranker-8B: las puntuaciones de relevancia del profesor se transfieren al cross-encoder de 150M mediante una pérdida listwise KL (referencia Reddi et al., 2021) sobre datos turcos de pregunta-respuesta y recuperación. Los datos de destilación incluyen msmarco-tr, squad-tr, fiqa-tr, nfcorpus-tr, quora-tr y scifact-tr, más pares de contraargumento en turco traducidos con TranslateGemma-27B para ArguAna. Todos los conjuntos de entrenamiento pasaron un control de hash de texto contra las particiones de test de MTEB turco para evitar contaminación.
 
 ## Capacidades
 
-- Reordenamiento de pares (consulta, documento) mediante puntuacion de relevancia tipo cross-encoder.
-- Integracion con sentence-transformers mediante la clase CrossEncoder.
-- Inferencia con transformers (AutoModelForSequenceClassification) y con ONNX Runtime.
-- Despliegue en Text Embeddings Inference con endpoint /rerank.
-- Compatibilidad con transformers.js para ejecucion en navegador o entornos JavaScript.
-- Procesamiento de entradas de hasta 8192 tokens (con la advertencia de degradacion en formato largo).
-- Especializado en turco para tareas de QA, recuperacion de informacion y contraargumentacion.
-- No soporta generacion de texto, tool calling ni razonamiento multi-paso: es exclusivamente un modelo de ranking.
+- Puntuación de relevancia consulta-documento para reordenación en recuperación de información.
+- Integración como cross-encoder en `sentence-transformers` (`CrossEncoder`).
+- Carga directa con `transformers` mediante `AutoModelForSequenceClassification`.
+- Exportación ONNX para inferencia con ONNX Runtime (grafo completo en `onnx/`).
+- Compatible con Text Embeddings Inference (TEI) mediante el endpoint `/rerank`.
+- Compatible con transformers.js para ejecución en navegador o Node.
+- Manejo de entradas de hasta 8192 tokens en la tokenización, aunque con reservas sobre texto largo (ver limitaciones).
+- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un modelo de ranking.
 
 ## Casos de uso
 
-- Refinamiento de pipelines RAG en turco: tras recuperar el top-100 con un embedder como modernbert-tr-embed, el reranker reordena los candidatos y eleva el NDCG@10 medio en +9,20 puntos, lo que reduce el ruido que llega al generador.
-- Busqueda documental empresarial: indexacion de manuales, contratos o base de conocimiento interna en turco; el cross-encoder puntua la relevancia exacta de cada fragmento frente a la consulta del empleado.
-- Atencion al cliente automatizada: seleccion de los articulos de ayuda mas relevantes antes de pasarlos a un LLM, mejorando la precision de las respuestas con un coste de computo bajo (150M parametros).
-- Busqueda en foros y comunidades tecnicas: el resultado de +4,66 en CQADupstackGamingRetrievalTR lo hace util para reordenar hilos de discusion y preguntas-respuestas en turco.
-- Verificacion de afirmaciones y contraargumentacion: los pares de ArguAna permiten localizar argumentos contrarios relevantes en sistemas de fact-checking o debate asistido.
-- Recuperacion cientifica: con un NDCG@10 de 86,34 en SciFactTR, sirve para localizar evidencia en articulos cientificos en turco.
-- Despliegue en el navegador o en edge: gracias a los pesos ONNX y transformers.js, puede ejecutarse en cliente para busquedas con privacidad de datos.
-- Servicio de reranking de baja latencia: con TEI y float16 sobre una unica GPU consumer, adecuado para APIs de busqueda con alto QPS.
+- Búsqueda semántica en turco en dos etapas: un recuperador denso (por ejemplo, `ytu-ce-cosmos/modernbert-tr-embed`) devuelve los 100 mejores candidatos y este modelo los reordena; el autor reporta mejoras medias de +9,20 NDCG@10 en MTEB turco.
+- RAG (generación aumentada por recuperación) sobre documentación corporativa en turco: el reranker filtra los pasajes irrelevantes antes de inyectarlos en el contexto del LLM, reduciendo ruido y coste de tokens.
+- Atención al cliente con base de conocimiento: dado un corpus de FAQs o artículos de ayuda en turco, reordena las respuestas candidatas para que el agente o el LLM reciba las más pertinentes.
+- Búsqueda jurídica o académica en turco: reordenación de sentencias, artículos o papers donde la precisión del top-k es crítica y el vocabulario técnico exige interacción fina entre consulta y documento.
+- Filtrado de duplicados y near-duplicates: puntuar pares de documentos para descartar resultados redundantes en pipelines de deduplicación.
+- Evaluación y ajuste de recuperadores: usar el reranker como juez de relevancia para medir la calidad de un índice o comparar configuraciones de chunking.
+- Despliegue en el edge o en navegador: gracias a la exportación ONNX y a transformers.js, puede ejecutarse en cliente para búsqueda local sin enviar datos a un servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (NDCG@10, reordenando el top-100 de ytu-ce-cosmos/modernbert-tr-embed con max_seq=512). No verificados de forma independiente.
+Resultados declarados por el autor (no verificados) sobre MTEB turco, reordenando el top-100 del recuperador de primera etapa con `max_seq=512`:
 
-| Tarea | Primera etapa NDCG@10 | Con reranker | Delta |
+| Tarea | NDCG@10 primera etapa | NDCG@10 con reranker | Delta |
 |---|---|---|---|
 | ArguAnaTR | 37,01 | 54,75 | +17,74 |
 | SquadTRRetrieval | 75,94 | 90,11 | +14,17 |
@@ -61,44 +60,46 @@ Resultados declarados por el autor (NDCG@10, reordenando el top-100 de ytu-ce-co
 | TQuadRetrieval | 87,48 | 94,00 | +6,52 |
 | CQADupstackGamingRetrievalTR | 56,44 | 61,10 | +4,66 |
 | XQuADRetrieval | 95,03 | 97,86 | +2,83 |
-| Media | no disponible | no disponible | +9,20 |
+| Media Delta | — | — | +9,20 |
+
+No se han publicado en la información disponible resultados comparativos con otros rerankers turcos ni métricas absolutas sobre el corpus completo sin primera etapa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en fp16 (150M parametros) y alrededor de 1,2 GB en fp32, mas el espacio de activaciones segun la longitud de secuencia.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para volumenes moderados.
-- GPU recomendadas para produccion de alto throughput: A100, H100 o L40S con TEI y float16; tambien RTX 4090 para cargas medias.
-- Opciones de despliegue: transformers, sentence-transformers, ONNX Runtime, Text Embeddings Inference (text-embeddings-router) y transformers.js.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware, la longitud de secuencia y el backend.
+- VRAM estimada: en fp32, aproximadamente 0,6 GB para los pesos (149M × 4 bytes) más activaciones; en fp16, unos 0,3 GB. Con lotes pequeños cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: RTX 3060/4060 o superiores para producción con buen throughput; A100/H100 solo necesarias para lotes muy grandes o alta concurrencia.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4 GB de VRAM, e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: `transformers`, `sentence-transformers`, ONNX Runtime, Text Embeddings Inference (TEI) con `--dtype float16`, transformers.js.
+- Latencia y throughput: no disponibles en la información proporcionada. Al ser un cross-encoder, el coste escala linealmente con el número de pares a puntuar; reordenar 100 candidatos implica 100 pasadas por el modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| modernbert-tr-reranker | 149M | 8192 | Turco | Apache 2.0 | Destilado de Qwen3-Reranker-8B; NDCG@10 medio +9,20 sobre primera etapa |
-| Qwen/Qwen3-Reranker-8B | 8B | no disponible | Multilingue | no disponible | Modelo profesor usado en la destilacion; mucho mayor coste de inferencia |
-| ytu-ce-cosmos/modernbert-tr-embed | no disponible | no disponible | Turco | no disponible | Embedder de primera etapa; el reranker se evalua reordenando su top-100 |
+| modernbert-tr-reranker | 149M | hasta 8192 (con reservas) | turco | Apache 2.0 | Hugging Face, ONNX, TEI |
+| Qwen3-Reranker-8B (profesor) | 8B | no disponible en la información | multilingüe | no disponible en la información | Hugging Face |
+| ytu-ce-cosmos/modernbert-tr-embed | no disponible en la información | no disponible | turco | no disponible en la información | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada para una comparacion cuantitativa directa.
+No se dispone en la información proporcionada de datos de rendimiento de los modelos comparables sobre MTEB turco, por lo que no es posible establecer una comparación cuantitativa directa. El propio autor indica que el modelo destila a Qwen3-Reranker-8B con una fracción de los parámetros, lo que sugiere una relación calidad/coste favorable, pero sin cifras verificables.
 
 ## Limitaciones y advertencias
 
-- Los NDCG reportados corresponden a reordenar el top-100 de un recuperador de primera etapa concreto; las puntuaciones absolutas dependen de esa primera etapa y no son comparables de forma directa con otros pipelines.
-- La cuantizacion int8 en ONNX reordena las puntuaciones de forma significativamente lossy para un reranker; el autor recomienda fp32 para ranking sensible a la calidad.
-- El rendimiento puede degradarse en entradas de contexto largo por falta de datos de formato largo en el entrenamiento.
-- Modelo especializado exclusivamente en turco: no soporta otros idiomas.
-- Riesgo de alucinacion no aplica en sentido generativo (no produce texto), pero si puede asignar puntuaciones erroneas a documentos ambiguos o fuera de dominio.
-- Sesgos: no se documentan sesgos especificos en la informacion disponible; al derivar de datos traducidos automaticamente (ArguAna via TranslateGemma-27B) pueden propagarse artefactos de traduccion.
-- Los resultados de benchmarks estan declarados por el autor y no verificados de forma independiente (verified: false en el model-index).
-- Licencia Apache 2.0 permite uso comercial, pero conviene conservar la atribucion al autor original ytu-ce-cosmos.
-- El repositorio es un archivo de la comunidad (VeriPazari) del modelo original; para soporte o actualizaciones conviene consultar el repositorio de origen.
+- Los NDCG reportados dependen del recuperador de primera etapa: son métricas de reordenación del top-100, no absolutas. Con otro recuperador los resultados variarán.
+- El autor advierte de falta de textos largos en el entrenamiento, por lo que el rendimiento en contextos largos (aunque la tokenización admita hasta 8192) puede degradarse.
+- La cuantización int8 en ONNX puede introducir pérdida de calidad en el ranking; para casos sensibles se recomienda fp32.
+- Solo soporta turco; no es multilingüe.
+- Riesgo de alucinación no aplica en sentido generativo (no produce texto), pero sí puede asignar puntuaciones altas a documentos superficialmente similares.
+- Sesgos: no documentados por el autor; al derivarse de datos de destilación de Qwen3-Reranker-8B y de conjuntos traducidos automáticamente, puede heredar sesgos de esas fuentes y artefactos de traducción.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los datos de entrenamiento originales (msmarco, squad, fiqa, etc.) si se redistribuye el modelo.
+- El repositorio tiene pocas descargas (48) y ningún like en el momento de la consulta; es un artefacto reciente y poco validado por la comunidad.
+- La model card está en turco y es una traducción/archivo de la original; ante discrepancias, consultar el repositorio de ytu-ce-cosmos.
 
 ## Enlaces
 
-- Hugging Face (archivo): https://huggingface.co/veripazari/modernbert-tr-reranker
-- Repositorio original: https://huggingface.co/ytu-ce-cosmos/modernbert-tr-reranker
+- Modelo en Hugging Face: https://huggingface.co/veripazari/modernbert-tr-reranker
+- Modelo original: https://huggingface.co/ytu-ce-cosmos/modernbert-tr-reranker
 - Modelo base: https://huggingface.co/ytu-ce-cosmos/modernbert-tr-base
-- Embedder de primera etapa: https://huggingface.co/ytu-ce-cosmos/modernbert-tr-embed
+- Recuperador de primera etapa: https://huggingface.co/ytu-ce-cosmos/modernbert-tr-embed
 - Modelo profesor: https://huggingface.co/Qwen/Qwen3-Reranker-8B
-- Paper de perdida KL listwise: https://proceedings.mlr.press/v130/reddi21a.html
-- Plataforma VeriPazari: https://veripazari.com.tr
+- Paper de referencia de la pérdida listwise KL: https://proceedings.mlr.press/v130/reddi21a.html
+- Plataforma del archivador: https://veripazari.com.tr

@@ -2,101 +2,103 @@
 
 ## Resumen
 
-CoreEpoch/edgenext-small-int8-imagenet es un modelo de clasificacion de imagenes derivado de timm/edgenext_small.usi_in1k (EdgeNeXt-S, Maaz et al., 2022), cuantizado a INT8 en formato ONNX mediante Kenosis, el cuantizador post-entrenamiento propietario de Core Epoch. El resultado es un unico archivo de 7.160.419 bytes que mantiene un top-1 del 81,535 % en ImageNet-1K, practicamente identico al 81,565 % del modelo FP32 original (una perdida de 0,030 puntos), pero con un tamano tres veces menor (7,16 MB frente a 22,5 MB).
+EdgeNeXt-S Kenosis es una versión cuantizada a INT8 del clasificador de imágenes EdgeNeXt-Small de timm, publicada por CoreEpoch bajo el identificador `CoreEpoch/edgenext-small-int8-imagenet`. El modelo parte del checkpoint original `timm/edgenext_small.usi_in1k` (Maaz et al., 2022), entrenado sobre ImageNet-1K, y lo transforma en un único fichero ONNX estándar de 6,97 MB que mantiene una precisión top-1 del 81,53 % frente al 81,57 % del original. La compresión se realiza mediante Kenosis, el cuantizador propietario de Core Epoch, aplicado sin reentrenamiento y calibrado sobre solo 128 imágenes.
 
-El modelo resuelve el problema de desplegar clasificacion visual en entornos con recursos muy limitados, como CPU sin acelerador, dispositivos edge o Raspberry Pi. Se ejecuta sobre ONNX Runtime o OpenVINO, sin necesidad de GPU ni de runtimes especializados, lo que simplifica su integracion en pipelines de produccion.
+El interés práctico del modelo reside en su relación entre precisión, tamaño y latencia en CPU: reduce el peso de 22,5 MB a 6,97 MB y acelera la inferencia entre un 8 % y un 40 % según el runtime y el número de hilos, con una pérdida de precisión inferior a 0,1 puntos porcentuales. Está pensado para despliegues de clasificación de imágenes en entornos sin GPU, como dispositivos edge o servicios de CPU compartida, y funciona indistintamente con ONNX Runtime y OpenVINO.
 
-Su relevancia actual radica en dos factores: la exigencia de inferencia local y de bajo consumo en aplicaciones de vision embebida, y la demostracion de que una cuantizacion INT8 agresiva con solo 128 imagenes de calibracion y sin reentrenamiento puede conservar la precision del modelo original. La licencia MIT del modelo base se mantiene, lo que facilita el uso comercial.
+Arquitectónicamente es una CNN híbrida de la familia EdgeNeXt, diseñada para eficiencia en dispositivos con recursos limitados. El modelo no es generativo ni multilingüe: es un clasificador cerrado sobre las 1000 clases de ImageNet-1K, con entrada fija de 320×320 píxeles y salida de logits sobre el orden de synsets ordenados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EdgeNeXt-S (familia EdgeNeXt, Maaz et al., 2022); detalles internos no disponibles en la model card |
-| Parametros totales | no disponible en la informacion proporcionada |
-| Longitud de contexto | no aplica (modelo de vision; entrada fija de 1x3x320x320 px) |
-| Tipos de cuantizacion | INT8 post-entrenamiento (PTQ) con Kenosis; se conserva un baseline FP32 de referencia |
-| Idiomas soportados | no disponible; las etiquetas de salida corresponden al orden sorted-synset de ImageNet-1K (en ingles) |
-| Licencia | MIT (se retiene la del modelo base EdgeNeXt) |
-| Formato de pesos | ONNX (INT8); archivo edgenext_s_320_int8_kenosis.onnx |
+| Arquitectura | EdgeNeXt-Small (CNN híbrida con bloques de atención, familia EdgeNeXt) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada fija 1x3x320x320) |
+| Tipos de cuantizacion | INT8 (post-training quantization, calibración con 128 imágenes) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | MIT (ficheros del modelo; el cuantizador Kenosis es propietario) |
+| Formato de pesos | ONNX estándar (`edgenext_s_320_int8_kenosis.onnx`, 6.967.304 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a EdgeNeXt-S, un modelo de vision de la familia EdgeNeXt publicada por Maaz et al. en 2022, segun se indica en la model card. La informacion proporcionada no detalla los componentes internos (bloques, atencion, patch embedding), por lo que no se incluyen aqui esos detalles. El modelo base es timm/edgenext_small.usi_in1k, entrenado sobre ImageNet-1K.
+El modelo base es EdgeNeXt-Small en su variante `usi_in1k` de timm, una red convolucional híbrida que combina convoluciones separables en profundidad con bloques de atención para capturar dependencias globales a bajo coste computacional. El checkpoint original está entrenado sobre ImageNet-1K con resolución de 320 píxeles; la model card no detalla el número de tokens, la composición exacta del dataset ni si hubo fases de destilación o ajuste fino adicionales más allá de la referencia a Maaz et al. (2022).
 
-El proceso de cuantizacion es el elemento diferencial: se aplica Kenosis, el cuantizador post-entrenamiento propietario de Core Epoch, con una calibracion de 128 imagenes y sin reentrenamiento. El resultado es un unico archivo ONNX INT8 de 7,16 MB. El autor declara integridad mediante SHA-256 (`D1538E0F392836832E7BBC0C80285396491444B2614E07BC04EE26D38DE7B88C`) y publica scripts (`run_classify.py`, `eval_imagenet.py`) para reproducir la demo y la tabla de precision. No se documentan en la informacion disponible fases de RLHF, DPO ni tecnicas de decodificacion, ya que no aplican a una tarea de clasificacion.
+La innovación de esta publicación no está en el entrenamiento sino en la compresión: Kenosis aplica cuantización INT8 post-entrenamiento sin reentrenamiento, calibrando con 128 imágenes disjuntas del conjunto de validación de 49.872 imágenes usado para medir precisión. El resultado es un grafo ONNX estándar que conserva el transform de inferencia medido (redimensionado del lado corto a 320, recorte central, normalización con media y desviación estándar de ImageNet) y que se ejecuta tanto en ONNX Runtime como en OpenVINO sobre CPU.
 
 ## Capacidades
 
-- Clasificacion de imagenes en las 1000 clases de ImageNet-1K, con salida de logits de forma `[1,1000]` en orden sorted-synset.
-- Inferencia en CPU pura mediante ONNX Runtime (proveedor `CPUExecutionProvider`) o a traves de OpenVINO, sin acelerador dedicado.
-- Entrada estandarizada: tensor `1x3x320x320`, RGB, normalizado con `/255` y media/desviacion de ImageNet (`[0.485,0.456,0.406]` / `[0.229,0.224,0.225]`), con transform de resize del lado corto a 320 px y recorte central.
-- Huella de memoria minima (7,16 MB), apta para despliegues en dispositivos con poca RAM.
-- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision generativa.
-- No dispone de tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues en sentido NLP; es un clasificador de imagenes.
-- No incluye modo thinking, audio ni ninguna capacidad especial adicional.
+- Clasificación de imágenes en las 1000 clases de ImageNet-1K, con salida de logits `[1,1000]` en orden de synsets ordenados.
+- Inferencia en CPU pura mediante ONNX Runtime (`CPUExecutionProvider`) y OpenVINO.
+- Entrada RGB de 320×320 píxeles con normalización estándar de ImageNet (`/255`, media `[0.485,0.456,0.406]`, desviación `[0.229,0.224,0.225]`).
+- Ejecución en un único fichero ONNX de 6,97 MB, sin dependencias de frameworks de deep learning pesados.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- No dispone de capacidades multilingües, de visión general (detección, segmentación, OCR) ni de audio.
+- No incluye modo thinking ni ninguna capacidad generativa.
 
 ## Casos de uso
 
-- Clasificacion de imagenes en Raspberry Pi y dispositivos edge: el modelo esta etiquetado explicitamente para `raspberry-pi`, `edge` y `cpu`; con 7,16 MB cabe en memoria y se ejecuta con ONNX Runtime en CPU, sin GPU.
-- Filtrado y enrutado previo en pipelines de datos: clasificar imagenes entrantes en las 1000 categorias de ImageNet antes de pasarlas a modelos mas costosos, reduciendo coste computacional.
-- Etiquetado automatico de datasets: generar etiquetas de clase para grandes volumenes de imagenes en entornos sin GPU, apoyandose en la baja latencia esperable de un modelo de 7 MB.
-- Moderacion de contenido basada en categoria visual: detectar clases sensibles dentro del vocabulario ImageNet y activar revisiones posteriores.
-- Indexacion y busqueda de imagenes por categoria: construir un indice de 1000 clases para bibliotecas de fotos o catalogos de producto.
-- Prototipado rapido en equipos sin infraestructura de GPU: al ser un unico archivo ONNX y no requerir entrenamiento ni dependencias pesadas, permite validar un flujo de clasificacion en minutos.
-- Integracion en aplicaciones de escritorio o moviles via ONNX Runtime: al no depender de PyTorch en tiempo de inferencia, se puede embeber en productos finales con licencia MIT.
-- Despliegue en servidores con CPU compartida: el consumo de memoria y el tamano del artefacto permiten muchas instancias concurrentes por nodo, aunque no se dispone de cifras de rendimiento medidas.
+- Clasificación de imágenes en dispositivos edge: el fichero de 6,97 MB cabe en memoria de dispositivos con recursos muy limitados y se ejecuta en CPU sin GPU, lo que permite desplegar clasificación de 1000 clases en Raspberry Pi, routers o cámaras inteligentes.
+- Filtrado y moderación de contenido visual a gran escala: con 9,2 ms por imagen en OpenVINO a 4 hilos, un solo servidor CPU puede procesar más de 100 imágenes por segundo para etiquetar y enrutar contenido antes de un análisis más costoso.
+- Preetiquetado en pipelines de anotación: el modelo genera etiquetas automáticas de ImageNet que los anotadores humanos revisan, reduciendo el coste de curación de datasets de visión.
+- Servicios de clasificación en CPU compartida: al ejecutarse en ONNX Runtime sin GPU, se puede integrar en funciones serverless o contenedores ligeros donde el coste por inferencia es crítico.
+- Indexación y búsqueda de catálogos de productos: clasificación rápida de imágenes de producto en categorías genéricas para poblar metadatos y habilitar búsqueda por categoría.
+- Monitorización de flujos de vídeo de baja frecuencia: muestreo de fotogramas y clasificación en tiempo casi real en hardware sin acelerador, por ejemplo para detectar presencia de determinadas clases en cámaras de seguridad.
+- Pruebas de regresión y comparación de cuantizadores: al publicar precisión y latencia medidas con metodología explícita, sirve como referencia para evaluar pipelines de cuantización INT8 alternativos.
 
 ## Benchmarks y rendimiento
 
-Unicos datos publicados en la model card, sobre el conjunto de validacion de ImageNet-1K con 49.872 imagenes (disjunto de las 128 imagenes de calibracion):
+Precisión top-1 sobre validación de ImageNet-1K (49.872 imágenes, disjuntas de las 128 de calibración):
 
-| Modelo | Top-1 | Delta vs FP32 | Tamano |
+| Modelo | ONNX Runtime | OpenVINO | Tamano |
 |---|---|---|---|
-| FP32 baseline | 81,565 % | — | 22,5 MB |
-| Kenosis cuantizado (INT8) | 81,535 % | −0,030 | 7,16 MB |
+| Original | 81,565 % | 81,565 % | 22,5 MB |
+| Kenosis (este modelo) | 81,535 % | 81,483 % | 6,97 MB |
 
-No se han publicado en la informacion disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros), ya que no aplican a un clasificador de imagenes. Tampoco se aportan metricas de top-5, latencia ni throughput.
+Latencia mediana por imagen sobre 60 ejecuciones en CPU con AVX-VNNI:
+
+| Runtime | Hilos | Original | Kenosis |
+|---|---|---|---|
+| ONNX Runtime | 1 | 62,0 ms | 47,8 ms |
+| ONNX Runtime | 4 | 27,1 ms | 25,0 ms |
+| OpenVINO | 1 | 43,8 ms | 26,4 ms |
+| OpenVINO | 4 | 13,5 ms | 9,2 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo esta disenado para ejecucion en CPU. El artefacto ocupa 7,16 MB en disco.
-- GPU recomendadas: no especificadas en la informacion disponible; cualquier GPU compatible con ONNX Runtime o OpenVINO puede ejecutarlo, pero no es necesario.
-- Cabe en GPU de consumo: si; de hecho cabe en practicamente cualquier dispositivo, incluida CPU integrada y Raspberry Pi, segun las etiquetas del repositorio.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU) y OpenVINO. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles; la model card no publica mediciones de velocidad.
+- VRAM: no aplica; el modelo está diseñado para ejecución en CPU. El fichero ONNX ocupa 6,97 MB y el pico de memoria durante la inferencia es del orden de decenas de MB.
+- GPU recomendadas: no aplica. La model card advierte explícitamente de que en el plugin GPU de OpenVINO devuelve predicciones incorrectas; debe ejecutarse en CPU.
+- Cabe en cualquier CPU consumer moderna; el rendimiento mejora con AVX-VNNI (las cifras publicadas se midieron en una CPU con esa extensión).
+- Opciones de despliegue: ONNX Runtime con `CPUExecutionProvider` y OpenVINO. No se mencionan llama.cpp, Ollama, vLLM ni TGI, que no aplican a este tipo de modelo.
+- Latencia: 47,8 ms/imagen (ONNX Runtime, 1 hilo), 25,0 ms (4 hilos), 26,4 ms (OpenVINO, 1 hilo) y 9,2 ms (OpenVINO, 4 hilos).
+- Throughput estimado: aproximadamente 20 img/s con ONNX Runtime a 1 hilo y 108 img/s con OpenVINO a 4 hilos, según las latencias publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Top-1 (ImageNet-1K) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Precisión top-1 | Licencia | Formato |
 |---|---|---|---|---|---|
-| CoreEpoch/edgenext-small-int8-imagenet | no disponible | 320x320 px | 81,535 % | MIT | ONNX INT8, 7,16 MB |
-| timm/edgenext_small.usi_in1k (FP32, modelo base) | no disponible | 320x320 px | 81,565 % | MIT | Pesos timm (PyTorch) |
-| Otras alternativas (MobileNet, EfficientNet, etc.) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| EdgeNeXt-S Kenosis (este) | no disponible | 320×320 | 81,53 % | MIT (ficheros) | ONNX INT8, 6,97 MB |
+| EdgeNeXt-S original (timm) | no disponible | 320×320 | 81,57 % | MIT | PyTorch, 22,5 MB |
+| Otras variantes INT8 de EdgeNeXt | no disponible | 320×320 | no disponible | no disponible | no disponible |
 
-La informacion proporcionada solo permite comparar el modelo cuantizado con su baseline FP32. No se dispone de datos de otras arquitecturas comparables (por ejemplo, variantes ligeras de MobileNet o EfficientNet) para construir una comparativa mas amplia.
+La comparación directa disponible en la información proporcionada se limita al modelo original frente a su versión cuantizada; no se han publicado comparativas con otras familias de clasificadores ligeros (MobileNet, EfficientNet, etc.) en la documentación consultada.
 
 ## Limitaciones y advertencias
 
-- Solo realiza clasificacion de imagenes; no genera texto ni codigo, no razona y no soporta tool calling ni agentes.
-- Vocabulario de salida fijo de 1000 clases de ImageNet; no admite clases personalizadas sin reentrenamiento, que no esta contemplado en esta version.
-- Sensibilidad al preprocesado: el modelo fue calibrado y validado con un transform concreto (lado corto a 320 px, recorte central, media/desviacion de ImageNet). Cambiar el pipeline de entrada puede degradar la precision.
-- Sesgos heredados del dataset ImageNet-1K y del modelo base EdgeNeXt; no se documentan analisis de sesgo en la informacion disponible.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de clasificaciones erroneas o de baja confianza en clases poco representadas.
-- La cuantizacion INT8 puede degradar el rendimiento en casos limite; en la validacion publicada la perdida es de solo 0,030 puntos de top-1, pero no se aportan desgloses por clase.
-- La calibracion se realizo con solo 128 imagenes; no se documenta la composicion de ese conjunto, lo que puede introducir un sesgo de calibracion no medido.
-- Kenosis es una herramienta de cuantizacion propietaria de Core Epoch; el modelo resultante se distribuye bajo licencia MIT, pero el proceso de cuantizacion no es reproducible con herramientas abiertas a partir de la informacion dada.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion independiente de la comunidad.
-- No se proporcionan datos de rendimiento (latencia, throughput) ni de comportamiento en produccion a gran escala.
+- El modelo solo clasifica las 1000 clases de ImageNet-1K; no reconoce categorías fuera de ese vocabulario y no es un modelo de propósito general.
+- La cuantización INT8 introduce una pérdida de precisión pequeña pero medible (0,03 puntos en ONNX Runtime y 0,08 en OpenVINO respecto al original).
+- La calibración se realizó con solo 128 imágenes; el comportamiento en dominios muy alejados de ImageNet (imágenes médicas, satelitales, industriales) puede degradarse de forma no caracterizada.
+- La model card advierte de que el modelo devuelve predicciones incorrectas en el plugin GPU de OpenVINO; debe usarse exclusivamente en CPU.
+- La licencia MIT cubre únicamente los ficheros del modelo y no concede derechos sobre Kenosis, el cuantizador propietario de Core Epoch; el uso comercial del fichero ONNX está permitido, pero no la reutilización del proceso de cuantización.
+- No se han publicado análisis de sesgos por clase, robustez ante perturbaciones adversariales ni evaluación en imágenes fuera de distribución.
+- El modelo tiene 50 descargas y 0 likes en el momento de la consulta, por lo que su adopción y validación por la comunidad es todavía muy limitada.
+- No dispone de soporte multilingüe ni de texto; cualquier caso de uso que requiera lenguaje, razonamiento o generación queda fuera de su alcance.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CoreEpoch/edgenext-small-int8-imagenet
-- Modelo base: https://huggingface.co/timm/edgenext_small.usi_in1k
-- Kenosis (cuantizador de Core Epoch): https://coreepoch.dev/kenosis/
-- Sitio de Core Epoch: https://coreepoch.dev
-- Contacto del autor: core@coreepoch.dev
-- Paper de referencia citado en la model card: EdgeNeXt, Maaz et al., 2022 (enlace directo no disponible en la informacion proporcionada)
-- Nota: las busquedas web realizadas no devolvieron enlaces relevantes adicionales; los resultados obtenidos fueron paginas genericas de buscadores sin relacion con el modelo.
+- Hugging Face: https://huggingface.co/CoreEpoch/edgenext-small-int8-imagenet
+- Modelo base en timm: https://huggingface.co/timm/edgenext_small.usi_in1k
+- Página de Kenosis (benchmarks y contacto): https://coreepoch.dev/kenosis/
+- Paper de EdgeNeXt (Maaz et al., 2022): no disponible en la información proporcionada
+- Repositorio o demo adicional: no disponible en la información proporcionada

@@ -5,7 +5,7 @@
   "author": "empero-ai",
   "url": "https://huggingface.co/empero-ai/Quark-150M-128K-Zero",
   "created_at": "2026-11-15T16:56:07.000Z",
-  "updated_at": "2026-11-15T16:58:24.000Z",
+  "updated_at": "2026-12-07T23:26:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 22,
+  "likes": 23,
   "downloads_30d": 952,
   "trending_score": 10,
   "parameters": 165254528,

@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next es un modelo de lenguaje causal con codificador de visión, publicado por el equipo Qwen (Alibaba) como una vista previa experimental de la arquitectura que sustentará la próxima generación Qwen4. Emplea una arquitectura híbrida que combina Gated DeltaNet (atención lineal) con Qwen Sparse Attention (QSA), un esquema de atención dispersa a nivel de micro-bloque, además de innovaciones como Gated Residual y embeddings de n-gram. El modelo totaliza 125B parámetros con solo 6B activados por token (más 51B en embeddings de n-gram y 4B en MTP), lo que lo sitúa en la categoría de MoE disperso de gran escala.
+Qwen3.8-Flash-Next-M3TiS-v2 es un empaquetado de inferencia del modelo Qwen3.8-Flash-Next de Alibaba Qwen, preparado por el usuario CanadaApollo6 para el motor M3TiS. No se trata de un modelo nuevo ni de un reentrenamiento: el autor reorganiza los tensores ya cuantizados por turboderp a 2,68 bpw en formato EXL3, moviendo las trellises de los expertos enrutados a un fichero propio (`experts.m3tis`) y conservando el resto de pesos byte a byte en safetensors. El objetivo es que el motor no tenga que construir el pack de expertos en el primer arranque.
 
-La ficha que nos ocupa, CanadaApollo6/Qwen3.8-Flash-Next-M3TiS-v2, es un espejo sin modificaciones de turboderp/Qwen3.8-Flash-Next-exl3 (revisión `2.68bpw_h6_ng8`), una cuantización EXL3 de 2,68 bits por peso. El repositorio pesa 98,4 GB y el recuento real de parámetros en safetensors es de 23.185.448.448, coherente con el proceso de cuantización. La relevancia de esta ficha es doble: por un lado documenta una arquitectura fronteriza en eficiencia de contexto largo y cargas agénticas; por otro, ilustra el ecosistema de cuantizaciones comunitarias que permiten ejecutar modelos de 125B en hardware más modesto.
+El modelo base es un MoE de aproximadamente 125.000 millones de parametros totales que activa unos 6.000 millones por token, con arquitectura hibrida que combina capas de atencion, capas Gated DeltaNet, hiperconexiones, expertos compartidos y una capa MTP (multi-token prediction). Incorpora ademas una torre de vision y una tabla de embeddings n-gram PLE de 48,28 GiB orientada a la prediccion especulativa.
 
-El contexto nativo es de 262.144 tokens, extensible hasta 1.000.000, y el pipeline declarado es image-text-to-text, lo que confirma capacidades multimodales. La licencia es la Qwen Community License 1.0, con restricciones que conviene revisar antes de un uso comercial.
+La relevancia de este bundle es practica: permite ejecutar un MoE de 125B en una unica RTX 3090 de 24 GiB de VRAM, apoyandose en cache de expertos en RAM de sistema (hasta 38 GiB reservados) y lectura desde NVMe. El coste es un contexto limitado a 32.768 tokens, inferencia solo de texto en el motor actual y una huella en disco de 92 GiB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: Gated DeltaNet (atención lineal) + Qwen Sparse Attention (QSA) + MoE, con Gated Residual, embeddings de n-gram y MTP |
-| Parametros totales | 125B (6B activados) + 51B en embeddings de n-gram + 4B en MTP; el checkpoint cuantizado reporta 23.185.448.448 en safetensors |
-| Parametros activos | 6B por token (10 expertos enrutados + 1 compartido de 512 totales) |
-| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.000.000 |
-| Tipos de cuantizacion | EXL3 a 2,68 bits por peso (revisión `2.68bpw_h6_ng8`); el modelo original admite otras cuantizaciones, no detalladas aquí |
+| Arquitectura | Transformer MoE hibrido: atencion + Gated DeltaNet, hiperconexiones, expertos compartidos, capa MTP y torre de vision |
+| Parametros totales | 3.681.934.848 en los safetensors del bundle (el modelo base declara unos 125.000 millones) |
+| Parametros activos | Aproximadamente 6.000 millones por token (modelo base) |
+| Longitud de contexto | 32.768 tokens (limite del motor M3TiS) |
+| Tipos de cuantizacion | EXL3 a 2,68 bpw; expertos enrutados a 2,5 bpw (40 capas) y 3 bpw (8 capas); tabla PLE n-gram sin recuantizar |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (license_name: qwen-community-1.0) |
-| Formato de pesos | safetensors (EXL3); compatible con Transformers, vLLM, SGLang y TokenSpeed según la model card original |
+| Licencia | Qwen Community License 1.0 (`qwen-community-1.0`) |
+| Formato de pesos | safetensors (dos shards) + pack propietario `experts.m3tis` (`M3TISPK3`) + `ngram_embedding.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se organiza en 48 capas con un layout oculto de 12 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE)). Gated DeltaNet emplea 48 cabezas de atención lineal para V y 16 para QK, con dimensión de cabeza 128. Qwen Sparse Attention usa 24 cabezas de consulta y 2 de clave-valor, dimensión de cabeza 256, RoPE de 64 dimensiones y un indexador MQA con 4 cabezas de consulta y 1 compartida, con un presupuesto de 512 bloques o 2.048 tokens. La dimensión oculta es 2560, el embedding de tokens 248.320 (con padding) y el embedding de n-gram 20.000.000 (bigramas y trigramas en la capa 2). El MoE cuenta con 512 expertos, 10 enrutados más 1 compartido activados, y dimensión intermedia de experto 640. Gated Residual tiene 4 ramas y rango de cuello de botella 320. El MTP consta de 1 capa entrenada con múltiples pasos.
+El modelo base Qwen3.8-Flash-Next es un mixture-of-experts con 48 capas y 512 expertos enrutados por capa, segun la estructura del pack incluido. Combina bloques de atencion clasica con capas Gated DeltaNet (una variante de atencion lineal con estado recurrente), hiperconexiones entre capas, expertos compartidos siempre activos y una capa MTP para decodificacion multi-token. La torre de vision y los preprocesadores de imagen y video estan presentes en los shards, aunque el motor M3TiS ejecuta el modelo solo como texto.
 
-El entrenamiento combina pre-entrenamiento y post-entrenamiento. La receta aplica Muon y AdamW a categorías de pesos específicas, elimina los warmups tradicionales de tamaño de batch comenzando directamente en el tamaño objetivo y utiliza leyes de escalado reajustadas para soportar tasas de aprendizaje mayores con convergencia estable. La model card no detalla el número de tokens de entrenamiento ni la composición del dataset, ni confirma explícitamente RLHF o DPO, aunque el término "post-trained model" sugiere fases de alineación. Las innovaciones destacadas son la atención dispersa a nivel de micro-bloque (QSA), que reduce la latencia en contexto largo, el Gated Residual con compuertas de lectura y escritura dependientes de datos, y los embeddings de n-gram como eje de escalado de parámetros más apto para offloading que el MoE.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF, DPO u otras) del modelo original. Lo que si documenta el autor es el proceso de cuantizacion: turboderp genero un checkpoint EXL3 de 2,68 bpw (revision `2.68bpw_h6_ng8`) que incluye la tabla PLE n-gram; CanadaApollo6 solo reagrupa los tensores, moviendo las trellises de expertos enrutados al pack `experts.m3tis` y dejando el resto de tensores con su dtype, forma y bytes originales. La innovacion tecnica del bundle es ese desacople entre el almacenamiento de expertos y el resto de pesos, que permite cachear expertos en RAM y leerlos desde disco bajo demanda.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso en contextos largos, con ventana nativa de 262.144 tokens.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con codificador de visión integrado.
-- Razonamiento matemático y generación de código, presumiblemente reforzado en la fase de post-entrenamiento (no se detallan benchmarks específicos).
-- Soporte de tool calling y function calling, orientado a cargas agénticas según la model card.
-- Capacidades multimodales de entrada (imagen + texto) para tareas de descripción, extracción y respuesta sobre documentos visuales.
-- Decodificación especulativa mediante la capa MTP (multi-token prediction).
-- Compatibilidad con vLLM, SGLang, TokenSpeed y Transformers para despliegue.
-- Idiomas soportados: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno, con plantilla de chat incluida (`chat_template.jinja`).
+- Razonamiento y matemáticas heredados del modelo base Qwen3.8-Flash-Next, aunque sin datos de benchmarks publicados en este bundle.
+- Generacion de codigo: capacidad esperable del modelo base, no verificada en esta ficha.
+- Procesamiento de imagen y video en teoria: los pesos de vision y los preprocesadores estan incluidos, pero el motor M3TiS actual solo ejecuta texto.
+- Prediccion especulativa mediante la tabla PLE n-gram y la capa MTP presentes en los shards.
+- Soporte multilingue: no disponible (no se declaran idiomas).
+- Tool calling y uso como agente: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: con 262.144 tokens de contexto nativo, el modelo puede mantener conversaciones multi-turno con historial extenso y documentación de producto adjunta sin truncar, manteniendo coherencia a lo largo de sesiones largas.
-- Análisis de documentos extensos con imágenes: al combinar entrada image-text-to-text y contexto largo, resulta adecuado para procesar informes, contratos o expedientes con gráficos y tablas, extrayendo información estructurada en una sola pasada.
-- Agentes autónomos con tool calling: la atención dispersa QSA reduce la latencia en cargas agénticas de muchos pasos, y el soporte de function calling permite orquestar APIs, navegación y ejecución de código en pipelines multi-paso.
-- Generación de código en producción: integrable en CI/CD mediante vLLM o SGLang para revisión de parches, generación de tests y documentación técnica, aprovechando el modo de razonamiento y el contexto largo para analizar repositorios completos.
-- Investigación sobre arquitecturas eficientes: al ser una vista previa de la arquitectura Qwen4, sirve como banco de pruebas para estudiar el comportamiento de Gated DeltaNet, QSA y embeddings de n-gram en tareas de contexto largo.
-- Asistencia sobre bases de conocimiento internas: con contexto de hasta 1M tokens (extensible), puede ingerir manuales técnicos completos y responder preguntas con citas, reduciendo la necesidad de RAG fragmentado.
-- Despliegue en hardware con memoria limitada: la cuantización EXL3 a 2,68 bits permite ejecutar un modelo de 125B en GPUs de gama alta para consumidores, habilitando prototipado local de aplicaciones multimodales.
+- Inferencia local de un MoE de gran tamano en hardware de consumo: el bundle permite servir Qwen3.8-Flash-Next en una RTX 3090 con 24 GiB de VRAM, usando cache de expertos en RAM (hasta 38 GiB) y lectura desde NVMe, lo que hace viable experimentar con un modelo de 125B sin acceso a A100/H100.
+- Prototipado de asistentes conversacionales: el servidor local de M3TiS expone una API en `http://127.0.0.1:8080` y un modo chat en terminal, adecuado para iterar sobre prompts y plantillas de chat con contexto de hasta 32.768 tokens.
+- Evaluacion de cuantizaciones EXL3: util para investigadores que quieran medir la perdida de calidad de 2,68 bpw frente al modelo original en tareas de razonamiento o generacion, con un checkpoint ya empaquetado y listo para cargar.
+- Pruebas de decodificacion especulativa: la tabla PLE n-gram y la capa MTP permiten experimentar con aceleracion de generacion en el motor M3TiS.
+- Entornos con RAM limitada y almacenamiento NVMe rapido: el diseno de cache de expertos bajo demanda encaja en estaciones de trabajo con 64 GiB de RAM y SSD NVMe, sin necesidad de GPU de datacenter.
+- Desarrollo y depuracion de motores de inferencia: el bundle sirve como caso de prueba para builds de M3TiS que aceptan packs sin trellises en los shards, y documenta el error tipico de versiones antiguas (`missing tensor: model.language_model.layers.0.mlp.experts.0.gate_proj.trellis`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card original incluye una tabla de resultados con estilos CSS, pero los valores numéricos no están presentes en la información proporcionada, por lo que no se reproducen para no inventar datos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint EXL3 de 2,68 bpw pesa 98,4 GB, por lo que requiere al menos ~100 GB de VRAM para cargar los pesos completos en una sola GPU; con offloading a CPU/RAM es posible reducir el requisito de VRAM a costa de latencia.
-- GPU recomendadas: H100 80GB en configuración multi-GPU (2×H100), A100 80GB en multi-GPU, o GPUs con 96 GB o más (RTX 6000 Ada, H200) para una sola tarjeta.
-- ¿Cabe en consumer GPU? No en una sola unidad de 24 GB o 48 GB sin offloading agresivo; la cuantización EXL3 está pensada para GPUs de 48-96 GB o configuraciones multi-GPU. En RTX 4090 (24 GB) requeriría offloading parcial y pérdida de throughput.
-- Opciones de despliegue: Transformers, vLLM, SGLang y TokenSpeed según la model card; EXL3 requiere el runtime específico de ExLlamaV3/turboderp para aprovechar la cuantización.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. La arquitectura QSA y la decodificación MTP están diseñadas para reducir latencia en contexto largo, pero no se aportan cifras.
+- VRAM: 24 GiB (RTX 3090) segun la configuracion de referencia del autor.
+- RAM de sistema: 64 GiB en la estacion de referencia; el catalogo reserva hasta 38 GiB para la cache de expertos.
+- Almacenamiento: 92 GiB en NVMe para el bundle completo; el repositorio en Hugging Face ocupa 144,8 GB.
+- GPU recomendadas: NVIDIA RTX 3090 como minimo documentado; no se indican otras GPU compatibles.
+- Sistema operativo: Linux.
+- Cabe en GPU de consumo: si, en RTX 3090, con apoyo de RAM y NVMe para los expertos no cacheados.
+- Opciones de despliegue: motor M3TiS (`metis pull`, `metis run`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.8-Flash-Next (este) | 125B totales, 6B activos + 51B n-gram + 4B MTP | 262.144 nativo, hasta 1M | Qwen Community License 1.0 | Pesos abiertos (EXL3 mirror) |
-| Qwen3.8-Flash (versión oficial) | no disponible | 1M por defecto | Qwen Community License 1.0 | API gestionada en Qwen Cloud |
-| turboderp/Qwen3.8-Flash-Next-exl3 (original) | idénticos | idénticos | Qwen Community License 1.0 | Pesos abiertos EXL3 |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Despliegue |
+|---|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-M3TiS-v2 | ~125B (3,68B en safetensors del bundle) | ~6B | 32.768 | EXL3 2,68 bpw | Qwen Community 1.0 | M3TiS en RTX 3090 |
+| Qwen/Qwen3.8-Flash-Next (original) | ~125B | ~6B | no disponible | BF16/FP16 | Qwen Community 1.0 | Multi-GPU de datacenter |
+| turboderp/Qwen3.8-Flash-Next-exl3 | ~125B | ~6B | no disponible | EXL3 2,68 bpw | Qwen Community 1.0 | ExLlamaV3 / EXL3 |
 
-La información proporcionada no incluye datos de rendimiento de modelos comparables, por lo que la comparación se limita a parámetros, contexto y licencia.
+La comparativa se limita al ecosistema del propio modelo base, ya que no se dispone de datos de benchmarks ni de especificaciones de alternativas de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un espejo no oficial: CanadaApollo6 no es el autor original; el crédito corresponde a turboderp y al equipo Qwen. La integridad del espejo debe verificarse antes de usarlo en producción.
-- Cuantización EXL3 a 2,68 bits: la pérdida de precisión frente al modelo original puede afectar a tareas sensibles a la fidelidad numérica o de razonamiento fino.
-- Licencia Qwen Community License 1.0: contiene restricciones para uso comercial y para ciertos despliegues; es imprescindible revisar el texto completo antes de integrarlo en productos.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad en la información disponible; como todo modelo generativo, puede producir contenido plausible pero incorrecto, especialmente en contexto largo.
-- Idiomas soportados no documentados: no se puede garantizar calidad multilingüe sin evaluación previa.
-- Modelo experimental: la model card lo describe como vista previa de la arquitectura Qwen4, por lo que su estabilidad y soporte a largo plazo no están garantizados.
-- Requisitos de memoria elevados: 98,4 GB de pesos EXL3 limitan el despliegue a hardware de gama alta o configuraciones con offloading.
-- Sin datos de benchmarks verificables en esta ficha: no se puede comparar su rendimiento con alternativas sin consultar el informe técnico original.
+- El motor M3TiS ejecuta el modelo solo como texto: la torre de vision y los preprocesadores estan incluidos pero no se usan.
+- Contexto limitado a 32.768 tokens, muy por debajo de lo habitual en modelos de esta clase.
+- Requiere una build de M3TiS que acepte packs sin trellises en los shards; versiones antiguas fallan al cargar.
+- Dependencia de NVMe para leer expertos no cacheados: el rendimiento dependera de la velocidad del disco.
+- La cuantizacion a 2,68 bpw puede degradar la calidad respecto al modelo original; no hay datos publicados que cuantifiquen esa perdida.
+- Riesgo de alusiones y sesgos: no hay informacion sobre evaluaciones de sesgo o alucinacion del modelo base en esta ficha.
+- Idiomas soportados no declarados; no se puede garantizar un comportamiento multilingue concreto.
+- Licencia Qwen Community License 1.0: conviene revisar sus terminos antes de uso comercial, ya que impone condiciones especificas distintas de una licencia permisiva.
+- El autor del bundle no es el desarrollador del modelo; la responsabilidad sobre los pesos originales recae en Qwen.
+- Repositorio con muy poca traccion (46 descargas, 0 likes) y creado recientemente: menor garantia de mantenimiento.
 
 ## Enlaces
 
-- Hugging Face (este espejo): https://huggingface.co/CanadaApollo6/Qwen3.8-Flash-Next-M3TiS-v2
-- Repositorio original EXL3: https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3
-- Blog oficial: https://qwen.ai/blog?id=qwen3.8-flash-next
-- Informe técnico: https://github.com/QwenLM/Qwen3.8-Flash-Next/blob/main/tech_report.pdf
-- Repositorio GitHub: https://github.com/QwenLM/Qwen3.8-Flash-Next
-- Qwen Cloud (servicio gestionado): https://www.qwencloud.com
-- Overview de Qwen3.8-Flash: https://www.qwencloud.com/models/qwen3.8-flash
+- Hugging Face del bundle: https://huggingface.co/CanadaApollo6/Qwen3.8-Flash-Next-M3TiS-v2
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Checkpoint EXL3 de turboderp (revision `2.68bpw_h6_ng8`): https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3/tree/d660113325e1eba20e760a9063580139bdbdfc22
+- Motor M3TiS: https://github.com/CanadaApollo6/M3TiS
+- Licencia Qwen Community 1.0: https://huggingface.co/CanadaApollo6/Qwen3.8-Flash-Next-M3TiS-v2/blob/main/LICENSE

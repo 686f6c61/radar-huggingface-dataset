@@ -2,85 +2,98 @@
 
 ## Resumen
 
-`dp-toythrow-visual-2k` es una política de difusión (diffusion policy) para robótica entrenada con LeRobot, publicada por el usuario `padiredd` en Hugging Face. El modelo aprende una tarea concreta de manipulación (aparentemente el lanzamiento de un objeto de juguete, a juzgar por el nombre y el dataset `toy-throw-visual-2k-3cam`) a partir de demostraciones con tres cámaras, y se distribuye como un checkpoint de 100 000 pasos en formato `safetensors` dentro de un repositorio de 11,5 GB.
+dp-toythrow-visual-2k es una política de difusión (diffusion policy) para robótica entrenada con LeRobot, publicada por el usuario padiredd. No es un modelo de lenguaje: es un controlador visuomotor que aprende a ejecutar una tarea de manipulación concreta, en este caso coger un peluche (un mini panda de IKEA DJUNGELSKOG) y lanzarlo o depositarlo en una cesta. El modelo consume observaciones visuales de tres cámaras y produce comandos de acción para un brazo robótico, siguiendo el paradigma de políticas de imitación de LeRobot.
 
-Con 287 533 680 parámetros, es un modelo de tamaño medio para estándares de políticas robóticas, entrenado con un recetario explícito (batch 32, semilla 1000, aumentación de imagen activada) y publicado junto a checkpoints intermedios cada 10 000 pasos. No es un modelo de lenguaje ni un modelo generativo de propósito general: es un artefacto de investigación orientado a control robótico dentro del ecosistema LeRobot.
+El repositorio contiene un checkpoint principal (paso 100000) en la raíz y nueve checkpoints intermedios (de 10000 a 90000 pasos). Se entrenó con el fork lerobot-cyclo de ROBOTIS, con receta de 100000 pasos, batch de 32 y semilla 1000, sobre el dataset local `toy-throw-visual-2k-3cam`. El modelo tiene 287.533.680 parámetros y el repositorio ocupa 11,5 GB.
 
-Su relevancia es acotada pero clara: sirve como ejemplo reproducible de entrenamiento de diffusion policy con LeRobot y del fork `lerobot-cyclo` de ROBOTIS, y permite a otros grupos inspeccionar la evolución del entrenamiento paso a paso. La información pública disponible es muy limitada: no hay licencia declarada, ni idiomas, ni resultados de benchmarks, ni model card detallada más allá de los metadatos de entrenamiento.
+Su relevancia es acotada y experimental: se trata de un artefacto de investigación reproducible con una evaluación en simulación documentada layout a layout (25 configuraciones), pero con un rendimiento modesto (12 de 25 aciertos en el aspecto de entrenamiento y 4 de 25 en el aspecto real) y sin licencia declarada. Es útil como referencia para quienes trabajan con políticas de difusión en LeRobot y quieran reproducir o comparar recetas de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion policy (LeRobot), condicionada por observaciones visuales de 3 cámaras |
-| Parametros totales | 287 533 680 |
+| Arquitectura | Política de difusión (diffusion policy) sobre LeRobot |
+| Parametros totales | 287.533.680 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; política de control por pasos) |
+| Longitud de contexto | no disponible (no aplica; política visuomotora) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no disponible (no aplica; modelo de robótica) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 11,5 GB, checkpoints por paso) |
+| Formato de pesos | safetensors (librería lerobot) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una diffusion policy implementada en LeRobot: en lugar de predecir directamente una acción, aprende a generar trayectorias de acción mediante un proceso de difusión condicionado por observaciones (imágenes de tres cámaras del dataset `local/toy-throw-visual-2k-3cam`). La model card no detalla el backbone visual ni el número de pasos de difusión, por lo que esos datos no están disponibles.
+El modelo es una política de difusión, un enfoque que modela la distribución de acciones condicionada a observaciones mediante un proceso de difusión (ruido añadido y eliminado iterativamente). En inferencia se usa decodificación DDIM con 10 pasos y una latencia declarada de 0,6 s por ciclo, según la evaluación del autor. La entrada es visual (tres cámaras, dataset `-3cam`) y la salida son comandos de acción para el brazo robótico.
 
-El entrenamiento se realizó con el fork `lerobot-cyclo` de ROBOTIS, con 100 000 pasos, batch de 32, semilla 1000 y aumentación de imagen activada. No se especifica co-entrenamiento (alpha `None`, split episode `None`) ni el número de episodios o tokens del dataset. El repositorio incluye el checkpoint final en la raíz y checkpoints intermedios en `step-10000/` hasta `step-90000/`, lo que facilita el análisis de la curva de aprendizaje.
+El entrenamiento se realizó con el fork lerobot-cyclo de ROBOTIS, con 100000 pasos, batch de 32, semilla 1000 y aumento de imagen activado. No se especifica en la información disponible el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO (no aplicables en este dominio). Tampoco se detalla la arquitectura interna de la red de difusión (número de capas, dimensión de embeddings, tipo de backbone visual).
 
 ## Capacidades
 
-- Generación de trayectorias de acción para control robótico a partir de observaciones visuales multi-cámara (tres cámaras según el nombre del dataset).
-- Ejecución de una tarea específica de manipulación (lanzamiento de un objeto de juguete), no de propósito general.
-- Integración con el ecosistema LeRobot mediante `from_pretrained("padiredd/dp-toythrow-visual-2k")`.
-- Checkpoints intermedios para evaluar el rendimiento en distintos puntos del entrenamiento.
-- No dispone de tool calling, function calling, razonamiento multi-paso, capacidades multilingües ni modo thinking: no es un modelo de lenguaje.
-- No se documentan capacidades de visión general (VQA, OCR, etc.); la visión se usa únicamente como condicionamiento de la política.
+- Control visuomotor para una tarea de manipulación concreta: coger un peluche y depositarlo o lanzarlo a una cesta.
+- Procesamiento de observaciones de tres cámaras (dataset `-3cam`).
+- Generación de secuencias de acción mediante difusión con decodificación DDIM de 10 pasos.
+- Evaluación reproducible en simulación sobre 25 layouts documentados con coordenadas en metros y distancias en centímetros.
+- Checkpoints intermedios disponibles para análisis de convergencia (pasos 10000 a 90000).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- No dispone de modo thinking, visión general, audio ni otras capacidades de propósito general.
 
 ## Casos de uso
 
-- Reproducción de experimentos de diffusion policy: cargar el checkpoint con LeRobot y comparar la política final con los checkpoints intermedios para estudiar la convergencia del entrenamiento.
-- Base para fine-tuning en tareas de lanzamiento o manipulación con brazos ROBOTIS: el fork `lerobot-cyclo` y el formato de dataset permiten adaptar la política a un nuevo conjunto de demostraciones.
-- Evaluación de pipelines de aumentación de imagen en robótica: la model card indica aumentación activada, por lo que sirve como referencia para medir su efecto en tareas visuales.
-- Docencia y formación en aprendizaje por imitación: el modelo y sus checkpoints por paso son un ejemplo didáctico de un entrenamiento completo de 100 000 pasos con semilla fija.
-- Benchmark interno de infraestructura de entrenamiento: el recetario (batch 32, 100 000 pasos, 11,5 GB de repo) permite estimar costes de cómputo y almacenamiento en despliegues LeRobot.
-- Pruebas de integración de LeRobot en entornos de simulación o laboratorio antes de entrenar políticas propias, gracias a la API estándar `from_pretrained`.
+- Reproducción de experimentos de políticas de difusión en LeRobot: el repositorio incluye checkpoints intermedios y layouts de evaluación, lo que permite comparar curvas de aprendizaje y recetas de entrenamiento en un entorno controlado.
+- Referencia para entrenamiento de manipulación con tres cámaras: sirve como punto de partida para quienes quieran adaptar la receta (100000 pasos, batch 32, aumento de imagen) a sus propios datasets.
+- Evaluación de robustez ante variaciones de layout: los 25 layouts con coordenadas concretas permiten medir la sensibilidad del modelo a la posición del objeto y de la cesta, útil para estudiar generalización espacial.
+- Análisis de latencia y seguridad en control robótico: la latencia de 0,6 s y el aviso de comandos bruscos detectados por la puerta de seguridad en aproximadamente la mitad de los episodios son datos relevantes para diseñar filtros de seguridad en producción.
+- Docencia e investigación en imitación visual: el modelo y sus layouts documentados son material didáctico para cursos de robótica de manipulación y aprendizaje por imitación.
+- Comparación de forks de LeRobot: al haberse entrenado con el fork lerobot-cyclo de ROBOTIS, permite contrastar el comportamiento frente a recetas del LeRobot estándar.
+- Pruebas de integración en simulación: el modelo puede ejecutarse en el simulador del autor para validar pipelines de evaluación antes de trasladar la política a un robot físico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card reporta resultados de evaluación en simulación sobre 25 layouts, comparando el aspecto de entrenamiento y el aspecto real del simulador:
+
+| Metrica | Resultado |
+|---|---|
+| Aciertos en cesta (aspecto de entrenamiento) | 12 / 25 |
+| Aciertos en cesta (aspecto real) | 4 / 25 |
+| Episodios con comandos bruscos señalados por la puerta de seguridad | aproximadamente la mitad |
+| Latencia de inferencia (DDIM 10 pasos) | 0,6 s |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni equivalentes) en la información disponible, ya que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 287,5 M de parámetros, en FP32 serían aproximadamente 1,15 GB de pesos, y en FP16 unos 0,6 GB, a lo que habría que sumar el backbone visual y el estado de difusión (no cuantificado en la model card).
-- GPU recomendadas: no disponible; cualquier GPU con suficiente memoria para el backbone visual y el proceso de difusión debería bastar, pero no se especifica.
-- Cabe en GPU de consumo: probablemente sí por tamaño de parámetros, pero no confirmado por el autor.
-- Opciones de despliegue: LeRobot (`from_pretrained`), con soporte del fork `lerobot-cyclo` de ROBOTIS; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 287,5 millones de parámetros, la inferencia en precisión completa requiere del orden de 1,2 GB solo para pesos, más el coste del backbone visual y de las tres cámaras.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, una GPU consumer con 8-12 GB de VRAM sería suficiente en principio para inferencia.
+- Cabe en GPU consumer: probablemente sí (RTX 3060, RTX 4060, RTX 4090), aunque no hay confirmación del autor.
+- Opciones de despliegue: librería lerobot (carga con `from_pretrained("padiredd/dp-toythrow-visual-2k")`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: latencia de 0,6 s por ciclo de control con DDIM de 10 pasos, según la evaluación del autor. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dp-toythrow-visual-2k | 287,5 M | no aplica | Diffusion policy para lanzamiento de juguete | no disponible | Hugging Face (0 descargas) |
-| Otras diffusion policies de LeRobot | no disponible | no aplica | Manipulación robótica | variable | Hugging Face |
-| ACT (Action Chunking Transformer) de LeRobot | no disponible | no aplica | Manipulación robótica | variable | Hugging Face |
+| dp-toythrow-visual-2k | 287,5 M | no aplica | 12/25 (aspecto entrenamiento), 4/25 (aspecto real) | no disponible | Hugging Face |
+| Otras diffusion policies de LeRobot | no disponible | no aplica | no disponible | varía | Hugging Face |
+| Políticas ACT de LeRobot | no disponible | no aplica | no disponible | varía | Hugging Face |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada.
+No se dispone de datos comparativos verificables de modelos equivalentes en la información proporcionada; la comparativa con alternativas concretas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor antes de cualquier despliegue productivo.
-- El modelo está entrenado para una tarea y un dataset concretos (`toy-throw-visual-2k-3cam`); no generaliza a otras tareas sin fine-tuning.
-- No hay benchmarks ni métricas de éxito publicadas, por lo que se desconoce su tasa de acierto real.
-- Riesgo de sobreajuste al entorno de captura (tres cámaras, condiciones de laboratorio); no se documenta robustez ante cambios de iluminación, cámara o disposición de objetos.
-- Sesgos conocidos: no disponibles; al ser una política entrenada con demostraciones limitadas, es probable que herede los sesgos de la distribución de datos, pero no se cuantifica.
-- El repositorio ocupa 11,5 GB por los checkpoints intermedios; hay que prever espacio de almacenamiento y ancho de banda para descargarlo.
-- No es un modelo de lenguaje: no admite prompts de texto, tool calling ni razonamiento; cualquier evaluación con benchmarks tipo MMLU o HumanEval no aplica.
-- La model card es mínima y no documenta el backbone visual, los pasos de difusión ni la composición del dataset.
+- Rendimiento limitado: solo 12 de 25 aciertos en el aspecto de entrenamiento y 4 de 25 en el aspecto real del simulador.
+- Comandos bruscos: la puerta de seguridad marcó movimientos bruscos en aproximadamente la mitad de los episodios, lo que indica riesgo para uso en robot físico sin filtros adicionales.
+- Licencia no declarada: no se indica licencia, por lo que el uso comercial queda sin autorización explícita y debe consultarse con el autor.
+- Tarea única y específica: entrenado para un peluche y una cesta concretos; no generaliza a otras tareas sin reentrenamiento.
+- Dependencia del entorno: los resultados dependen del simulador, de las tres cámaras y de la configuración exacta de los layouts documentados.
+- Sin información sobre sesgos, alucinación o multilingüismo: no aplica en el sentido habitual, pero tampoco hay análisis de robustez ante cambios de iluminación, texturas u objetos distintos.
+- Repositorio grande (11,5 GB) por los múltiples checkpoints, lo que encarece la descarga y el almacenamiento.
+- Sin documentación sobre la arquitectura interna de la red de difusión ni sobre el dataset de entrenamiento (número de episodios, diversidad, calidad de las demostraciones).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/padiredd/dp-toythrow-visual-2k
+- Modelo en Hugging Face: https://huggingface.co/padiredd/dp-toythrow-visual-2k
+- Layouts de evaluación (ejemplo): https://huggingface.co/padiredd/dp-toythrow-visual-2k/resolve/main/eval_layouts/layout_00.png
 - LeRobot (librería): https://github.com/huggingface/lerobot
-- Fork `lerobot-cyclo` de ROBOTIS: no disponible (no se proporciona URL en la información)
-- Dataset `toy-throw-visual-2k-3cam`: no disponible públicamente (ruta local `data_local/lerobot/toy-throw-visual-2k-3cam`)
+- Fork lerobot-cyclo de ROBOTIS: no disponible en la información proporcionada
+- Paper de diffusion policy: no disponible en la información proporcionada
+- Blog o demo del autor: no disponible en la información proporcionada

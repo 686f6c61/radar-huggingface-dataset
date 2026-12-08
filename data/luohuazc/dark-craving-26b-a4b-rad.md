@@ -2,83 +2,98 @@
 
 ## Resumen
 
-Dark-Craving-26B-A4B-rad es un modelo publicado en Hugging Face por el usuario LuoHuaZC bajo licencia Apache 2.0. El identificador del repositorio sugiere una variante de aproximadamente 26.000 millones de parámetros totales con unos 4.000 millones de parámetros activos, lo que apunta a una arquitectura de mezcla de expertos (MoE) con activación dispersa, si bien esta interpretación se deduce únicamente del nombre y no está confirmada por documentación oficial. El sufijo "rad" no tiene explicación en la información disponible.
+Dark-Craving-26B-A4B-rad es un contenedor de inferencia en formato `.rad` para el motor radiance (orientado a GPUs AMD RDNA4 con ROCm). Empaqueta el modelo Dark-Craving-26B-A4B, un merge publicado por ReadyArt que parte de Gemma 4 26B-A4B-it de Google, junto con el drafter de decodificacion especulativa DFlash de z-lab, en un unico fichero de 33,94 GiB con cuantizacion selectiva FP8 E4M3.
 
-La model card publicada es prácticamente vacía: solo contiene la declaración de licencia Apache 2.0, sin descripción, sin datos de entrenamiento, sin especificaciones técnicas ni resultados de evaluación. El repositorio registra cero descargas y cero "likes", y no tiene pipeline declarado ni idiomas especificados, lo que indica que se trata de un artefacto recién subido y sin validación por parte de la comunidad.
+El modelo subyacente es un transformer con arquitectura MoE (26B parametros totales, 4B activos, segun la nomenclatura A4B) con una longitud de contexto entrenada de 262.144 tokens. La innovacion principal del contenedor es la integracion del drafter DFlash, que emplea difusion por bloques para proponer 15 tokens por paso, verificados posteriormente por el modelo principal.
 
-Por tanto, esta ficha se limita a documentar lo que puede verificarse y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluación de idoneidad para producción debería posponerse hasta que exista una model card sustantiva, pesos inspeccionables y, preferiblemente, resultados de benchmarks reproducibles.
+Es relevante para desarrolladores que trabajen sobre hardware AMD RDNA4 (por ejemplo, Radeon AI PRO R9700) y necesiten servir un modelo de contexto largo con decodificacion especulativa y API compatible con OpenAI. El autor reporta velocidades de decodificacion de referencia de 159,0 tok/s en prosa y 249,3 tok/s en codigo con ventana adaptativa sobre dos R9700, aunque esas cifras corresponden al contenedor base gemma4-26b-a4b-dflash-fp8 y no a este merge concreto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre "26B-A4B" sugiere MoE con ~4B parámetros activos, sin confirmar) |
-| Parámetros totales | ~26B según el identificador del repositorio; no confirmado por el autor |
-| Parámetros activos | ~4B según el identificador del repositorio; no confirmado por el autor |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Transformer MoE (base Gemma 4 26B-A4B) con drafter DFlash de difusion por bloques |
+| Parametros totales | 26B (segun nomenclatura del modelo base) |
+| Parametros activos | 4B (segun nomenclatura A4B del modelo base) |
+| Longitud de contexto | 262.144 tokens (longitud entrenada del checkpoint) |
+| Tipos de cuantizacion | FP8 E4M3 por bloque 128x128 con escalas bf16 en expertos enrutados (gate_up) y en el drafter; resto en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | `.rad` (contenedor propietario del motor radiance); no se distribuyen safetensors ni GGUF en este repo |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna del modelo. El identificador "26B-A4B" es consistente con el patrón de nomenclatura habitual en modelos de mezcla de expertos (por ejemplo, la convención "total-A-activos" usada por varias familias recientes), pero el autor no confirma ni el número de expertos, ni el mecanismo de enrutamiento, ni si se trata de un transformer denso modificado, un MoE puro o una arquitectura híbrida.
+El modelo base es un transformer con mezcla de expertos (MoE): 26B parametros totales con 4B activos por token. La model card no detalla el proceso de entrenamiento del checkpoint original (numero de tokens, composicion del dataset, uso de RLHF o DPO), por lo que esos datos no estan disponibles en la informacion proporcionada. El checkpoint Dark-Craving-26B-A4B es a su vez un merge publicado por ReadyArt sobre Gemma 4 26B-A4B-it de Google; la model card no especifica la receta de merge.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento: número de tokens, composición del dataset, uso de RLHF, DPO u otras etapas de alineación, ni innovaciones técnicas como decodificación especulativa o atención lineal. El sufijo "rad" del nombre podría indicar un proceso de entrenamiento o ajuste concreto, pero no está documentado. En consecuencia, no es posible evaluar la calidad, la procedencia ni las restricciones de los datos subyacentes.
+La innovacion tecnica del contenedor es doble. Por un lado, la cuantizacion selectiva: solo las proyecciones gate_up de los expertos enrutados y todas las capas lineales del drafter se cuantizan a FP8 E4M3 por bloques de 128x128 con escalas bf16; las proyecciones down de los expertos, la atencion, el MLP denso, el router, las normas y el embedding atado permanecen en bf16 tal como los distribuye el checkpoint. Por otro lado, el drafter DFlash aplica difusion por bloques: denoisa un bloque completo (un token ancla mas 15 tokens mascara) en una sola pasada, con una ventana especulativa fija de 15 tokens (o desactivada), y el modelo principal verifica cada token emitido.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la model card.
-- No hay confirmación de soporte de tool calling o function calling.
-- No hay confirmación de capacidades de agente o razonamiento multi-paso.
-- No hay confirmación de capacidades multilingües ni de idiomas cubiertos.
-- No hay confirmación de modo "thinking", visión, audio ni otras modalidades.
-- La única capacidad inferible del nombre es la generación de texto propia de un modelo de lenguaje, sin garantías adicionales.
+- Generacion de texto y razonamiento en el decodificador de texto del checkpoint (la torre de vision no esta incluida en el fichero).
+- Tool calling y salida estructurada a traves del servidor radiance, que expone la API de OpenAI (`/v1/chat/completions`, `/v1/completions`).
+- Decodificacion especulativa con drafter DFlash, con ventana fija de 15 tokens o modo adaptativo (`--draft-window adaptive`).
+- Contexto largo de hasta 262.144 tokens (longitud entrenada), configurable en el servidor con `--max-model-len`.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas explicitamente en la model card.
 
 ## Casos de uso
 
-- Evaluación exploratoria en investigación: el modelo puede descargarse y probarse en un entorno aislado para caracterizar su comportamiento, dado que no hay documentación que permita anticiparlo; adecuado solo para experimentación, no para producción.
-- Pruebas de integración en pipelines de inferencia: sirve para validar compatibilidad con vLLM, llama.cpp u otros motores, siempre que se confirmen previamente los formatos de pesos disponibles.
-- Comparación de arquitecturas MoE: si se confirma la estructura 26B-A4B, puede usarse como punto de referencia en estudios sobre eficiencia de activación dispersa frente a modelos densos de tamaño similar.
-- Fine-tuning experimental: la licencia Apache 2.0 permite derivados y ajuste fino, lo que facilita su uso como base en proyectos de investigación que acepten el riesgo de partir de un modelo sin evaluar.
-- Docencia y formación: útil como ejemplo práctico de publicación de modelos en Hugging Face y de la importancia de una model card completa.
-- No recomendado para atención al cliente, generación de código en producción, análisis documental ni ninguna aplicación con requisitos de fiabilidad, al no existir evidencia de rendimiento ni de seguridad.
+- Servicio de chat compatible con OpenAI sobre GPUs AMD RDNA4: el contenedor se sirve con `radiance --model ... --tp 2` y expone los endpoints estandar, lo que permite sustituir backends CUDA por hardware ROCm sin reescribir el cliente.
+- Procesamiento de documentos largos: con 262.144 tokens de contexto entrenado, el modelo puede ingerir contratos, informes o bases de codigo extensas en una sola pasada sin trocear.
+- Generacion de codigo asistida con baja latencia: el autor reporta 249,3 tok/s en codigo con ventana adaptativa en el contenedor base sobre dos R9700, lo que lo hace adecuado para autocompletado o generacion interactiva en IDE.
+- Agentes con tool calling: la salida estructurada y el soporte de function calling del servidor permiten integrar el modelo en orquestadores de agentes que necesiten invocar APIs externas.
+- Despliegue en infraestructura AMD de doble GPU: el contenedor esta pensado para tensor parallelism (`--tp 2`) sobre dos tarjetas profesionales RDNA4, un escenario tipico en estaciones de trabajo con ROCm.
+- Investigacion sobre decodificacion especulativa con difusion por bloques: el contenedor permite experimentar con ventanas de borrador fijas o adaptativas y medir tasas de aceptacion frente a decodificacion autoregresiva clasica.
+- Prototipado de asistentes de contexto largo en entornos con restricciones de memoria: la cuantizacion FP8 selectiva reduce el peso del fichero a 33,94 GiB frente a un checkpoint bf16 completo, manteniendo en bf16 las capas mas sensibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica metrica de rendimiento reportada es la velocidad de decodificacion del contenedor base gemma4-26b-a4b-dflash-fp8, no de este merge:
+
+| Metrica | Ventana fija (15 tokens) | Ventana adaptativa |
+|---|---|---|
+| Prosa (tok/s) | 113,7 | 159,0 |
+| Codigo (tok/s) | 216,7 | 249,3 |
+
+Condiciones: una secuencia, dos Radeon AI PRO R9700. El autor indica que la velocidad de este contenedor "se espera que siga" a la del contenedor base, sin medicion propia publicada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; como referencia orientativa, un modelo de ~26B parámetros en FP16 requeriría del orden de 52 GB de VRAM, y en cuantización de 4 bits del orden de 13-15 GB, pero estos cálculos son estimaciones genéricas y no están confirmados por el autor.
-- GPU recomendadas: no disponible; para un modelo de ese tamaño en precisión completa serían necesarias A100 80GB, H100 o varias GPU consumer en paralelo.
-- ¿Cabe en GPU consumer?: probablemente en cuantización de 4 bits en tarjetas con 16-24 GB (RTX 4080, 4090), pero sin confirmación de que existan pesos cuantizados.
-- Opciones de despliegue: no disponible; no se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el fichero pesa 33,94 GiB; con cache KV en FP8 y contexto de 65.536 tokens (configuracion de ejemplo) se necesita margen adicional sobre ese peso base. No se especifica una cifra exacta de VRAM total en la model card.
+- GPU recomendadas: AMD RDNA4 con ROCm, en particular Radeon AI PRO R9700 en configuracion de dos tarjetas con `--tp 2`.
+- Cabe en GPU consumer: no disponible; el contenedor esta orientado a GPUs profesionales AMD RDNA4 y el motor radiance no soporta CUDA segun la informacion proporcionada.
+- Opciones de despliegue: exclusivamente el motor radiance (version 1.5.0 a 1.17.0), con imagen Docker `stilldeadcode/radiance`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; cifras de referencia del contenedor base, no de este merge.
+- Parametros de servidor de ejemplo: `--tp 2 --max-model-len 65536 --kv-cache-dtype fp8 --max-num-seqs 8 --max-num-batched-tokens 2048 --draft-window adaptive`.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen las especificaciones reales del modelo. A modo de referencia categórica, si se confirma la arquitectura MoE de ~26B totales y ~4B activos, los comparables habituales serían modelos como Mixtral 8x7B (46,7B totales, ~12,9B activos), Qwen1.5-MoE-A2.7B (14,3B totales, 2,7B activos) o Phi-3.5-MoE (41,9B totales, 6,6B activos). Sin embargo, no se dispone de datos de parámetros, contexto, rendimiento ni disponibilidad verificados para Dark-Craving-26B-A4B-rad, por lo que la comparación cuantitativa queda como "no disponible".
-
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Estado |
+| Modelo | Parametros | Contexto | Formato | Licencia | Motor |
 |---|---|---|---|---|---|
-| Dark-Craving-26B-A4B-rad | ~26B (según nombre) | ~4B (según nombre) | no disponible | Apache 2.0 | sin documentar |
-| Mixtral 8x7B | 46,7B | ~12,9B | 32k | Apache 2.0 | documentado |
-| Qwen1.5-MoE-A2.7B | 14,3B | 2,7B | 32k | Apache 2.0 | documentado |
-| Phi-3.5-MoE | 41,9B | 6,6B | 128k | MIT | documentado |
+| Dark-Craving-26B-A4B-rad (este) | 26B totales / 4B activos | 262.144 | `.rad` | Apache 2.0 | radiance (AMD ROCm) |
+| ReadyArt/Dark-Craving-26B-A4B | 26B totales / 4B activos | no disponible | safetensors (checkpoint) | no disponible | generico |
+| z-lab/gemma-4-26B-A4B-it-DFlash | drafter (tamano no disponible) | no disponible | no disponible | no disponible | como drafter |
+| gemma4-26b-a4b-dflash-fp8 (contenedor base) | 26B totales / 4B activos | 262.144 | `.rad` | no disponible | radiance (AMD ROCm) |
+
+La comparativa se limita a los modelos citados en la model card; no se dispone de datos de benchmarks que permitan comparar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: no hay información sobre datos de entrenamiento, sesgos, alineación ni evaluación de seguridad.
-- Riesgo elevado de alucinación y comportamientos no caracterizados, al no existir benchmarks ni evaluaciones publicadas.
-- Imposibilidad de verificar la arquitectura real, el contexto máximo o los idiomas soportados a partir de la documentación.
-- Licencia Apache 2.0 permite uso comercial y derivados, pero el usuario asume todo el riesgo sobre la procedencia de los datos y posibles reclamaciones de terceros.
-- Cero descargas y cero interacciones en Hugging Face: no hay evidencia de que el modelo haya sido probado por terceros.
-- Fecha de creación declarada en 2026-11-04, posterior a la fecha actual de muchas consultas; conviene verificar la autenticidad y vigencia del repositorio antes de cualquier uso.
-- No apto para producción sin una auditoría previa completa de pesos, comportamiento y seguridad.
+- Exclusivo de AMD RDNA4 con ROCm y del motor radiance: no es portable a CUDA, vLLM, llama.cpp ni Ollama sin conversion previa.
+- Solo texto: la torre de vision del checkpoint original no esta incluida en el fichero.
+- El drafter DFlash solo propone tokens; la calidad final depende de la verificacion del modelo principal, pero una tasa de aceptacion baja degrada el throughput.
+- La ventana especulativa es fija en 15 tokens o desactivada; no admite valores intermedios segun la model card.
+- No hay datos publicados de benchmarks, sesgos, tasas de alucinacion ni cobertura idiomatica para este merge concreto.
+- El modelo base es un merge de terceros (ReadyArt) sobre Gemma 4; la model card no detalla la receta de merge ni los datos de entrenamiento originales.
+- Licencia Apache 2.0 declarada en el repo, pero conviene verificar las condiciones de la licencia del checkpoint Gemma 4 subyacente antes de uso comercial.
+- El autor advierte que las cifras de velocidad son expectativas basadas en el contenedor base, no mediciones de este fichero.
+- Repositorio con 40 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LuoHuaZC/Dark-Craving-26B-A4B-rad
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Modelo base (merge): https://huggingface.co/ReadyArt/Dark-Craving-26B-A4B
+- Drafter DFlash: https://huggingface.co/z-lab/gemma-4-26B-A4B-it-DFlash
+- Gemma 4 26B-A4B-it: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Motor radiance: https://codeberg.org/StillDeadcode/radiance
+- Contenedor base de referencia: https://huggingface.co/your-namespace/gemma4-26b-a4b-dflash-fp8 (enlace tal como aparece en la model card; la ruta `your-namespace` parece un marcador de posicion sin resolver)

@@ -2,115 +2,114 @@
 
 ## Resumen
 
-Kandinsky S2V 1.0 Pro-distill es un modelo de generacion de video speech-to-video (S2V) desarrollado por Kandinsky Lab que convierte un unico fotograma de referencia y una pista de audio de voz en un video de avatar donde se mueve la figura completa, no solo la cabeza. Esta ficha cubre la version cuantizada y empaquetada en formato CMF publicada por el usuario infosave, que agrupa el DiT, los codificadores de voz y texto, CLIP y el VAE en un unico archivo para `cortiq`, un motor de inferencia escrito en Rust sin dependencias de Python ni de frameworks de aprendizaje automatico.
+Kandinsky S2V 1.0 Pro-distill es un modelo de generación de vídeo que convierte una única imagen de referencia y una pista de audio de voz en un vídeo de avatar donde se mueve la figura completa, no solo la cabeza. Lo desarrolla el equipo de Kandinsky (kandinskylab) y esta versión concreta es una cuantización publicada por el usuario infosave bajo el formato CMF, empaquetada para el motor de inferencia cortiq, escrito en Rust y sin dependencias de Python ni de frameworks de aprendizaje automatico.
 
-La relevancia de esta publicacion es practica: reduce el coste de despliegue del modelo original en Diffusers (bf16) a dos variantes cuantizadas de 24,0 GB (4 bits) y 32,3 GB (8 bits), con una fidelidad latente muy alta frente al original (coseno 0,9996 y 0,9999 respectivamente) y un PSNR de 40,9 dB en los fotogramas decodificados del primer fragmento. El modelo base emplea una arquitectura DiT con un Thinker basado en Qwen2.5-Omni y un VAE heredado de HunyuanVideo, y esta disponible bajo licencia MIT.
+El modelo original es una pipeline de difusion con un transformer de difusion (DiT) como columna vertebral, acompañado de codificadores de voz y texto, un CLIP y un VAE. Esta ficha cubre la variante cuantizada, que empaqueta el DiT, los codificadores, CLIP y el VAE en un unico fichero CMF con pesos de 4 y 8 bits, reduciendo los requisitos de VRAM hasta 16,2 GB en la variante q4tp a 512x512.
 
-El modelo esta pensado para generar videos de avatar de hasta 300 segundos de audio, procesando la pista por fragmentos de 5 segundos condicionados secuencialmente. Soporta ingles, ruso y chino como idiomas de prompt y esta disponible en formato CMF para Vulkan (NVIDIA), Metal (Apple silicon) y CPU.
+La relevancia actual reside en que permite ejecutar generación de vídeo con avatar en hardware de consumo y en GPUs profesionales de gama media (L40S, RTX A5000, RTX 5090, Apple Silicon), con backend Vulkan, CUDA y Metal, y con una licencia MIT que facilita su uso comercial. El repositorio ocupa 56,3 GB e incluye dos ficheros de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) con codificador de voz, codificador de texto (Thinker Qwen2.5-Omni, 7B) y VAE (HunyuanVideo) |
+| Arquitectura | DiT (transformer de difusion) con codificadores de voz y texto, CLIP y VAE; empaquetado en formato CMF |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (audio de entrada hasta 300 s; procesamiento por fragmentos de 5 s) |
-| Tipos de cuantizacion | q4tp (4 bits en el DiT, 8 bits en bloques de voz/prompt, VAE en 16 bits) y q8 (8 bits en el DiT, 8 bits en voz/prompt, VAE en 16 bits) |
+| Longitud de contexto | no disponible (el codificador de voz se detiene a 300 s de audio) |
+| Tipos de cuantizacion | q4tp (DiT 4 bits), q8 (DiT 8 bits); bloques de voz y prompt del DiT, Thinker y torre de audio en 8 bits; VAE en 16 bits |
 | Idiomas soportados | en, ru, zh |
-| Licencia | MIT (componentes Qwen2.5-Omni Thinker y HunyuanVideo VAE bajo sus propias licencias) |
-| Formato de pesos | CMF (un unico archivo autocontenido para cortiq) |
+| Licencia | MIT |
+| Formato de pesos | CMF (fichero unico para cortiq); no incluye safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un pipeline de difusion basado en DiT que genera video condicionado por un fotograma de referencia y una pista de voz. La pila incluye un DiT como generador principal, un codificador de voz, un codificador de texto (el Thinker basado en Qwen2.5-Omni de 7B), CLIP y un VAE procedente de HunyuanVideo. La generacion se realiza por fragmentos de 5 segundos (125 fotogramas a 25 fps) con 16 pasos de muestreo mediante segmentos pi-Flow, y cada fragmento se condiciona sobre el anterior para mantener la coherencia en pistas de audio largas.
+La arquitectura es una pipeline de difusion basada en un DiT que genera latentes de vídeo condicionados por una imagen de referencia y por la pista de voz. El modelo incorpora un codificador de voz (torre de audio), un codificador de texto de 7B (Qwen2.5-Omni Thinker, segun la model card), un CLIP y un VAE (HunyuanVideo VAE) para decodificar los latentes a fotogramas. La generacion se organiza en segmentos de 5 segundos (chunks de 125 fotogramas a 25 fps) y cada segmento se condiciona en el anterior, lo que permite procesar pistas de audio largas.
 
-La version CMF empaqueta todos estos componentes en un solo archivo y aplica cuantizacion selectiva: el DiT se cuantiza a 4 bits (q4tp) o 8 bits (q8), mientras que los bloques de voz y prompt del DiT, el Thinker y la torre de audio se mantienen en 8 bits, y el VAE en 16 bits. Las condiciones de texto del prompt por defecto se almacenan en el propio archivo, de modo que el codificador de texto de 7B solo se carga cuando se usa un `--prompt` personalizado. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
+El proceso de difusion usa 16 pasos por segmento (segmentos pi-Flow) y el modelo base es la variante distill del original, lo que reduce el numero de pasos necesarios. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada. La innovacion tecnica destacable de esta version es el empaquetado CMF y la cuantizacion selectiva: los bloques sensibles (voz, prompt, Thinker, torre de audio) se mantienen en 8 bits y el VAE en 16 bits, mientras el DiT se comprime a 4 bits, logrando una similitud coseno de 0,9996 frente al original en latentes finales y 40,9 dB PSNR en fotogramas decodificados del primer segmento.
 
 ## Capacidades
 
-- Generacion de video de avatar a partir de un unico fotograma de referencia (PNG o JPEG) y una pista de voz (WAV u otros formatos via ffmpeg).
-- Animacion de la figura completa, no solo del rostro: el modelo mueve cuerpo, manos y cabeza de forma coherente con la voz.
-- Generacion de video de hasta 300 segundos de audio, procesando por fragmentos de 5 segundos condicionados secuencialmente.
-- Soporte de resoluciones de 512x512, 768x512 y 512x768 (bucket de 512 mas cercano a la imagen de entrada).
-- Modo borrador a 256x256 (fuera de los tamanos entrenados) que conserva voz y movimiento pero pierde detalle en cara y manos.
-- Control mediante prompt de texto para describir el movimiento (requiere cargar el codificador de texto de 7B).
-- Control de semilla de ruido y numero de pasos de muestreo.
-- Salida en AVI con MJPEG y la pista de audio original a 25 fps; conversion a mp4 mediante ffmpeg.
-- Soporte multilingue de prompt en ingles, ruso y chino.
+- Generacion de vídeo de avatar a partir de una imagen de referencia y una pista de voz: anima la figura completa, no solo la cabeza.
+- Entrada de imagen en PNG o JPEG y audio en WAV (otros formatos via ffmpeg).
+- Generacion de vídeo en resoluciones 512x512, 768x512 y 512x768 (bucket de 512 mas cercano a la imagen de entrada).
+- Salida en AVI con MJPEG y pista de audio a 25 fps; conversion a mp4 mediante ffmpeg.
+- Procesamiento de audio largo por segmentos de 5 segundos, cada uno condicionado en el anterior; el codificador de voz se detiene a 300 s.
+- Soporte de prompt de texto personalizado que describe el movimiento (carga el codificador de texto de 7B); por defecto usa un prompt de referencia almacenado en el fichero.
+- Modo borrador a 256x256 para previsualizacion rapida (mantiene voz y movimiento, pierde detalle en cara y manos; esta fuera de los tamanos entrenados).
+- Ejecucion en Vulkan, CUDA y Metal; tambien en CPU con `CMF_GPU=0` (horas por paso).
+- Soporte de seed para reproducibilidad y control de pasos de difusion.
 
 ## Casos de uso
 
-- Generacion de avatares para locucion y presentaciones: a partir de un retrato y una narracion grabada, el modelo produce un video donde la figura completa gesticula y se mueve, adecuado para contenido formativo o corporativo sin necesidad de rodaje.
-- Doblaje y localizacion de video: sustituir la pista de voz de un presentador por una version en otro idioma (en, ru, zh) manteniendo el fotograma de referencia y regenerando el movimiento labial y corporal sincronizado con el nuevo audio.
-- Prototipado rapido de personajes para animacion: usar el modo borrador a 256x256 (unos 64 s por 5 s de video en L40S) para validar movimiento y sincronizacion antes de renderizar a 512x512.
-- Produccion de contenido para redes sociales: generar clips verticales de 512x768 a partir de un retrato y un audio de voz, con conversion a mp4 mediante ffmpeg para publicacion directa.
-- Investigacion en sincronizacion audio-video: el empaquetado CMF y el motor cortiq permiten reproducir la inferencia en Rust sin Python, lo que facilita integraciones en pipelines de investigacion y comparaciones controladas con el original en Diffusers.
-- Despliegue en estaciones de trabajo Apple silicon: con Metal y q4tp, el modelo cabe en 14,6 GB de memoria unificada a 512x512, lo que permite generar avatares en un MacBook Air M4 sin GPU dedicada (aunque con tiempos de horas por clip).
-- Generacion de video en entornos con requisitos de empaquetado estricto: al ser un unico archivo CMF autocontenido, simplifica el despliegue en contenedores y la distribucion de artefactos en comparacion con pipelines multi-componente.
+- Generacion de avatares para videos corporativos: a partir de un retrato del ponente y una locucion grabada, se produce un video donde la figura se mueve de forma natural, adecuado para formacion interna y comunicaciones sin necesidad de estudio.
+- Doblaje y localizacion de contenido: sustituir la pista de audio de un video por una locucion en otro idioma (en, ru, zh) manteniendo la imagen de referencia, util para marketing multilingue.
+- Prototipado rapido de personajes animados: usar el modo borrador a 256x256 para iterar sobre el movimiento y la sincronizacion antes de renderizar a 512x512 o 768x512, reduciendo el tiempo de iteracion de minutos a decenas de segundos en GPU.
+- Presentadores virtuales para e-learning: generar lecciones con un avatar que se mueve mientras explica el contenido, con soporte de audio de hasta 300 s por tramo y encadenamiento de segmentos para clases completas.
+- Creacion de contenido para redes sociales: producir clips cortos de avatar a partir de una foto y una voz, con salida AVI convertible a mp4 para plataformas, en hardware de consumo como Apple Silicon o RTX 5090.
+- Pruebas de concepto de sintesis de video en produccion: integrar el motor cortiq (Rust, sin Python) en pipelines de CI/CD para validar la generacion de avatar con un unico binario y un unico fichero de modelo, sin dependencias de frameworks de ML.
+- Investigacion en generacion condicionada por audio: usar la variante q8 (coseno 0,9999 frente al original) como referencia cercana al modelo completo para experimentos que requieran alta fidelidad.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en un fragmento de 5 s (125 fotogramas, 16 pasos) en L40S con Vulkan:
+Los datos disponibles son de rendimiento de inferencia, no de benchmarks academicos (MMLU, HumanEval, GSM8K no aplican a un modelo de generacion de video). Se presentan las mediciones publicadas en la model card.
 
-| Resolucion | Tokens | Tiempo por paso | VAE por fragmento | 5 s de video | VRAM pico (q4tp) |
+Rendimiento en L40S con Vulkan, segmento de 5 s (125 fotogramas, 16 pasos):
+
+| Tamano | Tokens | Tiempo por paso | VAE por segmento | 5 s de video | VRAM pico (q4tp) |
 |---|---:|---:|---:|---:|---:|
 | 512x512 | 36736 | 19,7 s | 8,3 s | 5,6 min | 16,2 GB |
-| 768x512 / 512x768 | 55104 | 36,9 s | 12,6 s | 10 min | 20,2 GB |
+| 768x512, 512x768 | 55104 | 36,9 s | 12,6 s | 10 min | 20,2 GB |
 | 256x256 (borrador) | 9184 | 3,3 s | 2,9 s | 64 s | no disponible |
 
-Rendimiento en MacBook Air M4 (GPU de 10 nucleos, 24 GB, sin ventilador) con Metal y q4tp:
+Rendimiento en RTX A5000 (24 GB), q4tp, 512x512:
 
-| Resolucion | Tokens | Tiempo por paso | VAE por fragmento | 5 s de video | Memoria pico |
+| Backend | Tiempo por paso | VAE por segmento | 5 s de video | VRAM pico |
+|---|---:|---:|---:|---:|
+| CUDA | 36,9 s | 31,5 s | 10,5 min | 22,9 GB |
+| Vulkan | 50,6 s | 17,9 s | 13,9 min | 15,5 GB |
+
+Rendimiento en MacBook Air M4 (GPU de 10 nucleos, 24 GB, sin ventilador), Metal, q4tp:
+
+| Tamano | Tokens | Tiempo por paso | VAE por segmento | 5 s de video | Memoria pico |
 |---|---:|---:|---:|---:|---:|
 | 512x512 | 36736 | 955-1047 s | 362 s | 4,45 h | 14,6 GB |
 | 256x256 (borrador) | 9184 | 134-149 s | 98 s | ~39 min | 4,7 GB |
 
-Fidelidad frente al original en bf16 con el mismo ruido:
-
-| Variante | Tamano | VRAM pico a 512² | Coseno de latentes finales | PSNR del primer fragmento |
-|---|---:|---:|---:|---:|
-| q4tp | 24,0 GB | 16,2 GB | 0,9996 | 40,9 dB |
-| q8 | 32,3 GB | 23,7 GB | 0,9999 | no disponible |
-
-El original en Diffusers, con un bloque a la vez en la misma tarjeta, tarda 19,5 s por paso. Una RTX 5090 ejecuto q8 a 16,8 s por paso con 6,8 s de VAE por fragmento. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Fidelidad frente al original: coseno de 0,9996 (q4tp) y 0,9999 (q8) en latentes finales; 40,9 dB PSNR en fotogramas del primer segmento (q4tp); 50,0-51,6 dB PSNR entre CUDA y Vulkan. En RTX 5090, q8 a 16,8 s por paso con 6,8 s de VAE por segmento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 16,2 GB (q4tp a 512x512), 20,2 GB (q4tp a 768x512), 23,7 GB (q8 a 512x512). En Apple silicon, 14,6 GB de memoria unificada (q4tp a 512²) y 4,7 GB (256²).
-- GPU recomendadas: NVIDIA L40S (Vulkan) como referencia medida; RTX 5090 ejecuta q8 a 16,8 s por paso. Se requiere soporte de cooperative matrix en Vulkan para q4tp en NVIDIA.
-- Cabe en GPU consumer: si, en tarjetas con 24 GB o mas (por ejemplo RTX 4090 o RTX 5090) para q4tp y q8; en Apple silicon con Metal desde 14,6 GB de memoria unificada.
-- Opciones de despliegue: `cortiq` (motor en Rust, CLI `cortiq s2v`, version 0.8.55 o superior) con backends Vulkan, Metal o CPU (`CMF_GPU=0`, a horas por paso). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput estimados: 5,6 min por 5 s de video a 512x512 en L40S; 10 min a 768x512; 64 s en modo borrador 256². En MacBook Air M4, 4,45 h por 5 s a 512² y unos 39 min a 256².
-- Salida: AVI (MJPEG + pista de audio) a 25 fps; conversion a mp4 con ffmpeg (`-c:v libx264 -crf 18 -c:a aac`).
+- VRAM estimada: 16,2 GB (q4tp, 512x512, Vulkan), 20,2 GB (q4tp, 768x512), 22,9 GB (q4tp, CUDA, 512x512), 23,7 GB (q8, 512x512), 14,6 GB en memoria unificada en Apple Silicon (512x512).
+- GPU recomendadas: NVIDIA L40S, RTX A5000 (24 GB), RTX 5090; cualquier NVIDIA con 24 GB o mas con soporte de cooperative matrix para Vulkan.
+- Cabe en GPU de consumo: si, en RTX 5090; en tarjetas de 24 GB con CUDA o Vulkan. En Apple Silicon con Metal (M4 y superiores) tambien es viable.
+- Opciones de despliegue: motor cortiq (CLI `cortiq s2v`), con backend Vulkan, CUDA o Metal; CPU con `CMF_GPU=0` (muy lento, horas por paso). Requiere cortiq 0.8.55 o superior (0.8.85+ para CUDA). No hay soporte de vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje).
+- Latencia y throughput: en L40S, 5,6 min por cada 5 s de video a 512x512; en RTX A5000, 10,5-13,9 min; en MacBook Air M4, 4,45 h. El modo borrador reduce a 64 s (L40S) o ~39 min (M4).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / duracion | Licencia | Formato / despliegue |
+| Modelo | Tipo | Cuantizacion | VRAM pico (512x512) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Kandinsky S2V 1.0 Pro-distill (CMF q4tp/q8) | Speech-to-video con DiT | no disponible | audio hasta 300 s; fragmentos de 5 s | MIT | CMF para cortiq (Vulkan, Metal, CPU) |
-| Kandinsky S2V 1.0 Pro-distill (original Diffusers, bf16) | Speech-to-video con DiT | no disponible | audio hasta 300 s; fragmentos de 5 s | MIT | Diffusers (Python, PyTorch) |
-| Alternativas de speech-to-video de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Kandinsky S2V 1.0 Pro-distill CMF (q4tp) | Avatar speech-to-video | 4 bits | 16,2 GB (Vulkan) | MIT | CMF |
+| Kandinsky S2V 1.0 Pro-distill CMF (q8) | Avatar speech-to-video | 8 bits | 23,7 GB | MIT | CMF |
+| Kandinsky S2V 1.0 Pro-distill (original) | Avatar speech-to-video | bf16 | no disponible | MIT | Diffusers |
 
-La unica comparacion directa disponible en la informacion es frente al original en Diffusers: mismo modelo base, pero el CMF ocupa 24,0 GB (q4tp) frente al pipeline bf16 completo, y mantiene una similitud de latentes de 0,9996 con 40,9 dB de PSNR en el primer fragmento. No se dispone de datos de otros modelos comparables (por ejemplo, otros generadores de avatar speech-to-video) en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de generacion de avatar (como alternativas de speech-to-video) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de uso indebido: el modelo anima a una persona real a partir de una sola fotografia y con una voz que puede no ser la suya. El autor exige consentimiento del sujeto y prohibe presentar el resultado como una grabacion genuina.
-- El modo 256x256 esta fuera de los tamanos entrenados: conserva voz y movimiento pero pierde detalle en cara y manos; no es adecuado para produccion final.
-- El codificador de voz se detiene a los 300 s de audio; pistas mas largas no se procesan completamente.
-- La generacion es lenta: minutos por cada 5 s de video en GPU de datacenter y horas en Apple silicon; el modo CPU tarda horas por paso.
-- El codificador de texto de 7B solo se carga con `--prompt` personalizado; el prompt por defecto usa condiciones precalculadas, lo que limita el control fino del movimiento sin coste adicional de memoria.
-- Licencia MIT para el empaquetado, pero los componentes internos (Thinker Qwen2.5-Omni y VAE HunyuanVideo) se rigen por sus propias licencias, que deben revisarse para uso comercial.
-- No hay datos publicados sobre sesgos, tasas de alucinacion visual ni evaluaciones academicas en la informacion disponible.
-- Dependencia de un motor especifico (`cortiq` 0.8.55 o superior) y del formato CMF; no es directamente compatible con ecosistemas Python como Diffusers sin conversion.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, lo que limita la validacion comunitaria del empaquetado.
+- El modelo anima a una persona real a partir de una fotografia con una voz que puede no ser la suya: riesgo claro de suplantacion de identidad y deepfakes. La model card exige consentimiento del sujeto y prohibe presentar el resultado como grabacion genuina.
+- Riesgo de alucinacion visual: el movimiento generado puede no corresponder con la voz o producir artefactos; el modo 256x256 pierde detalle en cara y manos (esta fuera de los tamanos entrenados).
+- Limitacion de audio: el codificador de voz se detiene a 300 s; pistas mas largas requieren segmentacion.
+- Idiomas soportados limitados a en, ru y zh; el rendimiento en otros idiomas no esta documentado.
+- La cuantizacion q4tp introduce una pequena perdida de fidelidad frente al original (coseno 0,9996; 40,9 dB PSNR), aceptable para la mayoria de usos pero no identica al modelo completo.
+- Dependencia del motor cortiq y del formato CMF: no es compatible con ecosistemas estandar (Diffusers, ComfyUI) sin conversion; requiere cortiq 0.8.55+.
+- Componentes con licencias propias: el Thinker Qwen2.5-Omni y el VAE HunyuanVideo incluidos en el fichero tienen sus propias licencias, que pueden imponer restricciones adicionales al uso comercial aunque el modelo global sea MIT.
+- En CPU la inferencia es impractical (horas por paso); en Apple Silicon el tiempo es de horas para 5 s de video a 512x512.
+- No se dispone de informacion sobre sesgos demograficos del modelo base ni sobre su evaluacion en ese aspecto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/infosave/Kandinsky-S2V-1.0-Pro-distill-cmf
-- Modelo base (Diffusers): https://huggingface.co/kandinskylab/Kandinsky-S2V-1.0-Pro-distill-Diffusers
+- Hugging Face (esta version cuantizada): https://huggingface.co/infosave/Kandinsky-S2V-1.0-Pro-distill-cmf
+- Modelo base original: https://huggingface.co/kandinskylab/Kandinsky-S2V-1.0-Pro-distill-Diffusers
 - Repositorio del formato CMF y motor cortiq: https://github.com/infosave2007/cmf
-- Binarios precompilados de cortiq: https://github.com/infosave2007/cmf/releases
-- Pagina de Qwen2.5-Omni (componente Thinker): no disponible en la informacion proporcionada
-- Pagina de HunyuanVideo (componente VAE): no disponible en la informacion proporcionada
+- Releases de cortiq (binarios Linux, macOS, Windows): https://github.com/infosave2007/cmf/releases

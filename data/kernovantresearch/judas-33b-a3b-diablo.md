@@ -2,97 +2,98 @@
 
 ## Resumen
 
-Judas-33B-A3B-DIABLO es un modelo de lenguaje conversacional y agentico desarrollado por kernovantresearch, obtenido mediante un fine-tune profundo sobre poolside/Laguna-XS-2.1, un transformer con arquitectura de mezcla de expertos (MoE) de 33.442.617.088 parametros totales y 8 de 256 expertos activos por token (de ahi la denominacion "A3B"). El modelo parte de una base cuya conducta de rechazo ha sido eliminada mediante la tecnica de abliteration implementada en la herramienta Heretic, y sobre esa base se ha aplicado un entrenamiento adicional orientado a seguridad informatica y desarrollo de software, usando el corpus kernovantresearch/QTE.
+Judas-33B-A3B-DIABLO es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por kernovantresearch como un ajuste fino (finetune) del modelo base poolside/Laguna-XS-2.1. Cuenta con 33.442.617.088 parametros totales y una arquitectura MoE con 8 de 256 expertos activos por token, de ahi la denominacion "A3B". El modelo ha sido sometido a un proceso de "abliteration" mediante la herramienta Heretic para eliminar el comportamiento de rechazo, seguido de un ajuste fino intensivo orientado a dominios tecnicos, especialmente seguridad informatica y desarrollo de software.
 
-El problema que aborda es doble: por un lado, ofrecer un asistente general sin comportamiento de rechazo (decensored) que no sacrifique capacidad como suele ocurrir en este tipo de modelos; por otro, dotar al modelo de competencia real en tareas de seguridad y programacion, no solo de una mayor permisividad conversacional. El autor reporta que el modelo supera a su propia base en programacion competitiva (LiveCodeBench v6) generando razonamiento aproximadamente cinco veces mas corto y alrededor de un 40% menos de tokens.
+El modelo resuelve el problema de los asistentes conversacionales que rechazan peticiones legitimas en contextos de seguridad, investigacion o desarrollo, manteniendo al mismo tiempo un rendimiento competitivo en tareas generales. Segun la model card, supera a su propio modelo base en problemas de programacion competitiva del benchmark LiveCodeBench v6 (18 problemas resueltos en ambas repeticiones frente a 15 del base), con un razonamiento aproximadamente cinco veces mas corto y un consumo de tokens un 40% menor.
 
-Es relevante ahora porque combina tres tendencias actuales: modelos MoE de tamano medio con activacion dispersa, pipelines de abliteration automatizados y publicacion de pesos cuantizados en GGUF con calibracion imatrix propia. El acceso esta restringido mediante solicitud manual (gated), y la licencia declarada es openmdw-1.1.
+La relevancia actual del modelo radica en su combinacion de capacidades agenticas, soporte de function calling, y un proceso de cuantizacion personalizado denominado DIABLO que preserva las capacidades del modelo tras la compresion. El repositorio incluye pesos en formato GGUF cuantizado, con un tamano de 21,1 GB, lo que facilita su despliegue en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), 8 de 256 expertos activos por token |
+| Arquitectura | Mezcla de expertos (MoE), transformer |
 | Parametros totales | 33.442.617.088 |
-| Parametros activos | No disponible (denominacion "A3B" sugiere ~3B activos, cifra exacta no publicada) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF con calibracion imatrix (corpus DIABLO-imatrix); niveles concretos no detallados |
-| Idiomas soportados | No disponible (la model card incluye una prueba en documentacion tecnica en ruso) |
+| Parametros activos | 8 de 256 expertos por token (aproximadamente 3B activos, segun denominacion A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF con metodologia imatrix personalizada (DIABLO) |
+| Idiomas soportados | no disponible |
 | Licencia | openmdw-1.1 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (repo de 21,1 GB); safetensors referenciados en los metadatos de parametros |
-| Modelo base | poolside/Laguna-XS-2.1 |
-| Acceso | Restringido mediante solicitud manual (gated) |
+| Formato de pesos | GGUF, safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos: 256 expertos en total, de los cuales 8 se activan por token, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamano. El modelo base es poolside/Laguna-XS-2.1, sobre el que se aplicaron dos etapas diferenciadas. La primera es una abliteration con Heretic, que elimina la conducta de rechazo editando las direcciones de activacion asociadas a ella. La segunda es un fine-tune pesado sobre el corpus kernovantresearch/QTE, cuyo contenido es mayoritariamente codigo de uso comun junto con material de seguridad, lo que segun el autor explica tanto la mejora en seguridad como la mejora colateral en programacion general.
+El modelo se basa en una arquitectura transformer con mezcla de expertos (MoE), heredada de poolside/Laguna-XS-2.1. La configuracion MoE activa 8 de 256 expertos por token, lo que resulta en aproximadamente 3.000 millones de parametros activos por inferencia, de ahi la denominacion "A3B" (active 3B). El modelo total cuenta con 33.442.617.088 parametros.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. El autor menciona un template de chat y un system prompt personalizados escritos especificamente para el modelo. La cuantizacion GGUF se genero con un corpus de calibracion propio (DIABLO-imatrix), lo que sugiere un cuidado deliberado en preservar el comportamiento de tool calling tras la cuantizacion.
+El entrenamiento se realizo en dos fases. Primero, se aplico un proceso de abliteration mediante la herramienta Heretic para eliminar el comportamiento de rechazo del modelo base. Posteriormente, se realizo un ajuste fino intensivo sobre un corpus de datos de entrenamiento denominado QTE, compuesto mayoritariamente por codigo convencional y material tecnico de seguridad informatica. Este ajuste fino no se limito a modificar la disposicion del modelo a responder, sino que cambio sus capacidades reales en dominios tecnicos. Segun la model card, el corpus de calibracion para la cuantizacion imatrix esta disponible en el dataset DIABLO-imatrix. No se especifica el numero total de tokens de entrenamiento ni la composicion detallada del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con comportamiento de asistente general.
-- Razonamiento con modo de pensamiento ("thinking"), descrito por el autor como mas breve que el de la base en tareas ordinarias.
-- Programacion y resolucion de problemas de programacion competitiva, con mejora medida frente al modelo base.
-- Competencia en seguridad informatica: analisis de escenarios, escritura de codigo funcional y razonamiento sobre sistemas.
-- Tool calling y function calling, con soporte verificado tras cuantizacion segun las comprobaciones del autor.
-- Uso agentico en bucles largos de herramientas, manteniendo el objetivo a lo largo de la ejecucion.
-- Ausencia de conducta de rechazo (abliterated/decensored).
-- Capacidad multilingue parcial: la model card incluye una prueba sobre documentacion tecnica densa en ruso, aunque no se declara una lista de idiomas.
+- Generacion de texto conversacional y razonamiento general con un estilo de razonamiento mas conciso que el modelo base (aproximadamente cinco veces mas corto y 40% menos tokens).
+- Programacion y resolucion de problemas de codigo, incluyendo programacion competitiva, con rendimiento superior al modelo base en LiveCodeBench v6.
+- Razonamiento tecnico en seguridad informatica: analisis de escenarios, escritura de codigo funcional y razonamiento sobre sistemas.
+- Soporte de tool calling y function calling, mantenido tras el proceso de cuantizacion segun las comprobaciones del autor.
+- Capacidades agenticas: persistencia en bucles largos de uso de herramientas sin degradacion del bucle.
+- Sin comportamiento de rechazo (modelo decensored/uncensored), incluyendo en temas de seguridad y desarrollo.
+- Plantilla de chat y system prompt personalizados, disenados especificamente para el modelo.
+- Capacidad de mantener variantes de trabajo en problemas dificiles en lugar de responder de forma superficial, con presupuestos de salida generosos (64k+).
 
 ## Casos de uso
 
-- Asistente conversacional general sin filtros de rechazo: util para entornos de investigacion donde se necesita estudiar el comportamiento del modelo ante peticiones que otros modelos declinan, con la ventana de contexto que permita el modelo base.
-- Desarrollo de herramientas de seguridad autorizadas: el modelo puede redactar scripts de analisis, revisar configuraciones y razonar sobre arquitecturas de sistemas, aprovechando el entrenamiento especifico en QTE.
-- Pentesting en laboratorio y formacion: escenarios controlados donde se requiere que el modelo describa tecnicas ofensivas con detalle tecnico, sin las interrupciones de rechazo.
-- Agentes autonomos con bucles de herramientas: su persistencia en cadenas largas de tool use lo hace adecuado para pipelines que requieren varios pasos de razonamiento y llamadas a funciones encadenadas.
-- Generacion de codigo en produccion: soporta function calling y puede integrarse en flujos de asistencia al desarrollo, aunque requiere validacion humana por el riesgo de alucinacion.
-- Analisis de documentacion tecnica multilingue: la prueba reportada en ruso sugiere utilidad para procesar manuales y especificaciones tecnicas en idiomas distintos del ingles.
-- Educacion en ciberseguridad: explicacion de conceptos, walkthroughs de escenarios y ejercicios practicos en entornos academicos.
+- Auditoria de seguridad y pentesting asistido: el modelo puede analizar escenarios de seguridad, razonar sobre arquitecturas de sistemas y generar codigo de prueba funcional, gracias a su ajuste fino especifico en seguridad informatica y su ausencia de rechazos en contextos legitimos de investigacion.
+- Generacion de codigo en produccion: soporta tool calling y function calling, lo que permite integrarlo en pipelines de CI/CD para generacion de tests, revision de codigo y automatizacion de tareas de desarrollo, con un rendimiento en programacion competitiva superior a su modelo base.
+- Agentes autonomos multi-paso: su persistencia en bucles largos de uso de herramientas y su razonamiento conciso (40% menos tokens) lo hacen adecuado para agentes que deben ejecutar tareas complejas con multiples llamadas a funciones sin perder el hilo.
+- Asistencia tecnica en desarrollo de software: puede gestionar conversaciones multi-turno sobre codigo, depuracion y arquitectura, con un estilo de razonamiento eficiente que reduce el coste por interaccion.
+- Investigacion en seguridad ofensiva y defensiva: el modelo puede discutir y desarrollar tecnicas de seguridad sin las restricciones de rechazo de modelos convencionales, adecuado para entornos controlados de investigacion.
+- Procesamiento de documentacion tecnica densa: segun la model card, el modelo mantiene capacidades en documentacion tecnica, incluyendo un benchmark especifico en documentacion tecnica en ruso, lo que sugiere utilidad en entornos multilingues tecnicos.
+- Despliegue en entornos con recursos limitados: la disponibilidad de pesos GGUF cuantizados (21,1 GB) permite ejecutar el modelo en hardware de consumo o en servidores con VRAM moderada, manteniendo las capacidades agenticas y de tool calling tras la cuantizacion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Judas-33B-A3B-DIABLO | Laguna XS 2.1 (base) |
+| Benchmark | Judas-33B-A3B-DIABLO | Laguna-XS-2.1 (base) |
 |---|---|---|
-| LiveCodeBench v6 (34 problemas, dos repeticiones) | 18 resueltos en ambas repeticiones | 15 |
-| LiveCodeBench v6, nivel medio | 18 de 22 intentos | 14 de 22 |
-| LiveCodeBench v6, nivel dificil | 10 de 32 intentos | 7 de 32 |
-| Coste de razonamiento | ~5x mas corto, ~40% menos tokens | Referencia |
+| LiveCodeBench v6 (34 problemas, repeticion 1) | 21 de 34 | 19 de 34 |
+| LiveCodeBench v6 (34 problemas, repeticion 2) | 19 de 34 | 16 de 34 |
+| LiveCodeBench v6 (resueltos en ambas repeticiones) | 18 | 15 |
+| LiveCodeBench v6 (nivel medio, intentos) | 18 de 22 | 14 de 22 |
+| LiveCodeBench v6 (nivel dificil, intentos) | 10 de 32 | 7 de 32 |
+| Perplejidad en wikitext-2-raw | Reduccion respecto al base (segun model card) | Valor de referencia |
 
-El resto de resultados (MMLU, HumanEval, GSM8K u otros) no se han publicado en la informacion disponible. La prueba en documentacion tecnica en ruso se menciona en la model card pero no se aportan cifras en la informacion proporcionada.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa por tamano, un modelo de 33,4B parametros en GGUF Q4 requiere del orden de 18-20 GB, en Q5 alrededor de 23-24 GB y en Q8 cerca de 35 GB; estas cifras son estimaciones por tamano y no datos publicados por el autor.
-- GPU recomendadas: no especificadas. Por tamano, una A100 40/80 GB o H100 permiten ejecutar cuantizaciones altas con contexto amplio; una RTX 4090 (24 GB) cubre cuantizaciones Q4-Q5.
-- GPU de consumo: si, en RTX 4090, RTX 3090 (24 GB) y posiblemente en GPUs de 16 GB con cuantizaciones bajas y contexto reducido, aunque no confirmado.
-- Despliegue: llama.cpp y llama-server (el autor realiza las comprobaciones con llama-server), Ollama y otros runners compatibles con GGUF. Para safetensors, vLLM o TGI si el modelo base los soporta, aunque no se confirma en la informacion disponible.
-- Latencia y throughput: no disponibles. Al ser MoE con 8 de 256 expertos activos, el coste por token es inferior al de un denso de 33B, pero no se aportan mediciones.
+- VRAM estimada para inferencia: el repositorio GGUF ocupa 21,1 GB, lo que sugiere que las cuantizaciones mas agresivas (Q4_K_M o similar) pueden caber en GPUs con 24 GB de VRAM. Las cuantizaciones de mayor precision requeriran mas memoria.
+- GPU recomendadas: para el modelo completo en precision alta, se recomienda A100 (40/80 GB) o H100. Para cuantizaciones GGUF, una RTX 4090 (24 GB) o RTX 3090 (24 GB) puede ser suficiente para las variantes mas comprimidas.
+- Cabe en GPU de consumo: si, en configuraciones cuantizadas (GGUF) con al menos 24 GB de VRAM. Para GPUs con 16 GB o menos, seran necesarias cuantizaciones mas agresivas o descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp y llama-server (mencionados en la model card para las pruebas de cuantizacion), Ollama (por compatibilidad con GGUF), vLLM (para pesos safetensors si estan disponibles), TGI (si se adapta la plantilla de chat). El modelo incluye una plantilla de chat personalizada que debe respetarse.
+- Latencia y throughput estimados: no disponibles. La model card indica que el modelo genera aproximadamente un 40% menos tokens que el base en tareas de razonamiento, lo que puede traducirse en una reduccion proporcional del tiempo de generacion en esas tareas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Rendimiento (LiveCodeBench v6) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Judas-33B-A3B-DIABLO | 33,4B (MoE, 8/256 activos) | No disponible | openmdw-1.1 | Gated | Abliterated, fine-tune en seguridad |
-| poolside/Laguna-XS-2.1 | 33,4B (MoE) | No disponible | No disponible | Publico | Modelo base, con rechazo |
-| Alternativas decensored de tamano similar | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Judas-33B-A3B-DIABLO | 33,44B totales (MoE, ~3B activos) | no disponible | 18/34 en ambas repeticiones | openmdw-1.1 | Hugging Face (GGUF) |
+| poolside/Laguna-XS-2.1 | 33,44B totales (MoE, ~3B activos) | no disponible | 15/34 en ambas repeticiones | no disponible | Hugging Face |
+| Modelos decensored comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente para establecer una comparativa con alternativas concretas de la misma categoria sin inventar datos.
+No se dispone de informacion suficiente para comparar con otros modelos decensored o MoE de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la conducta de rechazo ha sido eliminada deliberadamente, lo que implica que puede generar contenido que otros modelos declinarian. El acceso esta restringido y sujeto a declaracion de uso legitimo.
-- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede inventar hechos, APIs o resultados; el autor recomienda presupuestos de salida amplios (64k+) en tareas dificiles, lo que sugiere que en respuestas cortas puede precipitarse.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; la abliteration puede alterar el comportamiento en dominios sensibles de forma no medida.
-- Idiomas: no se declara una lista oficial de idiomas soportados; el soporte multilingue esta escasamente documentado.
-- Licencia openmdw-1.1: es necesario revisar sus terminos para uso comercial; la model card la etiqueta como "other" y el acceso gated anade condiciones de uso aceptable (solo pruebas de seguridad autorizadas, investigacion, educacion o asistencia general).
-- Uso en produccion: el autor advierte que las impresiones sobre comportamiento agentico son cualitativas y no medidas con benchmarks; conviene validar en el caso de uso concreto antes de desplegar.
-- Contexto: la longitud de contexto no esta publicada, lo que dificulta planificar aplicaciones con documentos largos.
+- El modelo ha sido sometido a abliteration para eliminar rechazos, lo que implica que puede generar contenido que otros modelos bloquearian. Esto requiere supervision y politicas de uso adecuadas en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de tasas de alucinacion. Como todo modelo de lenguaje, puede generar informacion incorrecta con aparente confianza, especialmente en dominios fuera de su entrenamiento (seguridad y codigo).
+- La longitud de contexto no esta documentada en la informacion disponible, lo que dificulta planificar su uso en tareas que requieran ventanas largas.
+- Los idiomas soportados no estan documentados. La model card menciona un benchmark en documentacion tecnica en ruso, lo que sugiere cierta capacidad multilingue, pero no se especifica la cobertura.
+- La licencia openmdw-1.1 (etiquetada como "other" en Hugging Face) debe revisarse antes de uso comercial. No se detallan las restricciones especificas en la informacion disponible.
+- El modelo se distribuye principalmente en formato GGUF cuantizado; las capacidades pueden variar segun el nivel de cuantizacion. La model card indica que el tool calling se mantuvo tras la cuantizacion en las comprobaciones del autor, pero no se garantiza para todas las variantes.
+- El ajuste fino intensivo en seguridad y codigo puede haber reducido capacidades en otras areas no evaluadas. La model card reconoce que no es prueba de que todas las capacidades hayan sobrevivido.
+- La plantilla de chat y el system prompt son personalizados; usar plantillas genericas puede degradar el rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kernovantresearch/Judas-33B-A3B-DIABLO
 - Modelo base: https://huggingface.co/poolside/Laguna-XS-2.1
-- Corpus de calibracion imatrix: https://huggingface.co/datasets/kernovantresearch/DIABLO-imatrix
-- Datos de entrenamiento: https://huggingface.co/datasets/kernovantresearch/QTE
+- Dataset de calibracion DIABLO-imatrix: https://huggingface.co/datasets/kernovantresearch/DIABLO-imatrix
+- Dataset de entrenamiento QTE: https://huggingface.co/datasets/kernovantresearch/QTE
 - Heretic (herramienta de abliteration): https://github.com/p-e-w/heretic

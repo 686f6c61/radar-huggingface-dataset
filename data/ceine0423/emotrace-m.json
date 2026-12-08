@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "ceine0423/EmoTrace-M",
+  "slug": "ceine0423-emotrace-m",
+  "author": "ceine0423",
+  "url": "https://huggingface.co/ceine0423/EmoTrace-M",
+  "created_at": "2026-12-01T15:50:50.000Z",
+  "updated_at": "2026-12-01T16:06:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qwen3",
+    "text-generation",
+    "conversational",
+    "zh",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:adapter:Qwen/Qwen3-8B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 360666402,
+  "storage_human": "361 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

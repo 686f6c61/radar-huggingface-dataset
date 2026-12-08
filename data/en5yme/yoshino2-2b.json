@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "en5yme (en5yme) - Hugging Face",
-      "url": "https://huggingface.co/en5yme",
-      "snippet": "Distillation, MoE, fine-tuning."
-    },
-    {
-      "title": "en5yme/Yoshino-0.8B at main - Hugging Face",
-      "url": "https://huggingface.co/en5yme/Yoshino-0.8B/tree/main",
-      "snippet": "en5yme / Yoshino-0.8B Like 0 Safetensors qwen3_5 reasoning distill License:mit Model card FilesFiles and versions xet Community Copy to bucket new main Yoshino-0.8B 1.77 GB Ctrl+K Ctrl+K 1 contributor History:5 commits en5yme Update README.md d2c1462 verified2 days ago imagesUpload images/benchmarks.png2 days ago .gitattributes 1.63 kBUpload ..."
-    }
-  ]
+  "sources": []
 }

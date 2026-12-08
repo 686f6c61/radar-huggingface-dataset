@@ -5,7 +5,7 @@
   "author": "mawbbot",
   "url": "https://huggingface.co/mawbbot/mawbt-qwen05b-mnli",
   "created_at": "2026-12-07T13:16:42.000Z",
-  "updated_at": "2026-12-07T13:16:48.000Z",
+  "updated_at": "2026-12-07T13:45:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

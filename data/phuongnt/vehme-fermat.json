@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 46,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -54,16 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "phuongnt/VEHME-FERMAT · Hugging Face",
-      "url": "https://huggingface.co/phuongnt/VEHME-FERMAT",
-      "snippet": "Instructions to use phuongnt/VEHME-FERMAT with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries PEFT How to use phuongnt/VEHME-FERMAT with PEFT: ... Notebooks Google Colab Kaggle VEHME: A Vision-Language Model for Evaluating Handwritten Mathematics Expressions 🎯 Model Overview Key Features"
-    },
-    {
-      "title": "phuongnt/VEHME · Hugging Face",
-      "url": "https://huggingface.co/phuongnt/VEHME",
-      "snippet": "VEHME: A Vision-Language Model for Evaluating Handwritten Mathematics Expressions 🎯 Model Overview Key Features 🏆 Performance Benchmarks AIHub Benchmark FERMAT Benchmark Key Findings 🔍 Expected Inputs and Output 🚀 Getting Started Installation Example Inference (Transformers) 📊 Training Details Base Model Training Pipeline ..."
-    }
-  ]
+  "sources": []
 }

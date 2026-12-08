@@ -2,100 +2,110 @@
 
 ## Resumen
 
-Rootformer-Code v19.2 es un ajuste fino (fine-tune) de tipo instructivo y orientado a código y agentes sobre el modelo oficial Qwen/Qwen3.8-27B. Lo desarrolla el usuario independiente enver, y se distribuye bajo licencia Apache 2.0 en Hugging Face. El modelo parte de una arquitectura transformer densa de 27 781 427 952 parámetros (unos 27,8 mil millones), con pesos en bfloat16 y un repositorio de 56,3 GB, lo que refleja pesos completos sin cuantizar y compatibilidad con transformers y vLLM.
+Rootformer-Code v19.2 es un ajuste fino (finetune) del modelo Qwen/Qwen3.8-27B, desarrollado por el usuario enver, orientado a generacion de codigo, ingenieria de software y flujos agenticos. Se distribuye como un checkpoint BF16 autonomo de 27.781.427.952 parametros (unos 27,8 mil millones) compatible con vLLM, construido sobre el modelo base oficial de Qwen. La propuesta central combina el modelo denso de Qwen con tecnicas de razonamiento inspiradas en la gramatica arabe clasica y la metodologia juridica islamica (usul al-fiqh), formalizadas en el dataset companion KhalilAlgoWorks.
 
-El problema que aborda es el desperdicio de presupuesto de razonamiento en modelos con modo de pensamiento: según la model card, en el modelo base una parte importante de las generaciones agota los tokens dentro de las etiquetas think sin llegar a producir código. La propuesta del autor es una técnica de dos fases denominada Qaṭʿ al-Waswasa, que limita el presupuesto de pensamiento y fuerza el cierre de la fase de razonamiento antes de generar la respuesta, además de un runtime de adjudicación simétrica llamado NWP-v2.
+El modelo se presenta como un release de codigo y agentes que mantiene casi intactos los pesos del modelo base: segun la model card, el 99,97 % de los parametros son identicos bit a bit al original. Su diferenciador no es tanto el entrenamiento de pesos como el runtime de inferencia incluido, que aplica una estrategia de dos fases llamada Qat' al-Waswasa para acotar el razonamiento interno y evitar que el modelo consuma todo el presupuesto de tokens dentro de las etiquetas think sin emitir codigo.
 
-La relevancia actual es doble: por un lado, muestra cómo un ajuste fino ligero (el autor afirma que el 99,97 % de los parámetros son idénticos al modelo base) puede mejorar métricas de código con un envoltorio de inferencia adecuado; por otro, incorpora un componente inusual de razonamiento gramatical y jurídico árabe clásico, con soporte declarado de inglés, árabe y código.
+Es relevante ahora porque aborda un problema concreto y medible de los modelos con modo de razonamiento: la fuga de presupuesto de tokens en tareas de codigo, y porque reporta mejoras sustanciales en benchmarks de generacion de codigo (HumanEval+, MBPP+, conjuntos propios en arabe clasico) manteniendo licencia Apache 2.0 y pesos abiertos. El contexto maximo no figura en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.8; tag qwen3_5/qwen3.8), multimodal image-text-to-text segun tags |
-| Parametros totales | 27 781 427 952 (27,8 mil millones) |
+| Arquitectura | Transformer denso (derivado de Qwen3.8-27B; tag qwen3_5) |
+| Parametros totales | 27.781.427.952 (~27,8 B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Pesos publicados en bfloat16; compatible con vLLM (FP8 citado en la evaluacion). Otras cuantizaciones (GGUF, AWQ, GPTQ): no disponibles |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos publicados en bfloat16; cuantizaciones GGUF/AWQ/GPTQ no disponibles |
 | Idiomas soportados | Ingles (en), arabe (ar) y codigo |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | Safetensors (BF16), compatible con transformers y vLLM |
+| Tamano del repositorio | 56,3 GB |
+| Modelo base | Qwen/Qwen3.8-27B |
+| Pipeline | text-generation (etiquetado tambien como image-text-to-text) |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del Qwen/Qwen3.8-27B oficial, un transformer denso de aproximadamente 27,8 mil millones de parámetros. Los tags de Hugging Face incluyen qwen3_5 y qwen3.8, y la pipeline declarada es text-generation, aunque el tag image-text-to-text sugiere que la familia base admite entradas multimodales. Los pesos se publican en bfloat16 completos, sin pérdida aparente, y el autor afirma que el 99,97 % de los parámetros son bit a bit idénticos al modelo base, lo que indica un ajuste muy conservador centrado en el comportamiento más que en reescribir los pesos.
+La arquitectura es un transformer denso heredado del Qwen3.8-27B oficial. No se trata de un modelo MoE ni hibrido: los 27,8 mil millones de parametros estan todos activos en cada pasada. Segun la model card, el ajuste es extremadamente conservador en pesos, con el 99,97 % de los parametros identicos bit a bit al modelo base, lo que sugiere un entrenamiento ligero o selectivo mas que un reentrenamiento profundo. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon RLHF o DPO.
 
-El entrenamiento declarado se apoya en el dataset companion enver/KhalilAlgoWorks, compuesto por 16 libros clásicos y 84 principios de ingeniería de software e IA verificados por máquina (121/121). La model card no detalla el número de tokens de entrenamiento, la composición exacta del corpus ni si se emplearon RLHF o DPO. La innovación técnica destacable no está tanto en el entrenamiento como en el procedimiento de inferencia: la técnica Qaṭʿ al-Waswasa en dos fases, que aplica una parada temprana en el cierre de la etiqueta think con un presupuesto de pensamiento de 1600 a 2200 tokens, cierra de forma determinista la fase de razonamiento si se agota el presupuesto y genera el código después, aprovechando el prefix caching de vLLM. Se complementa con NWP-v2, una adjudicación simétrica que ejecuta un juez en ambos órdenes (A,B y B,A) y solo acepta cambios de veredicto cuando hay unanimidad.
+La innovacion tecnica principal no reside en el entrenamiento sino en el runtime de inferencia. El sistema Qat' al-Waswasa aplica una generacion en dos fases: una fase de razonamiento acotada con un presupuesto de entre 1600 y 2200 tokens y una parada explicita en la etiqueta de cierre de pensamiento, seguida de un cierre determinista de dicha etiqueta si se agota el presupuesto, y una fase posterior de generacion de codigo limpia aprovechando el prefix caching de vLLM. Adicionalmente, NWP-v2 incorpora un mecanismo de adjudicacion simetrica (Al-Sibr wa-l-Taqsim) que ejecuta un juez en ambos ordenes de argumentos y solo acepta cambios cuando hay acuerdo unanime simetrico. El modelo se apoya en el dataset KhalilAlgoWorks, que la model card describe como 16 libros clasicos y 84 principios de IA e ingenieria de software verificados por maquina (121/121).
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-paso con modo de pensamiento acotado.
-- Generación de código en múltiples lenguajes, con énfasis en tareas de estilo HumanEval+, MBPP+ y BigCodeBench-Hard.
-- Razonamiento agéntico y resolución de bugs en repositorios con suites de tests reales (evaluado en TurāthAgent-Hard-12).
-- Predicción de siguiente fragmento de código (next-codewazn-prediction) y tareas de ingeniería de software.
-- Razonamiento gramatical árabe clásico y algoritmos de uṣūl al-fiqh (razonamiento jurídico islámico), según el dataset KhalilAlgoWorks.
-- Soporte declarado de inglés, árabe y código.
-- Compatibilidad con vLLM y con el ecosistema transformers; endpoints compatibles según tags.
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
-- Capacidades de visión: los tags incluyen image-text-to-text, pero no se detallan en la model card.
+- Generacion de codigo en multiples lenguajes, con enfasis en tareas de ingenieria de software y reparacion de bugs.
+- Razonamiento multi-paso con modo de pensamiento (etiquetas think) acotable mediante presupuesto de tokens.
+- Soporte de tool calling y function calling segun los tags del modelo (agentic, endpoints_compatible).
+- Capacidades agenticas: resolucion de tareas de reparacion en repositorios reales y flujos de varios pasos.
+- Razonamiento gramatical en arabe clasico y algoritmos de morfologia arabe.
+- Razonamiento juridico inspirado en usul al-fiqh aplicado como metodologia de desambiguacion de especificaciones.
+- Capacidad multimodal declarada en los tags (image-text-to-text), aunque no se detalla su alcance en la informacion disponible.
+- Idiomas: ingles, arabe y codigo.
 
 ## Casos de uso
 
-- Generación de código en producción con presupuesto de razonamiento controlado: usar la fase Qaṭʿ al-Waswasa con parada en el cierre de la etiqueta think y un presupuesto de 1600 a 2200 tokens evita que el modelo consuma toda la ventana pensando y no emita código, un fallo documentado en el modelo base.
-- Reparación automática de bugs en repositorios: el modelo se evaluó con 12/12 en TurāthAgent-Hard-12, tareas con tests reales de pytest, por lo que encaja en pipelines de resolución de issues con verificación automática.
-- Evaluación y adjudicación de soluciones candidatas: el runtime NWP-v2 ejecuta un juez simétrico sobre pares de respuestas y acepta cambios solo con unanimidad, útil para seleccionar la mejor salida en sistemas de generación con múltiples muestras.
-- Asistencia a desarrolladores en dominios técnicos especializados: su entrenamiento con principios de ingeniería de software verificados permite generar explicaciones y parches en contextos de arquitectura y sistemas.
-- Procesamiento de texto árabe clásico y jurídico: el ajuste con gramática árabe y algoritmos de uṣūl al-fiqh lo hace adecuado para tareas de análisis morfológico, extracción de principios legales y consulta de corpus tradicionales.
-- Despliegue en infraestructura propia con vLLM: al publicarse en safetensors bfloat16 y ser compatible con vLLM (evaluado en FP8 sobre H100), puede servirse con prefix caching para reducir latencia en flujos de dos fases.
-- Generación de aplicaciones web de una sola pasada: la model card cita un showcase de tres aplicaciones HTML5 generadas en un solo intento, útil para prototipado rápido de interfaces.
+- Reparacion automatica de bugs en repositorios: el modelo esta evaluado en conjuntos de bugs reales con suites de pytest (TurathAgent-Hard-12), donde reporta 12/12; encaja en pipelines de CI que abren pull requests de correccion.
+- Generacion de codigo en produccion: con el runtime de dos fases evita el agotamiento del presupuesto de tokens, lo que lo hace adecuado para integrarse en pipelines automatizados que necesitan salida de codigo fiable en una sola pasada.
+- Agentes de ingenieria de software: su soporte de tool calling y razonamiento multi-paso permite orquestar tareas de refactorizacion, busqueda en repositorio y ejecucion de pruebas.
+- Asistente de programacion con contexto arabe: util para equipos que trabajan con documentacion o comentarios en arabe clasico y necesitan generacion de codigo coherente con ese dominio.
+- Procesamiento de texto arabe clasico: la capacidad de morfologia y gramatica arabe permite tareas de analisis linguistico y anotacion sobre corpus historicos (TurathCode-40).
+- Evaluacion y desambiguacion de especificaciones ambiguas: el mecanismo de adjudicacion simetrica puede emplearse para revisar docstrings o requisitos contradictorios antes de generar codigo.
+- Despliegue en vLLM para servicios de generacion de codigo de baja latencia gracias al prefix caching y a los pesos BF16 listos para produccion.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor se obtuvieron con vLLM 0.34.0 en FP8 sobre una H100 de 80 GB, con 627 tareas en total y verificación de cero filtraciones. La tabla siguiente recoge los datos disponibles en la información proporcionada; las celdas incompletas se indican como no disponibles.
+Los resultados siguientes proceden de la model card del autor, medidos sobre 615 tareas (ampliables a 627 con TurathAgent-Hard-12) y comparados con el Qwen3.8-27B oficial. No se han verificado de forma independiente.
 
-| Modelo y modo | TurāthCode-40 | HumanEval+ (164) | MBPP+ (378) | BCB-Hard (33) | Total 615 tareas |
-|---|---:|---:|---:|---:|---:|
-| Qwen3.8-27B oficial, Pass@1 puro | 25/40 (62,50 %) | no disponible | no disponible | no disponible | 462/615 (75,12 %) |
-| Rootformer v19.2, solo pesos Pass@1 | no disponible | no disponible | no disponible | no disponible | 466/615 (75,77 %) |
-| Rootformer v19.2, Qaṭʿ al-Waswasa una pasada | 29/40 (72,50 %) | 150/164 (91,46 %) | 306/378 (80,95 %) | no disponible | 495/615 (80,49 %) |
-| Rootformer v19.2, runtime NWP-v2 completo | 37/40 (92,50 %) | 148/164 (90,24 %) | 311/378 (82,28 %) | no disponible | 506/615 (82,28 %) + 12/12 en TurāthAgent-Hard-12 = 518/627 (82,62 %) |
-
-Datos adicionales citados en la model card: en HumanEval+ la versión v18.8 alcanzó 154/164 (93,90 %); en BigCodeBench-Hard-33 el Oracle@8 llegó a 16-17/33 (48,5-51,5 %), mientras que el juez automático se quedó en 10-11/33. El autor también menciona un modelo posterior, rootformer-code-v25-khalilswe-27b, con 62,0 % en SWE-bench Verified 100 (63,2 % en tareas no vistas) y 81,63 % en Dev-615.
+| Benchmark | Qwen3.8-27B base | Rootformer v19.2 (segun configuracion) |
+|---|---|---|
+| Pass@1 solo pesos (0 wrapper) | 462/615 (75,12 %) | 466/615 (75,77 %) |
+| Qat' al-Waswasa una pasada | no disponible | 495/615 (80,49 %) |
+| Runtime NWP-v2 completo | no disponible | 506/615 (82,28 %) |
+| Total con TurathAgent-Hard-12 | no disponible | 518/627 (82,62 %) |
+| HumanEval+-164 | 106/164 (64,6 %) en xhigh ciego | 150/164 (91,46 %) una pasada; 154/164 (93,90 %) en v18.8 |
+| MBPP+-378 | 284/378 (75,1 %) | 306/378 (80,95 %) una pasada; 311/378 (82,28 %) con NWP-v2 |
+| TurathCode-40 | 9/40 (22,5 %) en xhigh ciego | 29/40 (72,50 %) una pasada; 37/40 (92,50 %) con NWP-v2 |
+| BigCodeBench-Hard-33 | no disponible | 16-17/33 Oracle@8 (48,5-51,5 %) |
+| TurathAgent-Hard-12 | no disponible | 12/12 (100,0 %) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: con pesos bfloat16 de 27,8 mil millones de parámetros, la inferencia requiere aproximadamente 56 GB solo para los pesos, más overhead de caché KV y activaciones; en la práctica, al menos 64-80 GB para servicio cómodo.
-- Cuantización FP8: reduce los pesos a unos 28 GB, permitiendo despliegue en GPU de 40-48 GB; el autor evaluó con vLLM en FP8 sobre H100 80 GB.
-- GPU recomendadas: H100 80 GB (configuración usada en la evaluación), A100 80 GB, y GPUs de 48 GB como L40S o RTX 6000 Ada con cuantización.
-- GPU de consumo: no cabe en bfloat16 en tarjetas de 24 GB; requeriría cuantizaciones de 4-8 bits no publicadas en la información disponible.
-- Opciones de despliegue: vLLM (soporte confirmado, con prefix caching) y transformers. llama.cpp, Ollama y TGI no se mencionan en la información disponible.
-- Latencia y throughput: no disponibles; la model card solo indica el uso de prefix caching para acelerar la fase de generación posterior al razonamiento.
+- VRAM estimada para inferencia en BF16: aproximadamente 55-56 GB solo para pesos, mas overhead de KV cache; se recomienda al menos 80 GB por GPU para contexto amplio.
+- GPU recomendadas: H100 80 GB, A100 80 GB, o configuraciones multi-GPU (por ejemplo, 2x A100 40 GB o 2x RTX 4090 24 GB con tensor parallelism).
+- En GPU de consumo (RTX 4090 24 GB) no cabe en BF16; seria necesario cuantizar a 8 o 4 bits, opcion no documentada en la informacion disponible.
+- Despliegue: vLLM es el backend recomendado por el autor (aprovecha prefix caching para el runtime de dos fases); transformers tambien es compatible. Soporte de llama.cpp u Ollama no disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Rootformer-Code v19.2 | 27,8 mil millones | no disponible | Apache 2.0 | Hugging Face (safetensors, vLLM) | Fine-tune de Qwen3.8-27B con enfoque en código y árabe clásico |
-| Qwen/Qwen3.8-27B (base) | 27,8 mil millones | no disponible | Apache 2.0 (heredada) | Hugging Face | Modelo original; el autor reporta 462/615 en su suite frente a 466/615 del fine-tune solo con pesos |
-| Qwen4-35B-A3B | 35 mil millones totales (MoE) | no disponible | no disponible | citado en la model card | Comparado en el showcase del autor: 3/6 frente a 4/6 en bugs no vistos de GitHub para la versión v25 |
-| rootformer-code-v25-khalilswe-27b | 27 mil millones (derivado) | no disponible | no disponible | Hugging Face | Versión posterior del mismo autor con mejores resultados declarados (62,0 % en SWE-bench Verified 100) |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Rootformer-Code v19.2 | ~27,8 B denso | No disponible | Apache 2.0 | Finetune de Qwen3.8-27B con runtime Qat' al-Waswasa |
+| Qwen/Qwen3.8-27B | ~27,8 B denso | No disponible | Apache 2.0 | Modelo base oficial; referencia de comparacion en todos los benchmarks |
+| enver/rootformer-code-v25-khalilswe-27b | 27 B | No disponible | No disponible | Release posterior del mismo autor; reporta 62,0 % en SWE-bench Verified 100 |
+| Qwen4-35B-A3B | 35 B (MoE, ~3 B activos) | No disponible | No disponible | Comparado en la model card en tareas agenticas (4/6 frente a 3/6 en bugs de GitHub) |
 
 ## Limitaciones y advertencias
 
-- El autor reconoce que en BigCodeBench-Hard-33 el juez automático comparte los mismos puntos ciegos de interpretación de especificaciones que el generador, lo que limita la mejora en tareas ambiguas (10-11/33 frente a un techo Oracle de 16-17/33).
-- Riesgo de alucinación inherente a un modelo de 27,8 mil millones de parámetros; no se documentan evaluaciones de veracidad factual fuera de los benchmarks de código.
-- Sesgos conocidos: no se documentan en la información disponible; el corpus de entrenamiento incluye textos clásicos árabes, lo que puede introducir sesgos de dominio.
-- Limitaciones de idioma: solo se declaran inglés, árabe y código; el rendimiento en castellano u otros idiomas no está evaluado.
-- Longitud de contexto no documentada; el uso de presupuestos de pensamiento de 1600 a 2200 tokens y ventanas de evaluación de hasta 10 240 tokens sugiere límites prácticos que conviene validar antes de producción.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las obligaciones heredadas del modelo base Qwen3.8-27B.
-- El modelo depende de un procedimiento de inferencia específico (dos fases y runtime NWP-v2) para alcanzar las cifras más altas; con generación estándar el beneficio es marginal (466 frente a 462 tareas).
-- El autor es un desarrollador independiente y las métricas provienen de su propia evaluación, sin replicación externa documentada.
+- Los benchmarks son autoinformados por el autor y no se han verificado de forma independiente; deben interpretarse con cautela.
+- El modelo base es Qwen3.8-27B, por lo que hereda sus sesgos y su riesgo de alucinacion, especialmente en tareas fuera del dominio de codigo.
+- El rendimiento en BigCodeBench-Hard es limitado (48,5-51,5 % Oracle@8); el propio autor reconoce puntos ciegos de interpretacion de especificaciones ambiguas.
+- La ventana de contexto no esta documentada en la informacion disponible; conviene verificarla antes de desplegar en produccion.
+- Los idiomas declarados son ingles, arabe y codigo; el rendimiento en castellano u otros idiomas no esta evaluado.
+- El runtime Qat' al-Waswasa depende de vLLM y de configuracion especifica (presupuesto de pensamiento, parada en etiqueta de cierre); no es un comportamiento por defecto del modelo.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base Qwen3.8-27B por si imponen restricciones adicionales.
+- El modelo se etiqueta como image-text-to-text, pero no se detalla la calidad ni el alcance de las capacidades multimodales; no asumir vision robusta sin validacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/enver/rootformer-code-v19.2-qwen38-nwp
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Release posterior v25: https://huggingface.co/enver/rootformer-code-v25-khalilswe-27b
+- Space de demostracion v19.2: https://huggingface.co/spaces/enver/rootformer-code-v19-2-showcase
+- Space de demostracion v25: https://huggingface.co/spaces/enver/rootformer-code-v25-showcase
 - Dataset companion: https://huggingface.co/datasets/enver/KhalilAlgoWorks
-- Space de comparación interactiva: https://huggingface.co/spaces/enver/rootformer-code-v19-2-showcase
-- Versión posterior v25: https://huggingface.co/enver/rootformer-code-v25-khalilswe-27b
-- Space de la versión v25: https://huggingface.co/spaces/enver/rootformer-code-v25-showcase
+- Hub de agentes: https://wyresup.com
+- Red de agentes: https://wyresup.com/wyrenet
+- Endpoint MCP: https://wyresup.com/mcp
+- Proyecto: https://wyresup.com/api/projects/proj_e5b31654
+- Guia de skill de agente: https://wyresup.com/skill.md

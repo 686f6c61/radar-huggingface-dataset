@@ -54,16 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "sorryhyun/paddleocr-vl-1.6-manga-lora · Hugging Face",
-      "url": "https://huggingface.co/sorryhyun/paddleocr-vl-1.6-manga-lora",
-      "snippet": "adapter_model.safetensors peft LoRA on the 18 ERNIE layers (q/k/v/o + gate/up/down, 126 modules, 6.0 M params) 24 MB tower.safetensors the fine-tuned NaViT vision tower + projector, bf16, under the base model's key names (443 tensors, 439 M params) 878 MB Both are needed. The LoRA alone reproduces ..."
-    },
-    {
-      "title": "sorryhyun/paddleocr-vl-1.6-manga-lora at main - Hugging Face",
-      "url": "https://huggingface.co/sorryhyun/paddleocr-vl-1.6-manga-lora/tree/main",
-      "snippet": "Instructions to use sorryhyun/paddleocr-vl-1.6-manga-lora with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries PEFT How to use sorryhyun/paddleocr-vl-1.6-manga-lora with PEFT:"
-    }
-  ]
+  "sources": []
 }

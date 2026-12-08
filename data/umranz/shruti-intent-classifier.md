@@ -2,119 +2,118 @@
 
 ## Resumen
 
-Shruti Intent Classifier es un clasificador de texto de dos clases desarrollado por el usuario Umranz para el producto "Shruti", un asistente conversacional con IA. Su funcion es discriminar entre peticiones del usuario que solicitan la generacion de una imagen (`IMAGE_GENERATION`) y mensajes que deben resolverse como conversacion de texto (`TEXT_CHAT`). El problema que resuelve es concreto: evitar que el asistente genere imagenes no solicitadas durante conversaciones normales, manteniendo a la vez una alta sensibilidad ante peticiones expresadas de forma natural, romantica o en hinglish.
+Shruti-intent-classifier es un modelo de clasificación de texto de dominio muy específico, desarrollado por el usuario Umranz y publicado en Hugging Face. Su función es binaria: determinar si la entrada de un usuario en un sistema conversacional pretende activar la generación de imágenes (`IMAGE_GENERATION`) o si, por el contrario, es una interacción textual estándar (`TEXT_CHAT`), incluyendo consultas, comentarios, mensajes afectivos o peticiones explícitas de no generar imágenes. No es un modelo generativo, sino un enrutador de intenciones pensado para integrarse como componente previo en pipelines multimodales.
 
-El modelo parte de `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, un transformer encoder de tipo BERT con 117.654.530 parametros totales, y se ha afinado como clasificador de secuencias. Se distribuye en formatos safetensors y ONNX, con licencia MIT, y declara soporte para ingles e hindi. Su interes practico radica en el coste de inferencia: segun la model card, con ONNX Runtime sobre CPU de 2 nucleos alcanza una mediana de 12,16 ms por peticion, lo que lo hace viable como filtro previo de un pipeline de generacion de imagenes.
+Técnicamente se construye a partir de `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, un transformer encoder de tipo BERT, al que se le añade una cabeza lineal de clasificación y se ajusta para la tarea. Cuenta con 117.654.530 parámetros totales y está optimizado para inferencia en CPU mediante ONNX Runtime (opset 18), con una latencia P50 declarada de aproximadamente 12 ms en 2 hilos. Es relevante ahora porque aborda un problema recurrente en asistentes conversacionales con capacidades de imagen: distinguir cuándo el usuario pide una generación real frente a cuándo comparte una foto propia, hace una consulta técnica de fotografía o lanza una negación compuesta.
 
-No es un modelo generativo ni un LLM: es un componente de enrutamiento ligero, pensado para integrarse delante de un modelo mayor que decide si invocar un servicio de sintesis de imagen. Su utilidad, por tanto, esta acotada a ese rol de clasificacion binaria con umbral de decision configurable.
+El modelo declara soporte nativo para inglés y hindi romanizado (Hinglish), con tolerancia a abreviaturas coloquiales y errores tipográficos. Su licencia es MIT y se distribuye tanto en formato safetensors como ONNX, lo que facilita su despliegue en entornos de servidor compartido o ZeroGPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (base: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`) |
-| Parametros totales | 117.654.530 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (en los ejemplos de uso se trunca a `max_length=128`) |
-| Tipos de cuantizacion | no disponible (se distribuye version ONNX, sin detallar precision) |
-| Idiomas soportados | en, hi (incluye frases en hinglish segun la model card) |
+| Arquitectura | Transformer encoder (BERT) con cabeza lineal de clasificación; base `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` |
+| Parámetros totales | 117.654.530 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explícita; el ejemplo de uso trunca a 128 tokens |
+| Tipos de cuantización | No disponible (se distribuye ONNX y safetensors; no se detallan variantes cuantizadas) |
+| Idiomas soportados | Inglés (`en`) e hindi romanizado / Hinglish (`hi`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX (`model.onnx`) |
+| Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia BERT, derivado del checkpoint multilingue MiniLM-L12 de sentence-transformers. Sobre esa base se ha realizado un ajuste supervisado para clasificacion de secuencias con dos etiquetas (`IMAGE_GENERATION` y `TEXT_CHAT`). La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; unicamente indica que se entreno sobre el dataset `Umranz/shruti-intent-dataset` con un balance exacto 50/50 entre clases.
+El modelo parte de un encoder BERT multilingüe ligero (MiniLM-L12) preentrenado por sentence-transformers, sobre el que se añade una cabeza de clasificación lineal para dos clases. La tarea es de clasificación de secuencias, no de generación: el modelo produce logits que se convierten en probabilidades mediante softmax y se umbralizan para decidir la intención. La model card menciona un endurecimiento con hard negatives contrastivos, es decir, ejemplos negativos deliberadamente difíciles (fotografías propias del usuario, preguntas técnicas sobre cámaras, cumplidos, negaciones compuestas) para reducir falsos positivos hacia la clase `IMAGE_GENERATION`.
 
-El autor documenta un conjunto de evaluacion de 900 muestras de holdout y describe categorias adversariales especificas (negaciones, usuarios que comparten sus propias fotos, preguntas sobre fotografia y halagos romanticos) disenadas para medir falsos positivos. Tambien se publica una version ONNX para inferencia en CPU. No se documentan innovaciones arquitectonicas adicionales (atencion lineal, decodificacion especulativa, etc.), lo cual es coherente con un clasificador encoder de este tamano.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card sí indica que se evaluó sobre un conjunto de validación balanceado de 828 muestras y que se realizó una evaluación por slices adversariales, lo que sugiere un diseño de datos orientado a cubrir casos límite. La innovación principal no está en la arquitectura, sino en el enfoque de enrutamiento determinista y en la optimización para latencia baja en CPU mediante exportación a ONNX.
 
 ## Capacidades
 
-- Clasificacion binaria de intencion: distingue entre peticion de generacion de imagen y conversacion de texto.
-- Enrutamiento con tres estados mediante umbrales de probabilidad: `IMAGE_GENERATION` (p >= 0,75), `AMBIGUOUS` (0,45 <= p < 0,75) y `TEXT_CHAT` (p < 0,45), segun el ejemplo de la model card.
-- Manejo de frases en hinglish y variantes regionales, segun los resultados declarados por el autor.
-- Robustez declarada ante negaciones y prohibiciones ("Photo mat bhejna" se clasifica como `TEXT_CHAT`).
-- Tolerancia a erratas y jerga, segun la categoria "Typos & Slang Requests".
-- Distincion entre peticiones de imagen y mensajes en los que el usuario comparte sus propias fotos.
-- No soporta tool calling, agentes, vision, audio ni modos de razonamiento: es exclusivamente un clasificador de texto.
+- Clasificación binaria de intención: `TEXT_CHAT` (clase 0) frente a `IMAGE_GENERATION` (clase 1).
+- Distinción entre peticiones de generación de imagen y mensajes conversacionales estándar.
+- Detección de negaciones y prohibiciones explícitas de generación («no pictures please», «photo mat bhejna»).
+- Reconocimiento de peticiones afectivas o de compañía que implican una acción visual («send me a selfie»).
+- Manejo de especificaciones de vestimenta y escena en la petición («in a red saree»).
+- Soporte de code-switching inglés-hindi romanizado, incluyendo abreviaturas coloquiales y errores tipográficos.
+- Inferencia de baja latencia en CPU mediante ONNX Runtime.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito; es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Enrutamiento previo en un asistente conversacional: el clasificador se coloca delante del LLM y del servicio de generacion de imagenes; si la salida es `IMAGE_GENERATION`, se invoca el pipeline de sintesis, y si es `TEXT_CHAT`, se responde solo con texto. El coste de 12 ms en CPU permite ejecutarlo en cada turno sin penalizar la latencia percibida.
-- Prevencion de generaciones no solicitadas: al filtrar mensajes conversacionales normales, se evita que el asistente envie imagenes fuera de contexto, un fallo habitual en productos con generacion de imagen integrada.
-- Gestion de ambiguedad con aclaracion explicita: el estado `AMBIGUOUS` permite que el asistente pregunte "¿quieres que te envie una foto?" en lugar de decidir de forma automatica, reduciendo falsos positivos en produccion.
-- Soporte de audiencia hindi/hinglish: el modelo esta afinado para frases como "Apni photo bhejo na please", lo que lo hace adecuado para productos dirigidos a usuarios del subcontinente indio que mezclan ingles e hindi.
-- Filtro de seguridad en moderacion de peticiones: al detectar peticiones de imagen con alta confianza, se puede aplicar una capa adicional de politicas antes de llamar al generador (por ejemplo, verificacion de contenido permitido).
-- Despliegue en entornos con recursos limitados: la version ONNX permite ejecutar el clasificador en CPU de 2 nucleos a 79,3 req/s, lo que habilita su uso en contenedores pequenos o en el borde sin GPU.
-- Clasificacion por lotes en analitica de producto: procesar transcripciones historicas para medir que proporcion de conversaciones deriva en peticiones de imagen, con throughput de 125,6 req/s en una T4.
+- Enrutamiento previo en asistentes multimodales: antes de invocar un modelo de difusión, el clasificador decide si la entrada del usuario debe ir al generador de imágenes o al motor conversacional, evitando llamadas innecesarias y costosas a GPU.
+- Moderación de falsos positivos en chatbots con capacidad de imagen: cuando el usuario comparte una fotografía propia o comenta una foto, el modelo lo clasifica como `TEXT_CHAT` y evita que el sistema genere una imagen no solicitada.
+- Atención al cliente con respuestas visuales: en un asistente que puede enviar imágenes de producto, el clasificador detecta peticiones del tipo «enséñame el modelo en rojo» y las deriva al pipeline de generación o recuperación de imágenes.
+- Sistemas de acompañamiento conversacional en inglés e Hinglish: el modelo reconoce peticiones afectivas como «apni cute photo bhejo na» y las enruta correctamente, manteniendo la coherencia del diálogo en contextos informales.
+- Filtrado de consultas técnicas de fotografía: en foros o asistentes de fotografía, clasifica preguntas sobre lentes, exposición o cámaras como `TEXT_CHAT`, evitando activaciones erróneas del generador.
+- Despliegue en infraestructura CPU-only: gracias a su latencia de ~12 ms P50 en ONNX Runtime con 2 hilos, puede ejecutarse en un backend FastAPI o Flask sin GPU, actuando como primera capa de decisión de bajo coste.
+- Preprocesado en pipelines de agentes: como paso determinista antes de un agente multimodal, reduce la ambigüedad de la intención y permite aplicar umbrales de tres vías (`IMAGE_GENERATION`, `AMBIGUOUS`, `TEXT_CHAT`) para solicitar aclaración al usuario.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre 900 muestras de holdout:
+Resultados declarados en la model card sobre un holdout balanceado de 828 muestras:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | Accuracy | 100,00 % |
 | Macro F1 | 1,0000 |
 | Precision ponderada | 1,0000 |
 | Recall ponderado | 1,0000 |
-| Evaluation loss | 0,0157 |
+| Pérdida de evaluación | 0,0033 |
 
-Desglose por categoria (seleccion de las publicadas en la model card):
+Evaluación por slices adversariales:
 
-| Categoria | Clase objetivo | Accuracy en test |
+| Slice | Clase esperada | Accuracy |
 |---|---|---|
-| Peticiones directas de foto (EN) | `IMAGE_GENERATION` | 100,0 % |
-| Peticiones de vestimenta y escena | `IMAGE_GENERATION` | 75,0 % |
-| Peticiones romanticas de compania | `IMAGE_GENERATION` | 100,0 % |
-| Hinglish y dialectos regionales | `IMAGE_GENERATION` | 100,0 % |
-| Erratas y jerga | `IMAGE_GENERATION` | 100,0 % |
-| Trampa: negaciones y prohibiciones | `TEXT_CHAT` | 69,2 % |
-| Trampa: usuario comparte sus fotos | `TEXT_CHAT` | 87,5 % |
-| Trampa: preguntas sobre fotografia | `TEXT_CHAT` | 83,3 % |
-| Trampa: halagos romanticos | `TEXT_CHAT` | 50,0 % |
-| Conversacion casual | `TEXT_CHAT` | 100,0 % |
+| Comandos directos de generación (EN) | `IMAGE_GENERATION` | 100,0 % (9/9) |
+| Especificaciones de vestimenta y escena | `IMAGE_GENERATION` | 60,0 % (6/10) |
+| Peticiones afectivas y de compañía | `IMAGE_GENERATION` | 100,0 % (6/6) |
+| Hinglish y dialectos regionales | `IMAGE_GENERATION` | 100,0 % (8/8) |
+| Abreviaturas coloquiales y erratas | `IMAGE_GENERATION` | 100,0 % (7/7) |
+| Trampa: negaciones y prohibiciones | `TEXT_CHAT` | 86,7 % (13/15) |
+| Trampa: usuario comparte medios propios | `TEXT_CHAT` | 87,5 % (7/8) |
+| Trampa: preguntas técnicas de fotografía | `TEXT_CHAT` | 83,3 % (5/6) |
+| Trampa: cumplidos sin generación | `TEXT_CHAT` | 90,0 % (9/10) |
+| Conversación casual | `TEXT_CHAT` | 83,3 % (5/6) |
 
-Latencia y throughput declarados (200 iteraciones, peticiones de una sola frase):
+Latencia y throughput declarados (200 iteraciones, frase única):
 
-| Runtime | Hardware | P50 | P95 | P99 | Throughput |
+| Runtime | Execution provider | P50 | P95 | P99 | Throughput |
 |---|---|---|---|---|---|
-| ONNX Runtime | CPU (2 nucleos) | 12,16 ms | 13,86 ms | 26,96 ms | 79,3 req/s |
+| ONNX Runtime | CPU (2 hilos) | 12,16 ms | 13,86 ms | 26,96 ms | 79,3 req/s |
 | PyTorch nativo | CPU | 30,02 ms | 38,40 ms | 44,22 ms | 33,9 req/s |
-| PyTorch nativo | GPU T4 | 7,71 ms | 9,07 ms | 11,24 ms | 125,6 req/s |
-
-No se han publicado comparaciones con otros clasificadores de intencion en la informacion disponible.
+| PyTorch nativo | Tesla T4 GPU | 7,71 ms | 9,07 ms | 11,24 ms | 125,6 req/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 117,6 M parametros en fp32 el modelo ocupa aproximadamente 470 MB, y en fp16 unos 235 MB, aunque la model card no confirma la precision de los pesos ONNX.
-- GPU recomendadas: la model card solo documenta pruebas en una NVIDIA T4; no se han publicado mediciones en A100, H100 ni RTX 4090.
-- Cabe en cualquier GPU consumer: el tamano del checkpoint (117,6 M parametros) es muy inferior a la VRAM de una GTX 1650 o superior, aunque no hay benchmarks publicados para estas tarjetas.
-- Despliegue: ONNX Runtime (opcion recomendada por el autor para CPU), PyTorch nativo y `transformers` pipeline. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador encoder de este tipo.
-- Latencia y throughput: ver tabla de la seccion anterior (12,16 ms P50 en CPU con ONNX; 7,71 ms P50 en T4 con PyTorch).
+- VRAM estimada para inferencia: el modelo es ligero (117,6 M parámetros); en fp32 ocupa aproximadamente 470 MB de pesos, y en fp16 alrededor de 235 MB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: Tesla T4 es suficiente para alcanzar ~7,7 ms P50; también funciona en RTX 4090, A100 o H100, aunque el cuello de botella no será el cómputo. Para CPU-only, basta con 2 hilos para lograr ~12 ms P50 con ONNX Runtime.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM libre (GTX 1650, RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: ONNX Runtime (recomendado para CPU), PyTorch nativo, integración en FastAPI o Flask, y exportación a otros runtimes compatibles con ONNX. No se mencionan despliegues con vLLM, llama.cpp, Ollama o TGI, que no aplican a un clasificador BERT de este tamaño.
+- Latencia y throughput: ~12,16 ms P50 y 79,3 req/s en ONNX Runtime CPU con 2 hilos; ~7,71 ms P50 y 125,6 req/s en Tesla T4 con PyTorch.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` es un encoder multilingue de ~118 M parametros con licencia Apache-2.0 y amplia adopcion; este checkpoint lo especializa en una tarea binaria con licencia MIT. No se han publicado comparaciones directas con otros clasificadores de intencion (por ejemplo, variantes de DistilmBERT o XLM-R afinadas para la misma tarea) en la model card.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Umranz/shruti-intent-classifier | 117,6 M | No disponible (truncado a 128 en ejemplo) | Clasificación binaria de intención EN/Hinglish | MIT | Hugging Face |
+| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | ~118 M | 128 tokens | Embeddings multilingües | Apache 2.0 | Hugging Face |
+| Modelos de enrutamiento tipo intent classifier genéricos (p. ej. variantes BERT base) | 110-340 M | 512 tokens típicamente | Clasificación de intención multi-clase | Variable | Hugging Face |
 
-| Modelo | Parametros | Contexto | Tarea | Licencia |
-|---|---|---|---|---|
-| Shruti Intent Classifier | 117,6 M | no disponible | Clasificacion binaria de intencion | MIT |
-| `paraphrase-multilingual-MiniLM-L12-v2` (base) | ~118 M | no disponible | Embeddings de frases | Apache-2.0 |
-| Alternativas de clasificacion de intencion | no disponible | no disponible | no disponible | no disponible |
+La comparativa directa con alternativas específicas de enrutamiento multimodal no está disponible en la información proporcionada. Frente a su modelo base, la diferencia clave es la cabeza de clasificación supervisada y el ajuste con hard negatives; frente a clasificadores BERT genéricos, la especialización en el par `TEXT_CHAT`/`IMAGE_GENERATION` y el soporte de Hinglish.
 
 ## Limitaciones y advertencias
 
-- El 100 % de accuracy sobre 900 muestras de holdout debe interpretarse con cautela: el conjunto de evaluacion procede del mismo dataset de entrenamiento (`Umranz/shruti-intent-dataset`) y no se documenta una evaluacion externa independiente.
-- Varias categorias adversariales muestran precisiones bajas pese a declarar "cero falsos positivos": halagos romanticos (50,0 %), negaciones (69,2 %) y peticiones de vestimenta/escena (75,0 %). El equilibrio entre clases puede estar sesgando estas cifras.
-- El modelo es binario y especifico del producto Shruti; no es un clasificador de intenciones general y no cubre otras categorias de intencion.
-- Idiomas declarados: ingles e hindi (con hinglish). No hay evidencia de soporte para castellano ni para otras lenguas.
-- Riesgo de alucinacion no aplica en sentido estricto (no genera texto), pero si existe riesgo de clasificacion erronea en frases ambiguas; el autor mitiga esto con el estado `AMBIGUOUS` y umbrales configurables.
-- La licencia MIT permite uso comercial, pero el modelo base tiene licencia Apache-2.0; conviene verificar el cumplimiento de ambas al redistribuir.
-- No se documentan sesgos demograficos ni evaluaciones de robustez fuera del dataset del autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- El accuracy del 100 % en el holdout de 828 muestras debe interpretarse con cautela: puede reflejar solapamiento con el conjunto de entrenamiento o un conjunto de evaluación poco diverso. Los slices adversariales muestran precisiones reales de entre 60 % y 90 % en casos difíciles.
+- El slice de especificaciones de vestimenta y escena obtiene solo un 60 % de accuracy, lo que indica debilidad en peticiones con múltiples cláusulas visuales.
+- Las trampas de negaciones (86,7 %), medios propios del usuario (87,5 %), preguntas técnicas (83,3 %) y cumplidos (90 %) siguen produciendo falsos positivos y falsos negativos en producción.
+- El soporte lingüístico declarado se limita a inglés e hindi romanizado; no hay evidencia de cobertura de otras lenguas, incluido el castellano.
+- No se detallan sesgos conocidos, pero al ser un modelo entrenado sobre datos conversacionales informales puede heredar sesgos de género, culturales o de registro presentes en el corpus.
+- La licencia MIT permite uso comercial, pero el modelo base tiene licencia Apache 2.0; conviene verificar la compatibilidad y atribución en despliegues comerciales.
+- Es un clasificador determinista: no genera texto, no razona y no debe usarse como sustituto de un LLM. Su umbral de decisión (0,75 / 0,45) es una recomendación del autor y debe calibrarse con datos propios.
+- El repositorio ocupa 18,4 GB, lo que sugiere la presencia de artefactos adicionales (gráficas, posiblemente checkpoints); conviene revisar el contenido antes de descargarlo completo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Umranz/shruti-intent-classifier
-- Dataset de entrenamiento: https://huggingface.co/datasets/Umranz/shruti-intent-dataset
+- Hugging Face: https://huggingface.co/Umranz/shruti-intent-classifier
 - Modelo base: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

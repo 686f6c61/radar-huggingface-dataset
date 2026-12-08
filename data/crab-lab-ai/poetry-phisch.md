@@ -2,82 +2,104 @@
 
 ## Resumen
 
-`crab-lab-ai/poetry-phisch` es un repositorio de modelo publicado en Hugging Face por el usuario u organizacion `crab-lab-ai`. El registro fue creado y actualizado el 2026-10-12T21:31:49Z, y en el momento de la consulta acumula 0 descargas y 0 "likes". La model card asociada no contiene mas informacion que la declaracion de licencia (`apache-2.0`); no incluye descripcion, arquitectura, datos de entrenamiento, idioma, ejemplos de uso ni resultados de evaluacion.
+Poetry Phisch es un modelo de lenguaje de 3.147.008 parámetros desarrollado por crab-lab-ai, entrenado exclusivamente con poesía inglesa de dominio público procedente de Project Gutenberg. No es un modelo de propósito general: es una demostración funcional de la viabilidad de la pipeline de entrenamiento completa de Phisch, un framework de LLM de código abierto escrito en Rust sobre el framework Burn. El modelo se publica como referencia técnica para quien quiera reproducir el flujo de entrenamiento de extremo a extremo con esta herramienta.
 
-No se dispone de informacion verificable sobre el problema que el modelo pretende resolver, su tamano, su longitud de contexto ni su arquitectura. El propio identificador sugiere un proposito relacionado con la generacion de poesia (posiblemente en algun dialecto o variante linguistica), pero esta interpretacion es una inferencia a partir del nombre y no esta confirmada por ninguna fuente: no debe tomarse como un dato tecnico.
+La arquitectura es un decoder estilo Llama con solo 2 capas, hidden size de 256, 4 cabezas de atención y ventana de contexto de 256 tokens. El tokenizador es un BPE a nivel de byte con vocabulario de 4096 tokens. Se entrenó durante aproximadamente 500 millones de tokens vistos (2 ejecuciones de 3 épocas sobre un corpus de ~83 millones de tokens) en una única NVIDIA GeForce GTX 1660 de 6 GB, en unas 4,5 horas totales. La pérdida de validación final reportada es de 3.6929.
 
-Su relevancia actual es, por tanto, limitada y de caracter metodologico: sirve como ejemplo de repositorio publicado sin documentacion tecnica, lo que impide cualquier evaluacion reproducible, comparacion con alternativas o recomendacion de uso en produccion. Cualquier decision de adopcion requeriria inspeccionar directamente los ficheros de pesos y la configuracion del repositorio.
+Su relevancia no reside en el rendimiento lingüístico, sino en su valor como artefacto reproducible: pesos en safetensors, configuración y tokenizador publicados junto al código Rust necesario para la inferencia. Es útil para estudiar cómo se comporta un transformer mínimo entrenado sobre un dominio muy estrecho y con un presupuesto de cómputo de gama de consumo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card no declara idiomas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Decoder estilo Llama (Phisch): RoPE, pre-norm RMSNorm, SwiGLU, embeddings atados, sin biases |
+| Parámetros totales | 3.147.008 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens |
+| Tipos de cuantización | no disponible (export en f32; no se publican variantes GGUF ni cuantizadas) |
+| Idiomas soportados | inglés |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (f32), más config.json y tokenizer.json |
+| Capas | 2 |
+| Hidden size | 256 |
+| Tamaño feed-forward | 1024 |
+| Cabezas de atención | 4 |
+| Tokenizador | BPE a nivel de byte, 4096 tokens |
+| Precisión de exportación | f32 |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido, ni incluye fichero de configuracion, diagrama o referencia a un paper.
+El modelo sigue el patrón de decoder autorregresivo estándar con normalización previa RMSNorm, rotary position embeddings (RoPE), activación SwiGLU y embeddings de entrada y salida atados para reducir el recuento de parámetros. Con 2 capas y 256 dimensiones ocultas, la profundidad es mínima; la mayor parte de la capacidad se concentra en el vocabulario de 4096 tokens y en las proyecciones feed-forward de 1024 unidades.
 
-Tampoco se documenta nada sobre el proceso de entrenamiento: no consta el numero de tokens, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni ninguna innovacion tecnica (decodificacion especulativa, atencion lineal, destilacion, etc.). No se han localizado publicaciones, repositorios de codigo ni articulos tecnicos asociados al modelo en la busqueda web realizada.
+El corpus de entrenamiento consta de 2.230 libros de poesía inglesa de Project Gutenberg, filtrados con un criterio de dominio público estricto: se exigió que la obra fuese de dominio público en EE. UU. y que todos los contribuyentes acreditados (autor, traductor, editor) hubieran fallecido en 1955 o antes; los libros con año de fallecimiento desconocido se descartaron. Se eliminaron cabeceras de Gutenberg, textos de licencia y notas de transcriptores. El split de entrenamiento contiene ~83 millones de tokens y el de validación 4,4 millones. El entrenamiento usó AdamW con batch de 8 × 256 tokens, gradient clipping de 1.0 y dropout de 0.1, con dos ejecuciones: la primera con learning rate 1e-3 → 5e-5 (coseno) y la segunda, reanudada desde el mejor checkpoint de la primera, con 3e-4 → 2e-5, ambas con 200 pasos de warmup. No se reporta RLHF, DPO ni ajuste por instrucciones.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada; no hay documentacion, ejemplos ni demo que la acrediten.
-- Razonamiento, matematicas o codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; la model card no declara idiomas y las etiquetas del repositorio no incluyen ninguna lengua.
-- Capacidades especiales (modo de razonamiento explicito, vision, audio, etc.): no disponibles.
-- Capacidad de generacion de poesia: no verificada, pese a que el nombre del repositorio lo sugiere; no existe ningun ejemplo de salida publicado.
+- Generación de texto autorregresiva por continuación de prefijo, no por instrucciones.
+- Reproducción de forma y ritmo poéticos: rima, métrica y estructura de verso en inglés.
+- Modelado de registro lingüístico de época (poesía inglesa anterior a mediados del siglo XX).
+- Generación con top-k 40 y temperatura 0.8 por defecto, configurable en el CLI de Phisch.
+- Servicio HTTP mediante `phisch serve`.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agéntico.
+- No soporta visión, audio ni modo de razonamiento explícito.
+- Multilingüe: no; únicamente inglés.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos para este modelo con la informacion disponible, ya que se desconoce su tamano, contexto, idiomas y calidad de salida. Los siguientes puntos describen lo que un desarrollador tendria que verificar antes de plantear cada escenario, no aplicaciones confirmadas:
-
-- Generacion de poesia o texto creativo: antes de considerarlo, habria que verificar los idiomas realmente soportados, el formato de pesos y ejecutar una prueba de generacion con prompts representativos para medir coherencia y variedad metrica.
-- Integracion en un pipeline de inferencia local: se desconoce el formato de pesos, por lo que no se puede confirmar compatibilidad con llama.cpp, Ollama, vLLM o TGI; habria que inspeccionar los ficheros del repositorio.
-- Estimacion de coste de despliegue: sin el numero de parametros no se puede calcular VRAM ni throughput, por lo que cualquier presupuesto de infraestructura es especulativo.
-- Evaluacion comparativa frente a modelos de generacion creativa conocidos: no existen resultados publicados que permitan situarlo frente a alternativas.
-- Uso comercial: la licencia apache-2.0 lo permitiria en principio, pero habria que comprobar que los pesos y los datos de entrenamiento no arrastran restricciones adicionales no declaradas.
-- Fine-tuning sobre dominio propio: no se puede evaluar la viabilidad sin conocer la arquitectura, el tokenizador y el regimen de entrenamiento, y sin confirmar que el repositorio contiene pesos entrenados y no solo metadatos.
+- Demostración educativa de una pipeline completa de entrenamiento de LLM: sirve para ilustrar tokenización, bucle de entrenamiento, evaluación por pérdida de validación y exportación de pesos, con un coste de cómputo de horas en una GPU de consumo.
+- Prueba de integración del framework Phisch: al publicar pesos, configuración y tokenizador compatibles, permite validar la compilación en Rust, la carga de safetensors y la generación desde CLI o servidor HTTP sin necesidad de entrenar nada.
+- Generación de borradores poéticos en inglés: útil para producir estrofas con cadencia y rima plausibles a partir de un verso inicial, aceptando que el contenido semántico será débil.
+- Estudio de sobreajuste y capacidad en modelos minúsculos: con 3M de parámetros y un corpus de 83M de tokens, es un banco de pruebas controlado para medir cómo escala la pérdida de validación con la profundidad y el ancho de la red.
+- Experimentos de destilación o comparación de tokenizadores: el vocabulario BPE de 4096 tokens sobre poesía inglesa permite analizar la eficiencia de compresión de distintos esquemas de tokenización en un dominio muy específico.
+- Generación de texto con latencia mínima en entornos embebidos o de recursos muy limitados: el modelo cabe holgadamente en cualquier GPU moderna e incluso en CPU, lo que lo hace apto para pruebas de despliegue de extremo a extremo con el servidor HTTP de Phisch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo de evaluación es la pérdida de validación de 3.6929 sobre el split reservado de 4,4 millones de tokens.
+
+| Métrica | Valor |
+|---|---|
+| Pérdida de validación | 3.6929 |
+| Tokens vistos en entrenamiento | ~500 millones |
+| Tokens del corpus (train) | ~83 millones |
+| Tokens del corpus (validación) | 4,4 millones |
+| Tiempo de entrenamiento | ~4,5 horas en GTX 1660 6 GB (dos ejecuciones) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del numero de parametros, que no se ha publicado.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo (RTX 4090, RTX 3090, etc.): no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se ha confirmado el formato de pesos ni la existencia de ficheros GGUF.
-- Latencia y throughput estimados: no disponible.
-- Nota practica: al no existir fichero de configuracion ni documentacion, el primer paso seria clonar el repositorio y determinar el tamano real de los pesos antes de dimensionar cualquier hardware.
+- VRAM para inferencia: el modelo en f32 ocupa aproximadamente 12,6 MB (3.147.008 parámetros × 4 bytes), más el tokenizador y el estado de activación; en la práctica cabe en cualquier GPU con más de 1 GB de VRAM.
+- GPU recomendadas: cualquier GPU moderna sirve; se entrenó en una NVIDIA GeForce GTX 1660 de 6 GB, por lo que tarjetas de esa gama o superiores (RTX 3060, RTX 4090, A100, H100) son sobradamente suficientes. También es viable en CPU.
+- Cabe en GPU de consumo: sí, en todas las actuales y en muchas integradas.
+- Opciones de despliegue: el runtime propio `phisch` (CLI `phisch generate` y servidor `phisch serve`), compilado con Rust y Cargo. No se publican pesos en GGUF, por lo que llama.cpp, Ollama y vLLM no son compatibles sin conversión previa. No se menciona soporte de TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; con 2 capas y contexto de 256 tokens se espera una latencia muy baja, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado ninguna familia de modelos comparable, porque se desconocen tanto la tarea concreta como el tamano del modelo, y no hay resultados de evaluacion que permitan establecer una comparacion con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparables (benchmarks) para establecer una comparación cuantitativa con alternativas. A nivel estructural, se puede contrastar con otros modelos mínimos de demostración:
+
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Poetry Phisch | 3,15 M | 256 | Apache-2.0 | safetensors (f32) | Dominio poético inglés; runtime propio en Rust |
+| Modelos tipo GPT de juguete (p. ej. nanoGPT) | ~10-124 M | 256-1024 | MIT (código) | checkpoints PyTorch | Referencia educativa; sin pesos poéticos publicados equivalentes |
+| Modelos pequeños de propósito general (p. ej. familia TinyLlama) | ~1,1 B | 2048 | Apache-2.0 | safetensors, GGUF | Instruidos y multilingües; órdenes de magnitud mayores en cómputo |
+
+La comparación directa con modelos de la misma categoría (demostraciones de pipeline) no está disponible con datos de benchmarks públicos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia, lo que impide reproducir, auditar o citar el modelo de forma responsable.
-- Riesgo de alucinacion: no cuantificado; sin evaluaciones publicadas no puede estimarse la tasa de error ni el comportamiento fuera de dominio.
-- Idiomas: no declarados. No hay garantia de soporte de castellano ni de ninguna otra lengua.
-- Sesgos: desconocidos; no se documenta la composicion del dataset de entrenamiento ni los filtros aplicados.
-- Restricciones de licencia: la licencia declarada es apache-2.0, permisiva para uso comercial, pero se aplica unicamente sobre lo que el autor haya publicado; no cubre posibles derechos sobre datos de entrenamiento no declarados.
-- Reputacion del repositorio: 0 descargas y 0 interacciones, sin historial de mantenimiento ni issues, lo que reduce la probabilidad de soporte o correccion de errores.
-- Uso en produccion: desaconsejado en su estado actual; no debe desplegarse sin una evaluacion propia previa de pesos, tokenizador y calidad de salida.
-- Fechas de publicacion: las marcas temporales del repositorio (2026-10-12) son posteriores a la fecha habitual de consulta de muchos catalogos, un detalle a verificar si se necesita trazabilidad.
+- Solo inglés; no procesa otros idiomas.
+- No es un modelo de chat ni sigue instrucciones: únicamente continúa texto.
+- Ventana de contexto de 256 tokens, lo que limita severamente la coherencia en textos largos.
+- A este tamaño, el autor advierte que se debe esperar forma y ritmo poéticos más que significado coherente; es frecuente la deriva semántica y la repetición.
+- El corpus es antiguo, por lo que el modelo reproduce el lenguaje y las visiones de su época, con el riesgo de sesgos históricos y culturales asociados.
+- Riesgo alto de alucinación y de texto gramaticalmente plausible pero sin sentido; no apto para producción en tareas de contenido factual.
+- La licencia Apache-2.0 permite uso comercial, pero las limitaciones técnicas hacen inviable su uso en aplicaciones reales más allá de demostraciones.
+- No se publican pesos cuantizados ni formatos estándar (GGUF), lo que restringe el ecosistema de despliegue al runtime Phisch.
+- El repo tiene 0.0 GB reportados y 47 descargas, sin likes; no hay evidencia de validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/crab-lab-ai/poetry-phisch
-- No se han encontrado papers, repositorios de codigo, blogs ni demos asociados al modelo en la busqueda web realizada.
-- Los resultados de la busqueda web devolvieron unicamente paginas no relacionadas con el modelo (articulos sobre la cantante tanzana Nandy y su sitio oficial), por lo que no se incluyen como referencias tecnicas validas.
+- Modelo en Hugging Face: https://huggingface.co/crab-lab-ai/poetry-phisch
+- Repositorio de Phisch (framework en Rust): https://github.com/crab-lab-ai/phisch
+- Project Gutenberg (corpus de origen): https://www.gutenberg.org/

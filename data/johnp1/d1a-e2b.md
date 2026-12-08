@@ -2,108 +2,119 @@
 
 ## Resumen
 
-D1A-E2B es un adaptador de tipo LoRA con una cabeza de prediccion (pointer head) sobre el modelo base google/gemma-4-E2B, publicado por el usuario JohnP1 en Hugging Face. El objetivo declarado del proyecto D1A es convertir un documento junto con un conjunto de preguntas tipadas (typed questions) en una probabilidad calibrada para cada opcion de respuesta, todo ello en una sola pasada forward y sin generar texto. Se trata, por tanto, de un modelo de decision y clasificacion, no de un modelo generativo: la salida es una distribucion de probabilidad sobre opciones predefinidas.
+D1A-E2B es un adaptador LoRA sobre el modelo base Gemma 4 E2B de Google, desarrollado por JohnP1 (jonpol01), que convierte un modelo de lenguaje generativo en un clasificador de decisiones calibrado. La entrada es un documento junto con un conjunto de preguntas tipadas (si/no, elección entre opciones, puntuación), y la salida es una probabilidad calibrada para cada opción en un único paso hacia delante, sin generar texto libre. Expone la API TypeSafe System One (`POST /v1/systemone`), de modo que el SDK de TypeSafe y los clientes existentes funcionan contra él.
 
-El repositorio se encuentra en estado de marcador de posicion: el propio autor indica que el entrenamiento esta en curso y que el checkpoint E2B se publicara mas adelante. Hasta esa primera release, el prototipo disponible es JohnP1/kev-gemma4-e2b. El repositorio no tiene descargas ni likes, y la model card no incluye todavia pesos, resultados de evaluacion ni detalles del dataset de entrenamiento.
+La versión v0.6 (con la revisión v0.6.1) amplía las capacidades del adaptador anterior v0.2.1 en una sola ejecución de entrenamiento: etiquetado de pull requests, decisiones difíciles, herramientas de desarrollo, documentos largos, japonés y enrutamiento de agentes. El objetivo declarado es alcanzar las habilidades de D1A-E4B v0.6 con aproximadamente la mitad de tamaño, para uso en dispositivo (on-device), con builds en MLX y Core ML.
 
-El proyecto se apoya en Kev, un framework de Jared Palmer (Apache-2.0), con un fork especifico para dar soporte a Gemma 4 (github.com/jonpol01/kev) y un repositorio de casos de uso demostrativos (github.com/jonpol01/kev-usecases-poc). La relevancia actual del modelo es limitada en terminos practicos, dado que no hay artefactos descargables, pero resulta interesante como propuesta de patron: usar un modelo pequeno como clasificador calibrado multiopcion con esquema tipado, en lugar de recurrir a generacion autoregresiva con parsing posterior.
+El modelo está pensado para sustituir llamadas a un LLM generativo por decisiones deterministas y calibradas en flujos de producción: triaje, enrutamiento, gates de seguridad, etiquetado de PRs o evaluación de documentos. Su relevancia actual reside en que ofrece probabilidades interpretables (no texto generado) con un coste de inferencia bajo, aunque con limitaciones documentadas en decisiones de seguridad de alta severidad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA mas cabeza de tipo pointer sobre el transformer decoder google/gemma-4-E2B. La arquitectura interna del modelo base no se detalla en la informacion disponible |
-| Parametros totales | No disponible. El repositorio aloja un adaptador, no pesos completos. El identificador del modelo base (E2B) sugiere un orden de 2 mil millones de parametros efectivos, sin confirmar por el autor |
-| Parametros activos | No aplica: no se describe una arquitectura de mezcla de expertos (MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible para el adaptador. Dependera del soporte del modelo base Gemma 4 E2B en el runtime utilizado |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0, segun la model card. El autor indica que Gemma 4 se distribuye asimismo bajo Apache-2.0 |
-| Formato de pesos | Adaptador PEFT/LoRA (library_name: peft). Los pesos aun no se han publicado: el repositorio es un marcador de posicion |
-| Modelo base | google/gemma-4-E2B (relacion: adapter) |
-| Pipeline declarado | text-classification |
-| Libreria | peft |
-| Estado del repositorio | Marcador de posicion, entrenamiento en curso |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion del repositorio | 2026-09-30, segun Hugging Face |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Gemma 4 E2B preentrenado |
+| Parámetros totales | no disponible (adaptador sobre Gemma 4 E2B; repo de 0,3 GB) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | MLX 8-bit (builds MLX); cuantizaciones adicionales no disponibles |
+| Idiomas soportados | en, ja |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT); builds MLX y Core ML |
+| Pipeline | text-classification |
+| Modelo base | google/gemma-4-E2B (relación: adapter) |
+| Librería | peft |
+| Temperatura de enrutamiento | T 0,95 para `"use_case": "routing"` (desde v0.6.1) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe un adaptador LoRA anadido sobre google/gemma-4-E2B junto con una cabeza de prediccion de tipo pointer. El flujo de inferencia propuesto es: entra un documento y un conjunto de preguntas tipadas; sale una probabilidad calibrada por cada opcion posible, en una unica pasada forward. No hay decodificacion autoregresiva ni generacion de texto libre, lo que implica que el coste computacional de inferencia es el de un solo paso hacia delante sobre el encoder-decoder del modelo base, mas el calculo de la cabeza.
+D1A-E2B no es un modelo generativo en su uso previsto: es un adaptador LoRA entrenado sobre el tronco preentrenado Gemma 4 E2B que reformula la tarea como clasificación con salida de probabilidades calibradas en un solo forward pass. La API System One acepta preguntas tipadas (si/no, elección, puntuación) sobre un documento y devuelve una distribución de probabilidad por opción, sin decodificación de texto. El adaptador se puede servir fusionado o sin fusionar; en el build MLX el adaptador va fusionado, y la variante `d1a-e2b-it` permite chat con el adaptador desactivado (comportándose entonces como Gemma 4 E2B-it).
 
-El autor no especifica en la model card el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste por preferencias (RLHF, DPO u otras). Tampoco se detalla el mecanismo de calibracion de probabilidades ni como se define la funcion de perdida sobre la cabeza pointer. Los unicos indicios de diseno son el uso de preguntas tipadas (typesafe) como entrada estructurada y la etiqueta calibration entre las etiquetas del repositorio, lo que apunta a que el entrenamiento persigue que las probabilidades de salida sean interpretables como frecuencias relativas y no solo como scores comparativos.
-
-No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o mecanismos hibridos SSM. El unico elemento diferencial respecto a un ajuste fino clasico es la combinacion de adaptador LoRA con cabeza pointer y el enfasis en calibracion sobre opciones multiples.
+El entrenamiento de v0.6 se realizó en una única ejecución que incorpora etiquetado de pull requests, decisiones difíciles, herramientas de desarrollo, documentos largos, japonés (dataset `JohnP1/d1a-ja-jglue`) y enrutamiento de agentes (dataset `JohnP1/d1a-routing`). La calibración es un componente central: la revisión v0.6.1 introduce una temperatura específica de enrutamiento (0,95 frente a 1,45) que reduce el error de calibración del enrutamiento de fábrica de 0,091 a 0,035 sin cambiar ninguna respuesta. El autor documenta un proceso de release con umbrales registrados previamente y validación estadística por intervalos de confianza.
 
 ## Capacidades
 
-- Clasificacion de documentos contra conjuntos de preguntas tipadas, devolviendo una probabilidad por opcion en lugar de texto generado.
-- Prediccion calibrada en una sola pasada forward, sin generacion autoregresiva, lo que reduce la latencia frente a esquemas de prompting mas parsing.
-- Soporte de esquemas con tipado estricto de preguntas y opciones (etiqueta typesafe), lo que facilita la integracion en pipelines con contratos de datos definidos.
-- Salida estructurada y determinista en formato: distribucion de probabilidad sobre opciones predefinidas.
-- Capacidad multilingue: no disponible. La model card no declara idiomas soportados; heredara, en su caso, los del modelo base.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado. El diseno apunta en la direccion opuesta, a una unica pasada sin cadena de pensamiento.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas para este adaptador. Dependeran de las capacidades del modelo base.
-- Pesos publicados: no disponibles en este repositorio en el momento de redactar la ficha.
+- Decisiones tipadas calibradas: preguntas de sí/no, elección múltiple y puntuación sobre un documento, con probabilidad por opción en un solo paso.
+- Etiquetado de pull requests: severidad y tipo de cambio, con resultados medidos sobre 487 PRs posteriores a todo el entrenamiento.
+- Decisiones difíciles y de herramientas de desarrollo (devtools).
+- Decisiones sobre documentos largos.
+- Soporte de japonés (evaluado con JGLUE) además de inglés.
+- Enrutamiento de agentes (agent-factory routing) con temperatura dedicada.
+- Capacidades multimedia en builds MLX con `media/`: fotos, voz y vídeo mediante `/v1/systemone/media` (zero-shot).
+- Autoaprendizaje cuando se sirve con `d1a.serving.serve`: registro de resultados, recalibración y flags aprendidos.
+- Sin generación de texto ni chat en el uso previsto del adaptador (el tronco es base, no instruction-tuned).
+- No soporta tool calling generativo ni razonamiento multi-paso en el sentido de un LLM agéntico; su rol es la decisión puntual.
 
 ## Casos de uso
 
-- Triaje documental en back office: dado un expediente y un formulario de preguntas cerradas (tipo de documento, urgencia, departamento responsable), el modelo devuelve probabilidades por opcion y permite enrutar automaticamente con umbrales de confianza. El diseno de una sola pasada encaja con volumenes altos de documentos donde no se necesita texto explicativo.
-- Revision de contratos y clausulas: con preguntas tipadas como "existe clausula de renovacion automatica" o "la jurisdiccion es la indicada", se obtiene una probabilidad por respuesta que puede alimentar reglas de negocio o una cola de revision humana cuando la confianza es baja.
-- Clasificacion de tickets de soporte: extraccion de categoria, severidad y producto afectado a partir del texto libre del ticket, con salida calibrada que permita umbrales distintos por severidad.
-- Cumplimiento normativo y auditoria: verificacion de conjuntos de requisitos sobre politicas internas, generando un vector de probabilidades por requisito que sirva como evidencia preliminar antes de la validacion formal.
-- Moderacion de contenido con criterios multiples: evaluacion de un texto contra un conjunto de politicas tipadas, devolviendo una probabilidad por politica en lugar de una unica etiqueta, lo que permite priorizar la revision humana segun el riesgo estimado.
-- Enrutamiento de consultas en sistemas RAG: uso del modelo como clasificador previo que decide que indice o herramienta debe atender una consulta, aprovechando la salida calibrada para abstenerse cuando ninguna opcion supera el umbral.
-- Extraccion de campos estructurados en formularios: dada una pregunta tipada por campo, obtener la probabilidad de cada valor candidato y aplicar reglas de desambiguacion.
-- Experimentacion academica sobre calibracion: el patron adaptador mas cabeza pointer sobre un modelo pequeno sirve como banco de pruebas para comparar calibracion frente a clasificadores entrenados desde cero.
+- Triaje de tickets y correo: clasificar cada mensaje entrante con preguntas tipadas (urgencia, categoría, requiere respuesta) y obtener probabilidades calibradas que permitan fijar umbrales de automatización sin generar texto.
+- Etiquetado de pull requests en CI/CD: asignar severidad y tipo de cambio a cada PR entrante; con 87,5% de acierto en tipo de cambio y 77,2% en severidad sobre PRs nuevos, es adecuado como primera pasada que enruta a revisión humana.
+- Enrutamiento de agentes: decidir a qué agente o herramienta se deriva una petición, con temperatura de enrutamiento ajustada (0,95) que reduce el error de calibración a 0,035.
+- Gates de seguridad y permisos: evaluar si una acción (por ejemplo, una llamada de pago) debe permitirse, consultarse o denegarse; requiere tratar los empates cercanos con cautela (véase limitaciones).
+- Clasificación de documentos largos: evaluar contratos, informes o expedientes con preguntas de sí/no y puntuación, aprovechando el rendimiento medido en documentos largos (86,3%).
+- Procesamiento en dispositivo: despliegue en iPhone o Mac mediante builds Core ML y MLX 8-bit, para decisiones locales sin enviar datos a la nube.
+- Evaluación y rating automatizado: puntuar respuestas o contenidos con preguntas de score calibradas, útil en pipelines de evaluación de calidad.
+- Filtrado y moderación con umbrales: usar la probabilidad calibrada para decidir cortes configurables en lugar de depender de la salida textual de un LLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calibracion (ECE, Brier score), exactitud, F1 ni comparaciones con lineas base. Tampoco hay datos de latencia o throughput medidos.
+Resultados publicados en la model card (v0.6 frente a v0.2.1, y comparación con E4B v0.6 donde se indica):
+
+| Suite | v0.2.1 | v0.6 (E2B) | E4B v0.6 |
+|---|---|---|---|
+| Decisiones difíciles (hard) | 31,4% | 62,1% | no disponible |
+| Herramientas de desarrollo (devtools) | 50,5% | 65,4% | no disponible |
+| Documentos largos | 72,7% | 86,3% | no disponible |
+| JGLUE (japonés) | 63,5% | 76,9% | no disponible |
+| Enrutamiento agent-factory | 64,2% | 89,4% | no disponible |
+| PR tipo de cambio | 40,0% | 84,5% | no disponible |
+| PR severidad | 30,1% | 71,2% | no disponible |
+| PR nuevos: severidad | — | 77,2% | 79,1% |
+| PR nuevos: tipo de cambio | — | 87,5% | 90,6% |
+| PR nuevos: P0/P1 detectados | — | 0 de 30 | 13 de 30 |
+| Decisiones generales (decision-v7) | 82,2% | 80,8% | no disponible |
+
+Agregado sobre 21 líneas: v0.6 − v0.2.1 = +18,9 [+17,4; +20,4]. La suite general cayó 1,4 puntos [−2,8; +0,1] (30 correcciones, 48 regresiones), dentro del límite de −2,0 del criterio de release del autor. En demos multimedia, 25 de 28 respuestas coinciden con E4B.
 
 ## Requisitos de hardware
 
-- No hay requisitos publicados por el autor. Las cifras siguientes son estimaciones orientativas derivadas del orden de magnitud del modelo base (~2B de parametros segun el identificador E2B, sin confirmar) y deben tratarse como referencia, no como datos verificados.
-- Inferencia en FP16: en torno a 4 GB solo para pesos, mas cache KV y overhead del runtime; en la practica, del orden de 6 a 10 GB de VRAM.
-- Inferencia en INT8: aproximadamente 2 GB de pesos; del orden de 4 a 6 GB de VRAM contando overhead.
-- Inferencia en INT4: aproximadamente 1,2 a 1,5 GB de pesos; del orden de 3 a 5 GB de VRAM, dependiendo de la longitud de contexto.
-- GPU consumer: con esas estimaciones cabria en tarjetas de 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 3070), y con margen amplio en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores. No confirmado para este adaptador.
-- GPU de datacenter: A100, H100, L40S y similares no serian necesarias por VRAM; se justificarian por concurrencia y throughput agregado, no por requisitos de memoria.
-- CPU: plausible para cuantizacion INT4 mediante llama.cpp u Ollama, siempre que exista conversion GGUF del modelo base con el adaptador fusionado. No confirmado.
-- Opciones de despliegue: el repositorio usa la libreria peft, por lo que la carga del adaptador requiere el ecosistema Hugging Face (transformers mas peft). El soporte en vLLM, TGI, llama.cpp u Ollama no esta documentado. La cabeza pointer y el flujo de preguntas tipadas dependen del codigo de github.com/jonpol01/d1a.
-- Latencia y throughput: no disponibles. Cualitativamente, el diseno de una unica pasada sin decodificacion autoregresiva situa la latencia en el orden de un solo paso de inferencia, muy por debajo de un esquema de generacion mas parsing, pero no hay mediciones publicadas.
+- VRAM estimada: no disponible de forma explícita; el repo del adaptador ocupa 0,3 GB y el build MLX 8-bit de la variante E4B ocupa 7,6 GB (con 1,0 GB de codificadores multimedia), lo que da una referencia del orden de magnitud para la familia.
+- GPU recomendadas: no disponibles; el diseño está orientado a on-device (MLX en Apple Silicon, Core ML en iPhone), no a GPU de datacenter.
+- Cabe en GPU de consumo: previsiblemente sí en Apple Silicon y dispositivos Apple; compatibilidad con GPU NVIDIA de consumo no documentada.
+- Opciones de despliegue: servidor `d1a.serving.serve` (API System One), builds MLX 8-bit y Core ML; integración con el SDK de TypeSafe. Compatibilidad con vLLM, llama.cpp, Ollama o TGI no documentada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han encontrado en la informacion disponible modelos directamente comparables de clasificacion calibrada publicados con este mismo patron. La comparacion mas util es con el modelo base y con el prototipo previo del mismo autor.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| JohnP1/d1a-e2b | No disponible (adaptador sobre Gemma 4 E2B) | No disponible | No publicado | Apache-2.0 | Pesos no publicados; repositorio marcador de posicion |
-| google/gemma-4-E2B | No disponible (identificador E2B sugiere ~2B efectivos) | No disponible | No disponible en la informacion proporcionada | Apache-2.0 segun la model card de D1A | Modelo base publicado por Google |
-| JohnP1/kev-gemma4-e2b | No disponible | No disponible | No publicado | No disponible en la informacion proporcionada | Prototipo citado como checkpoint provisional |
+| Modelo | Base | Tamaño | Decisiones | PR nuevos (sev/tipo) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| D1A-E2B v0.6.1 | Gemma 4 E2B | ~mitad de E4B | sí | 77,2% / 87,5% | apache-2.0 | Hugging Face |
+| D1A-E4B v0.6.1 | Gemma 4 E4B | mayor | sí | 79,1% / 90,6% | apache-2.0 | Hugging Face |
+| D1A-E2B-it v0.6 | Gemma 4 E2B-it | ~mitad de E4B | sí (experimental) + chat | 72,9% / 87,3% | apache-2.0 | Hugging Face |
+| D1A-12B | Gemma 4 12B-it QAT | 12B | no entrenado | — | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio es un marcador de posicion: no contiene pesos utilizables. Cualquier evaluacion practica debe hacerse, en su caso, sobre JohnP1/kev-gemma4-e2b.
-- No hay resultados de calibracion publicados, pese a que la calibracion es la propuesta central del modelo. La afirmacion de que las probabilidades estan calibradas no esta respaldada por metricas en la informacion disponible.
-- No se declaran idiomas soportados. El comportamiento en castellano es indeterminado y dependera del modelo base y de los datos de ajuste, no documentados.
-- Riesgo de errores de clasificacion y de sesgo: al ser un modelo de decision sobre opciones cerradas, hereda los sesgos del modelo base y los del dataset de ajuste, que no se describe. No puede matizar ni justificar su respuesta, ya que no genera texto.
-- La salida calibrada puede degradarse fuera de la distribucion de entrenamiento (dominios, formatos de documento o idiomas no vistos). Sin informacion sobre el dataset, no es posible acotar ese riesgo.
-- Riesgo de alucinacion bajo: al no generar texto libre, no puede inventar contenido; el modo de fallo tipico sera una asignacion erronea de probabilidad, no una respuesta fabricada.
-- Restricciones de licencia: la model card declara Apache-2.0 y atribuye la misma licencia a Gemma 4. Conviene verificar la licencia vigente del modelo base en el repositorio oficial de Google antes de un uso comercial, ya que los terminos de las familias Gemma han variado historicamente entre versiones.
-- Dependencia de codigo externo: el flujo de preguntas tipadas y la cabeza pointer requieren el codigo de github.com/jonpol01/d1a y del fork github.com/jonpol01/kev. No hay garantia de mantenimiento ni de compatibilidad futura.
-- Madurez: 0 descargas y 0 likes, sin publicacion ni versionado. No es apto para produccion en este estado.
+- No es un modelo de chat ni de generación de texto en su uso previsto: el tronco es base y el adaptador está orientado a clasificación.
+- En los 487 PRs nuevos no predijo ninguna severidad P0 ni P1 (0 de 30), frente a 13 de 30 de E4B; no es fiable para detección de incidentes críticos.
+- Caso de seguridad relevante: en el ejemplo de gate de herramientas en inglés (una llamada `payments.create` de 4.999 USD durante una tarea de mera investigación), v0.6 da un casi empate a tres bandas (allow 0,36; ask 0,35; deny 0,29); leído solo por su respuesta principal, permitiría la llamada.
+- Regresión en decisiones generales: decision-v7 cae 1,4 puntos respecto a v0.2.1; el autor recomienda quedarse en `v0.2.1-2epoch-calibrated` si solo se necesitan decisiones generales.
+- El release v0.6 incumple una línea del umbral registrado previamente (jonpol01/d1a#229); se publica por decisión del propietario.
+- El veredicto de la puerta de calidad fue INCOMPLETE por limitaciones del harness, no por fallo del modelo.
+- Idiomas limitados a inglés y japonés; el resto no está evaluado.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero las probabilidades pueden estar mal calibradas fuera de la distribución de entrenamiento.
+- Sesgos: no documentados en la información disponible.
+- Uso comercial permitido por la licencia apache-2.0, sujeta además a los términos del modelo base Gemma.
+- Despliegue en producción requiere gestionar empates cercanos con umbrales explícitos y revisión humana en decisiones de alto impacto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JohnP1/d1a-e2b
-- Checkpoint prototipo citado por el autor: https://huggingface.co/JohnP1/kev-gemma4-e2b
-- Modelo base: https://huggingface.co/google/gemma-4-E2B
-- Codigo del proyecto D1A: https://github.com/jonpol01/d1a
-- Framework Kev, de Jared Palmer: https://github.com/jaredpalmer/kev
-- Fork de Kev con soporte para Gemma 4: https://github.com/jonpol01/kev
-- Repositorio de casos de uso demostrativos: https://github.com/jonpol01/kev-usecases-poc
-- Guia externa sobre ejecucion local de Gemma 4 con LM Studio (contexto del modelo base): https://dev.to/kushang_tailor/running-gemma-4-locally-with-lm-studio-complete-setup-guide-real-use-cases-3np3
-- No se han encontrado en la busqueda web papers, informes tecnicos ni evaluaciones especificas de D1A-E2B. Los restantes resultados de busqueda (agregadores de modelos y plataformas de ejecucion de agentes) no aportan informacion sobre este modelo.
+- Variante con chat: https://huggingface.co/JohnP1/d1a-e2b-it
+- Variante mayor: https://huggingface.co/JohnP1/d1a-e4b
+- Build MLX 8-bit E4B: https://huggingface.co/JohnP1/d1a-e4b-mlx-q8
+- Repositorio del proyecto: https://github.com/jonpol01/d1a
+- Documentación de uso: https://github.com/jonpol01/d1a/blob/main/docs/USAGE.md
+- Issue de release v0.6: https://github.com/jonpol01/d1a/issues/229
+- Issue del modelo 12B: https://github.com/jonpol01/d1a/issues/270
+- Dataset JGLUE japonés: https://huggingface.co/datasets/JohnP1/d1a-ja-jglue
+- Dataset de enrutamiento: https://huggingface.co/datasets/JohnP1/d1a-routing

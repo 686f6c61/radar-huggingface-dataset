@@ -2,93 +2,97 @@
 
 ## Resumen
 
-citeparse-150m es un modelo encoder de tipo ModernBERT especializado en la extraccion de campos estructurados a partir de cadenas de referencia bibliografica. Desarrollado por hedwigai, toma como base jhu-clsp/ettin-encoder-150m y se reentrena mediante clasificacion de tokens BIO sobre 16 etiquetas para identificar autores, titulo, contenedor, fecha, volumen, numero, paginas y DOI, entre otros campos. El modelo es la variante grande del paquete de codigo abierto citeparse, que convierte esas etiquetas en CSL-JSON o BibTeX.
+citeparse-150m es un modelo de clasificación de tokens (token-classification) especializado en el análisis sintáctico de referencias bibliográficas. Lo desarrolla hedwigai y se construye a partir del encoder jhu-clsp/ettin-encoder-150m, un transformer de tipo encoder con 149,6 millones de parámetros. Su tarea concreta es etiquetar las partes de una cadena de referencia (autores, título, contenedor, fecha, volumen, número, páginas, DOI y ocho campos más) para que la librería citeparse las convierta en CSL-JSON o BibTeX.
 
-El problema que resuelve es la normalizacion de bibliografias en pipelines academicos: en lugar de depender de GROBID (basado en CRF), ofrece un parser neuronal compacto de 149,6 millones de parametros que corre en CPU a unas 20 referencias por segundo con 8 hilos. Su relevancia practica esta en que supera a GROBID en referencias reales de Crossref no vistas en entrenamiento, con un 95,2 % de campos correctos y un 83,4 % de referencias completamente correctas.
+El modelo resuelve un problema muy concreto en el flujo de gestión bibliográfica: la extracción estructurada de metadatos a partir de referencias en texto plano, una alternativa ligera a GROBID. Frente a la aproximación clásica basada en CRF de GROBID 0.8.1, citeparse-150m mejora la proporción de referencias completamente correctas (83,4 % frente a 71,1 %) sobre un conjunto de 700 referencias reales de Crossref no vistas en entrenamiento.
 
-Arquitectura ModernBERT encoder-only, licencia Apache-2.0, solo ingles y entrenamiento de una unica epoca sobre un corpus derivado de GROBID y registros Crossref reescritos en 11 estilos de citacion. No es un modelo generativo: no produce texto libre, solo etiquetas por token.
+Es relevante ahora porque ofrece un parser de referencias con licencia Apache-2.0, ejecutable en CPU a unas 20 referencias por segundo con 8 hilos, y con un tamaño de repo de solo 0,6 GB. Eso lo hace viable en pipelines de ingestión documental, gestores de bibliografía y herramientas de revisión sistemática sin depender de infraestructura pesada ni de servicios externos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT encoder-only (base jhu-clsp/ettin-encoder-150m) |
+| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/ettin-encoder-150m) |
 | Parametros totales | 149.630.241 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/bf16 segun el repo base) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del encoder ModernBERT de 150M de jhu-clsp (ettin-encoder-150m) y se afina como clasificador de tokens con esquema BIO sobre 16 etiquetas. La tarea es token-classification: cada token de una referencia recibe una etiqueta que indica a que campo bibliografico pertenece. El paquete citeparse traduce despues esas etiquetas a CSL-JSON o BibTeX.
+El modelo es un encoder transformer de la familia ModernBERT, inicializado desde jhu-clsp/ettin-encoder-150m y afinado como clasificador de tokens con esquema BIO sobre 16 etiquetas. La salida es una secuencia de etiquetas por token que la librería citeparse agrupa en campos estructurados (autores, título, contenedor, fecha, volumen, número, páginas, DOI y ocho más) y serializa a CSL-JSON o BibTeX.
 
-El entrenamiento consistio en una sola epoca sobre dos fuentes: el corpus de citaciones de GROBID (Apache-2.0), tras eliminar sus ficheros de evaluacion y cualquier referencia que aparezca en ellos, y registros de Crossref (CC0) renderizados en 11 estilos de citacion con ruido de teclado. El codigo de entrenamiento esta publicado en el repositorio github.com/un-seen/citeparse/tree/main/train. No se menciona RLHF, DPO ni decodificacion especulativa; es un modelo discriminativo puro.
+El entrenamiento consistió en dos épocas de clasificación de tokens BIO. Los datos combinan el corpus de citas de GROBID (licencia Apache-2.0), al que se le eliminaron sus ficheros de evaluación y toda referencia que apareciera en ellos, con registros de Crossref (CC0) redactados en 11 estilos de cita e introduciendo ruido de tecleo. El código de entrenamiento está publicado en el repositorio github.com/un-seen/citeparse (carpeta train). No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación, algo esperable en un modelo de etiquetado.
 
 ## Capacidades
 
-- Extraccion de campos de referencias bibliograficas: autores, titulo, contenedor, fecha, volumen, numero, paginas, DOI y 8 campos adicionales (16 etiquetas BIO en total).
-- Conversion de etiquetas a CSL-JSON y BibTeX mediante el paquete citeparse.
-- Procesamiento por referencia individual: etiqueta una cadena de referencia a la vez.
-- Ejecucion en CPU con buen throughput (unas 20 referencias por segundo con 8 hilos).
-- Alternativa ligera a GROBID en pipelines de bibliografia.
-- No soporta tool calling, agentes, vision, audio ni generacion de texto.
-- Capacidad multilingue limitada: entrenado solo con estilos en ingles.
+- Etiquetado de campos de una referencia bibliográfica: autores, título, contenedor, fecha, volumen, número, páginas, DOI y ocho campos adicionales (16 etiquetas BIO en total).
+- Conversión de las etiquetas a CSL-JSON y BibTeX mediante la librería citeparse.
+- Procesamiento de referencias en 11 estilos de cita distintos, incluyendo variantes con ruido de tecleo gracias al entrenamiento con datos aumentados.
+- Ejecución en CPU con throughput aproximado de 20 referencias por segundo con 8 hilos.
+- Integración con el ecosistema transformers y con el pipeline de token-classification.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es un modelo de etiquetado, no generativo.
+- Capacidad multilingüe limitada al inglés: entrenado sobre estilos de cita en inglés.
 
 ## Casos de uso
 
-- Normalizacion de bibliografias en repositorios academicos: dado un listado de referencias en texto plano, el modelo extrae los campos y el paquete citeparse los serializa a CSL-JSON para su integracion en gestores de referencias.
-- Migracion de bibliografias a BibTeX: util para convertir listas de referencias extraidas de PDFs o webs a formato BibTeX reutilizable en LaTeX, con un 83,4 % de referencias completamente correctas en el benchmark.
-- Enriquecimiento de metadatos en bases de datos cientificas: identificar DOI, titulo y contenedor de referencias sueltas para cruzarlas con registros Crossref.
-- Sustitucion de GROBID en entornos con CPU limitada: al correr a unas 20 referencias por segundo en 8 hilos, encaja en servicios donde no hay GPU disponible.
-- Preprocesado para pipelines de mineria de citas: etiquetar referencias antes de analisis de redes de citacion o deduplicacion.
-- Validacion de bibliografias en flujos editoriales: detectar referencias mal formadas comparando los campos extraidos con el registro Crossref del DOI citado.
-- Extraccion por lotes desde ficheros de texto: la CLI `citeparse refs.txt --bibtex --model hedwigai/citeparse-150m` procesa listados completos de referencias.
+- Ingestión de bibliografías en gestores de referencias: dado un fichero de referencias en texto plano, citeparse-150m etiqueta cada campo y la librería lo serializa a CSL-JSON, lo que permite importar bibliografías a Zotero, Mendeley o similares sin intervención manual.
+- Revisión sistemática y meta-análisis: extraer metadatos estructurados de las listas de referencias de cientos de artículos descargados en PDF o texto, con un throughput de unas 20 referencias por segundo en CPU que permite procesar corpus grandes en minutos.
+- Alternativa ligera a GROBID en pipelines de publicación: sustituir un servicio Java pesado por un modelo de 150 M de parámetros y 0,6 GB de repo, manteniendo una precisión superior en referencias de Crossref (83,4 % de referencias completamente correctas frente a 71,1 %).
+- Enriquecimiento de repositorios institucionales: parsear las referencias de trabajos depositados para generar registros BibTeX y alimentar índices de citas internos.
+- Construcción de bases de datos de citas: extraer DOI y metadatos de referencias para resolverlas contra Crossref y construir grafos de citación.
+- Herramientas de edición académica: validar y normalizar las referencias de un manuscrito antes de enviarlo a una revista, detectando campos mal formados o incompletos.
+- Procesamiento por lotes en entornos sin GPU: al ejecutarse en CPU con buen rendimiento, encaja en servidores modestos o en pipelines serverless donde no hay aceleradores disponibles.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre 700 referencias reales de Crossref, ninguna presente en entrenamiento, evaluadas contra el registro Crossref de la obra citada. GROBID recibio la misma regla de DOI que citeparse.
+Resultados declarados por el autor sobre el conjunto hedwigai/citeparse-wild-700: 700 referencias reales de Crossref, cada una evaluada contra el registro Crossref de la obra citada, sin que ninguno de esos DOI estuviera en entrenamiento. GROBID recibió la misma regla de DOI que citeparse.
 
-| Parser | Todos los campos | Referencias totalmente correctas | Titulo | Contenedor |
+| Parser | Todos los campos | Referencias completamente correctas | Título | Contenedor |
 |---|---|---|---|---|
-| GROBID 0.8.1 (CRF) | 0.911 | 71,1 % | 0.882 | 0.805 |
-| citeparse-32m | 0.939 | 80,3 % | 0.921 | 0.858 |
-| citeparse-150m | 0.952 | 83,4 % | 0.934 | 0.878 |
+| GROBID 0.8.1 (CRF) | 0,911 | 71,1 % | 0,882 | 0,805 |
+| citeparse-32m | 0,939 | 80,3 % | 0,921 | 0,858 |
+| citeparse-150m | 0,952 | 83,4 % | 0,934 | 0,878 |
 
-En el conjunto de validacion propio de GROBID, GROBID obtiene 0.943 frente a 0.890 de citeparse-150m; segun el autor, esas citaciones provienen de las mismas fuentes que los datos de entrenamiento de GROBID. Velocidad en CPU (8 hilos): aproximadamente 20 referencias por segundo.
+El autor advierte de que GROBID gana en su propio conjunto de citas reservado: 0,943 frente a 0,900 de este modelo, medido con el scorer de GROBID y sobre citas procedentes de las mismas fuentes que sus datos de entrenamiento. Velocidad en CPU (8 hilos): aproximadamente 20 referencias por segundo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por tamano (149,6 M de parametros) es un modelo pequeno que en fp32 ocupa del orden de 0,6 GB de pesos, pero no se confirma ningun requisito oficial.
-- GPU recomendadas: no disponible; el autor destaca el rendimiento en CPU, no en GPU.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano, aunque no hay dato oficial.
-- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles; el paquete citeparse se instala con `pip install citeparse` y acepta el identificador del modelo como argumento. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 20 referencias por segundo en CPU con 8 hilos.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 149,6 M de parámetros, en fp32 ocupa aproximadamente 0,6 GB de pesos, y en fp16 alrededor de 0,3 GB, más el overhead de activaciones y tokenizador.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria es suficiente; una RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo está pensado para CPU.
+- Cabe en cualquier GPU de consumo e incluso en CPU: el autor reporta unas 20 referencias por segundo con 8 hilos de CPU.
+- Opciones de despliegue: transformers (pipeline de token-classification), la CLI de citeparse (`citeparse refs.txt --bibtex --model hedwigai/citeparse-150m`) y, en general, cualquier runtime compatible con safetensors y arquitectura ModernBERT (por ejemplo, servidores de inferencia basados en transformers). No se documenta soporte de llama.cpp, Ollama, vLLM o TGI en la información disponible.
+- Latencia y throughput: aproximadamente 20 referencias por segundo en CPU con 8 hilos; no se publican cifras de latencia en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Enfoque | Todos los campos (citeparse-wild-700) | Referencias totalmente correctas | Licencia |
-|---|---|---|---|---|---|---|
-| citeparse-150m | ModernBERT encoder | 149,6 M | Token classification neuronal | 0.952 | 83,4 % | Apache-2.0 |
-| citeparse-32m | Encoder pequeno | no disponible (nombre indica 32 M) | Token classification neuronal | 0.939 | 80,3 % | no disponible |
-| GROBID 0.8.1 | CRF | no disponible | Etiquetado secuencial clasico | 0.911 | 71,1 % | no disponible |
+| Modelo | Parámetros | Contexto | Referencias completamente correctas (citeparse-wild-700) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| citeparse-150m | 149,6 M | no disponible | 83,4 % | Apache-2.0 | Hugging Face (hedwigai/citeparse-150m) |
+| citeparse-32m | no disponible | no disponible | 80,3 % | no disponible | Hugging Face (mismo autor) |
+| GROBID 0.8.1 (CRF) | no aplica (basado en CRF) | no aplica | 71,1 % | Apache-2.0 | Repositorio GROBID |
+
+La comparación se limita a estos tres parsers porque son los que el autor evalúa en el mismo conjunto de referencia. GROBID es la alternativa de referencia en la comunidad, con un pipeline Java más pesado; citeparse-32m es la variante pequeña del mismo proyecto, con menor precisión pero presumiblemente menor coste.
 
 ## Limitaciones y advertencias
 
-- Entrenado unicamente con estilos de citacion en ingles; el rendimiento con referencias en otros idiomas no esta caracterizado.
-- Procesa una referencia por vez: es necesario dividir la bibliografia en lineas antes de pasarla al modelo.
-- La abreviatura "et al." se etiqueta como un autor literal, no se expande ni se interpreta.
-- Riesgo de alucinacion no aplica en sentido generativo, pero puede asignar etiquetas incorrectas a campos ambiguos; el 16,6 % de referencias no queda completamente correcto en el benchmark.
-- En el conjunto de validacion propio de GROBID rinde peor que GROBID (0.890 frente a 0.943), lo que sugiere sensibilidad a la distribucion de datos.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones de las fuentes de datos (corpus GROBID Apache-2.0, Crossref CC0) en despliegues derivados.
-- No es un modelo generativo ni soporta tool calling, agentes o multimodalidad; su uso queda acotado al parsing de referencias.
+- Entrenado solo con estilos de cita en inglés: el rendimiento en referencias en otros idiomas o con estilos no representados puede degradarse.
+- Etiqueta una referencia cada vez: es necesario dividir previamente la bibliografía en líneas o entradas antes de pasarla al modelo.
+- El token "et al." se etiqueta como un autor literal, no se expande ni se interpreta como abreviatura.
+- Riesgo de alucinación bajo en la acepción generativa (no genera texto libre), pero puede producir etiquetados incorrectos en referencias atípicas, incompletas o con formato muy distinto al de los datos de entrenamiento.
+- En el conjunto propio de GROBID, este modelo queda por debajo (0,900 frente a 0,943), lo que sugiere que la ventaja depende del dominio y la fuente de las referencias.
+- Los resultados de benchmarks están declarados por el autor y no verificados de forma independiente (campo `verified: false` en el model-index).
+- Licencia Apache-2.0: permite uso comercial y modificación, pero conviene revisar las obligaciones de atribución y el aviso de cambios.
+- No es un modelo generativo: no sirve para tareas de razonamiento, código, matemáticas, visión ni agentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hedwigai/citeparse-150m
-- Repositorio del paquete y codigo de entrenamiento: https://github.com/un-seen/citeparse
-- Codigo de entrenamiento: https://github.com/un-seen/citeparse/tree/main/train
-- Dataset de evaluacion: hedwigai/citeparse-wild-700 (referenciado en la model card)
+- Modelo en Hugging Face: https://huggingface.co/hedwigai/citeparse-150m
+- Repositorio de código: https://github.com/un-seen/citeparse
+- Código de entrenamiento: https://github.com/un-seen/citeparse/tree/main/train
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-150m
+- Conjunto de evaluación: https://huggingface.co/datasets/hedwigai/citeparse-wild-700
+- GROBID (alternativa comparada): https://github.com/kermitt2/grobid

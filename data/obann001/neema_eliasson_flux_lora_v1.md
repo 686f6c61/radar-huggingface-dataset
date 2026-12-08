@@ -2,103 +2,87 @@
 
 ## Resumen
 
-Neema Eliasson Flux LoRA v1 es un adaptador de bajo rango (LoRA) para generacion de imagenes text-to-image, publicado por el usuario obann001 en Hugging Face. No es un modelo autonomo: se monta sobre black-forest-labs/FLUX.1-dev, el transformer de difusion de Black Forest Labs, y su unico proposito es ensenar al modelo base a reproducir de forma consistente un personaje concreto, una mujer de piel oscura denominada Neema Eliasson.
+Neema_Eliasson_Flux_LoRA_v1 es un adaptador LoRA (Low-Rank Adaptation) para el modelo de difusion de texto a imagen FLUX.1-dev de Black Forest Labs. Lo publica el usuario obann001 en Hugging Face y su funcion es inyectar en el modelo base el concepto visual de un personaje concreto, denominado "Neema Eliasson", mediante la palabra de activacion `neema_eliasson`. No es un modelo generativo autonomo: requiere cargar FLUX.1-dev y aplicar el adaptador encima para reproducir el estilo y los rasgos del personaje.
 
-El adaptador se activa mediante la palabra clave `neema_eliasson` y esta pensado para producir retratos y escenas de ese personaje con variaciones de vestuario, iluminacion y entorno (desde primeros planos cinematograficos hasta composiciones de ciencia ficcion o medievales). El repositorio ocupa 0,2 GB, lo que es coherente con un unico archivo de pesos LoRA en formato safetensors y no con un modelo completo.
+El repositorio ocupa unos 0,2 GB, lo que corresponde al peso tipico de un LoRA de rango bajo sobre un transformer de difusion, y se distribuye en formato diffusers con la etiqueta `template:diffusion-lora`. La model card incluye una galeria de ejemplos generados con prompts en ingles que combinan la palabra de activacion con descripciones de escena, vestuario y estilo (retratos, ciencia ficcion, iluminacion cinematografica).
 
-Su relevancia es la habitual de los LoRA de personaje en el ecosistema FLUX: permiten fijar una identidad visual sin reentrenar ni desplegar un modelo completo, con un coste de almacenamiento minimo y sin penalizar la calidad del modelo base. La ficha es deliberadamente prudente: no hay informacion publicada sobre el dataset de entrenamiento, el numero de pasos, los hiperparametros ni resultados de evaluacion, y las busquedas web realizadas no han devuelto documentacion tecnica util (unicamente resultados irrelevantes sobre coordenadas geograficas).
+La relevancia de este tipo de adaptadores es practica: permiten personalizar un modelo de difusion de gran tamano sin reentrenarlo, con un coste de almacenamiento minimo y una integracion directa en pipelines de ComfyUI o diffusers. La ficha se limita a los datos publicados por el autor; no hay informacion sobre el dataset de entrenamiento, los hiperparametros ni evaluaciones cuantitativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el transformer de difusion FLUX.1-dev |
-| Parametros totales | no disponible (el repositorio solo contiene el adaptador; el modelo base se descarga por separado) |
+| Arquitectura | LoRA sobre FLUX.1-dev (transformer de difusion, adaptador de rango bajo) |
+| Parametros totales | no disponible (el adaptador ocupa 0,2 GB en el repo) |
 | Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de difusion text-to-image); no disponible la configuracion del text encoder |
-| Tipos de cuantizacion | no disponible en el repositorio; se distribuye como pesos del adaptador, la cuantizacion depende del despliegue del modelo base |
-| Idiomas soportados | no disponible (los prompts de ejemplo del widget estan en ingles) |
-| Licencia | creativeml-openrail-m (segun la etiqueta del repositorio) |
-| Formato de pesos | safetensors (repo de 0,2 GB, libreria diffusers) |
-| Modelo base | black-forest-labs/FLUX.1-dev |
-| Palabra clave de activacion | `neema_eliasson` |
-| Pipeline | text-to-image |
-| Descargas / likes | 37 descargas, 1 like |
-| Fecha de creacion / actualizacion | 2026-01-10 / 2026-09-12 |
+| Longitud de contexto | no aplica (modelo de texto a imagen; sin ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (el autor no documenta variantes cuantizadas del adaptador) |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | creativeml-openrail-m |
+| Formato de pesos | safetensors en formato diffusers (libreria `diffusers`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del transformer de difusion del modelo base FLUX.1-dev. El modelo base emplea una arquitectura MMDiT (transformer de difusion multimodal) que procesa de forma conjunta las representaciones del texto y de la imagen; el LoRA modifica los pesos de atencion de ese transformer para sesgar la generacion hacia la identidad del personaje. El repositorio no documenta en que capas concretas se ha aplicado el adaptador, ni el rango (rank) ni el alpha utilizados.
+El adaptador se aplica sobre FLUX.1-dev, un modelo de difusion basado en arquitectura transformer con mecanismo de atencion conjunta entre texto e imagen (flow matching). El LoRA introduce matrices de bajo rango en determinadas capas del transformer para desplazar la distribucion generativa hacia el concepto del personaje, manteniendo congelados los pesos del modelo base. El resultado es un fichero pequeno que se suma al modelo original en tiempo de inferencia.
 
-No hay ninguna informacion publicada sobre el proceso de entrenamiento: se desconoce el numero de imagenes del dataset, su procedencia, la resolucion de entrenamiento, el numero de pasos, la tasa de aprendizaje, el optimizador o si se aplicaron tecnicas de regularizacion como caption dropout. Tampoco se documenta el uso de imagenes sinteticas, de aumento de datos o de un dataset de regularizacion para evitar el sobreajuste. La model card se limita a describir el personaje, indicar la palabra de activacion y mostrar una galeria de ejemplos generados.
+La model card no documenta el numero de pasos de entrenamiento, el tamano del dataset, la resolucion de las imagenes de entrenamiento, el rango del LoRA ni si se aplicaron tecnicas de regularizacion o captions automaticos. Tampoco hay informacion sobre el optimizador ni sobre el learning rate. Lo unico verificable es la palabra de activacion (`neema_eliasson`), el modelo base declarado y los ejemplos de inferencia publicados con prompts en ingles.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image de un unico personaje ficticio (Neema Eliasson, mujer de piel oscura) condicionada por la palabra clave `neema_eliasson`.
-- Control de la composicion mediante prompts textuales: retratos, planos de medio cuerpo, planos cinematograficos y escenas completas.
-- Variacion de vestuario, entorno e iluminacion a partir de descripciones en lenguaje natural (vestidos, entornos de ciencia ficcion, escenarios medievales, luz de dia).
-- Compatibilidad con prompts negativos, tal y como muestran los ejemplos del widget (`negative_prompt: '-'`).
-- Preservacion de la identidad del personaje en distintas poses y encuadres, que es la funcion principal de un LoRA de personaje.
-- Combinable con otros adaptadores, ControlNet o IP-Adapter en pipelines de diffusers o ComfyUI, aunque esto no esta documentado por el autor.
-- No dispone de tool calling, function calling, razonamiento multi-paso, modo thinking, capacidades de audio ni agentes. Tampoco se documentan capacidades multilingues: los ejemplos estan exclusivamente en ingles.
+- Generacion de imagenes de retrato y figura completa del personaje "Neema Eliasson" a partir de prompts en ingles.
+- Control del estilo visual mediante prompts: iluminacion cinematografica, estetica de ciencia ficcion, vestuario historico o gótico, entre otros ejemplos de la galeria.
+- Composicion de escenas mediante descripciones textuales detalladas (pose, fondo, vestuario, iluminacion).
+- Compatibilidad con el ecosistema diffusers y con ComfyUI, incluyendo el uso combinado con otros LoRA (la model card muestra un ejemplo con `FLUX.1-Turbo-Alpha`).
+- Soporte de prompts negativos en los ejemplos publicados (aunque el autor usa `-` como valor por defecto).
+- No dispone de tool calling, razonamiento multi-paso, capacidades de agente, vision de entrada ni audio: es exclusivamente un adaptador de texto a imagen.
 
 ## Casos de uso
 
-- Diseno de personajes para narrativa visual: generar un conjunto coherente de ilustraciones de un mismo personaje para comic, novela grafica o webtoon, manteniendo el rostro y el tono de piel constantes entre viñetas gracias a la palabra de activacion.
-- Previsualizacion de vestuario y direccion de arte: producir variaciones rapidas de un mismo personaje con distintos estilos de ropa (medieval, contemporaneo, ciencia ficcion) para validar una propuesta estetica antes de encargar ilustracion final.
-- Storyboarding y preproduccion audiovisual: generar planos de referencia (primeros planos, medios planos, escenas con fondo) que sirvan de guia para equipos de fotografia o animacion.
-- Prototipado de avatares para aplicaciones: crear imagenes de perfil consistentes para maquetas de apps de redes sociales, videojuegos o asistentes virtuales antes de invertir en arte definitivo.
-- Generacion de material promocional ficticio: mockups de campanas de moda o editorial con un personaje fijo, utiles en presentaciones internas y test de concepto.
-- Aumento de datos y experimentacion: usar el adaptador para producir variaciones de un mismo sujeto con fines de investigacion en consistencia de identidad, siempre que la licencia del modelo base lo permita.
-- Demostraciones tecnicas de LoRA: servir como caso de estudio minimo (0,2 GB) para explicar como se carga y se aplica un adaptador de personaje sobre FLUX.1-dev con diffusers.
+- Ilustracion de personajes recurrentes: un estudio que necesite mantener la coherencia visual de un personaje ficticio entre ilustraciones puede aplicar este LoRA sobre FLUX.1-dev y reutilizar la palabra de activacion en cada prompt para conservar los rasgos.
+- Prototipado de concept art: para explorar variaciones de vestuario y ambientacion de un personaje en fases tempranas de diseno, el adaptador permite generar decenas de variantes con un coste de computo bajo frente a un reentrenamiento completo.
+- Creacion de contenido editorial: generacion de retratos con iluminacion cinematografica para articulos, portadas o material promocional, usando los prompts de ejemplo como plantilla.
+- Integracion en pipelines de ComfyUI: el adaptador se puede encadenar con otros LoRA y nodos de posprocesado dentro de un flujo de trabajo automatizado de generacion de imagenes.
+- Experimentacion en investigacion sobre personalizacion: util para estudiar como un LoRA de bajo rango modifica la distribucion de salida de un modelo de difusion grande sin reentrenar el modelo base.
+- Generacion de escenas tematicas de ciencia ficcion o fantasia: los ejemplos de la model card muestran resultados en entornos de nave espacial, trono y decoracion gotica, utiles para ilustracion de genero.
+- Pruebas de concepto de identidad visual de marca o personaje: validar rapidamente si un concepto visual encaja antes de invertir en un entrenamiento a mayor escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye FID, CLIP score, similitud de identidad facial, comparativas con otros LoRA ni ningun otro tipo de metrica cuantitativa. Las busquedas web realizadas no han aportado datos adicionales.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, similitud de identidad) ni comparaciones numericas con otros adaptadores.
 
 ## Requisitos de hardware
 
-Las siguientes cifras son estimaciones referidas al modelo base FLUX.1-dev, ya que el adaptador LoRA anade un coste de VRAM marginal (el repositorio pesa 0,2 GB) pero requiere cargar el modelo completo para funcionar:
-
-- VRAM estimada en fp16/bf16: en torno a 24 GB o mas, con offloading de componentes en GPUs de menor capacidad.
-- VRAM estimada en FP8: aproximadamente 12-16 GB.
-- VRAM estimada con cuantizacion NF4 o GGUF Q4/Q8: aproximadamente 8-12 GB.
-- GPU profesionales: A100 40/80 GB, H100, L40S sin necesidad de cuantizacion.
-- GPU de consumo: viable en RTX 4090 y RTX 3090 (24 GB) en fp8 o fp16 con offloading; en RTX 4070 Ti Super / 4080 (16 GB) suele ser necesario cuantizar; en GPUs de 8-12 GB solo con GGUF agresivo y tiempos de generacion altos.
-- Opciones de despliegue: diffusers (libreria declarada en el repositorio), ComfyUI, SD.Next, Forge, y APIs gestionadas que sirvan FLUX.1-dev con soporte de LoRA.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tiempo por imagen ni de imagenes por segundo, y dependen por completo del hardware y de la cuantizacion elegida.
+- El adaptador en si ocupa unos 0,2 GB, pero la inferencia requiere cargar FLUX.1-dev completo, que es el factor determinante del consumo de memoria.
+- Para FLUX.1-dev en precision completa se recomienda una GPU con 24 GB o mas de VRAM (RTX 4090, A100, H100). Con cuantizacion del modelo base es posible ejecutarlo en GPUs de 12-16 GB, aunque el autor no documenta configuraciones probadas.
+- Cabe en GPU de consumo como la RTX 4090 con el modelo base en fp16 o bf16; en tarjetas de 8-12 GB requiere cuantizacion o descarga parcial a CPU.
+- Opciones de despliegue: pipelines de diffusers, ComfyUI (los ejemplos de la model card incluyen ficheros de ComfyUI) y otras interfaces compatibles con FLUX.1-dev.
+- No se dispone de datos de latencia ni de throughput publicados por el autor.
 
 ## Comparativa con modelos similares
 
-No hay informacion publicada que permita comparar este adaptador con otros LoRA de personaje en terminos de rendimiento, consistencia de identidad o calidad. La comparacion que sigue se limita a los modelos base sobre los que se puede montar un LoRA de personaje, con datos de licencia y disponibilidad ampliamente documentados:
+| Modelo | Tipo | Modelo base | Tamano del adaptador | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Neema_Eliasson_Flux_LoRA_v1 | LoRA de personaje | FLUX.1-dev | 0,2 GB | creativeml-openrail-m | Hugging Face, 34 descargas |
+| Otros LoRA de personaje sobre FLUX.1-dev | LoRA de personaje | FLUX.1-dev | variable | variable segun autor | Hugging Face |
+| FLUX.1-dev sin adaptador | Modelo base texto a imagen | no aplica | no aplica | FLUX.1-dev non-commercial license | Hugging Face |
 
-| Alternativa (modelo base) | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| FLUX.1-dev (base de este LoRA) | no disponible en la informacion proporcionada | no disponible | FLUX.1 [dev] Non-Commercial License | Hugging Face, ampliamente integrado en diffusers y ComfyUI |
-| FLUX.1-schnell | no disponible en la informacion proporcionada | no disponible | Apache 2.0 | Hugging Face, uso comercial permitido |
-| Stable Diffusion XL | no disponible en la informacion proporcionada | no disponible | CreativeML Open RAIL++-M | Hugging Face, ecosistema de LoRA muy maduro |
-
-No se dispone de datos de ningun otro LoRA de personaje concreto con el que establecer una comparacion cuantitativa.
+No se dispone de datos publicados de rendimiento comparado con otros adaptadores de la misma categoria, por lo que la comparacion se limita a tipo, tamano y licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el modelo base black-forest-labs/FLUX.1-dev no genera nada. Todos los requisitos de VRAM y de licencia del base se heredan.
-- Ausencia total de documentacion tecnica: se desconocen dataset, hiperparametros, rango del LoRA y procedimiento de entrenamiento, lo que impide reproducir el resultado o auditar su procedencia.
-- Volumen de adopcion muy bajo (37 descargas, 1 like) y ninguna validacion por parte de la comunidad: la calidad y la consistencia del personaje no estan contrastadas por terceros.
-- Riesgo de sobreajuste a los estilos presentes en el dataset de entrenamiento; los LoRA de personaje suelen degradar la variedad de poses y fondos si no se han regularizado.
-- Sesgos: el personaje se ha construido en torno a un tono de piel y unos rasgos concretos; el modelo puede reproducir sesgos de representacion del dataset original y de FLUX.1-dev.
-- Riesgo de alucinacion visual: como cualquier modelo de difusion, puede generar anatomia incorrecta (manos, dedos, ojos), texto ilegible en la imagen y elementos incongruentes con el prompt.
-- Contenido sensible: los prompts de ejemplo de la model card incluyen descripciones de caracter sexual y sugerente (poses "seductive", ropa interior, encuadres de tipo bombshell). No es un modelo apto para entornos sin filtrado de contenido ni para publicos menores.
-- Conflictos de licencia: la etiqueta del repositorio indica creativeml-openrail-m, pero el modelo base FLUX.1-dev se distribuye bajo la licencia no comercial FLUX.1 [dev]. Un adaptador entrenado sobre esos pesos queda en una situacion ambigua para uso comercial: conviene revisar los terminos de Black Forest Labs antes de cualquier explotacion comercial y no fiarse unicamente de la etiqueta del repositorio.
-- La licencia CreativeML OpenRAIL-M impone restricciones de uso (no generar contenido ilegal, danino o de acoso) que se aplican al despliegue.
-- Idiomas: los prompts de ejemplo estan en ingles; no hay evidencia de que el adaptador responda igual de bien a prompts en castellano.
-- Sin garantia de mantenimiento: la ultima actualizacion del repositorio es de septiembre de 2026, pero no hay changelog ni compromiso de soporte.
-- Los resultados de la busqueda web proporcionados no contienen informacion relevante sobre este modelo (son resultados de geolocalizacion sin relacion), por lo que no se ha podido contrastar ningun dato adicional.
+- La model card no documenta el dataset de entrenamiento, por lo que no es posible evaluar sesgos demograficos ni la representatividad de las imagenes usadas.
+- Riesgo de sobreajuste al concepto: el LoRA puede degradar la capacidad del modelo base para generar otros sujetos cuando se activa la palabra clave.
+- Los prompts de ejemplo estan en ingles; el autor declara solo el idioma `en`, por lo que el comportamiento con prompts en castellano no esta verificado.
+- La licencia creativeml-openrail-m impone restricciones de uso comercial y obligaciones de atribucion; conviene revisar sus terminos antes de integrarlo en un producto.
+- El modelo base FLUX.1-dev tiene su propia licencia no comercial, que condiciona el uso del adaptador en produccion.
+- Algunos ejemplos de la model card incluyen descripciones de contenido suggestivo; el uso en contextos profesionales requiere filtrado y moderacion.
+- No hay informacion sobre la calidad de la reproduccion de identidad (similitud facial) ni sobre la estabilidad del personaje entre semillas.
+- El repositorio tiene un volumen de descargas bajo (34) y una sola marca de "me gusta", lo que indica poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/obann001/Neema_Eliasson_Flux_LoRA_v1
-- Archivos y versiones: https://huggingface.co/obann001/Neema_Eliasson_Flux_LoRA_v1/tree/main
+- Modelo en Hugging Face: https://huggingface.co/obann001/Neema_Eliasson_Flux_LoRA_v1
 - Modelo base FLUX.1-dev: https://huggingface.co/black-forest-labs/FLUX.1-dev
-- Documentacion de LoRA en diffusers: https://huggingface.co/docs/diffusers/training/lora
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en los resultados de busqueda web proporcionados.
+- Licencia CreativeML OpenRAIL-M: https://huggingface.co/spaces/CompVis/stable-diffusion-license
+- Documentacion de diffusers: https://huggingface.co/docs/diffusers
+- ComfyUI: https://github.com/comfyanonymous/ComfyUI

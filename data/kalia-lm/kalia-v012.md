@@ -2,126 +2,120 @@
 
 ## Resumen
 
-KALIA v0.1.2 es un modelo de lenguaje decoder-only de 57,9 millones de parametros (segun la model card del autor) entrenado desde cero por el desarrollador independiente subhajitlucky bajo la organizacion kalia-lm. No parte de pesos preentrenados, no usa destilacion ni fine-tuning posterior: todos los pesos proceden de una unica ejecucion de entrenamiento realizada en GPUs gratuitas de Kaggle (2 x NVIDIA T4). El objetivo declarado es construir un generador de historias cortas coherentes en ingles con un presupuesto de computo minimo y una disciplina de experimentacion pre-registrada.
+KALIA v0.1.2 es un modelo de lenguaje decoder-only de 57,9 millones de parámetros entrenado desde cero por el proyecto independiente kalia-lm, sin pesos preentrenados, sin destilación y sin ajuste fino sobre modelos existentes. El objetivo declarado del proyecto es construir un modelo pequeño y completamente reproducible en GPUs de consumo (concretamente dos NVIDIA T4 en la capa gratuita de Kaggle), documentando cada decisión de entrenamiento en un diario público. La arquitectura es un transformer pre-norm convencional con RMSNorm, SwiGLU, RoPE, QK-Norm y soft-cap de logits, con 10 capas, 8 cabezas de atención y dimensión oculta de 512.
 
-El modelo emplea una arquitectura transformer pre-norm con RMSNorm, SwiGLU, RoPE, QK-Norm, soft-cap de logits (tau = 30) y weight tying, con 10 capas, 8 cabezas de atencion y dimension oculta de 512. La longitud de contexto es de 1.024 tokens y el vocabulario es el BPE de GPT-2 (50.257 tokens). Su interes tecnico principal esta en el optimizador: usa Muon (con iteraciones de Newton-Schulz) sobre las matrices ocultas y AdamW para embeddings, cabeza de salida y parametros 1D, lo que segun las ablaciones del autor reduce la perdida final entre un 5,5 % y un 7,7 % frente a AdamW puro a igualdad de tokens.
+El modelo está especializado en texto narrativo corto en inglés, con un corpus dominado por FineWeb-Edu (60%) y TinyStories (20%). No es un asistente general ni sigue instrucciones: el post-entrenamiento se describe como una etapa planificada, no completada. Su relevancia es principalmente metodológica: sirve como banco de pruebas de bajo coste para técnicas de optimización (Muon con Newton-Schulz) y para métricas de asimetría entrada-salida definidas por el propio proyecto.
 
-Es relevante ahora como caso de estudio reproducible de entrenamiento de bajo coste, como baseline para investigacion sobre optimizadores y normalizacion, y como ejemplo de documentacion transparente de un fallo de entrenamiento (parada al 73 % del schedule por agotamiento de cuota de GPU). No es un asistente general ni un modelo de conocimiento: es un contador de historias en ingles con capacidades muy acotadas.
+El contexto es de 1.024 tokens y el vocabulario de 50.257 entradas (BPE de GPT-2). Los pesos en fp16 ocupan aproximadamente 230 MB, lo que permite inferencia en CPU. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only pre-norm: RMSNorm, SwiGLU, RoPE, QK-Norm, logit soft-cap (tau = 30), weight tying |
-| Parametros totales | 57.856.256 segun la model card; 83.587.840 segun los metadatos de safetensors en Hugging Face (discrepancia no explicada por el autor; el repositorio ocupa 19,6 GB, compatible con incluir estados del optimizador y otros artefactos) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only pre-norm: RMSNorm, SwiGLU, RoPE, QK-Norm, logit soft-cap (τ = 30), embeddings atados |
+| Parametros totales | 57.856.256 (según model card); el campo safetensors del repo indica 83.587.840 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (no se publican variantes cuantizadas; el unico artefacto descrito es un checkpoint en fp16) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 para los pesos; MIT para el codigo; las licencias de los datasets (CDLA-Sharing-1.0 y ODC-By-1.0) aplican a los datos, que no se redistribuyen |
-| Formato de pesos | La model card describe `checkpoints/ckpt.pt` (diccionario de PyTorch con `model`, `optimizer`, `step`, `tokens` y `config`). Las etiquetas del repositorio de Hugging Face incluyen `safetensors`, pero no se documenta un `model.safetensors` listo para `transformers` |
+| Tipos de cuantizacion | no disponible (solo se documenta fp16; el checkpoint es `ckpt.pt` en fp16) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (`checkpoints/ckpt.pt`, dict con `model`, `optimizer`, `step`, `tokens`, `config`); no hay safetensors publicados pese al tag del repo |
 | Capas / cabezas / dimension | 10 / 8 / 512 |
-| Vocabulario | 50.257 (BPE de GPT-2, via `openai/tiktoken`) |
-| Precision de entrenamiento | fp16 con gradient scaling, DDP sobre 2 x NVIDIA T4 |
-| Optimizador | Muon (Newton-Schulz) en matrices ocultas; AdamW en embeddings, cabeza y parametros 1D |
-| Tokens vistos en entrenamiento | 1,82 mil millones (3.478 de 4.770 pasos planificados) |
+| Vocabulario | 50.257 (BPE de GPT-2) |
+| Tokens de entrenamiento | 1,82B vistos (3.478 de 4.770 pasos planificados) |
+| Precisión de entrenamiento | fp16 con gradient scaling, DDP sobre 2× NVIDIA T4 |
+| Optimizador | Muon (Newton-Schulz) en matrices ocultas; AdamW en embeddings, cabeza y parámetros 1D |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso decoder-only de 10 capas con normalizacion previa. Incorpora RMSNorm en lugar de LayerNorm, SwiGLU como activacion en el bloque feed-forward, RoPE para la codificacion posicional relativa, QK-Norm para estabilizar las puntuaciones de atencion y un soft-cap sobre los logits con tau = 30 que limita la magnitud de la distribucion final. El modelo usa weight tying entre el embedding de entrada y la proyeccion de salida, lo que reduce el recuento de parametros dado el vocabulario de 50.257 entradas. La dimension de modelo es 512 con 8 cabezas (64 dimensiones por cabeza) y contexto de 1.024 tokens.
+La arquitectura es un transformer decoder-only estándar de 10 capas con normalización previa. Incorpora RMSNorm, activación SwiGLU, embeddings rotatorios (RoPE) y QK-Norm, una normalización aplicada a las consultas y claves antes del producto escalar que estabiliza el entrenamiento. Sobre los logits se aplica un soft-cap con τ = 30 y los embeddings de entrada y salida están atados. El vocabulario es el BPE de GPT-2 (50.257 tokens). El entrenamiento usó fp16 con gradient scaling y paralelismo de datos sobre dos T4.
 
-El entrenamiento se hizo desde cero sobre una mezcla de TinyStories (aproximadamente 500 millones de tokens) y la parte deduplicada de FineWeb-Edu dentro de smollm-corpus (aproximadamente 2.000 millones de tokens), con un total de 1,82 mil millones de tokens vistos antes de detenerse. La innovacion central es el uso de Muon como optimizador de las matrices ocultas, reservando AdamW para embeddings, cabeza y parametros unidimensionales. Las ablaciones a 30 millones de parametros, mismos tokens y misma semilla reportan una perdida final de 3,8041 con AdamW, 3,5937 con Muon y 3,5103 con Muon mas QK-Norm mas soft-cap; a escala completa, el modelo con Muon supero la perdida final del baseline AdamW con aproximadamente un 23 % menos de tokens. No se aplico RLHF, DPO ni ninguna fase de post-entrenamiento: el repositorio distribuye el checkpoint de preentrenamiento sin ajuste instruccional.
+La innovación principal documentada es el uso del optimizador Muon (basado en iteraciones de Newton-Schulz para ortogonalizar las actualizaciones) en las matrices ocultas, combinado con AdamW para el resto de parámetros. En micro-ablaciones a 30M de parámetros, con tokens y semilla iguales (1337), la pérdida pasó de 3,8041 con AdamW a 3,5937 con Muon y a 3,5103 con Muon + QK-Norm + soft-cap. A escala completa, el modelo con Muon superó la pérdida final del baseline AdamW con aproximadamente un 23% menos de tokens. El corpus de entrenamiento (`kalia-prep-v2`) mezcla FineWeb-Edu deduplicado (60%), TinyStories (20%), Cosmopedia (15%) y código de `codeparrot-clean` (5%), sobre 2,4B de tokens de entrenamiento. No se documenta RLHF ni DPO; el modelo es exclusivamente un modelo base. El entrenamiento se detuvo en el paso 3.478 (73% del schedule coseno) al agotarse la cuota semanal de GPU, con la validación plana dentro de ±0,1 durante 1.000 pasos.
 
 ## Capacidades
 
-- Generacion de texto narrativo corto en ingles: cuentos infantiles, parrafos descriptivos y continuaciones de estilo TinyStories.
-- Generacion de texto educativo sencillo, derivada de la mezcla con FineWeb-Edu deduplicado.
-- Modelado de lenguaje autorregresivo puro; la evaluacion zero-shot indica senales debiles de razonamiento fisico cotidiano (PIQA 61,4 %) y de conocimiento cientifico elemental (ARC-Easy 45,8 %).
-- Capacidad limitada de completado de frases: LAMBADA con 23,0 % de precision y perplejidad 193,6, lo que refleja la ausencia de narrativa larga en el corpus de entrenamiento.
-- No soporta tool calling ni function calling; no se ha entrenado con plantillas de herramientas ni con datos de ese tipo.
-- No soporta uso agentico ni razonamiento multi-paso con planificacion; carece de cualquier fase de post-entrenamiento orientada a instrucciones.
-- No soporta modo de pensamiento explicito, vision, audio ni entrada multimodal.
-- Multilingue: no. Solo ingles. No se documenta entrenamiento en otros idiomas.
-- Capacidad especial documentada: ninguna adicional. El autor describe el modelo explicitamente como "un contador de historias, no un modelo de conocimiento".
+- Generación de texto narrativo corto en inglés, especialmente cuentos infantiles y prosa educativa sencilla.
+- Continuación de texto a partir de un prompt (por ejemplo, "Once upon a time") mediante el script `sample.py` del repositorio.
+- Razonamiento de sentido común básico, medido en tareas zero-shot como PIQA y ARC-Easy con resultados por encima del azar pero lejos de modelos de mayor tamaño.
+- Capacidad limitada de modelado de lenguaje general (LAMBADA con 23,0% de accuracy y perplejidad 193,6).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, visión, audio ni ninguna modalidad adicional.
+- No sigue instrucciones: no hay etapa de post-entrenamiento completada.
+- Multilingüismo: únicamente inglés.
 
 ## Casos de uso
 
-- Generacion de cuentos infantiles: el modelo fue entrenado principalmente con TinyStories, por lo que produce narraciones breves y gramaticalmente correctas dentro de su ventana de 1.024 tokens, adecuadas para prototipos de aplicaciones de lectura infantil.
-- Generacion de texto sintetico de estilo TinyStories: util para ampliar corpus de investigacion sobre modelos pequenos, siempre que se revise la consistencia de entidades a lo largo de la salida.
-- Baseline academico para investigacion sobre optimizadores: su comparacion pre-registrada entre Muon y AdamW, con ablaciones a 30 millones de parametros, sirve como referencia reproducible para estudiar optimizadores alternativos en presupuestos de computo minimos.
-- Experimentacion en CPU y hardware de gama baja: los pesos en fp16 ocupan alrededor de 230 MB segun el autor, por lo que la inferencia es viable en portatiles sin GPU y en entornos docentes donde no hay acelerador disponible.
-- Docencia y divulgacion de tecnicas de entrenamiento: el repositorio de codigo incluye diario de decisiones y pre-registros anclados por hash, lo que permite usarlo como caso practico de entrenamiento desde cero, DDP en 2 x T4 y estabilidad numerica con QK-Norm.
-- Estudio de la asimetria entrada-salida: la metrica propia del proyecto ("Abhimanyu gap", 6,06 nats de diferencia entre la NLL de texto invertido y la directa) permite investigar por que el modelo entra en texto fluido pero no lo procesa en sentido inverso, con un experimento pre-registrado de entrenamiento con inversion preservando fragmentos.
-- Prototipado rapido de pipelines de generacion en ingles: sirve como sustituto de bajo coste de modelos mayores en pruebas de integracion de `sample.py`, tokenizacion BPE de GPT-2 y decodificacion, antes de escalar a un modelo de produccion.
-- Educacion sobre riesgos de despliegue: dado que no sigue instrucciones, es un caso claro para demostrar por que un checkpoint de preentrenamiento sin post-entrenamiento no debe colocarse detras de una interfaz de chat orientada a usuarios.
+- Generación de cuentos infantiles sintéticos: el modelo está entrenado con un 20% de TinyStories y produce narrativa corta coherente en inglés; encaja en pipelines de aumento de datos para entrenar modelos mayores o para investigación sobre narrativa simple.
+- Banco de pruebas de optimizadores: su tamaño reducido y su entrenamiento documentado permiten reproducir experimentos con Muon frente a AdamW en hardware de consumo, comparando curvas de pérdida con semillas fijas.
+- Investigación sobre asimetría entrada-salida: el proyecto define la métrica "Abhimanyu gap" (diferencia entre NLL directa e inversa) y publica resultados reproducibles; el modelo sirve como sujeto de experimentos sobre procesamiento bidireccional.
+- Docencia y divulgación: un modelo de 57,9M de parámetros que corre en CPU y cuyo checkpoint completo (incluido el estado del optimizador) está publicado permite explicar el ciclo completo de entrenamiento sin infraestructura especializada.
+- Generación de texto educativo de dominio acotado: con un 15% de Cosmopedia en la mezcla, puede producir explicaciones breves estilo web educativo, siempre con revisión humana por su tasa de error.
+- Experimentos de tokenización y vocabulario: al usar el BPE de GPT-2 con contexto de 1.024 tokens, es útil para estudiar el efecto del vocabulario y la longitud de contexto en modelos pequeños.
+- Prototipado de infraestructura de inferencia: sus 230 MB en fp16 permiten validar pipelines de carga de checkpoints PyTorch, scripts de sampling y entornos de evaluación en máquinas sin GPU.
 
 ## Benchmarks y rendimiento
 
-Metricas de validacion reportadas por el autor:
+Evaluación zero-shot con lm-evaluation-harness, 0-shot, 500 muestras (error estándar aproximado de 2,0–2,2 puntos):
 
-| Metrica | Valor |
-|---|---|
-| Perdida de validacion (100 batches deterministicos, 819.200 tokens, semilla 1234) | 2,4366 |
-| bits-per-byte (validacion) | 0,8184 |
-| Perdida en sonda retenida (20 frases fijas) | 3,2303 |
-| bits-per-byte (sonda) | 0,9415 |
-| Abhimanyu gap (NLL texto invertido menos NLL directo) | 6,06 nats (directo 3,23; inverso 9,29; aleatorio aprox. 10,8) |
-
-Benchmarks zero-shot con lm-evaluation-harness, 0-shot y 500 muestras:
-
-| Tarea | Puntuacion | Azar |
+| Tarea | Resultado | Azar |
 |---|---|---|
-| PIQA (acc) | 61,4 % | 50 % |
-| ARC-Easy (acc) | 45,8 % | 25 % |
-| HellaSwag (acc_norm) | 36,8 % | 25 % |
-| WinoGrande (acc) | 50,2 % | 50 % |
-| LAMBADA (acc / perplejidad) | 23,0 % / 193,6 | no aplica |
+| PIQA (acc) | 61,4% | 50% |
+| ARC-Easy (acc) | 45,8% | 25% |
+| HellaSwag (acc_norm) | 36,8% | 25% |
+| WinoGrande (acc) | 50,2% | 50% |
+| LAMBADA (acc / perplejidad) | 23,0% / 193,6 | — |
 
-El autor advierte que el error estandar a ese tamano de muestra es de mas menos 2,2 puntos porcentuales y que las comparaciones con tablas de terceros no son cabeza a cabeza porque las versiones del harness difieren. No se han publicado otros resultados de benchmarks en la informacion disponible.
+Pérdidas de validación (protocolo determinista de 819.200 tokens, semilla 1234):
+
+| Métrica | Valor |
+|---|---|
+| Validation loss — conjunto original `kalia-prep` | 2,4366 |
+| Bits per byte — conjunto original | 0,8184 |
+| Validation loss — `kalia-prep-v2b` (canónico) | 3,0533 |
+| Bits per byte — v2b | 0,9992 |
+| Probe held-out loss (20 frases) | 3,2303 |
+| Bits per byte — probe | 0,9415 |
+| Abhimanyu gap (NLL inversa − directa) | 6,06 nats (directa 3,23; inversa 9,29; azar ≈ 10,8) |
+
+Micro-ablaciones a 30M de parámetros (semilla 1337, mismos tokens): AdamW 3,8041; Muon 3,5937; Muon + QK-Norm + soft-cap 3,5103. Como contexto de escala, la model card cita tablas de terceros con OPT-125M (125M parámetros, 300B tokens) en PIQA 63,0, ARC-Easy 43,5 y HellaSwag 29,2, advirtiendo que las versiones del harness difieren y no constituyen una comparación directa.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: viable. El autor indica aproximadamente 230 MB para los pesos en fp16, ejecutables desde CPU con el script `sample.py` del proyecto.
-- VRAM estimada para inferencia: menos de 1 GB para pesos y estados de activacion con contexto de 1.024 tokens; cabe en cualquier GPU consumer de los ultimos diez anos.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria. El entrenamiento se hizo en 2 x NVIDIA T4 de 16 GB con DDP y fp16.
-- Cabe en GPU consumer: si, ampliamente (GTX 1050 Ti o superior, RTX 2060, RTX 3060, RTX 4090 sin aprovechamiento significativo).
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama, TGI ni `transformers` estandar. El unico camino descrito en la model card es el codigo propio del proyecto (`sample.py` con `--ckpt`), previa descarga de `checkpoints/ckpt.pt` mediante `huggingface_hub`.
-- Latencia y throughput: no disponibles.
-- Nota de almacenamiento: el repositorio ocupa 19,6 GB, muy por encima de los aproximadamente 0,17 GB que ocuparian 83,6 millones de parametros en fp16, lo que sugiere que el checkpoint incluye estados del optimizador u otros artefactos de gran tamano.
+- VRAM para inferencia: aproximadamente 230 MB en fp16; menos de 1 GB en cualquier configuración práctica, incluida CPU.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; el entrenamiento se realizó en 2× NVIDIA T4 (16 GB cada una) con DDP y fp16.
+- Cabe en cualquier GPU de consumo (GTX 1050, RTX 2060, RTX 3060, RTX 4090) y también en CPU.
+- Opciones de despliegue: el repositorio oficial proporciona `sample.py` con PyTorch y `tiktoken`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, y al no publicarse pesos en GGUF ni safetensors, estos motores no pueden cargarlo sin conversión previa.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, la inferencia en CPU es viable para generación interactiva de textos cortos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PIQA | ARC-Easy | HellaSwag | Licencia |
-|---|---|---|---|---|---|---|
-| KALIA v0.1.2 | 57,9 M (model card) / 83,6 M (metadatos) | 1.024 | 61,4 % | 45,8 % | 36,8 % | Apache-2.0 (pesos), MIT (codigo) |
-| OPT-125M | 125 M | no disponible | 63,0 % | 43,5 % | 29,2 % | no disponible |
-| SmolLM-135M | 135 M | no disponible | no disponible | no disponible | no disponible | no disponible |
-| GPT-2 small | 124 M | 1.024 | no disponible | no disponible | no disponible | no disponible |
-
-Los valores de OPT-125M provienen de las tablas de terceros citadas por el propio autor de KALIA, quien advierte que las versiones del harness difieren y que la comparacion debe tratarse como contexto, no como enfrentamiento directo. Para el resto de alternativas no se han aportado datos de benchmarks en la informacion disponible. La diferencia relevante no esta en las puntuaciones sino en el regimen de entrenamiento: KALIA vio 1,82 mil millones de tokens y no recibio post-entrenamiento, mientras que los modelos comparables de esa franja suelen haberse entrenado con ordenes de magnitud mas de datos.
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| KALIA v0.1.2 | 57,9M | 1.024 | Apache 2.0 | Entrenado desde cero, solo inglés, sin post-entrenamiento, pesos en `ckpt.pt` |
+| OPT-125M | 125M | 2.048 | Apache 2.0 (según model card de Meta) | Referencia citada en la model card: PIQA 63,0, ARC-Easy 43,5, HellaSwag 29,2 (tablas de terceros) |
+| TinyStories (modelos del paper) | ~1M–33M | 512–1.024 | no disponible | Entrenados sobre el mismo corpus de cuentos; comparación cualitativa, sin datos de benchmark en la información disponible |
+| SmolLM-135M | 135M | 2.048 | Apache 2.0 | Modelo pequeño de HuggingFaceTB; su corpus (smollm-corpus) es una de las fuentes de KALIA, pero no se dispone de comparación directa en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo pequeno y de dominio estrecho: produce ingles coherente en formato corto, pero no es un asistente general ni responde a instrucciones.
-- Sesgo de dominio: entrenado solo con cuentos infantiles y texto educativo. Fuera de ese registro, la calidad cae de forma acusada.
-- Consistencia de entidades: el propio autor documenta que los nombres derivan en salidas largas.
-- Alucinacion: la model card advierte explicitamente que puede producir texto inexacto o sesgado y que no debe usarse para decisiones de produccion.
-- Sin post-entrenamiento: no hay fase de instrucciones, RLHF ni DPO. No debe exponerse directamente a usuarios finales como chatbot.
-- Contexto limitado a 1.024 tokens, insuficiente para tareas de documento largo, resumen extenso o conversaciones multi-turno.
-- Solo ingles. No hay soporte multilingue, y en castellano el rendimiento es impredecible.
-- Ausencia de tool calling, agentes y razonamiento multi-paso: cualquier arquitectura de ese tipo tendria que construirse por encima sin soporte del modelo.
-- Debilidad especifica en completado de frases y comprension de narrativa larga (LAMBADA 23,0 % de precision, perplejidad 193,6), lo que limita usos de tipo cloze.
-- Entrenamiento incompleto: parada en el paso 3.478 de 4.770 (73 % del schedule cosenoidal) por agotamiento de la cuota semanal de GPU. El autor declara la parada final bajo una disciplina pre-registrada, con la perdida de validacion plana dentro de mas menos 0,1 durante 1.000 pasos.
-- Restricciones de licencia: los pesos son Apache-2.0 y el codigo MIT, lo que permite uso comercial del modelo. Sin embargo, los datasets de entrenamiento (CDLA-Sharing-1.0 y ODC-By-1.0) no se redistribuyen y sus condiciones aplican a los datos, no a los pesos resultantes; conviene revisar la compatibilidad si se reutilizan los corpus.
-- Empaquetado poco convencional: el unico artefacto documentado es un `ckpt.pt` con estado del optimizador, no un modelo cargable con `transformers` ni un GGUF. Esto limita la integracion en herramientas estandar y obliga a usar el codigo del proyecto.
-- Metadatos inconsistentes: la model card declara 57.856.256 parametros, mientras que los metadatos de safetensors del repositorio indican 83.587.840. No se explica la diferencia, por lo que cualquier calculo de VRAM o almacenamiento debe verificarse contra el artefacto real.
-- Proyecto personal de investigacion: el autor declara explicitamente que no esta afiliado a ninguna empresa ni a otros proyectos con nombre similar.
+- Modelo pequeño y de dominio estrecho: produce inglés coherente de forma corta, no es un asistente general.
+- La consistencia de entidades se degrada en salidas largas; los nombres derivan.
+- No sigue instrucciones; el post-entrenamiento está planificado pero no realizado.
+- Memoria a largo plazo débil y medida: solo el 17,7% de los tokens de entrenamiento pertenecen a documentos de al menos 1.024 tokens, y TinyStories aporta el 0,01% de ellos; LAMBADA es la tarea peor equipada del corpus.
+- El entrenamiento llegó a meseta: la pérdida de validación es plana en los últimos 1.500 de 4.770 pasos; el último 31% no produjo ganancia medible.
+- Puede generar texto inexacto o sesgado; no debe usarse para decisiones de producción.
+- Los benchmarks zero-shot tienen errores estándar de 2,0–2,2 puntos con 500 muestras; las cifras son estimaciones, no rankings precisos.
+- Las dos filas de validación no son comparables entre sí (conjuntos distintos con los mismos pesos, diferencia de +0,62 nats); la referencia canónica es v2b.
+- El experimento pre-registrado para cerrar el Abhimanyu gap fracasó (5,25 nats frente a 5,11 del control), por lo que no se sostiene ninguna afirmación sobre esa métrica.
+- Licencia Apache 2.0 permite uso comercial, pero el estado del modelo (base, sin alineación) hace desaconsejable su uso en producción sin post-entrenamiento y evaluación adicionales.
+- Discrepancia de parámetros: la model card declara 57.856.256 y el campo safetensors del repo indica 83.587.840; conviene verificar el checkpoint antes de integrarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kalia-lm/kalia-v012
-- Codigo, diario de entrenamiento, decisiones y pre-registros anclados por hash: https://github.com/subhajitlucky/kalia
-- Dataset de cuentos infantiles: https://huggingface.co/datasets/roneneldan/TinyStories
-- Dataset de texto educativo: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
-- Tokenizador BPE de GPT-2: https://github.com/openai/tiktoken
-- Nota sobre la busqueda web: los resultados devueltos corresponden a Kalia Nature (cosmetica capilar), Kallia Immobilier (gestion de copropiedad) y Kalia Hair, entidades sin ninguna relacion con el modelo. No se han encontrado enlaces tecnicos relevantes adicionales (papers, blogs ni demos) en la busqueda web.
+- Repositorio de código: https://github.com/subhajitlucky/kalia
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- Dataset smollm-corpus (FineWeb-Edu dedup): https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
+- Dataset Cosmopedia: https://huggingface.co/datasets/HuggingFaceTB/cosmopedia
+- Dataset codeparrot-clean: https://huggingface.co/datasets/codeparrot/codeparrot-clean

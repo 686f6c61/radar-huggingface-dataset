@@ -2,83 +2,82 @@
 
 ## Resumen
 
-`julienkay/tiny-stable-diffusion-2-pipe-onnx` es un pipeline de Stable Diffusion 2 en formato ONNX con pesos aleatorios, publicado por el desarrollador julienkay. No es un modelo generativo utilizable: tal como indica su model card, las imagenes que produce son ruido. Su proposito es servir como fixture de pruebas, concretamente para los tests de regresion de la herramienta `tools.doji.diffusers` del mismo autor.
+`julienkay/tiny-stable-diffusion-2-pipe-onnx` es un pipeline de difusion texto-a-imagen de pesos aleatorios, exportado a ONNX, publicado por el desarrollador julienkay. No es un modelo generativo funcional: sus pesos son aleatorios y las imagenes que produce son ruido. Su proposito es servir como fixture de pruebas, no como modelo de produccion.
 
-El pipeline se construye a partir de los componentes dummy del test oficial de diffusers `tests/pipelines/stable_diffusion_2/test_stable_diffusion.py` (funcion `get_dummy_components`, inicializada con `torch.manual_seed(0)`) y se exporta a ONNX mediante la libreria `optimum`. Conserva las particularidades de Stable Diffusion 2 presentes en ese test: un UNet con proyecciones lineales y un codificador de texto CLIP con activacion GELU.
+El repositorio se genera a partir de los componentes dummy del test oficial de diffusers 0.43.0 (`tests/pipelines/stable_diffusion_2/test_stable_diffusion.py`, funcion `get_dummy_components` con semilla `torch.manual_seed(0)`), exportados a ONNX mediante optimum. La arquitectura subyacente es la de Stable Diffusion 2 (UNet, VAE y text encoder), pero con dimensiones y pesos reducidos o aleatorios.
 
-Su relevancia es por tanto instrumental: permite validar flujos de exportacion, carga e inferencia ONNX de un pipeline SD2 completo sin necesidad de descargar pesos reales de varios gigabytes. El repositorio ocupa 0.0 GB y esta licenciado bajo Apache 2.0.
+Su relevancia es exclusivamente para desarrollo: los tests de regresion de la herramienta `tools.doji.diffusers` de julienkay lo utilizan para validar el pipeline ONNX sin necesidad de descargar pesos reales. El script `tools/tiny_pipelines/make_tiny_pipelines.py` del mismo repositorio reproduce su generacion. Cualquier uso para generar imagenes reales es un error de eleccion de modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de difusion (Stable Diffusion 2): UNet con proyecciones lineales, codificador de texto CLIP con GELU, VAE y scheduler de SD2 |
-| Parametros totales | no disponible (pesos dummy de test, no se publica el recuento) |
+| Arquitectura | pipeline de difusion (UNet + VAE + text encoder) en formato ONNX, componentes dummy de diffusers |
+| Parametros totales | no disponible (componentes dummy, no se publica recuento) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image; el codificador CLIP tiene el limite habitual de tokens de SD2, no documentado en la ficha) |
-| Tipos de cuantizacion | no disponible (exportacion ONNX; no se documentan variantes cuantizadas) |
+| Longitud de contexto | no disponible (text encoder dummy, sin especificar) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
 | Formato de pesos | ONNX (exportado con optimum) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no ha sido entrenado. Se trata de una exportacion a ONNX de los componentes dummy que diffusers emplea en sus tests de la pipeline Stable Diffusion 2, generados con `torch.manual_seed(0)` para garantizar reproducibilidad. La arquitectura subyacente es la de SD2: un UNet para el proceso de denoising, un codificador de texto CLIP (en esta variante con activacion GELU) para la condicion textual, un VAE para la decodificacion latente a imagen y el scheduler correspondiente.
+El modelo no ha sido entrenado. Se construye a partir de los componentes dummy definidos en el test de diffusers 0.43.0 para Stable Diffusion 2, inicializados con `torch.manual_seed(0)`, y se exporta a ONNX con optimum. La topologia sigue el esquema clasico de Stable Diffusion 2 (UNet de denoising, VAE y text encoder), pero con pesos aleatorios y, presumiblemente, dimensiones reducidas propias de un fixture de test.
 
-La unica innovacion tecnica relevante es el propio proceso de exportacion con `optimum`, que convierte cada submodelo de PyTorch a grafos ONNX. El script `tools/tiny_pipelines/make_tiny_pipelines.py` del repositorio `julienkay/com.doji.diffusers` genera este artefacto. No hay datos de entrenamiento, RLHF, DPO ni ajuste alguno.
+No hay datos de entrenamiento, no hay RLHF ni DPO, y no hay innovaciones tecnicas. El unico valor tecnico es la reproducibilidad: la semilla fija y la version concreta de diffusers permiten regenerar exactamente los mismos pesos, lo que lo hace adecuado como referencia estable en tests de regresion.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto a nivel de pipeline: acepta prompts y devuelve tensores de imagen, pero el contenido es ruido aleatorio.
-- Exportacion ONNX funcional: permite verificar que un pipeline SD2 completo se puede cargar y ejecutar en runtime ONNX.
-- Compatibilidad con la libreria diffusers (`diffusers:StableDiffusionPipeline`) y con `endpoints_compatible` segun los tags del repositorio.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales de entrada.
-- No tiene capacidades multilingues reales: el codificador de texto es dummy.
+- Generacion de imagenes texto-a-imagen: tecnicamente ejecuta el pipeline, pero la salida es ruido sin relacion con el prompt.
+- Exportacion ONNX: sirve para validar la ruta de inferencia ONNX (optimum) en pipelines de difusion.
+- Fixture de pruebas: permite ejecutar tests de integracion sin descargar pesos reales.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Tests de regresion en CI: validar que los cambios en `tools.doji.diffusers` no rompen la carga, exportacion ni inferencia de un pipeline SD2 en ONNX, con un coste de descarga y computo minimo.
-- Validacion de pipelines de exportacion ONNX: comprobar que `optimum` genera grafos correctos para UNet, CLIP, VAE y scheduler antes de aplicarlo a pesos reales.
-- Pruebas de integracion de endpoints: verificar el contrato de la API de inferencia (entradas, salidas, formas de tensor) sin consumir GPU de forma significativa.
-- Desarrollo de herramientas de perfilado: medir latencia y memoria del pipeline con independencia del contenido generado.
-- Pruebas de compatibilidad entre versiones de diffusers y ONNX Runtime: detectar roturas de API en actualizaciones de dependencias.
-- Docencia y demos de arquitectura: ilustrar la estructura interna de un pipeline SD2 (componentes, orden de ejecucion) sin necesidad de pesos reales.
+- Tests de regresion de pipelines ONNX: validar que el codigo de `tools.doji.diffusers` carga, ejecuta y produce tensores con la forma esperada sin depender de pesos reales ni de descargas grandes.
+- Integracion continua: usar el modelo como fixture ligero en CI para comprobar que los cambios en el codigo de inferencia no rompen la compatibilidad con el formato ONNX de diffusers.
+- Desarrollo de utilidades de conversion: probar scripts de exportacion y carga ONNX con un caso de referencia reproducible por semilla.
+- Validacion de entornos de despliegue: verificar que un runtime ONNX (onnxruntime, servidores de inferencia) arranca y ejecuta el grafo antes de desplegar un modelo real.
+- Docencia y ejemplos: ilustrar la estructura de un pipeline de difusion sin coste de computo ni de almacenamiento.
+- Pruebas de forma y tipos: comprobar el contrato de entrada/salida (dimensiones de latentes, resolucion de imagen, embeddings de texto) en herramientas propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de pesos aleatorios, cualquier metrica de calidad de imagen carece de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que las imagenes generadas son ruido, por lo que cualquier metrica de calidad (FID, CLIP score) carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al usar componentes dummy de test, el consumo es muy inferior al de SD2 real, pero no se documenta una cifra.
-- GPU recomendadas: no disponible. Cualquier GPU con soporte de ONNX Runtime deberia bastar para ejecutar el pipeline.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano reducido de los componentes dummy, aunque no se confirma en la ficha.
-- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio); diffusers para la definicion de la pipeline; `optimum` para la exportacion. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a difusion).
+- VRAM estimada: no disponible; al tratarse de componentes dummy, el consumo es muy inferior al de Stable Diffusion 2 completo, pero no se publica cifra.
+- GPU recomendadas: cualquier GPU con soporte ONNX Runtime o ejecucion en CPU es suficiente para el proposito de test.
+- Cabe en GPU consumer: si, con margen amplio, aunque no se documenta el consumo exacto.
+- Opciones de despliegue: ONNX Runtime, optimum, y cualquier runtime compatible con grafos ONNX; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a difusion).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Proposito |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| julienkay/tiny-stable-diffusion-2-pipe-onnx | SD2 dummy en ONNX | no disponible (dummy) | no aplica | apache-2.0 | Test de pipelines ONNX |
-| stabilityai/stable-diffusion-2-1 | SD2 real | no disponible en esta ficha | no aplica | openrail++ (no confirmado aqui) | Generacion text-to-image |
-| hf-internal-testing/tiny-stable-diffusion-pipe | SD dummy en PyTorch | no disponible (dummy) | no aplica | no disponible | Test de pipelines diffusers |
+| julienkay/tiny-stable-diffusion-2-pipe-onnx | no disponible | no disponible | ruido (sin benchmark) | apache-2.0 | Hugging Face |
+| stabilityai/stable-diffusion-2-1 | ~865 M (UNet) | 77 tokens de texto | calidad real de generacion | CreativeML Open RAIL++-M | Hugging Face |
+| diffusers dummy components (test suite) | no disponible | no disponible | no aplica (fixture) | Apache-2.0 (diffusers) | Repositorio diffusers |
 
-La comparativa con modelos de la misma categoria (dummies de test) se limita a la variante ONNX frente a la variante PyTorch de los tests oficiales de diffusers; no se dispone de datos de rendimiento para ninguna de ellas.
+La comparativa relevante es con el pipeline original de Stable Diffusion 2 y con los componentes dummy de diffusers: este modelo es una exportacion ONNX de estos ultimos, no una alternativa funcional a los primeros.
 
 ## Limitaciones y advertencias
 
-- Los pesos son aleatorios: la salida es ruido y el modelo no debe usarse para generar imagenes reales.
-- No es apto para produccion bajo ninguna circunstancia; su unico fin es el test automatizado.
-- No se documentan sesgos porque no hay entrenamiento; cualquier analisis de sesgo es inaplicable.
-- El riesgo de alucinacion no aplica en el sentido habitual, pero la salida siempre es incorrecta por construccion.
-- La licencia Apache 2.0 permite uso comercial del artefacto, pero su utilidad comercial es nula.
-- No se especifican los idiomas soportados ni el limite de tokens del codificador CLIP en la ficha.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que refleja su caracter de artefacto interno.
+- Los pesos son aleatorios: las imagenes generadas son ruido y no responden al prompt.
+- No debe usarse en produccion ni para generar contenido real.
+- No hay informacion sobre sesgos, idiomas ni calidad multilingue porque no hay entrenamiento.
+- La licencia apache-2.0 permite uso comercial del artefacto, pero su unico uso sensato es como fixture de pruebas.
+- Depende de la version concreta de diffusers (0.43.0) y de la semilla para reproducir los pesos; cambios de version pueden alterar los componentes dummy.
+- El tamano del repositorio figura como 0.0 GB, lo que sugiere que los pesos ONNX pueden no estar incluidos o son de tamano despreciable; conviene verificar los ficheros antes de usarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/julienkay/tiny-stable-diffusion-2-pipe-onnx
-- Repositorio del autor: https://github.com/julienkay/com.doji.diffusers
-- Test de diffusers de referencia: `tests/pipelines/stable_diffusion_2/test_stable_diffusion.py` (en el repositorio de huggingface/diffusers)
+- Repositorio de herramientas del autor: https://github.com/julienkay/com.doji.diffusers
+- Diffusers (test de Stable Diffusion 2): https://github.com/huggingface/diffusers/blob/main/tests/pipelines/stable_diffusion_2/test_stable_diffusion.py
 - Optimum (exportacion ONNX): https://github.com/huggingface/optimum

@@ -28,9 +28,9 @@
     "base_model:finetune:internlm/Intern-S2-Preview",
     "region:us"
   ],
-  "likes": 32,
-  "downloads_30d": 2298,
-  "trending_score": 15,
+  "likes": 33,
+  "downloads_30d": 2530,
+  "trending_score": 16,
   "parameters": 35253613888,
   "parameters_human": "35.25B",
   "storage_bytes": 141017609796,

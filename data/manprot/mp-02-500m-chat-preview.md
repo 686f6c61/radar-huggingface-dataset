@@ -2,99 +2,106 @@
 
 ## Resumen
 
-MP-02-500M-Chat-Preview es un modelo de lenguaje pequeno (497.875.456 parametros en BF16) desarrollado por Manprot, resultado del ajuste fino conversacional del checkpoint base MP-02-500M-Preview. Se trata de un research preview construido sobre una arquitectura denominada "Looped Menro", un transformer con bucles que reutiliza 16 bloques unicos para producir 28 capas efectivas, con una ventana de contexto de 4.096 tokens. Ademas del texto, incorpora entrada de imagen mediante un proyector sobre un codificador SigLIP2 descargado por separado.
+MP-02-500M-Chat-Preview es un modelo de lenguaje pequeno (497.875.456 parametros, unos 500M) desarrollado por el equipo Manprot. Se trata de la version afinada para chat e instrucciones del modelo base MP-02-500M-Preview, y anade capacidad multimodal de entrada texto-imagen mediante un proyector sobre el codificador SigLIP2. Su publicacion data del 4 de diciembre de 2026 y se distribuye como modelo de investigacion temprana bajo una licencia aun sin decidir.
 
-El modelo se distribuye con la libreria propia `menro` y esta orientado a instrucciones, con soporte declarado de tool calling y capacidades multimodales imagen-texto. Su relevancia es fundamentalmente experimental: explora el paradigma de transformers con bucles en un tamano muy reducido y publica resultados de evaluacion detallados junto con el codigo de inferencia, lo que facilita su reproduccion y estudio.
+El modelo emplea una arquitectura de decoder autorregresivo "looped" (Looped Menro): 16 bloques unicos que se reutilizan hasta alcanzar 28 capas efectivas, con 1.536 unidades ocultas, atencion de consultas agrupadas (12 cabezas de consulta y 2 de clave-valor), SwiGLU y embeddings atados. El contexto es de 4.096 tokens y el vocabulario de 65.536 tokens. El preentrenamiento base cubre 4.34B tokens en ingles, polaco y frances.
 
-La informacion disponible es limitada y el propio autor documenta fallos notables en tareas de razonamiento, vision y OCR. No se trata de un modelo listo para produccion, sino de una pieza de investigacion con licencia aun por decidir.
+Su relevancia es la de un banco de pruebas de investigacion: explora el paradigma de transformadores con bucles en un tamano muy contenido, anade alineacion visual con SigLIP2 y entrenamiento de tool calling mediante GRPO, todo ejecutable en hardware de consumo (unos 996 MB de pesos en BF16). No obstante, sus resultados de evaluacion publicados son muy limitados y su licencia no esta resuelta, por lo que no es apto para produccion sin una evaluacion propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped Menro decoder (transformer con bucles), 16 bloques unicos, 28 capas efectivas |
+| Arquitectura | Decoder autorregresivo Looped Menro (transformador con bucles) con proyector de vision |
 | Parametros totales | 497.875.456 (incluye el proyector de vision) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | en, pl, fr |
-| Licencia | other / to-be-decided (pendiente de decision) |
-| Formato de pesos | safetensors (BF16) |
+| Tipos de cuantizacion | no disponible (pesos en BF16; CLI en FP32 en CPU y BF16/FP16 en CUDA) |
+| Idiomas soportados | ingles (en), polaco (pl), frances (fr) |
+| Licencia | other / "to-be-decided" (sin decidir) |
+| Formato de pesos | safetensors (implementacion PyTorch Menro incluida en el repo) |
+| Bloques unicos / capas efectivas | 16 bloques unicos, 28 capas efectivas |
+| Unidades ocultas | 1.536 |
+| Atencion | Grouped-query attention, 12 cabezas de consulta y 2 de clave-valor |
+| Vocabulario | 65.536 tokens |
+| Entrada multimodal | Imagenes via codificador SigLIP2 (google/siglip2-base-patch16-384) descargado aparte |
+| Tokens de preentrenamiento | 4.34B |
+| Tamano del repo | 1.0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un decodificador "Looped Menro" en el que 16 bloques unicos se reutilizan para dar lugar a 28 capas efectivas, una variante de transformer con bucles que reduce el numero de parametros unicos manteniendo profundidad efectiva. La entrada de imagen se procesa mediante un codificador SigLIP2 (google/siglip2-base-patch16-384) descargado de forma independiente, cuyas salidas se alinean al espacio del modelo a traves de un proyector entrenado especificamente.
+El modelo es un decoder autorregresivo de tipo Looped Menro. En lugar de apilar 28 capas independientes, define 16 bloques unicos que se recorren en bucle hasta completar 28 capas efectivas, lo que reduce el numero de parametros manteniendo cierta profundidad computacional. Emplea atencion de consultas agrupadas (12 cabezas de consulta, 2 de clave-valor), activacion SwiGLU y embeddings atados entre entrada y salida. La multimodalidad se resuelve con un proyector que alinea las representaciones del codificador SigLIP2 con el espacio del modelo de lenguaje.
 
-El entrenamiento parte del paso 8.290 de preentrenamiento del modelo base (4.34B tokens). El post-entrenamiento combino 854 pasos de SFT de texto, alineacion del proyector SigLIP2, 250 pasos de SFT de VQA con replay de texto y herramientas en la mitad de los lotes, y 50 grupos de GRPO para herramientas con siete actualizaciones de parametros. El autor publica los resultados de evaluacion con protocolo zero-shot de continuacion y normalizacion por longitud en bytes (acc_norm).
+El entrenamiento parte del modelo base MP-02-500M-Preview, preentrenado con 4.34B tokens en 8.290 pasos. Sobre esa base se aplican varias fases: SFT de texto para chat e instrucciones (854 pasos), alineacion del proyector de vision con SigLIP2 (300 pasos), SFT de VQA con replay de texto y herramientas en la mitad de los lotes (250 pasos) y un ajuste de tool calling mediante GRPO (7 actualizaciones de parametros sobre 50 grupos). No se especifica en la informacion disponible el uso de RLHF o DPO adicionales, ni la composicion detallada del dataset de preentrenamiento.
 
 ## Capacidades
 
 - Generacion de texto e instrucciones en ingles, polaco y frances.
-- Razonamiento basico y respuesta a preguntas de opcion multiple (rendimiento limitado, ver benchmarks).
-- Tool calling: el modelo fue entrenado con GRPO sobre tareas de herramientas en un sandbox propio (inspeccion de workspace, creacion y reparacion de C, reparacion de Python, creacion de HTML, busqueda de documentos offline).
-- Entrada multimodal imagen-texto mediante SigLIP2 y proyector dedicado.
-- Modos de esfuerzo (`low`, `medium`, `off`) que modifican el prompt de generacion.
-- No se documenta soporte de audio ni de agentes multi-paso fuera del harness de herramientas del autor.
+- Razonamiento basico de multiples pasos y respuesta a preguntas (limitado por el tamano de 500M).
+- Generacion de codigo: la model card incluye un ejemplo de escritura de una funcion Python para sumar numeros pares de una lista.
+- Tool calling / function calling: emite texto de llamada a herramientas para que lo interprete una aplicacion anfitriona, ajustado mediante GRPO.
+- Entrada multimodal texto-imagen: descripcion de imagenes y respuesta a preguntas visuales (VQA) mediante SigLIP2.
+- Modo de esfuerzo configurable en la CLI (`--effort off`), orientado al control de razonamiento.
+- No se documentan capacidades de audio ni de salida distinta de texto.
 
 ## Casos de uso
 
-- Investigacion sobre transformers con bucles: el modelo permite estudiar como la reutilizacion de bloques afecta al rendimiento en tareas estandar, con pesos y codigo de inferencia publicados.
-- Reproduccion de experimentos de post-entrenamiento: el autor detalla pasos de SFT y GRPO, lo que facilita replicar el pipeline en un entorno controlado.
-- Pruebas de tool calling en entornos aislados: el modelo puede integrarse en un harness propio para evaluar generacion y reparacion de codigo C, Python y HTML en sandboxes.
-- Prototipado de asistentes multilingues de bajo coste en ingles, polaco y frances, siempre que se acepten las limitaciones de calidad documentadas.
-- Experimentos de vision-lenguaje a pequena escala: clasificacion o descripcion de imagenes con SigLIP2 como codificador, util para validar pipelines multimodales.
-- Docencia y evaluacion de modelos pequenos: sirve como caso de estudio de un modelo de ~500M parametros con contexto de 4.096 tokens y resultados de benchmark publicados.
+- Prototipado de asistentes conversacionales en local: con solo ~996 MB en BF16 y ejecucion en CPU o CUDA, sirve para validar flujos de chat multi-turno en equipos sin GPU dedicada.
+- Investigacion sobre transformadores con bucles: permite experimentar con la reutilizacion de bloques (16 unicos, 28 efectivos) en un modelo pequeno y comparar con arquitecturas apiladas equivalentes.
+- Descripcion de imagenes y VQA ligera: integrado con SigLIP2, puede usarse para etiquetado asistido o respuesta a preguntas sobre capturas y documentos escaneados en entornos de bajo recurso.
+- Pruebas de tool calling en agentes: el ajuste GRPO permite evaluar pipelines de llamada a funciones (APIs, calculadoras, busquedas) en un modelo de bajo coste antes de escalar a modelos mayores.
+- Generacion de codigo asistida en entornos educativos: el ejemplo de la model card (funciones Python sencillas) encaja en tutoria o autocompletado basico donde no se requiere precision de produccion.
+- Experimentacion multilingue acotada: cubre ingles, polaco y frances, util para validar tecnicas de adaptacion linguistica en modelos pequenos.
+- Base para fine-tuning propio: al ser un modelo de 500M con pesos safetensors y codigo PyTorch incluido, es un punto de partida manejable para tareas especificas con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (500 ejemplos por tarea, seed 0, scoring zero-shot de continuacion, H100 con autocast BF16):
+Los unicos resultados publicados en la informacion disponible son de la evaluacion ARC-Challenge (acc_norm), comparando el modelo chat con su base:
 
-| Tarea | Metrica | Base Preview | Chat Preview |
-|---|---|---:|---:|
-| ARC-Challenge | acc_norm | 29,00% | 31,60% |
-| ARC-Easy | acc | 47,80% | 45,60% |
-| HellaSwag | acc_norm | 34,80% | 36,80% |
-| OpenBookQA | acc_norm | 27,40% | 28,20% |
-| PIQA | acc_norm | 61,60% | 61,60% |
-| SciQ | acc_norm | 70,20% | 73,00% |
-| WinoGrande | acc | 51,20% | 48,80% |
-| Media de siete tareas | | 46,00% | 46,51% |
+| Tarea | MP-02-500M-Chat-Preview | MP-02-500M-Preview (base) |
+|---|---|---|
+| ARC-Challenge (acc_norm) | 31,60 % | 29,00 % |
 
-En el sandbox de herramientas del autor, el checkpoint chat obtuvo un 95,33% de recompensa media y credito completo en 28 de 30 tareas con semilla, frente al 93,00% y 27 tareas del checkpoint previo al GRPO. En una prueba diagnostica de chat y vision, el modelo obtuvo 1/6 en ejemplos de color y OCR (devolvio azul en los tres circulos y fallo los tres ejemplos de OCR).
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otras tareas de razonamiento, codigo o vision.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 1 GB para los pesos (497,9M parametros), mas memoria adicional para el codificador SigLIP2 y el contexto.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para texto; una GPU consumer reciente (RTX 3060 o superior) es suficiente. El autor evaluo en H100, pero el tamano no lo requiere.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con suficiente VRAM para el codificador de vision.
-- Opciones de despliegue: implementacion PyTorch propia incluida en el repositorio (`run.py`), con `torch`, `safetensors`, `huggingface_hub` y `tokenizers>=0.23.2`; para imagen, `transformers>=4.51` y `pillow`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Pesos en BF16 de aproximadamente 996 MB; el repo completo ocupa 1.0 GB.
+- Inferencia de texto en CPU o CUDA; la CLI usa FP32 en CPU y BF16 o FP16 en CUDA.
+- La entrada de imagen requiere descargar aparte el codificador SigLIP2 (google/siglip2-base-patch16-384) e instalar `transformers>=4.51` y `pillow`.
+- Cabe holgadamente en cualquier GPU de consumo (por ejemplo, RTX 3060, RTX 4060, RTX 4090) e incluso en CPU para texto.
+- Despliegue: el repo incluye la implementacion PyTorch Menro y el tokenizer, y se ejecuta con `run.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---:|---:|---|---|
-| MP-02-500M-Chat-Preview | 497,9M | 4.096 | to-be-decided | Transformer con bucles, multimodal, tool calling; media de 46,51% en siete tareas |
-| MP-02-500M-Preview (base) | 497,9M | 4.096 | to-be-decided | Checkpoint base del mismo autor, media de 46,00% |
-| Alternativas de ~500M | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible. A modo de referencia estructural:
 
-No se han publicado comparaciones con modelos de terceros en la informacion disponible.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| MP-02-500M-Chat-Preview | ~498M | 4.096 | to-be-decided | Looped transformer, multimodal via SigLIP2, tool calling con GRPO |
+| MP-02-500M-Preview (base) | ~498M | 4.096 | to-be-decided | Modelo base del que deriva, sin ajuste de chat |
+| MP-01-100M-Chat | ~100M (segun nombre) | no disponible | no disponible | Modelo anterior del mismo equipo |
+
+No se dispone de datos publicados que permitan comparar rendimiento con alternativas de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- Calidad de razonamiento baja: la media de siete tareas ronda el 46%, con WinoGrande y ARC-Easy por debajo del checkpoint base.
-- Fallos documentados en generacion de pares pregunta-respuesta, errores aritmeticos y repeticion de exposicion en roleplay de tres turnos.
-- Vision muy limitada: 1/6 en el diagnostico de color y OCR, con respuestas incorrectas sistematicas.
-- El tool calling requiere un harness externo; el CLI solo genera una respuesta y no ejecuta herramientas.
-- Cobertura linguistica reducida a ingles, polaco y frances; no se documenta espanol.
-- Licencia pendiente de decision ("to-be-decided"), lo que impide confirmar el uso comercial.
-- Riesgo de alucinacion y de respuestas inconsistentes segun el modo de esfuerzo (`low`, `medium`, `off`).
-- Modelo de research preview con 0 descargas y 0 likes en el momento de la consulta; sin validacion externa.
-- No hay informacion sobre cuantizaciones ni sobre rendimiento en produccion.
+- Modelo de investigacion temprana: la propia model card lo califica como "early research model"; no esta validado para produccion.
+- Licencia sin decidir ("to-be-decided" / "other"): no hay garantia de uso comercial y las condiciones pueden cambiar.
+- Resultados de evaluacion muy escasos: solo se publica ARC-Challenge; no hay datos de MMLU, codigo, matematicas ni vision, lo que impide estimar su calidad real.
+- Riesgo elevado de alucinacion y errores de razonamiento por su tamano (500M parametros) y su contexto limitado a 4.096 tokens.
+- Cobertura linguistica reducida (ingles, polaco, frances); el espanol no esta soportado de forma declarada.
+- La multimodalidad depende de un codificador externo (SigLIP2) que se descarga por separado, con el coste y las dependencias adicionales que ello implica.
+- El tool calling se entrena con muy pocas actualizaciones (7 sobre 50 grupos), por lo que su fiabilidad es limitada.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad; conviene realizar auditorias propias antes de cualquier uso con usuarios.
+- Sin soporte documentado para motores de inferencia estandar (vLLM, llama.cpp), lo que limita su integracion en infraestructuras de produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Manprot/MP-02-500M-Chat-Preview
 - Modelo base: https://huggingface.co/Manprot/MP-02-500M-Preview
-- Codificador de vision SigLIP2: https://huggingface.co/google/siglip2-base-patch16-384
-- Resultados de evaluacion: eval_results.json (incluido en el repositorio del modelo)
+- Coleccion MP-02 Previews: https://huggingface.co/collections/Manprot/mp-02-previews-6b129ec764433d8420f7e98f
+- Modelo anterior MP-01-100M-Chat: https://huggingface.co/Manprot/MP-01-100M-Chat
+- Codificador SigLIP2: https://huggingface.co/google/siglip2-base-patch16-384
+- Perfil del equipo Manprot: https://huggingface.co/Manprot

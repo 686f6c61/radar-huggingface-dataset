@@ -5,7 +5,7 @@
   "author": "anemll",
   "url": "https://huggingface.co/anemll/anemll-forge-qwen3.8-27B-TP2-C1",
   "created_at": "2026-11-28T13:52:56.000Z",
-  "updated_at": "2026-12-01T23:54:59.000Z",
+  "updated_at": "2026-12-07T10:52:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,6 +27,7 @@
     "tree-verification",
     "long-context",
     "harness-adapter",
+    "continuous-batching",
     "text-generation",
     "base_model:Qwen/Qwen3.8-27B",
     "base_model:merge:Qwen/Qwen3.8-27B",
@@ -54,11 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Frontend Frameworks for Responsive Web Design - GeeksforGeeks",
-      "url": "https://www.geeksforgeeks.org/blogs/best-frontend-frameworks-for-responsive-web-design/",
-      "snippet": "Oct 9, 2026 · Frontend frameworks simplify the development of responsive websites that adapt to different screen sizes and devices. …"
-    }
-  ]
+  "sources": []
 }

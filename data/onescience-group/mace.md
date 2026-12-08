@@ -2,95 +2,91 @@
 
 ## Resumen
 
-MACE es un potencial interatómico de aprendizaje automático (MLIP, por sus siglas en inglés) desarrollado por OneScience-Group para la simulación de sistemas moleculares y de materiales. Se basa en una red neuronal de grafos equivariante bajo el grupo E(3), lo que le permite predecir energías y fuerzas de estructuras atómicas con alta precisión y eficiencia. El modelo se enmarca en el proyecto OneScience, una plataforma de computación científica con inteligencia artificial, y su implementación de referencia proviene del proyecto upstream MACE, publicado bajo licencia MIT.
+MACE es un potencial interatómico de aprendizaje automático (machine-learning interatomic potential, MLIP) desarrollado originalmente por el grupo ACEsuit y empaquetado en el repositorio OneScience-Group/MACE como ejemplo de la categoría MatChem de la plataforma OneScience. Se basa en una red neuronal de grafos E(3)-equivariante con message passing de orden superior, y su función es predecir la energía y las fuerzas de estructuras atómicas para simulaciones de dinámica molecular y cálculo de materiales con precisión cercana a la de métodos de primeros principios (DFT) pero a un coste computacional mucho menor.
 
-La relevancia de MACE radica en su capacidad para acelerar simulaciones de dinámica molecular y optimización de estructuras, sustituyendo los costosos cálculos de primeros principios (DFT) por predicciones rápidas basadas en redes neuronales. Al ser un modelo entrenable, los usuarios pueden adaptarlo a sus propios conjuntos de datos, lo que lo convierte en una herramienta flexible para investigación en química computacional, ciencia de materiales y diseño de fármacos. En la actualidad, la versión publicada en Hugging Face no incluye pesos preentrenados, por lo que su uso requiere un proceso de entrenamiento previo.
+El repositorio publicado en Hugging Face no contiene pesos entrenados: es un paquete de formación (training package) con scripts, configuraciones YAML y utilidades para entrenar modelos MACE sobre datos en formato HDF5/XYZ. Incluye configuraciones de ejemplo para los conjuntos de datos DMC, ANI1x, water y nanotube, y soporta entrenamiento en GPU y en aceleradores DCU (arquitectura china) mediante el stack DTK.
 
-## Especificaciones tecnicas
+Es relevante para investigadores en ciencia de materiales computacional que quieran reproducir el pipeline de entrenamiento de MACE dentro del ecosistema OneScience, incluyendo entrenamiento distribuido multi-GPU/multi-nodo, validación durante el entrenamiento y comprobaciones de conectividad del entorno. No es un modelo de lenguaje: no genera texto, no tiene ventana de contexto en el sentido de los LLM y no soporta tool calling ni razonamiento multi-paso.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de grafos equivariante E(3) (E(3)-equivariant graph neural network) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; trabaja con estructuras atómicas) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (etiquetas de la model card) |
+| Arquitectura | Red neuronal de grafos E(3)-equivariante con message passing de orden superior (MACE) |
+| Parametros totales | no disponible (depende de la configuración de entrenamiento; el repositorio no incluye pesos) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje; el equivalente es el radio de corte de los grafos atómicos, no especificado en la información disponible) |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones para MLIP en este repositorio) |
+| Idiomas soportados | en (documentación y configuración en inglés; el modelo en sí opera sobre estructuras atómicas, no sobre texto) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no se incluyen pesos preentrenados; el entrenamiento produce checkpoints en formato PyTorch) |
+| Formato de pesos | no disponible (el repositorio no incluye pesos; los datos de entrenamiento se leen en HDF5/XYZ) |
 
 ## Arquitectura y entrenamiento
 
-MACE emplea una arquitectura de red neuronal de grafos equivariante bajo el grupo E(3), lo que garantiza que las predicciones de energía y fuerzas sean invariantes y equivariantes respectivamente ante rotaciones y traslaciones del sistema atómico. Esta propiedad es fundamental para que el potencial sea físicamente consistente y transferible entre distintas configuraciones. El modelo procesa estructuras atómicas representadas como grafos, donde los nodos son átomos y las aristas representan enlaces o interacciones, y utiliza mensajes de orden superior para capturar interacciones de muchos cuerpos.
+MACE emplea una arquitectura de red neuronal de grafos equivariante al grupo E(3) (rotaciones, traslaciones e inversión en el espacio 3D), con capas de message passing de orden superior que incorporan características de muchos cuerpos. Esta construcción permite alcanzar errores de energía y fuerza comparables a los de potenciales de referencia DFT con un coste de inferencia muy inferior al de la simulación ab initio. El repositorio OneScience proporciona la infraestructura de entrenamiento: lectura de datos HDF5/XYZ, configuraciones YAML, cálculo de estadísticas del dataset, validación con métricas de error de energía y fuerza, y soporte de entrenamiento distribuido con `torchrun` y SLURM.
 
-El entrenamiento se realiza con datos en formato HDF5 o XYZ, y el repositorio proporciona configuraciones de ejemplo para conjuntos de datos como DMC, ANI1x, agua y nanotubos. No se especifican el número de tokens (no aplica), el tamaño del dataset ni si se emplearon técnicas como RLHF o DPO, ya que se trata de un modelo de potencial interatómico y no de un modelo de lenguaje. La implementación de referencia está disponible en el repositorio oficial de MACE (ACEsuit/mace) y el código de OneScience se basa en ella, manteniendo la licencia MIT.
+Los datos de entrenamiento no se incluyen en el repositorio; el usuario debe descargarlos por separado. Las configuraciones de ejemplo cubren los conjuntos DMC, ANI1x, water y nanotube, alojados en la organización OneScience-Group de Hugging Face. No se especifican en la información disponible el número de tokens (no aplica), la composición exacta de los datasets ni si se emplearon técnicas de refinamiento tipo RLHF/DPO (no aplicables a MLIP). Tampoco se documentan innovaciones como decodificación especulativa o atención lineal, que no tienen sentido en este dominio.
 
 ## Capacidades
 
-- Prediccion de energia total de estructuras atomicas.
-- Prediccion de fuerzas atomicas (gradientes de la energia respecto a las posiciones).
-- Optimizacion de estructuras (relajacion geometrica) para encontrar minimos de energia.
-- Entrenamiento de potenciales interatomicos personalizados a partir de datos propios (HDF5/XYZ).
-- Soporte para entrenamiento distribuido en multiples GPUs o DCUs (unidades de computo dedicadas, similares a GPUs, usadas en entornos chinos).
-- Evaluacion de metricas de error de energia y fuerza sobre conjuntos de validacion durante el entrenamiento.
-- Compatibilidad con entornos de computacion cientifica como OneScience MatChem, que incluye PyYAML y h5py para gestion de datos y configuracion.
-- Capacidad de ejecucion en CPU para pruebas de conectividad y configuraciones pequenas, aunque el entrenamiento completo requiere GPU o DCU.
+- Predicción de energía y fuerzas de estructuras atómicas de moléculas y materiales.
+- Optimización de estructuras (structure optimization) a partir del potencial aprendido.
+- Entrenamiento de potenciales interatómicos a partir de datos HDF5/XYZ con configuración estándar.
+- Comprobación previa (preflight) de entrenamiento distribuido multi-GPU y multi-nodo, verificando rutas de datos y coherencia de estadísticas.
+- Evaluación en conjunto de validación con métricas de error de energía y fuerza durante el entrenamiento.
+- Migración de configuraciones existentes a datos HDF5/XYZ propios y a ficheros de estadísticas personalizados.
+- Comprobación de conectividad del entorno OneScience MatChem, incluyendo PyYAML, h5py y legibilidad de los datos.
+- Soporte de ejecución en GPU y en aceleradores DCU con DTK 25.04.2 o superior.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües en el sentido de los modelos de lenguaje.
 
 ## Casos de uso
 
-- Entrenamiento de potenciales interatomicos para dinamica molecular: el modelo puede entrenarse con datos de simulaciones DFT para reproducir superficies de energia potencial, permitiendo simulaciones de larga duracion a una fraccion del coste computacional.
-- Optimizacion de estructuras cristalinas y moleculares: gracias a su capacidad de prediccion de energia y fuerzas, MACE puede usarse para relajar geometrias y encontrar configuraciones estables en materiales.
-- Simulacion de propiedades termodinamicas: una vez entrenado, el potencial puede integrarse en codigos de dinamica molecular para calcular propiedades como capacidad calorifica, coeficientes de difusion o puntos de fusion.
-- Exploracion de superficies de energia potencial en quimica: el modelo permite muestrear configuraciones de baja energia para estudiar mecanismos de reaccion o transiciones conformacionales.
-- Verificacion de entornos de computacion distribuida: el script de preflight incluido en el repositorio permite comprobar la conectividad multi-GPU/multi-nodo y la consistencia de rutas de datos antes de lanzar entrenamientos a gran escala.
-- Migracion de datos personalizados: los usuarios pueden adaptar las configuraciones de entrenamiento a sus propios conjuntos de datos HDF5/XYZ, lo que facilita la aplicacion del modelo a sistemas especificos no cubiertos por los ejemplos proporcionados.
+- Entrenamiento de potenciales interatómicos para un sistema concreto: partiendo de datos HDF5/XYZ propios, se ajusta una configuración YAML y se lanza el entrenamiento con `scripts/demo/run.sh`, obteniendo un potencial específico para ese material o molécula.
+- Simulación de dinámica molecular acelerada: el potencial entrenado sustituye a la evaluación DFT en cada paso de integración, reduciendo el coste de simulaciones de agua, nanotubos o moléculas orgánicas en varios órdenes de magnitud.
+- Cribado de materiales: se entrena un potencial sobre un dataset representativo y se usa para relajar y evaluar energías de muchas estructuras candidatas antes de validar las más prometedoras con DFT.
+- Puesta a punto de entrenamiento distribuido: el script de preflight verifica rutas de datos, estadísticas y ajustes multi-GPU/multi-nodo antes de lanzar trabajos largos en clúster, evitando fallos costosos.
+- Reproducción de resultados de la literatura MACE: las configuraciones de ejemplo para DMC, ANI1x, water y nanotube permiten reproducir pipelines de referencia y comparar métricas de error de energía y fuerza.
+- Integración en flujos de trabajo de ciencia de materiales con SLURM: el soporte de `--submit` permite encolar entrenamientos en clústeres HPC con gestión de trabajos estándar.
+- Evaluación comparativa de datasets: la migración de configuraciones a datos propios facilita comparar el rendimiento de un mismo esquema MACE sobre distintos conjuntos de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de rendimiento ni comparaciones con otros modelos. Se recomienda consultar el articulo original de MACE (*MACE: Higher order equivariant message passing neural networks for fast and accurate force fields*) para obtener datos de precision y eficiencia, aunque dichos datos no se reproducen aqui por no estar incluidos en el material proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye pesos entrenados ni tablas de métricas; solo describe que durante el entrenamiento se reportan métricas de error de energía y fuerza sobre el conjunto de validación, sin valores concretos.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU para el entrenamiento. No se especifica la VRAM minima ni el modelo de GPU concreto.
-- Una CPU puede utilizarse para comprobaciones de importacion y pruebas de conectividad con configuraciones pequenas, pero el entrenamiento completo sera lento.
-- Para usuarios de DCU, se requiere instalar DTK (25.04.2 o posterior) o la version recomendada por OneScience para el cluster correspondiente.
-- El entorno de ejecucion se instala mediante `pip install onescience[matchem-gpu]` o `onescience[matchem-dcu]`, dependiendo del hardware.
-- No se proporcionan datos de latencia ni throughput para inferencia.
-- Las opciones de despliegue se limitan al uso dentro del ecosistema OneScience, con scripts de entrenamiento para una o varias GPUs, y soporte para SLURM en entornos de supercomputacion.
+- Se recomienda GPU o DCU para el entrenamiento; la CPU solo es adecuada para comprobaciones de importación y tests de conectividad con configuraciones pequeñas.
+- Los usuarios de DCU deben instalar DTK 25.04.2 o superior (o la versión recomendada por OneScience para su clúster).
+- El repositorio documenta ejemplos de entrenamiento con una GPU y con ocho GPUs/DCU (`ani1x_8dcu.yaml`).
+- No se especifican en la información disponible modelos concretos de GPU (A100, H100, RTX 4090) ni requisitos de VRAM.
+- Despliegue: el flujo documentado es mediante el paquete `onescience[matchem-gpu]` o `onescience[matchem-dcu]`, con lanzamiento vía `scripts/demo/run.sh`, `torchrun` o SLURM. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- No se dispone de datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativos en la informacion proporcionada. MACE pertenece a la categoria de potenciales interatomicos basados en redes neuronales equivariantes, junto con otros modelos como NequIP, Allegro o SchNet. Sin embargo, sin datos numericos de benchmarks, no es posible establecer una comparacion cuantitativa. La siguiente tabla resume caracteristicas generales conocidas de estos modelos, pero los valores de rendimiento no estan disponibles.
-
-| Modelo | Arquitectura | Licencia | Pesos preentrenados | Referencia |
-|---|---|---|---|---|
-| MACE (OneScience) | GNN equivariante E(3) | MIT | No incluidos | Repositorio de Hugging Face |
-| NequIP | GNN equivariante E(3) | MIT | Disponibles (varios) | Repositorio oficial |
-| Allegro | GNN equivariante E(3) local | MIT | Disponibles | Repositorio oficial |
-
-Nota: los datos de la tabla se basan en conocimiento general y no en la informacion proporcionada en la model card. No se han verificado los pesos preentrenados de NequIP y Allegro en este documento.
+No disponible. La información proporcionada no incluye comparaciones con otros potenciales interatómicos de aprendizaje automático (por ejemplo, NequIP, SchNet o Allegro) ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye pesos entrenados; los usuarios deben entrenar el modelo desde cero con sus propios datos. Esto requiere acceso a conjuntos de datos de calidad y recursos computacionales adecuados.
-- Los datos de entrenamiento no estan incluidos en el paquete; deben descargarse por separado desde Hugging Face (por ejemplo, el dataset DMC) o proporcionarse por el usuario.
-- La model card no especifica el tamaño del modelo ni el numero de parametros, lo que dificulta estimar los requisitos de memoria y el rendimiento esperado.
-- No se documentan limitaciones en cuanto a la transferibilidad a sistemas fuera de los dominios de entrenamiento; como cualquier MLIP, el modelo puede producir predicciones poco fiables en configuraciones muy diferentes a las vistas durante el entrenamiento.
-- Al ser un modelo de fisica, no presenta sesgos sociales, pero si puede sufrir de alucinaciones en el sentido de predecir energias o fuerzas incorrectas si se usa fuera de su dominio de validez.
-- La licencia MIT permite uso comercial, pero el codigo de referencia proviene del proyecto MACE upstream, que tambien es MIT; no hay restricciones adicionales conocidas.
-- La documentacion esta en ingles; no hay version en espanol.
-- El entorno de instalacion depende de los repositorios de OneScience (mirrors.onescience.ai), que pueden no ser accesibles desde todas las redes o regiones.
+- El repositorio no incluye pesos entrenados; es necesario entrenar el modelo siguiendo el procedimiento documentado para obtener un potencial utilizable.
+- Los datos de entrenamiento no se distribuyen con el repositorio y deben descargarse por separado; las rutas de los YAML deben ajustarse a los datasets propios.
+- El modelo opera sobre estructuras atómicas, no sobre texto: no es un modelo de lenguaje y no debe evaluarse con métricas de NLP.
+- La calidad del potencial depende críticamente del dataset de entrenamiento; un potencial entrenado sobre un sistema (por ejemplo, agua) no es necesariamente transferible a otro.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas en el sentido de los LLM; el riesgo relevante es la extrapolación fuera de la distribución de entrenamiento del potencial.
+- La licencia MIT del código permite uso comercial, pero se recomienda citar el paper original de MACE, los proyectos OneScience y los datasets utilizados en publicaciones derivadas.
+- El soporte de DCU requiere DTK y versiones específicas del stack; la compatibilidad con otras configuraciones de hardware no está documentada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/MACE
-- Repositorio de referencia MACE (ACEsuit): https://github.com/ACEsuit/mace
-- Paper original: *MACE: Higher order equivariant message passing neural networks for fast and accurate force fields* (no se proporciona URL directa en la model card)
+- Repositorio en Hugging Face: https://huggingface.co/OneScience-Group/MACE
+- Implementación de referencia de MACE: https://github.com/ACEsuit/mace
+- Licencia del código MACE upstream: https://github.com/ACEsuit/mace/blob/main/LICENSE
 - Repositorio principal de OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio de habilidades de OneScience en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio de skills de OneScience en GitHub: https://github.com/onescience-ai/oneskills
 - Repositorio principal de OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- Repositorio de habilidades de OneScience en Gitee: https://gitee.com/onescience-ai/oneskills
-- Dataset de ejemplo DMC: https://huggingface.co/datasets/OneScience-Group/DMC
+- Repositorio de skills de OneScience en Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno online OneCode (AI4S): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Dataset DMC: https://huggingface.co/datasets/OneScience-Group/DMC
 - Dataset ANI1x: https://huggingface.co/datasets/OneScience-Group/ANI1x
-- Dataset de agua: https://huggingface.co/datasets/OneScience-Group/water
-- Dataset de nanotubos: https://huggingface.co/datasets/OneScience-Group/nanotube
+- Dataset water: https://huggingface.co/datasets/OneScience-Group/water
+- Dataset nanotube: https://huggingface.co/datasets/OneScience-Group/nanotube

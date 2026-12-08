@@ -53,16 +53,5 @@
   "renamed_to": "OpenRAL/rskill-xr1-panda_mobile-robocasa",
   "renamed_at": "2026-12-06T04:29:59.013Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-xr1-panda_mobile-robocasa365-nf4 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-xr1-panda_mobile-robocasa365-nf4",
-      "snippet": "OpenRAL / rskill-xr1-panda_mobile-robocasa365-nf4 like 0 Follow OpenRAL 2 Robotics Safetensors English mibot OpenRAL rskill xr1 vision-language-action nf4 4-bit precision panda_mobile robocasa365 custom_code bitsandbytes arxiv:2607.15330 License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new XR-1 RoboCasa365 Preview What this skill does How it works Observation ..."
-    },
-    {
-      "title": "OpenRAL/rskill-xr1-panda_mobile-robocasa-nf4 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-xr1-panda_mobile-robocasa-nf4",
-      "snippet": "OpenRAL / rskill-xr1-panda_mobile-robocasa-nf4 like 0 Follow OpenRAL 2 Robotics Safetensors English mibot OpenRAL rskill xr1 vision-language-action nf4 4-bit precision panda_mobile robocasa custom_code bitsandbytes arxiv:2607.15330 License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new XR-1 RoboCasa Preview What ..."
-    }
-  ]
+  "sources": []
 }

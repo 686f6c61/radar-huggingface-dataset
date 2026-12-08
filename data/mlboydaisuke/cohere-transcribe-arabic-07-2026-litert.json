@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "mlboydaisuke/cohere-transcribe-arabic-07-2026-LiteRT",
+  "slug": "mlboydaisuke-cohere-transcribe-arabic-07-2026-litert",
+  "author": "mlboydaisuke",
+  "url": "https://huggingface.co/mlboydaisuke/cohere-transcribe-arabic-07-2026-LiteRT",
+  "created_at": "2026-12-08T08:02:33.000Z",
+  "updated_at": "2026-12-08T08:14:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "litert-lm",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "litert-lm",
+    "litert",
+    "mediapipe",
+    "tflite",
+    "asr",
+    "speech-recognition",
+    "on-device",
+    "cohere-transcribe",
+    "arabic",
+    "automatic-speech-recognition",
+    "ar",
+    "en",
+    "base_model:CohereLabs/cohere-transcribe-arabic-07-2026",
+    "base_model:quantized:CohereLabs/cohere-transcribe-arabic-07-2026",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4109446240,
+  "storage_human": "4.1 GB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-arabic-07-2026",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "DeFi Aggregators Are Reshaping Access to Decentralized Finance: …",
+      "url": "https://www.ccn.com/education/crypto/how-defi-aggregators-are-reshaping-decentralized-finance-access/",
+      "snippet": "Apr 23, 2026 · As DeFi grows more complex, aggregator platforms simplify access, routing billions in trading volume while …"
+    },
+    {
+      "title": "8 Best Crypto Staking Platforms – Top Choices for Max Yields 2026",
+      "url": "https://coinedition.com/8-best-crypto-staking-platforms-top-choices-for-max-yields-2026/",
+      "snippet": "Dec 18, 2025 · 8. KuCoin Platforms like KuCoin also provide staking solutions with a broad token selection and competitive reward …"
+    },
+    {
+      "title": "How to Optimize DeFi Staking Rewards with Yield Aggregators in 2026",
+      "url": "https://www.moneymade.io/resources/yield-aggregators",
+      "snippet": "Jun 23, 2022 · A DeFi yield aggregator is a platform that automates the work of earning passive income from yield farming. …"
+    }
+  ]
+}

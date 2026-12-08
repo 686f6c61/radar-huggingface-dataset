@@ -2,108 +2,101 @@
 
 ## Resumen
 
-Swift-Qwen3.8-27b-FP8 es una cuantización en FP8 del modelo Swift-Qwen3.8-27B, publicada por el usuario vwdubb. El modelo original lo desarrolla UkisAI como derivado de Qwen3.8-27B orientado a la eficiencia de razonamiento: según su model card, reduce el número de tokens de "thinking" en un 58,3% (mediana en GPQA-Diamond) manteniendo una pérdida de rendimiento inferior al 1%, lo que se traduce en una aceleración de hasta x1,95 en varias tareas. Esta variante concreta aplica cuantización de 8 bits con la librería compressed-tensors sobre los pesos del modelo base, con 27.781.427.952 parámetros (~27,8B) y un repositorio de 38,5 GB.
+Swift-Qwen3.8-27b-FP8 es una cuantización en FP8 del modelo Swift-Qwen3.8-27B, publicado por el usuario vwdubb en Hugging Face. El modelo base, desarrollado por UkisAI, es un derivado de Qwen3.8-27B optimizado para razonamiento eficiente: según la model card, genera un 58,3 % menos de tokens de pensamiento manteniendo una pérdida de rendimiento inferior al 1 %, lo que se traduce en una aceleración de hasta 1,95x en varias tareas. Esta versión concreta aplica cuantización FP8 mediante compressed-tensors sobre los pesos del modelo base, reduciendo el tamaño del repositorio a 66,8 GB para facilitar el despliegue en infraestructura con memoria limitada.
 
-El problema que resuelve es doble. Por un lado, el sobrepensamiento (overthinking) de los modelos de razonamiento: trazas de pensamiento larguísimas que disparan el coste de inferencia sin mejorar la respuesta. Por otro, el coste de despliegue: al pasar los pesos a FP8 se reduce aproximadamente a la mitad el espacio ocupado respecto a BF16, lo que abarata memoria y ancho de banda en servidores con GPU Ada u Hopper. La pipeline declarada es image-text-to-text, de modo que el modelo conserva capacidades multimodales de entrada de imagen, además de generación de texto, razonamiento y conversación multturno.
+El modelo se presenta como un pipeline image-text-to-text con arquitectura basada en Qwen3.5 (tag qwen3_5), 27.781.427.952 parámetros totales según los safetensors, y capacidades multimodales de entrada imagen-texto. Incorpora un adaptador LoRA y una componente de transferencia derivada de ThinkingCap-Qwen3.6-27B de BottleCap AI. Está pensado para cargas de trabajo de razonamiento donde el coste por token de salida es determinante, como agentes autónomos o pipelines de código en producción.
 
-Es relevante ahora porque la familia Qwen3.x es una de las referencias abiertas en modelos de razonamiento de tamano medio, y las variantes "token-efficient" atacan directamente el principal coste operativo de estos sistemas: el número de tokens generados por consulta. Al estar publicado como cuantización FP8 con licencia swift-open-license-1.0 y acceso restringido (gated) en el modelo base, conviene revisar las condiciones de uso comercial antes de integrarlo en producción.
+La relevancia actual del modelo radica en su enfoque en la eficiencia de tokens de razonamiento: en lugar de aumentar el tamaño del modelo, reduce la verbosidad del proceso de pensamiento. Los benchmarks publicados muestran reducciones de tokens medios de entre el 41 % y el 58,3 % en GPQA-Diamond, con caídas de precisión de apenas décimas. La licencia es swift-open-license-1.0, con acceso restringido (gated), lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer derivado de Qwen3.8-27B; los tags indican qwen3_5/qwen3_8; no se especifica si es denso o MoE) |
-| Parametros totales | 27.781.427.952 (~27,8B) |
-| Parametros activos | no aplica / no disponible (no hay indicios de arquitectura MoE en la informacion proporcionada) |
+| Arquitectura | Transformer multimodal basada en Qwen3.5 (tag qwen3_5), con adaptador LoRA y componente de transferencia de ThinkingCap |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (compressed-tensors); el modelo base dispone de una variante GGUF en repositorio separado |
+| Tipos de cuantizacion | FP8 (compressed-tensors); el modelo base dispone de version GGUF |
 | Idiomas soportados | no disponible |
-| Licencia | swift-open-license-1.0 (etiquetada como license: other, con apartado de enterprise licensing) |
-| Formato de pesos | safetensors (cuantizacion FP8 via compressed-tensors), libreria transformers |
+| Licencia | swift-open-license-1.0 (acceso restringido, gated) |
+| Formato de pesos | safetensors (FP8, compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Swift-Qwen3.8-27B es un derivado de Qwen3.8-27B entrenado con un enfoque de eficiencia de razonamiento. Segun la model card, UkisAI identifico una serie de tokens marcadores de razonamiento que, en su analisis de los rollouts del modelo, disparan el sobrepensamiento; el ajuste fino penaliza el uso de esos tokens durante el razonamiento, de modo que el modelo produce trazas mas cortas y, segun sus pruebas, con menos errores por sobrepensamiento. Ademas, incorpora un componente de transferencia derivado de ThinkingCap-Qwen3.6-27B de BottleCap AI. El pipeline declarado es image-text-to-text y los tags incluyen lora, lo que sugiere que el ajuste se materializo como adaptador LoRA antes de fusionarse con la base.
+La arquitectura subyacente es un transformer multimodal de la familia Qwen3.5, con pipeline image-text-to-text, lo que indica capacidad de procesar entradas de imagen y texto. Sobre el modelo base Qwen3.8-27B, UkisAI aplicó un proceso de fine-tuning que penaliza el uso de tokens marcadores de razonamiento identificados como desencadenantes de sobrepensamiento (overthinking) en los rollouts de razonamiento de Qwen. El resultado son trazas de pensamiento más cortas y, según la model card, menos errores de sobrepensamiento. Adicionalmente, el entrenamiento incorpora una componente de transferencia derivada de ThinkingCap-Qwen3.6-27B de BottleCap AI. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-La variante publicada por vwdubb no modifica el entrenamiento: es una cuantizacion posterior de los pesos a FP8 mediante compressed-tensors, manteniendo el tokenizer, la configuracion y la pipeline image-text-to-text. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documenta si la cuantizacion FP8 ha sido calibrada con un conjunto de datos especifico ni como afecta dicha calibracion a las trazas de razonamiento.
+Esta versión FP8 aplica cuantización de pesos de 8 bits mediante la librería compressed-tensors, lo que reduce el tamaño del repositorio a 66,8 GB. No se detalla si la cuantización afecta a activaciones, ni la configuración exacta de escalas. El modelo conserva el adaptador LoRA del modelo base y las etiquetas think propias del formato de razonamiento de Qwen.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (tag conversational).
-- Razonamiento explicito con trazas de pensamiento mas cortas que el modelo base (efficient-thinking, token-efficient).
-- Razonamiento general y de tipo cientifico (evaluado en GPQA-Diamond) y conocimiento amplio con preguntas de opcion multiple (MMLU-Pro, C-Eval).
-- Seguimiento de instrucciones, evaluado con IFBench.
-- Entrada de imagen ademas de texto (pipeline image-text-to-text), lo que habilita tareas de vision-lenguaje.
-- Capacidad multilingue: no disponible (los benchmarks incluyen C-Eval, de tematica china, pero no se declara la lista de idiomas soportados).
-- Tool calling / function calling: no disponible (no se menciona en la informacion proporcionada).
-- Comportamiento agentico y razonamiento multi-paso: no documentado explicitamente, aunque el modo de razonamiento prolongado es compatible con ese uso.
-- Modo de pensamiento explicito con control de longitud: implicito en el objetivo de eficiencia de tokens, sin parametros de configuracion documentados.
+- Generación de texto y razonamiento multi-paso con trazas de pensamiento reducidas (etiquetas think).
+- Razonamiento eficiente en tokens: reducción media de tokens de pensamiento de hasta el 58,3 % en GPQA-Diamond según la model card.
+- Procesamiento de entradas imagen-texto (pipeline image-text-to-text).
+- Capacidades de instrucción y seguimiento de formato evaluadas en IFBench.
+- Razonamiento en dominios científicos y de conocimiento general (GPQA-Diamond, MMLU-Pro).
+- Razonamiento en chino evaluado en C-Eval.
+- Soporte de tool calling / function calling: no confirmado en la información disponible.
+- Soporte de agentes y multi-step reasoning: no confirmado explícitamente, aunque el formato de razonamiento con etiquetas think es compatible con flujos agénticos.
+- Capacidades multilingües: no disponibles; C-Eval sugiere competencia en chino, pero no se detalla la lista de idiomas.
 
 ## Casos de uso
 
-- Razonamiento cientifico y tecnico asistido: el modelo esta evaluado en GPQA-Diamond (88,28% en la version Swift), por lo que resulta adecuado para responder preguntas de nivel experto en fisica, quimica y biologia con trazas de razonamiento verificables y un coste de tokens un 41% inferior al base.
-- Atencion al cliente automatizada: con capacidad conversacional multi-turno y una pipeline image-text-to-text, puede gestionar consultas que incluyan capturas de pantalla o fotos de producto, reduciendo el coste por conversacion gracias a la menor generacion de tokens de pensamiento.
-- Analisis de documentos e imagenes tecnicas: al aceptar entradas de imagen y texto, sirve para extraer informacion de diagramas, capturas de interfaz o tablas escaneadas y razonar sobre ellas en un unico flujo.
-- Evaluacion academica y generacion de examenes: su rendimiento en C-Eval (90,62%) y MMLU-Pro (84,95%) lo hace util para generar preguntas de opcion multiple con justificacion y para corregir respuestas razonadas.
-- Razonamiento sobre normas e instrucciones largas: evaluado en IFBench (71,80%), es apropiado para tareas de cumplimiento normativo o generacion de respuestas que deben ceñirse estrictamente a un conjunto de reglas.
-- Despliegue en infraestructura con presupuesto de memoria ajustado: al ocupar aproximadamente la mitad que una version BF16, permite servir un modelo de ~27,8B en una sola GPU de 48 GB o en nodos con GPU Ada/Hopper con FP8 nativo, en lugar de requerir dos GPU.
-- Pipelines de generacion de codigo y texto largo: la reduccion de tokens de razonamiento (hasta 58,3% en la mediana de GPQA-Diamond) baja la latencia y el coste por peticion en cargas con muchos usuarios concurrentes.
+- Razonamiento científico asistido: el modelo puede resolver preguntas de nivel experto en física, química y biología, con una puntuación de 88,28 % en GPQA-Diamond y un coste de tokens un 41 % inferior al base, adecuado para herramientas de investigación que necesitan respuestas razonadas con presupuesto de tokens ajustado.
+- Generación y revisión de código en producción: la model card incluye una demostración con un prompt de LiveCodeBench v6, lo que sugiere uso en tareas de código; la reducción de tokens de pensamiento disminuye la latencia y el coste por consulta en pipelines de CI/CD.
+- Evaluación de conocimiento general en inglés y chino: con 84,95 % en MMLU-Pro y 90,62 % en C-Eval, es adecuado para sistemas de preguntas y respuestas multilingües (inglés-chino) en entornos educativos o de soporte interno.
+- Seguimiento de instrucciones complejas: con 71,80 % en IFBench, puede emplearse en sistemas que requieren cumplir restricciones de formato y contenido en prompts largos, como generación de informes estructurados.
+- Asistentes con entrada multimodal: al ser un pipeline image-text-to-text, puede integrarse en herramientas que reciben capturas, diagramas o documentos escaneados junto con instrucciones textuales, por ejemplo en soporte técnico o análisis de documentación.
+- Despliegue en infraestructura con VRAM limitada: la cuantización FP8 reduce el peso a 66,8 GB, lo que permite servir el modelo en nodos con una o dos GPU de 80 GB, abaratando el coste de inferencia frente a la versión BF16.
+- Agentes de razonamiento con presupuesto de tokens: la reducción de tokens de pensamiento (hasta 58,3 % en mediana en GPQA-Diamond) lo hace adecuado para bucles agénticos donde cada paso consume tokens y el coste acumulado es crítico.
 
 ## Benchmarks y rendimiento
 
-Los siguientes datos provienen de la model card del modelo base (ukisai/Swift-Qwen3.8-27b) y comparan Qwen3.8-27B en BF16 con la misma base mas el adaptador Swift. Corresponden al modelo base sin cuantizar, no a esta variante FP8, y son resultados publicados por el autor.
+Resultados publicados en la model card, comparando el modelo base Qwen3.8-27B en BF16 con el mismo modelo más el adaptador Swift (no se especifica si la evaluación se realizó sobre la versión FP8):
 
-| Benchmark | Base (BF16) | Swift | Tokens medios base | Tokens medios Swift | Reduccion mediana |
-|---|---|---|---|---|---|
-| GPQA-Diamond | 88,38% | 88,28% | 15.014 | 8.855 | -58,3% |
-| MMLU-Pro | 85,47% | 84,95% | 2.980 | 1.603 | -28,3% |
-| C-Eval | 90,00% | 90,62% | 1.492 | 804 | -19,3% |
-| IFBench | 73,53% | 71,80% | 8.052 | 4.657 | -50,5% |
+| Benchmark | Base | Swift | Tokens medios base | Tokens medios Swift | Reduccion media | Reduccion mediana |
+|---|---|---|---|---|---|---|
+| GPQA-Diamond | 88,38 % | 88,28 % | 15.014 | 8.855 | 41,0 % | 58,3 % |
+| MMLU-Pro | 85,47 % | 84,95 % | 2.980 | 1.603 | 46,2 % | 28,3 % |
+| C-Eval | 90,00 % | 90,62 % | 1.492 | 804 | 46,1 % | 19,3 % |
+| IFBench | 73,53 % | 71,80 % | 8.052 | 4.657 | 42,2 % | 50,5 % |
 
-La model card se interrumpe tras la seccion "General reasoning", por lo que no se dispone de resultados de otras categorias (codigo, matematicas, vision) ni de las filas de reduccion de tokens medios para todos los casos. No hay benchmarks publicados especificamente para esta cuantizacion FP8.
+La model card indica que la tabla está truncada en la información proporcionada y que la evaluación se limita a la comparación base frente a base más adaptador. No se han publicado resultados de benchmarks específicos para la versión FP8 en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con pesos FP8, el modelo ocupa aproximadamente 28 GB en memoria (27,8B parametros a ~1 byte por parametro). El repositorio completo son 38,5 GB, lo que sugiere que parte de los tensores (embeddings, lm_head o modulos no cuantizados) podrian permanecer en mayor precision. A esa cifra hay que sumar la cache KV, que crece con la longitud de contexto; no se dispone del dato de contexto maximo, por lo que no puede acotarse la cache.
-- GPU recomendadas: A100 80 GB, H100 80 GB, L40S 48 GB, RTX 6000 Ada 48 GB. El modelo base es gated, por lo que el acceso debe solicitarse.
-- GPU de consumo: no cabe en una RTX 4090, RTX 3090 o similar de 24 GB con pesos FP8 completos. Seria necesario repartir el modelo entre varias GPU de 24 GB (por ejemplo, 2x RTX 4090) o recurrir a offload a CPU/RAM, con la penalizacion de latencia correspondiente. Las GPU Ada (RTX 4090, L40S) y Hopper soportan FP8 nativo; en arquitecturas anteriores el FP8 se emularia o se convertiria, con perdida de rendimiento.
-- Opciones de despliegue: transformers (libreria declarada), vLLM y SGLang para servir FP8 con continuous batching, TGI, y llama.cpp/Ollama si se opta por la variante GGUF del modelo base. El tag endpoints_compatible indica compatibilidad con Inference Endpoints.
-- Latencia y throughput: no disponibles para esta variante. El autor reporta una aceleracion de x1,95 en varias tareas atribuible a la reduccion de tokens de razonamiento, pero no se especifican GPU, batch size ni longitud de salida.
+- VRAM estimada para inferencia: el repositorio ocupa 66,8 GB en FP8, por lo que se requiere al menos esa cantidad de memoria para cargar los pesos, más overhead de activaciones y KV cache.
+- GPU recomendadas: una GPU de 80 GB (A100 80GB, H100 80GB) permite cargar el modelo con margen; dos GPU de 48 GB (L40S, A6000) o dos de 40 GB podrían ser suficientes con paralelismo de tensor, aunque no se confirma en la información disponible.
+- GPU de consumo: no cabe en GPU de consumo de 24 GB (RTX 4090) ni de 32 GB en FP8 sin offloading a CPU o paralelismo multi-GPU; no se dispone de datos de rendimiento con offloading.
+- Opciones de despliegue: transformers (librería declarada), con soporte de compressed-tensors; endpoints_compatible según los tags. No se confirma soporte de vLLM, TGI, llama.cpp u Ollama para esta versión FP8; el modelo base dispone de versión GGUF.
+- Latencia y throughput: no disponibles. La model card menciona una aceleración de 1,95x atribuida a la reducción de tokens de pensamiento, no a la cuantización FP8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Contexto | Licencia | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vwdubb/Swift-Qwen3.8-27b-FP8 (este) | ~27,8B | FP8 / safetensors | no disponible | swift-open-license-1.0 | no disponible (sin benchmarks propios) |
-| ukisai/Swift-Qwen3.8-27b (base) | ~27,8B | BF16 / safetensors | no disponible | swift-open-license-1.0 | GPQA-D 88,28%; MMLU-Pro 84,95%; C-Eval 90,62%; IFBench 71,80% |
-| Qwen3.8-27B (referencia del autor) | ~27,8B | BF16 | no disponible | no disponible | GPQA-D 88,38%; MMLU-Pro 85,47%; C-Eval 90,00%; IFBench 73,53% |
-| bottlecapai/ThinkingCap-Qwen3.6-27B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Swift-Qwen3.8-27b-FP8 (este) | 27,78 B | no disponible | GPQA-Diamond 88,28 %; MMLU-Pro 84,95 % | swift-open-license-1.0 (gated) | Hugging Face, FP8 |
+| Qwen3.8-27B (base) | 27 B (aproximado) | no disponible | GPQA-Diamond 88,38 %; MMLU-Pro 85,47 % | no disponible | Hugging Face, BF16 y GGUF |
+| ThinkingCap-Qwen3.6-27B | 27 B (aproximado) | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa se limita a los modelos citados en la documentacion del autor. No se dispone de datos de licencia, contexto ni benchmarks de otros modelos abiertos de tamano similar dentro de la informacion proporcionada, por lo que no se incluyen alternativas adicionales.
+El modelo base Qwen3.8-27B obtiene puntuaciones ligeramente superiores en GPQA-Diamond, MMLU-Pro e IFBench, pero consume entre un 41 % y un 46 % más de tokens medios. ThinkingCap-Qwen3.6-27B es la fuente de la componente de transferencia del entrenamiento de Swift, pero no se dispone de sus resultados para una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion FP8 puede introducir degradaciones adicionales respecto a los resultados publicados, que corresponden a la base en BF16. No hay evaluacion publicada de esta variante concreta.
-- Modelo gated: el acceso esta restringido y requiere aceptar las condiciones del autor.
-- Licencia swift-open-license-1.0 (license: other), con un apartado especifico de enterprise licensing. Es imprescindible revisar el texto completo en el enlace de licencia antes de cualquier uso comercial; no se puede asumir una licencia permisiva tipo Apache 2.0.
-- Sesgos conocidos: no disponibles. No hay documentacion sobre composicion del dataset ni sobre sesgos evaluados.
-- Riesgo de alucinacion: no cuantificado. Al ser un modelo de razonamiento, puede producir cadenas de pensamiento plausibles pero incorrectas, especialmente cuando el ajuste penaliza tokens de verificacion.
-- El objetivo de eficiencia de tokens puede degradar tareas que requieren verificacion o backtracking largo; en la propia tabla, IFBench cae de 73,53% a 71,80%.
-- Limitaciones de idioma: no se declara la lista de idiomas soportados. Los benchmarks incluyen C-Eval (chino), pero no hay garantia de calidad equivalente en castellano.
-- Limitacion de contexto: se desconoce la ventana maxima de contexto, lo que impide planificar el consumo de cache KV en produccion.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en comunidad ni de validacion independiente.
-- El modelo base esta etiquetado como derivado de Qwen3.8-27B, un modelo cuyos pesos podrian no estar publicamente disponibles; conviene verificar los terminos de la cadena de derivacion.
-- El tag qwen3_5 junto a qwen3_8 introduce ambiguedad sobre la version exacta de la arquitectura subyacente.
+- Licencia swift-open-license-1.0 con acceso restringido (gated): es necesario solicitar acceso y revisar los términos antes de cualquier uso comercial; la licencia no es de código abierto estándar.
+- La model card indica que los benchmarks comparan el modelo base BF16 con el adaptador Swift; no hay datos de rendimiento específicos de la cuantización FP8, por lo que puede existir una degradación adicional no documentada.
+- Riesgo de alucinación inherente a los modelos de razonamiento; la reducción de tokens de pensamiento podría aumentar el riesgo en tareas que requieren cadenas de razonamiento largas, aunque la model card afirma que se observan menos errores de sobrepensamiento.
+- Idiomas soportados no documentados; la evaluación en C-Eval sugiere competencia en chino, pero no se garantiza cobertura multilingüe amplia.
+- Longitud de contexto no disponible, lo que impide evaluar su idoneidad para tareas de contexto largo.
+- El repositorio tiene 28 descargas y 0 likes, lo que indica una validación comunitaria muy limitada; no se dispone de informes independientes de calidad.
+- El tag gated: true implica que el acceso puede requerir aprobación manual, con posibles demoras en producción.
+- Soporte de tool calling y despliegue en servidores de inferencia de alto rendimiento (vLLM, TGI) no confirmado para esta versión FP8.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vwdubb/Swift-Qwen3.8-27b-FP8
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen3.8-27b
 - Licencia: https://huggingface.co/ukisai/Swift-Qwen3.8-27b/blob/main/LICENSE
-- Variante GGUF del base: https://huggingface.co/ukisai/Swift-Qwen3.8-27B-GGUF
-- Componente de transferencia: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.6-27B
-- Web del autor: https://ukisai.com
-- Pagina de producto: https://ukisai.com/products/swift
-- Demo en video: https://huggingface.co/ukisai/Swift-Qwen3.8-27b/resolve/main/swift-speed-demo.mp4
-
-Nota: las busquedas web realizadas no devolvieron resultados relevantes sobre este modelo; los unicos enlaces utiles son los anteriores, procedentes de la informacion de Hugging Face. No se han localizado papers, blogs tecnicos ni repositorios adicionales.
+- Web de UkisAI: https://ukisai.com
+- Página de producto Swift: https://ukisai.com/products/swift
+- Versión GGUF del modelo base: https://huggingface.co/ukisai/Swift-Qwen3.8-27B-GGUF
+- ThinkingCap-Qwen3.6-27B (BottleCap AI): https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.6-27B

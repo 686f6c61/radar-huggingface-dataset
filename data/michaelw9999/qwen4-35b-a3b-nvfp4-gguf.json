@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "michaelw9999/Qwen4-35B-A3B-NVFP4-GGUF",
+  "slug": "michaelw9999-qwen4-35b-a3b-nvfp4-gguf",
+  "author": "michaelw9999",
+  "url": "https://huggingface.co/michaelw9999/Qwen4-35B-A3B-NVFP4-GGUF",
+  "created_at": "2026-12-06T23:40:43.000Z",
+  "updated_at": "2026-12-08T12:05:23.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 56376731520,
+  "parameters_human": "56.38B",
+  "storage_bytes": 137351905728,
+  "storage_human": "137.4 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "beileng",
   "url": "https://huggingface.co/beileng/rewrite4-medium-q4km",
   "created_at": "2026-12-04T11:07:25.000Z",
-  "updated_at": "2026-12-04T14:57:24.000Z",
+  "updated_at": "2026-12-07T09:04:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 870,
+  "downloads_30d": 875,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

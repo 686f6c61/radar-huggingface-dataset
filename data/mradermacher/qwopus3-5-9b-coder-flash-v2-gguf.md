@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Qwopus3.5-9B-Coder-Flash-v2-GGUF es la distribucion en formato GGUF del modelo Jackrong/Qwopus3.5-9B-Coder-Flash-v2, un modelo de lenguaje de 9.197 millones de parametros (~9,2 B) especializado en generacion de codigo, razonamiento y uso de herramientas, construido sobre la arquitectura Qwen 3.5. La cuantizacion la realiza mradermacher, un perfil conocido por publicar versiones GGUF de modelos populares para inferencia local. El modelo base incorpora tecnicas de fusion de LoRA (merged-lora), aprendizaje por refuerzo (rl) y decodificacion especulativa multi-token (mtp), y declara capacidades multimodales (vision) ademas de texto.
+Qwopus3.5-9B-Coder-Flash-v2-GGUF es la distribucion en formato GGUF del modelo Jackrong/Qwopus3.5-9B-Coder-Flash-v2, un modelo de 9.197.093.888 parametros (~9,2 mil millones) orientado a generacion de codigo, razonamiento y uso de herramientas. La cuantizacion la realiza mradermacher, un publicador habitual de versiones GGUF de modelos open source, y ofrece un abanico de 12 cuantizaciones estaticas (desde Q2_K hasta f16) mas dos ficheros mmproj para el componente multimodal. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Este repositorio concreto resuelve un problema practico: permitir ejecutar el modelo en hardware de consumo mediante cuantizaciones de 2 a 8 bits, con un rango de tamanos que va desde 4,1 GB (Q2_K) hasta 18,5 GB (f16), e incluye el proyector multimodal (mmproj) en Q8_0 y f16 para conservar la capacidad de vision. Es relevante para desarrolladores que quieren un modelo de codigo y agentes con contexto conversacional, soporte multilingue (en, zh, ko, ja, ru, es) y licencia Apache 2.0, sin depender de infraestructura en la nube.
+El modelo base deriva de la familia Qwen3.5 (tag `qwen3_5`) y ha sido construido mediante fusion de LoRA (`merged-lora`) sobre un proceso de entrenamiento que incluye RL y MTP (multi-token prediction), segun las etiquetas de la model card. Soporta seis idiomas declarados (ingles, chino, coreano, japones, ruso y castellano) y capacidades multimodales (vision), ademas de tool calling y flujos de agente.
 
-La ficha se centra en la version GGUF publicada por mradermacher, pero los datos de arquitectura y entrenamiento provienen del modelo base Jackrong/Qwopus3.5-9B-Coder-Flash-v2, ya que la model card del repositorio GGUF es principalmente una guia de cuantizaciones.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de ~9B con capacidades de codigo, razonamiento y vision en hardware de consumo, gracias a las cuantizaciones de 4-6 GB que caben en GPUs consumer. El repo completo ocupa 85,6 GB por incluir todas las variantes, pero el usuario descarga solo el fichero GGUF que necesite.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen 3.5 (tag `qwen3_5`), con fusion de LoRA y decodificacion especulativa multi-token (MTP) |
-| Parametros totales | 9.197.093.888 (~9,2 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Arquitectura | Transformer denso basado en Qwen3.5 (tag `qwen3_5`), con fusion de LoRA y MTP; incluye componente multimodal (vision) |
+| Parametros totales | 9.197.093.888 (~9,2B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj-Q8_0 y mmproj-f16 para vision |
 | Idiomas soportados | en, zh, ko, ja, ru, es |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura Qwen 3.5, un transformer decoder-only con atencion por query agrupada (GQA, por las siglas en ingles) y mecanismos de atencion eficiente propios de la familia Qwen 3.5. La model card del repositorio GGUF indica que se trata de un modelo con LoRA fusionado (merged-lora), lo que sugiere un ajuste fino supervisado sobre el modelo base Qwen 3.5 seguido de fusion de adaptadores. Ademas, incorpora aprendizaje por refuerzo (tag `rl`) y decodificacion especulativa multi-token (tag `mtp`), tecnicas orientadas a mejorar el razonamiento y a acelerar la generacion.
+La arquitectura es un transformer denso de ~9,2B parametros etiquetado como `qwen3_5`, es decir, derivado de la familia Qwen3.5. El modelo base se construyo mediante fusion de LoRA (`merged-lora`) sobre un entrenamiento que, segun las etiquetas, incluye refuerzo (RL) y prediccion multi-token (MTP). Incorpora un componente multimodal de vision, evidenciado por los ficheros `mmproj` que acompanan a las cuantizaciones. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni el proceso exacto de alineacion (RLHF/DPO), por lo que esos datos deben considerarse no disponibles.
 
-Los detalles sobre el numero exacto de tokens de entrenamiento, la composicion del dataset y el proceso de RLHF/DPO no estan disponibles en la informacion proporcionada. La presencia de las etiquetas `vision` y `multimodal` indica que el modelo incluye un proyector visual (mmproj) que permite procesar imagenes junto con texto. El repositorio GGUF conserva este proyector en dos precisiones (Q8_0 y f16), lo que permite mantener la capacidad multimodal en inferencia local.
+La innovacion destacable es la presencia de MTP, una tecnica de decodificacion especulativa que permite predecir varios tokens por paso y acelerar la inferencia, especialmente util en despliegues locales. La cuantizacion la realiza mradermacher con su pipeline habitual (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`), que genera cuantizaciones estaticas y, en un repo separado (`-i1-GGUF`), cuantizaciones ponderadas con imatrix.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo esta orientado a tareas de razonamiento multi-paso, con soporte de etiquetas think para modos de pensamiento extendido.
-- Generacion de codigo: especializado en code-generation, adecuado para autocompletado, sintesis de funciones y explicacion de codigo.
-- Uso de herramientas (tool calling / function calling): soporta invocacion de funciones y agentes, segun los tags `tool-use` y `agent`.
-- Razonamiento agentico multi-paso: puede encadenar pasos con llamadas a herramientas dentro de un bucle de agente.
-- Capacidades multimodales: procesa imagenes mediante el proyector mmproj, lo que permite tareas de vision-lenguaje.
-- Multilingue: soporta ingles, chino, coreano, japones, ruso y espanol.
-- Conversacional: formato de chat multi-turno.
-- Inferencia local: las cuantizaciones GGUF permiten ejecucion en CPU y GPU de consumo.
+- Generacion de codigo: el tag `code-generation` y el nombre "Coder" indican especializacion en tareas de programacion.
+- Razonamiento: soporta modo de razonamiento (`reasoning`), presumiblemente con etiquetas think para separar el razonamiento de la respuesta final.
+- Tool calling / function calling: etiqueta `tool-use`, apto para invocar funciones externas.
+- Agentes y razonamiento multi-paso: etiqueta `agent`, orientado a flujos autonomos.
+- Vision / multimodal: incluye ficheros mmproj, por lo que acepta imagenes como entrada.
+- Multilingue: seis idiomas declarados (en, zh, ko, ja, ru, es).
+- Inferencia local: optimizado para despliegue en hardware de consumo (`local-inference`).
+- Prediccion multi-token (MTP): aceleracion de decodificacion.
 
 ## Casos de uso
 
-- Asistente de programacion en el editor: el modelo puede autocompletar funciones, generar tests unitarios y explicar codigo en espanol o ingles, ejecutandose localmente con llama.cpp u Ollama gracias a las cuantizaciones Q4_K_M (5,9 GB), ideales para portatiles con GPU de 8 GB.
-- Agente de automatizacion de tareas: con soporte de tool calling y razonamiento multi-paso, se puede integrar en un bucle de agente que consulte APIs, ejecute comandos y valide resultados, usando la cuantizacion Q5_K_M o Q6_K para mayor fidelidad en la seleccion de herramientas.
-- Revision de codigo en pipelines de CI/CD: el modelo puede analizar diffs y sugerir correcciones antes de fusionar ramas, desplegado en un servidor con vLLM o llama.cpp y cuantizacion Q8_0 (9,9 GB) para minimizar perdida de calidad.
-- Atencion al cliente tecnica multilingue: al soportar en, zh, ko, ja, ru y es, puede gestionar conversaciones multi-turno en varios idiomas, con la ventaja de ejecucion local para cumplir requisitos de privacidad.
-- Analisis de capturas y diagramas: gracias al proyector multimodal (mmproj), puede describir interfaces, leer diagramas de arquitectura o extraer texto de imagenes, util en documentacion tecnica.
-- Generacion de documentacion a partir de codigo: el modelo puede recorrer un repositorio y redactar docstrings y guias en espanol, usando la cuantizacion Q4_K_S (5,6 GB) para iteracion rapida en estaciones de trabajo.
-- Prototipado de agentes de investigacion: con razonamiento multi-paso y etiquetas think, puede descomponer preguntas complejas y sintetizar respuestas a partir de fuentes recuperadas, desplegado en local con Ollama.
+- Asistente de programacion en local: con cuantizaciones Q4_K_M (5,9 GB) o Q5_K_M (6,8 GB) puede ejecutarse en una RTX 4090 o incluso en GPUs de 8 GB con Q3_K_M, ofreciendo autocompletado y generacion de codigo sin enviar datos a la nube.
+- Agente de refactorizacion automatizada: gracias al soporte de tool calling y agente, puede integrarse en pipelines que lean repositorios, apliquen cambios y ejecuten tests mediante funciones externas.
+- Revision de codigo con contexto visual: el componente de vision permite analizar capturas de pantalla de errores, diagramas de arquitectura o interfaces para sugerir correcciones.
+- Atencion al cliente tecnico multilingue: los seis idiomas declarados permiten gestionar conversaciones en castellano, ingles, chino, japones, coreano y ruso con un unico modelo.
+- Generacion de tests y documentacion: el modo de razonamiento ayuda a derivar casos limite y a documentar APIs a partir del codigo fuente.
+- Despliegue en estaciones de trabajo sin GPU dedicada: las cuantizaciones Q4_K_S (5,6 GB) o IQ4_XS (5,5 GB) permiten inferencia en CPU via llama.cpp con latencia aceptable para tareas por lotes.
+- Prototipado de agentes con vision: combinando el GGUF principal con el mmproj-Q8_0 (0,7 GB) se puede construir un agente que interprete capturas y actue sobre ellas.
 
 ## Benchmarks y rendimiento
 
@@ -54,50 +54,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo texto, sin proyector multimodal):
-  - Q2_K (4,1 GB): ~5 GB de VRAM.
-  - Q3_K_M (4,9 GB): ~6 GB de VRAM.
-  - Q4_K_M (5,9 GB): ~7 GB de VRAM.
-  - Q5_K_M (6,6 GB): ~8 GB de VRAM.
-  - Q6_K (7,7 GB): ~9 GB de VRAM.
-  - Q8_0 (9,9 GB): ~11 GB de VRAM.
-  - f16 (18,5 GB): ~20 GB de VRAM.
-- Proyector multimodal adicional: mmproj-Q8_0 (0,7 GB) o mmproj-f16 (1,0 GB).
-- GPU recomendadas:
-  - Consumer: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 Ti Super 16 GB, RTX 4090 24 GB.
-  - Profesional: A100 40/80 GB, H100 80 GB para despliegues concurrentes con vLLM.
-- Cabe en GPU de consumo: si, desde una RTX 3060 12 GB con Q4_K_M o Q5_K_M; las cuantizaciones Q2_K y Q3_K_S caben en GPUs de 6-8 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, vLLM (con soporte GGUF), TGI (conversion previa a safetensors). Para vision, usar llama.cpp con el flag `--mmproj`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Como referencia orientativa, un modelo de ~9 B en Q4_K_M sobre una RTX 4090 suele generar decenas de tokens por segundo, pero no se aportan mediciones oficiales.
+- VRAM estimada para inferencia (aproximada, segun cuantizacion): Q2_K ~4,1 GB; Q3_K_M ~4,9 GB; IQ4_XS ~5,5 GB; Q4_K_M ~5,9 GB; Q5_K_M ~6,8 GB; Q6_K ~7,7 GB; Q8_0 ~9,9 GB; f16 ~18,5 GB.
+- Componente de vision: anadir ~0,7 GB (mmproj-Q8_0) o ~1,0 GB (mmproj-f16) si se usa entrada multimodal.
+- GPU recomendadas: RTX 4090 (24 GB) para Q8_0 o f16; RTX 3090/4080 (16-24 GB) para Q6_K o Q8_0; RTX 4060 Ti 16 GB para Q6_K; GPUs de 8 GB para Q4_K_M o Q5_K_S; GPUs de 6 GB para Q3_K_M.
+- Cabe en GPU consumer: si, desde GPUs de 6-8 GB con cuantizaciones Q3-Q5.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, y servidores compatibles con la API de endpoints (`endpoints_compatible`). Para el modelo base en safetensors, vLLM o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la presencia de MTP sugiere aceleracion en decodificacion, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwopus3.5-9B-Coder-Flash-v2 (este) | ~9,2 B | no disponible | Apache 2.0 | GGUF, safetensors | Codigo, agentes, vision, multilingue |
-| Qwen2.5-Coder-7B | 7,6 B | 32 K (128 K en variantes) | Apache 2.0 | GGUF, safetensors | Referencia en generacion de codigo, sin vision nativa |
-| DeepSeek-Coder-V2-Lite | 16 B (2,4 B activos, MoE) | 128 K | DeepSeek License | GGUF, safetensors | MoE, mayor contexto, licencia mas restrictiva |
-| CodeLlama-7B | 6,7 B | 16 K | Llama 2 License | GGUF, safetensors | Licencia no comercial en la practica, sin tool calling nativo |
+| Qwopus3.5-9B-Coder-Flash-v2-GGUF | ~9,2B | no disponible | Apache 2.0 | GGUF | Vision, tool use, agente, MTP |
+| Qwen2.5-Coder-7B-Instruct | ~7,6B | 32K (segun model card oficial) | Apache 2.0 | safetensors, GGUF | Sin vision; referencia en codigo |
+| Llama-3.1-8B-Instruct | ~8B | 128K (segun model card oficial) | Llama 3.1 Community | safetensors, GGUF | Sin especializacion en codigo |
+| DeepSeek-Coder-V2-Lite | ~16B (MoE, 2,4B activos) | 128K (segun model card oficial) | DeepSeek License | safetensors, GGUF | MoE, mayor contexto |
 
-La comparativa se basa en caracteristicas publicas de cada modelo; no se dispone de resultados de benchmarks del modelo Qwopus para comparar rendimiento numerico.
+La comparativa se basa en caracteristicas publicas de esos modelos; los datos de contexto de Qwopus no estan disponibles, por lo que la comparacion en ese eje queda incompleta.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion proporcionada; como todo modelo entrenado con datos web, puede reproducir sesgos de genero, raza o idioma.
-- Riesgo de alucinacion: presente en tareas de generacion de codigo y texto; conviene validar el codigo generado con tests y revision humana.
-- Limitaciones de contexto o idioma: la longitud de contexto no se especifica; el soporte de espanol esta declarado, pero la calidad relativa frente al ingles no esta cuantificada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y las dependencias (Qwen 3.5) deben verificarse por si imponen condiciones adicionales.
-- Cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad; para produccion se recomienda Q4_K_M o superior.
-- La model card del repositorio GGUF es una guia de cuantizaciones, no una ficha tecnica completa; los datos de entrenamiento y benchmarks del modelo base no estan disponibles en este repositorio.
-- No se han publicado resultados de evaluacion independientes; el rendimiento real puede variar segun la tarea y el hardware.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- Sesgos conocidos: no documentados en la informacion disponible; cabe esperar los sesgos de los corpus de entrenamiento de Qwen3.5.
+- Riesgo de alucinacion: inherente a los modelos de ~9B; el modo de razonamiento puede mitigarlo parcialmente pero no lo elimina.
+- Longitud de contexto: no declarada; conviene verificarla empiricamente antes de disenar flujos con documentos largos.
+- Idiomas: aunque se declaran seis, el soporte real de castellano, coreano y ruso puede ser desigual frente a ingles y chino.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base (Jackrong/Qwopus3.5-9B-Coder-Flash-v2) por si anade restricciones.
+- Cuantizaciones de baja calidad: Q3_K_M y Q2_K degradan notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
+- Vision: requiere cargar el fichero mmproj junto al GGUF principal; no todos los runtimes lo soportan de forma estable.
+- Modelo derivado: al ser una fusion de LoRA sobre Qwen3.5, puede heredar limitaciones del modelo base no documentadas aqui.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Qwopus3.5-9B-Coder-Flash-v2-GGUF
 - Modelo base: https://huggingface.co/Jackrong/Qwopus3.5-9B-Coder-Flash-v2
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Qwopus3.5-9B-Coder-Flash-v2-i1-GGUF
 - Pagina de descargas del autor: https://hf.tst.eu/model#Qwopus3.5-9B-Coder-Flash-v2-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

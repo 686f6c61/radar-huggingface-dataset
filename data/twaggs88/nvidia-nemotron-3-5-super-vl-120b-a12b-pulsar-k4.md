@@ -2,113 +2,103 @@
 
 ## Resumen
 
-Este repositorio no es un modelo entrenado desde cero, sino un contenedor listo para servir de `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16`, publicado por el usuario `twaggs88` (compilación no oficial, no afiliada ni respaldada por NVIDIA). El autor lo empaqueta para **pulsar**, su motor de inferencia para DGX Spark (GB10), con los lineales del decodificador cuantizados a **EXL3 4.0 bpw** y la cabeza de salida a **EXL3 6 bpw**, e incorpora el *block drafter* **LiLiCorr** de NVIDIA en NVFP4 (W4A16) para decodificación especulativa. El contenedor ocupa 59 GB y no requiere descargas adicionales.
+NVIDIA Nemotron 3.5 Super VL 120B-A12B es un modelo multimodal de NVIDIA (familia Nemotron-H) que combina una arquitectura híbrida Mamba2 + atención con mezcla de expertos (MoE) y una torre de visión C-RADIO ViT-H/16. Esta ficha describe una compilación no oficial publicada por el usuario twaggs88: un contenedor listo para servir del modelo base BF16, cuantizado a EXL3 4.0 bpw e integrado con el motor de inferencia pulsar para DGX Spark (GB10).
 
-El modelo base es un híbrido **Nemotron-H** con capas Mamba-2, atención y mezcla de expertos (MoE), denominado comercialmente 120B-A12B (120.000 M de parámetros totales, 12.000 M activos). Los safetensors de este repositorio suman **62.142.607.562 parámetros**, diferencia coherente con que la model card indica que no se incluyen ni la torre de visión ni la cabeza MTP. El resultado es un contenedor **solo texto**, pese a las siglas "VL" del nombre.
+El paquete incluye además el drafter LiLiCorr de NVIDIA en NVFP4 (W4A16) para decodificación especulativa, que sustituye a la cabeza MTP no incluida, y la torre de visión en BF16 tal como la distribuye NVIDIA. El resultado ocupa unos 61 GB (58 GB de pesos del modelo de lenguaje) y no requiere descargas adicionales.
 
-Su relevancia es doble: por un lado, permite ejecutar un modelo de esta familia en hardware de una sola máquina (DGX Spark) con un presupuesto de memoria ajustado; por otro, publica una evaluación de calidad de la cuantización frente a BF16 (KL de chat y coincidencia top-1) que sirve como referencia metodológica. El propio autor lo marca como **experimental**: el soporte de Nemotron-H en pulsar es reciente y tiene errores conocidos, y no lo están usando en producción.
+Es relevante porque demuestra que un modelo de 124,45B parámetros con 12B activos y ventana de contexto de hasta 1.048.576 tokens puede servirse en hardware de consumo profesional (DGX Spark) con una pérdida de fidelidad frente a BF16 medida y acotada. El autor lo marca explícitamente como experimental: el soporte de Nemotron-H en pulsar es reciente y tiene errores conocidos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Nemotron-H híbrida: capas Mamba-2 (SSM), atención y MoE con expertos compartidos y enrutados (tag `nemotron_h_omni`) |
-| Parámetros totales | 62.142.607.562 según safetensors del repo; la denominación comercial del base es 120B (120.000 M) |
-| Parámetros activos | 12.000 M (12B) según la denominación A12B del modelo base; no verificado en la información disponible |
-| Longitud de contexto | 1.048.576 tokens en la configuración de servicio indicada (`--ctx 1048576`); contexto nativo del base: no disponible |
-| Tipos de cuantización | EXL3 4.0 bpw en lineales del decodificador (Mamba in/out, atención, latent fc1/fc2, expertos compartidos y enrutados); EXL3 6 bpw en la cabeza de salida; BF16 en normas, convoluciones, parámetros SSM, router y embeddings (sesgo de selección del router en F32); NVFP4 W4A16 en el drafter LiLiCorr |
-| Idiomas soportados | no disponible |
-| Licencia | OpenMDW License Agreement 1.1 (`license: other`, `license_name: openmdw-1.1`) |
-| Formato de pesos | safetensors repackados en el contenedor de pulsar (`custom_code`, EXL3); repo de 63,1 GB, 59 GB de pesos |
-| Autor / mantenimiento | `twaggs88` (compilación no oficial) |
-| Modelos base | `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16` y `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr` |
-| Modalidad | texto únicamente (torre de visión no incluida) |
-| Motor de inferencia | pulsar (rama `dev`, probado en el commit `55fd6587`) |
+| Arquitectura | Híbrida Mamba2 + atención con MoE (Nemotron-H), más torre de visión C-RADIO ViT-H/16 con pixel shuffle y proyector mlp1 |
+| Parametros totales | 124,45B (upstream); el recuento automático de Hugging Face da 62.983.004.362 porque cuenta los bytes empaquetados de EXL3 como parámetros |
+| Parametros activos | 12B (denominación A12B) |
+| Longitud de contexto | Hasta 1.048.576 tokens (configuración de servicio del autor: `--ctx 1048576`) |
+| Tipos de cuantizacion | EXL3 4.0 bpw en lineales del decodificador; EXL3 6 bpw en la cabeza de salida; BF16 en normas, convoluciones, parámetros SSM, router y embeddings (sesgo de selección del router en F32); drafter LiLiCorr en NVFP4 W4A16; torre de visión en BF16 |
+| Idiomas soportados | no disponible (no se declaran en la información proporcionada) |
+| Licencia | OpenMDW License Agreement 1.1 (openmdw-1.1); compilación no oficial, no afiliada ni respaldada por NVIDIA |
+| Formato de pesos | safetensors empaquetados en contenedor pulsar (EXL3); repo de 127,8 GB, contenedor de 61 GB |
+| Libreria de inferencia | pulsar (rama `dev`, commit 309ed8fd o posterior para entrada de imagen) |
+| Modalidad | image-text-to-text (solo imágenes; vídeo no soportado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del base es **Nemotron-H**, un transformer híbrido que intercala capas de espacio de estados **Mamba-2** con capas de atención y bloques **MoE**. La model card del contenedor detalla qué se cuantiza de cada bloque: los lineales de entrada y salida de Mamba, los de atención, los `latent fc1/fc2` y los expertos compartidos y enrutados pasan a EXL3 4.0 bpw; las normas, convoluciones, parámetros SSM, el router y los embeddings se conservan tal como los publica NVIDIA en BF16, con el sesgo de selección del router en F32. La cabeza de salida se mantiene a mayor precisión (EXL3 6 bpw) por su impacto en la distribución de probabilidad.
+La arquitectura subyacente es Nemotron-H: un transformer híbrido que intercala capas Mamba2 (modelo de espacio de estados) con capas de atención, y sustituye las capas densas por mezcla de expertos con 124,45B parámetros totales y 12B activos por token. El modelo incorpora una cabeza MTP (multi-token prediction) en el release original de NVIDIA, que esta compilación no incluye: en su lugar se emplea el drafter LiLiCorr de NVIDIA, un block drafter en NVFP4 (W4A16) que propone tokens que el modelo principal verifica, de modo que la distribución de salida sigue siendo la del modelo. La torre de visión es C-RADIO ViT-H/16 con pixel shuffle y proyector mlp1, en BF16 y con unos 1,7 GB.
 
-No hay información sobre datos de entrenamiento (número de tokens, composición del corpus, etapas de RLHF/DPO) en el material proporcionado; la model card remite a las fichas originales de NVIDIA incluidas en el repo (`NVIDIA_MODEL_CARD.md`, `bias.md`, `explainability.md`, `privacy.md`, `safety.md`). La innovación técnica de este contenedor es de **compresión y serving**: cuantización con exllamav3 1.6.2 (250 × 2048 filas de calibración, codebook `mul1`), repackado byte a byte en el formato de pulsar con `SHA256SUMS` por shard, y sustitución de la cabeza MTP (no incluida) por el *block drafter* LiLiCorr en NVFP4, que propone tokens que el modelo principal verifica, de modo que la distribución de salida sigue siendo la del modelo.
+Los detalles de entrenamiento (número de tokens, composición del dataset, fases de RLHF/DPO) no están disponibles en la información proporcionada; la model card remite a la documentación original de NVIDIA (`NVIDIA_MODEL_CARD.md`, `bias.md`, `explainability.md`, `privacy.md` y `safety.md`), que se conserva sin cambios en el repositorio. La innovación técnica destacable de esta compilación es el pipeline de cuantización: los pesos EXL3 se generaron con exllamav3 1.6.2 (250 × 2048 filas de calibración, codebook `mul1`) y se reempaquetaron byte a byte en el contenedor de pulsar, con `SHA256SUMS` cubriendo cada shard. La decodificación especulativa con drafter NVFP4 y la gestión de KV en disco (`--kv-disk-space-mb 65536`) permiten sostener contextos de un millón de tokens en un GB10.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (tags `text-generation`, `conversational`).
-- Ventana de contexto de hasta 1.048.576 tokens en la configuración de servicio documentada, con caché KV volcable a disco (`--kv-disk-space-mb 65536`).
-- Modo *thinking* activado por defecto, con plantilla de chat y tokenizador originales de NVIDIA sin modificar.
-- Decodificación especulativa mediante el drafter LiLiCorr (NVFP4), pensada para aumentar el throughput sin alterar la distribución del modelo.
-- Eficiencia de inferencia por arquitectura MoE: 12.000 M de parámetros activos sobre 120.000 M nominales.
-- Capacidades multimodales: **no disponibles** en este contenedor (la torre de visión no está incluida).
-- Tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y multi-step reasoning: no documentado; el modo thinking es el único indicio de razonamiento explícito.
-- Capacidades multilingües: no disponible.
+- Generación de texto conversacional multi-turno con plantilla de chat y tokenizador originales de NVIDIA.
+- Razonamiento con modo thinking activado por defecto (etiquetas think en la plantilla).
+- Comprensión de imágenes: entrada vía `image_url` (OpenAI chat completions, con URL `data:`) o bloque `image` (mensajes Anthropic); PNG y JPEG decodificados en el servidor.
+- Razonamiento multi-paso y soporte de agentes gracias a la ventana de contexto de hasta 1.048.576 tokens.
+- Decodificación especulativa con drafter LiLiCorr para reducir latencia sin alterar la distribución de salida.
+- Capacidades multilingües: no disponible (no se especifican idiomas).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Sin soporte de vídeo ni de audio.
 
 ## Casos de uso
 
-- **Análisis de corpus documentales largos**: con 1.048.576 tokens de contexto se pueden ingerir contratos, expedientes o bases de código completas en una sola pasada, evitando pipelines de recuperación fragmentada cuando la tarea exige razonamiento sobre el documento entero.
-- **Asistente conversacional de sesión larga en local**: el volcado de caché KV a disco (64 GB configurados) permite mantener conversaciones de muchas horas sin reiniciar el contexto, útil en estaciones de trabajo de analistas con requisitos de soberanía de datos.
-- **Inferencia en una sola máquina (DGX Spark)**: equipos que no disponen de clúster pueden servir un modelo de la familia Nemotron de 120B nominales gracias a los 59 GB del contenedor y a los 12B de parámetros activos por token.
-- **Evaluación de cuantizaciones**: el repo publica la metodología completa (48 conversaciones, logprobs top-64 de vLLM sobre BF16, KL con intervalo de confianza al 95%), lo que lo convierte en un banco de pruebas reproducible para comparar EXL3 frente a NVFP4 en tareas de chat.
-- **Prototipado de razonamiento con thinking mode**: para tareas de análisis, planificación o descomposición de problemas donde interesa una cadena de razonamiento explícita antes de la respuesta final.
-- **Generación y revisión de código en entornos aislados**: siempre que se valide previamente la calidad del base en la tarea concreta (no hay benchmarks de código publicados para este contenedor), el despliegue local evita enviar código propietario a APIs externas.
-- **Reproducibilidad de despliegues**: `SHA256SUMS` cubre todos los shards y la licencia y fichas de NVIDIA se conservan intactas, lo que facilita audits de integridad en entornos regulados.
+- Análisis de documentos largos con imágenes intercaladas: informes financieros, contratos o expedientes con gráficos y tablas se pueden procesar en una sola petición gracias al contexto de hasta 1.048.576 tokens, evitando pipelines de troceado y recuperación.
+- Asistencia técnica sobre capturas de pantalla: el modelo recibe una imagen PNG/JPEG vía `image_url` y responde en conversación multi-turno, adecuado para soporte de producto o diagnóstico de errores de interfaz.
+- Agentes autónomos de investigación: la ventana de contexto extendida permite mantener el historial completo de herramientas y observaciones sin resumir, y el modo thinking por defecto favorece el razonamiento multi-paso.
+- Despliegue en estaciones DGX Spark: el contenedor de 61 GB con drafter incluido se sirve con un único comando (`pulsar-server -m ... --drafter lilicorr`), lo que facilita prototipos en hardware de sobremesa con GPU GB10.
+- Evaluación de cuantizaciones en investigación: el repositorio publica la metodología de comparación KL frente a BF16 (suite de 48 conversaciones, top-64 logprobs con vLLM), útil como referencia para estudiar el impacto de EXL3 4.0 bpw frente a NVFP4.
+- Procesamiento por lotes de imágenes con texto asociado: clasificación y descripción de capturas o figuras en pipelines internos, con la torre de visión en BF16 y sin dependencias externas de descarga.
+- Extracción de información de formularios escaneados en formato imagen, combinando la entrada visual con generación de texto estructurado en la misma petición.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí publica una evaluación de **calidad de cuantización** frente a logits de referencia en BF16 (vLLM, top-64 logprobs) sobre una suite de 48 conversaciones de chat: menor KL implica mayor fidelidad al modelo sin cuantizar.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica una evaluación de fidelidad de la cuantización frente a los logits de referencia en BF16 (vLLM, top-64 logprobs) sobre una suite de 48 conversaciones:
 
-| Pesos | Tamaño | KL de chat vs BF16 [IC 95%] | Coincidencia top-1 |
+| Pesos | Tamano | KL de chat vs BF16 [IC 95%] | Coincidencia top-1 |
 |---|---|---|---|
 | NVFP4, solo pesos (A16) | 67 GB | 5,18e-2 [4,38; 5,96] | 94,78% |
 | NVFP4 W4A16 | 67 GB | 5,64e-2 [4,72; 6,55] | 94,42% |
 | NVFP4 W4A4 (modo de servicio por defecto de NVIDIA) | 67 GB | 6,55e-2 [5,47; 7,60] | 93,67% |
-| **EXL3 4.0 bpw (pesos de este contenedor)** | **58 GB** | **5,59e-2 [4,64; 6,52]** | **93,89%** |
+| EXL3 4.0 bpw (pesos de este contenedor) | 58 GB | 5,59e-2 [4,64; 6,52] | 93,89% |
 
-Según el análisis emparejado por conversación del autor, los pesos EXL3 quedan aproximadamente un 15% más cerca de BF16 que NVFP4 en su modo W4A4 por defecto, empatan con NVFP4 W4A16 y están cerca de un 8% más lejos de BF16 que NVFP4 con activaciones sin cuantizar. No hay datos de throughput ni de latencia publicados.
+Emparejado por conversación, EXL3 4.0 bpw queda aproximadamente un 15% más cerca de BF16 que NVFP4 en su modo W4A4 por defecto, empata con NVFP4 W4A16 y queda alrededor de un 8% más lejos que NVFP4 con activaciones sin cuantizar.
 
 ## Requisitos de hardware
 
-- **VRAM/memoria**: 59 GB de pesos (63,1 GB de repo) más overhead de runtime y caché KV. Con `--kv-disk-space-mb 65536` se reservan 64 GB de caché KV en disco.
-- **Plataforma objetivo**: DGX Spark (GB10), única plataforma para la que el autor documenta el motor pulsar. La información disponible no detalla la capacidad de memoria de la máquina, pero el contenedor exige alojar 59 GB de pesos.
-- **GPU de数据中心**: por tamaño, requiere aceleradores con 80 GB o más (A100 80 GB, H100 80 GB, RTX PRO 6000 de 96 GB) si se sirviera con otro motor; este contenedor concreto está empaquetado para pulsar, no para vLLM ni TGI.
-- **GPU de consumo**: no cabe en RTX 4090 (24 GB), RTX 5090 (32 GB) ni en tarjetas de 48 GB. Se requiere memoria unificada o agregada por encima de 64 GB.
-- **Despliegue**: `pulsar-server -m /ruta/al/repo --drafter lilicorr --host 0.0.0.0 --port 8000`, compilando pulsar desde la rama `dev` (probado en `55fd6587`). El servidor admite `--ctx` y `--kv-disk-space-mb`.
-- **Latencia y throughput**: no disponibles. La inclusión del drafter LiLiCorr y el uso de 12B de parámetros activos apuntan a mejorar la velocidad de decodificación, pero no se publican cifras.
+- VRAM estimada: el contenedor completo ocupa 61 GB (58 GB de pesos EXL3 más unos 1,7 GB de torre de visión y el drafter NVFP4); el repo de origen son 127,8 GB.
+- Hardware objetivo: NVIDIA DGX Spark con GPU GB10; el motor pulsar está diseñado para esa plataforma.
+- GPU consumer: no hay datos de funcionamiento en RTX 4090 u otras GPU de consumo; el tamaño de 61 GB excede la VRAM de cualquier GPU consumer individual.
+- Despliegue: `pulsar-server -m /ruta/al/repo --drafter lilicorr --host 0.0.0.0 --port 8000`, compilando pulsar desde la rama `dev` (commit 309ed8fd o posterior para entrada de imagen).
+- Gestión de contexto: el autor sirve con `--ctx 1048576 --kv-disk-space-mb 65536`, lo que implica caché KV en disco de 64 GB.
+- Latencia y throughput: no disponibles; no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tamaño de pesos | KL vs BF16 | Licencia | Serving |
-|---|---|---|---|---|---|---|
-| Este contenedor (EXL3 4.0 bpw + LiLiCorr) | 62,1 B en safetensors (12 B activos) | 1.048.576 configurados | 59 GB | 5,59e-2 | OpenMDW 1.1 | pulsar (DGX Spark) |
-| NVFP4 A16 (solo pesos) | 120 B nominales (12 B activos) | no disponible | 67 GB | 5,18e-2 | OpenMDW 1.1 | stack de NVIDIA |
-| NVFP4 W4A16 | 120 B nominales (12 B activos) | no disponible | 67 GB | 5,64e-2 | OpenMDW 1.1 | stack de NVIDIA |
-| NVFP4 W4A4 (por defecto de NVIDIA) | 120 B nominales (12 B activos) | no disponible | 67 GB | 6,55e-2 | OpenMDW 1.1 | stack de NVIDIA |
-| Base BF16 (referencia) | 120 B nominales (12 B activos) | no disponible | no disponible | referencia | OpenMDW 1.1 | vLLM (usado para obtener los logits de referencia) |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este contenedor (pulsar, EXL3 4.0 bpw) | 124,45B totales / 12B activos | 1.048.576 tokens | EXL3 4.0 bpw + drafter NVFP4 | OpenMDW 1.1 | Hugging Face, 40 descargas, compilación no oficial |
+| nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 | 124,45B totales / 12B activos | no disponible | BF16 | OpenMDW 1.1 | Hugging Face, oficial de NVIDIA |
+| nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr | 124,45B totales / 12B activos | no disponible | NVFP4 (W4A16 / W4A4) | OpenMDW 1.1 | Hugging Face, oficial de NVIDIA, 67 GB |
 
-No se dispone de información sobre otros modelos de la misma categoría (híbridos SSM/MoE de tamaño comparable) en el material proporcionado, por lo que la comparación se limita a las variantes de cuantización de la misma familia.
+No se dispone de datos de benchmarks estándar para comparar el rendimiento absoluto frente a modelos de otras familias; la única comparación cuantitativa publicada es la fidelidad KL frente a BF16 recogida en la sección anterior.
 
 ## Limitaciones y advertencias
 
-- **Estado experimental**: el propio autor advierte de que el soporte de Nemotron-H en pulsar es nuevo, tiene errores conocidos y no se está usando en producción.
-- **Compilación no oficial**: no está afiliada ni respaldada por NVIDIA; la validez de uso depende de las fichas y la licencia originales incluidas en el repo.
-- **Sin visión**: pese a las siglas "VL" del nombre, la torre de visión no está incluida; el contenedor es solo texto.
-- **Sin cabeza MTP**: la cabeza MTP no se incluye y se sustituye por el drafter LiLiCorr, que solo propone tokens a verificar.
-- **Pérdida por cuantización**: KL de 5,59e-2 y coincidencia top-1 del 93,89% frente a BF16; el error puede acumularse en generaciones largas o en tareas de alta precisión (matemáticas, código, extracción literal).
-- **Etiqueta de precisión inconsistente**: el tag de Hugging Face indica `8-bit`, mientras que la cuantización real es EXL3 4.0 bpw (aproximadamente 4 bits) en la mayoría de lineales; conviene no fiarse del tag para estimar consumo o calidad.
-- **Dependencia de una rama de desarrollo**: requiere compilar pulsar desde `dev` en un commit concreto; la API y el formato pueden cambiar sin aviso.
-- **Un solo hardware objetivo documentado**: DGX Spark (GB10). No hay instrucciones para servir este contenedor en otras GPU.
-- **Idiomas no documentados**: se desconoce la cobertura lingüística real; la plantilla y el tokenizador son los de NVIDIA, sin adaptación.
-- **Sesgos y alucinación**: se heredan los del modelo base; el repo incluye `bias.md`, `safety.md` y `privacy.md` de NVIDIA, que deben revisarse antes de cualquier despliegue.
-- **Licencia**: OpenMDW 1.1 con `license: other`; es imprescindible verificar los términos de uso comercial en el enlace oficial antes de producción.
-- **Sin benchmarks de tarea**: no hay MMLU, HumanEval ni GSM8K publicados para este contenedor; la única evidencia es la fidelidad al BF16.
+- Compilación experimental: el soporte de Nemotron-H en pulsar es nuevo, tiene errores conocidos y el autor no la usa en producción.
+- Compilación no oficial: no está afiliada ni respaldada por NVIDIA; cualquier garantía depende del autor del repositorio.
+- Solo imágenes: no hay soporte de vídeo ni de audio.
+- Idiomas soportados no declarados: no se puede asumir cobertura multilingüe sin verificar con el modelo base.
+- Riesgo de alucinación: no cuantificado en la información disponible; aplican las advertencias de la model card original de NVIDIA (`safety.md`).
+- Sesgos: no documentados en esta compilación; se remite a `bias.md` del modelo base.
+- Licencia OpenMDW 1.1: es necesario revisar sus términos antes de uso comercial; el repositorio incluye una copia en `LICENSE`.
+- La cuantización EXL3 4.0 bpw introduce una desviación medible frente a BF16 (KL 5,59e-2, coincidencia top-1 del 93,89%), superior a la de NVFP4 con activaciones sin cuantizar.
+- Dependencia de la rama `dev` de pulsar: la API y el comportamiento pueden cambiar sin aviso.
+- Requiere hardware DGX Spark (GB10); no hay evidencia de funcionamiento en otras GPU.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/twaggs88/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-pulsar-k4
-- Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16
-- Modelo base con drafter LiLiCorr: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr
+- Modelo base BF16 de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16
+- Drafter LiLiCorr NVFP4 de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr
 - Motor de inferencia pulsar: https://github.com/tylerwagler/pulsar
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Fichas de NVIDIA incluidas en el repo: `NVIDIA_MODEL_CARD.md`, `NVIDIA_LILICORR_MODEL_CARD.md`, `bias.md`, `explainability.md`, `privacy.md`, `safety.md`, `LICENSE`, `SHA256SUMS`
-- exllamav3 1.6.2 (herramienta de cuantización citada, sin enlace en la información disponible): no disponible
-- La búsqueda web proporcionada no devolvió enlaces relevantes sobre el modelo (únicamente páginas de eBay sin relación).

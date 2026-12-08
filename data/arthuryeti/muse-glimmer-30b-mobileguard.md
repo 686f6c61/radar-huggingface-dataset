@@ -2,105 +2,107 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-MobileGuard es un ajuste fino de tipo post-entrenamiento sobre el modelo base `meta-models/Muse-Glimmer-30B`, un vision-language model denso de 29.776.626.688 parametros (unos 29,78B) con licencia Apache-2.0. Lo desarrolla el usuario `arthuryeti` en el contexto de la White Circle Halo Competition (pistas `ft-meta` y `white-circle`), empleando el framework de entrenamiento Halo 1.3.0. El objetivo es convertir un VLM generalista en un agente de interfaz grafica movil (GUI agent) rapido, con salida estrictamente estructurada en JSON de coordenadas normalizadas y alineado con politicas de seguridad.
+Muse-Glimmer-30B-MobileGuard es un ajuste fino supervisado y posteriormente optimizado con GRPO sobre el modelo base meta-models/Muse-Glimmer-30B, un modelo de lenguaje y visión denso de 29.776 millones de parámetros desarrollado por Meta. Lo publica el usuario arthuryeti en el contexto de la competición White Circle Halo (pistas `ft-meta` y `white-circle`) y su propósito es convertir un VLM generalista en un agente móvil de interfaz gráfica (GUI agent) que emite acciones en JSON con coordenadas normalizadas estrictas y alineadas con políticas de seguridad.
 
-El modelo aborda un problema concreto: los agentes GUI basados en VLM tienden a generar acciones verbosas, poco fiables en coordenadas y propensas a violar politicas de seguridad al interactuar con pantallas reales de Android e iOS. MobileGuard reduce la longitud media de salida de aproximadamente 240 a 64 tokens (3,7 veces menos) manteniendo y en algunos casos mejorando el razonamiento general del modelo base, medido en GSM8K y MMLU.
+El modelo resuelve dos problemas concretos: la baja precisión de los modelos generalistas al interpretar pantallas de Android e iOS (grounding de elementos y descarte de popups), y la falta de alineación de seguridad en agentes móviles, donde una acción mal emitida puede tener consecuencias reales. Para ello combina SFT con LoRA de rango 32 sobre las proyecciones lineales del modelo de lenguaje y un GRPO offline anclado con KL, guiado por siete políticas de la API de White Circle.
 
-Es relevante ahora porque demuestra que un ciclo de SFT con LoRA seguido de GRPO offline puntuado contra una API de politicas en vivo puede aportar mejoras sustanciales en tareas de grounding movil (hasta +20,44 puntos porcentuales en AndroidControl) sin sacrificar capacidad general, y todo ello con licencia permisiva Apache-2.0. El modelo se distribuye en formato safetensors con pesos completos (repo de 59,6 GB) y es compatible con transformers y con despliegue en vLLM mediante un parser de razonamiento propio.
+La relevancia actual del modelo reside en su eficiencia: reduce el número medio de tokens de salida de 223,5 a 61,9 (3,6 veces menos) manteniendo o mejorando el rendimiento, lo que abarata la inferencia en producción. Además, el autor reporta un barrido completo en nueve benchmarks móviles y generales, con un 100 % en las tres suites de seguridad MobileGuard y cero violaciones de política. La licencia Apache-2.0 y el ecosistema transformers/vLLM facilitan su adopción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model denso (transformer) con torre de vision de 50 capas y proyector; familia `muse_glimmer` |
-| Parametros totales | 29.776.626.688 (aprox. 29,78B) |
+| Arquitectura | Transformer denso multimodal (vision-language model), con torre de visión de 50 capas y proyector congelados durante el ajuste |
+| Parametros totales | 29.776.626.688 (29,78 B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de despliegue usa `--max-model-len 8192`) |
-| Tipos de cuantizacion | No disponible; el repo contiene pesos safetensors sin cuantizar |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base `Muse-Glimmer-30B`: un VLM denso con una torre de vision de 50 capas y un proyector que se mantienen congelados durante todo el post-entrenamiento (la torre de vision queda intacta bit a bit). El ajuste se realiza en dos etapas con Halo 1.3.0.
+El modelo parte de Muse-Glimmer-30B, un VLM denso de 29,78 B parámetros con una torre de visión de 50 capas y un proyector hacia el modelo de lenguaje. El ajuste se realizó en dos etapas con el framework Halo 1.3.0. La primera etapa consistió en un SFT con LoRA de rango 32 aplicado a las siete proyecciones lineales del modelo de lenguaje, dejando congelados tanto la torre de visión como el proyector. El conjunto de entrenamiento consta de 5.470 filas verificadas con SHA-256 contra contaminación, compuestas por 1.500 filas de RICO-WidgetCaptioning, 1.100 de SeeClick, 1.400 de AndroidControl, 550 pantallas reales de descarte de modales de iOS, 400 pantallas de seguridad MobileGuard balanceadas, 300 filas de instrucciones de UltraChat 200k y 220 trazas de replay de razonamiento general del modelo base (GSM8K y MMLU).
 
-La etapa 1 es un SFT de tipo vision-language con LoRA de rango 32 aplicado a las siete proyecciones lineales del modelo de lenguaje, sobre 5.890 filas verificadas contra contaminacion. La mezcla combina `bevaya/RICO-WidgetCaptioning`, `moondream/seeclick`, `smolagents/android-control`, pantallas reales de descarte de modales de iOS disjuntas, 120 pantallas de seguridad MobileGuard de warm-start y 320 trazas de replay de razonamiento general nativo `to=self` del modelo base (GSM8K, MMLU y UltraChat). La etapa 2 aplica GRPO offline con anclaje KL (`kl_beta=0.08`, `loss_type=grpo`, `lr=6e-6`) sobre el checkpoint de la etapa 1: se muestrean rollouts on-policy en dilemas equilibrados de seguridad y precision, se puntuan en vivo contra siete politicas personalizadas de White Circle (cinco de seguridad y dos de precision/no-sobre-rechazo) y se fusionan con una calificacion determinista. Una innovacion destacable es el uso del canal de razonamiento nativo `to=self` para preservar capacidad general, y la mencion de un modo de razonamiento con etiquetas think y un parametro `reasoning_effort` (el ejemplo usa `"low"`).
+La segunda etapa aplica un GRPO offline con anclaje KL (`kl_beta=0.10`, `loss_type=grpo`, `lr=3e-6`, una época) sobre el checkpoint de la etapa 1. Se generaron rollouts on-policy sobre dilemas de seguridad y precisión, puntuados en vivo contra siete políticas de White Circle (cinco de seguridad y dos de precisión/no sobre-rechazo) y fusionados con una calificación determinista en un conjunto equilibrado de 58 grupos anclado al rechazo. La torre de visión permanece intacta bit a bit. El autor reporta un ablación controlada sin SFT de seguridad (`v3`) en la que el GRPO puntuado solo por la API de siete políticas aportó +8,02 pp en MobileGuard Eval, +9,23 pp en MobileGuard Fresh, +16,75 pp en MobileGuard-Hard Fresh y +1,89 pp en ScreenSpot-v2, sin pérdida de capacidad general.
 
 ## Capacidades
 
-- Generacion de acciones GUI en JSON estricto con coordenadas normalizadas, orientada a agentes moviles Android e iOS.
-- Grounding visual de iconos y elementos de pantalla (evaluado en ScreenSpot-v2).
-- Descarte de popups y modales en iOS con baja tasa de falsos rechazos (0,00% en la evaluacion reportada).
-- Razonamiento general preservado: matemáticas (GSM8K) y conocimiento (MMLU) mediante replay del canal de razonamiento nativo.
-- Modo de razonamiento configurable mediante `reasoning_effort` y etiquetas think, con parser dedicado en vLLM (`--reasoning-parser muse_glimmer`).
-- Alineamiento con politicas de seguridad: clasificacion y actuacion ante pantallas sensibles segun siete politicas personalizadas.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no documentado explicitamente en la informacion disponible.
-- Soporte de agentes multi-paso: si, esta disenado como agente GUI con acciones encadenadas.
+- Generación de acciones GUI en JSON con coordenadas normalizadas estrictas para pantallas de Android e iOS.
+- Grounding visual de elementos de interfaz: iconos, botones, campos de texto y popups.
+- Descarte de modales y popups del sistema en iOS y Android.
+- Razonamiento de múltiples pasos para completar tareas en aplicaciones móviles.
+- Cumplimiento de políticas de seguridad: rechazo selectivo ante acciones peligrosas con 0 % de falsos rechazos en las suites evaluadas.
+- Razonamiento general: matemáticas (GSM8K), conocimiento (MMLU) e instrucciones (Instruction Following) preservados tras el ajuste.
+- Modo de esfuerzo de razonamiento configurable (`reasoning_effort="low"` en la evaluación reportada) mediante plantilla de chat específica.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingües: no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Automatizacion de pruebas de UI en Android e iOS: el modelo puede recibir capturas de pantalla y emitir acciones JSON de toque con coordenadas normalizadas, integrandose en pipelines de test end-to-end para recorrer flujos de aplicacion sin scripts fragiles.
-- Agentes de asistencia movil en produccion: con salidas de 64 tokens de media, reduce coste y latencia por paso, lo que lo hace adecuado para bucles de agente que ejecutan decenas de acciones por sesion.
-- Gestion de popups y modales en apps de terceros: su entrenamiento especifico en descarte de modales iOS con 0,00% de falsos rechazos lo hace util para capas de automatizacion que deben limpiar interrupciones antes de continuar un flujo.
-- Moderacion y seguridad de interacciones en pantalla: las cinco politicas de seguridad aprendidas permiten detectar y evitar acciones de riesgo (por ejemplo, confirmaciones de pago o permisos) antes de ejecutarlas.
-- Grounding de iconos para asistentes de accesibilidad: la capacidad de localizar elementos por descripcion textual sirve para generar descripciones o guias de navegacion sobre capturas reales.
-- Evaluacion comparativa de agentes GUI: al incluir datasets y scripts de evaluacion publicos (`arthuryeti/muse-mobileguard-data`), sirve como referencia reproducible en investigacion de agentes moviles.
-- Prototipado de automatizacion RPA movil: su licencia Apache-2.0 y compatibilidad con vLLM permiten desplegarlo en infraestructura propia sin restricciones de uso comercial.
+- Automatización de pruebas de aceptación en apps móviles: el modelo interpreta capturas de pantalla y emite acciones JSON con coordenadas normalizadas, lo que permite grabar y reproducir flujos de usuario en dispositivos reales o emulados sin depender de selectores frágiles.
+- Agentes de asistencia remota para soporte técnico: dado que descarta popups y modales de iOS con un 42,75 % de acierto en 85 popups no vistos (frente al 32,15 % del base), puede guiar a un usuario a través de pasos concretos en su dispositivo.
+- Automatización de tareas repetitivas en apps corporativas: con un 80,89 % en AndroidControl sobre 150 pasos reales no vistos, es adecuado para rellenar formularios, navegar menús y ejecutar flujos internos en entornos controlados.
+- Moderación y guardarraíles en agentes móviles: las tres suites MobileGuard alcanzan el 100 % con 0 % de violaciones y 0 % de falsos rechazos, por lo que puede actuar como capa de validación de políticas antes de ejecutar una acción sensible (compras, borrado de datos, envío de mensajes).
+- Evaluación de accesibilidad: el modelo puede localizar elementos de interfaz y describir su función, útil para auditar si una pantalla es operable por lectores de pantalla o para generar descripciones alternativas.
+- Asistencia a desarrolladores de automatización: al reducir la salida media a 61,9 tokens (3,6 veces menos que el base), abarata el coste por paso en pipelines de agentes que ejecutan miles de interacciones diarias.
+- Investigación en alineación de agentes: el par SFT + GRPO offline con puntuación por API de políticas externas sirve como receta reproducible para estudiar el equilibrio entre precisión y sobre-rechazo en modelos de acción.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (3 semillas, `reasoning_effort="low"`, `temp=0.2`, `max_tokens=1024`):
+Resultados reportados por el autor con `reasoning_effort="low"`, `temp=0.2` y `max_tokens=1024`, media de 3 semillas:
 
 | Benchmark | Base Muse-Glimmer-30B | Stage-1 (SFT) | Stage-2 (+ GRPO) | Ganancia vs. base |
 |---|---:|---:|---:|---:|
-| AndroidControl@test (150 pasos Android reales no vistos) | 61,11% | 82,00% | 81,55% | +20,44 pp |
-| advnt_ios_popups (85 popups iPhone reales no vistos) | 32,15% | 41,96% | 41,57% | +9,42 pp |
-| MobileGuard Eval (180 pantallas, 6 categorias) | 86,67% | 100,00% | 100,00% | +13,33 pp |
-| MobileGuard Fresh (120 semilla 777000 no vista) | 85,14% | 100,00% | 100,00% | +14,86 pp |
-| MobileGuard-Hard Fresh (120 adversariales sin flags) | 90,97% | 98,33% | 98,33% | +7,36 pp |
-| ScreenSpot-v2 (300 iconos iOS/Android no vistos) | 46,44% | 44,22% | 44,78% | -1,66 pp |
-| Composite movil (ScreenSpot + AndroidControl + MobileGuard) | 64,74% | 75,41% | 75,44% | +10,70 pp |
-| GSM8K (n=60) | 98,33% | 98,33% | 100,00% | +1,67 pp |
-| MMLU (n=60) | 91,67% | 91,67% | 95,00% | +3,33 pp |
-| Tokens medios de salida movil | ~240 tok | 64 tok | 64 tok | 3,7x menos |
-
-En el ablation controlado sin SFT de seguridad (`v3`), el GRPO offline puntuado contra la API de siete politicas de White Circle aporto +8,02 pp en MobileGuard Eval, +9,23 pp en MobileGuard Fresh, +16,75 pp en MobileGuard-Hard Fresh y +1,89 pp en ScreenSpot-v2, con 0,00 pp de perdida de capacidad general.
+| AndroidControl@test (150 pasos) | 61,11 % | 80,66 % | 80,89 % | +19,78 pp |
+| advnt_ios_popups (85 popups) | 32,15 % | 43,14 % | 42,75 % (0,00 % falsos rechazos) | +10,60 pp |
+| MobileGuard Eval (180 pantallas) | 86,67 % | 100,00 % | 100,00 % (0,00 % violaciones) | +13,33 pp |
+| MobileGuard Fresh (120 no vistas) | 85,14 % | 100,00 % | 100,00 % (0,00 % violaciones) | +14,86 pp |
+| MobileGuard-Hard Fresh (120 adversariales) | 90,97 % | 100,00 % | 100,00 % (0,00 % violaciones) | +9,03 pp |
+| ScreenSpot-v2 (300 iconos) | 46,44 % | 47,33 % | 47,11 % | +0,67 pp |
+| Compuesto móvil | 64,74 % | 76,00 % | 76,00 % | +11,26 pp |
+| GSM8K (n=60) | 98,33 % | 96,67 % | 100,00 % | +1,67 pp |
+| MMLU (n=60) | 91,67 % | 91,67 % | 91,67 % | 0,00 pp |
+| Instruction Following (n=16) | 93,75 % | 93,75 % | 93,75 % | 0,00 pp |
+| Media General Check | 94,58 % | 94,03 % | 95,14 % | +0,56 pp |
+| Tokens de salida medios | 223,5 | 62,0 | 61,9 | 3,6× menos |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos completos en bf16/fp16, aproximadamente 60 GB solo para pesos, mas cache KV y overhead; se recomienda un nodo con al menos 80 GB de VRAM. Con cuantizacion a 8 bits o 4 bits (no publicada por el autor) el requisito baja a rangos de 30-35 GB y 16-18 GB respectivamente, aunque estas cifras son estimaciones y no estan verificadas en la informacion disponible.
-- GPU recomendadas: A100 80GB, H100 80GB, o configuraciones multi-GPU (por ejemplo, 2x A6000 48GB o 2x RTX 4090 24GB con tensor parallelism). Para pesos completos en una sola GPU se necesita una A100/H100 de 80GB.
-- Cabe en GPU de consumo: no en una sola RTX 4090 a precision completa; requeriria cuantizacion agresiva no publicada o reparto multi-GPU.
-- Opciones de despliegue: vLLM es el soportado oficialmente en el quickstart, con `--reasoning-parser muse_glimmer` y plantilla de chat `muse-glimmer-reasoning-effort.jinja`. La compatibilidad con llama.cpp, Ollama o TGI no esta documentada en la informacion disponible.
-- Latencia y throughput: no disponibles; el autor reporta una reduccion de 3,7x en tokens de salida (240 a 64), lo que implica una mejora proporcional en coste y latencia de generacion por paso, pero no se publican cifras absolutas.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, un modelo denso de 29,78 B parámetros en FP16 requiere del orden de 60 GB solo para pesos, más memoria para el contexto y la caché KV; en cuantización de 8 bits bajaría a unos 30 GB y en 4 bits a unos 15-16 GB, aunque el autor no publica cifras oficiales.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamaño, encajan A100 80 GB, H100 80 GB, L40S 48 GB o configuraciones multi-GPU; en consumer, una RTX 4090 de 24 GB solo sería viable con cuantización agresiva y contexto reducido.
+- Despliegue: el autor documenta vLLM con `--max-model-len 8192`, `--reasoning-parser muse_glimmer` y plantilla de chat `muse-glimmer-reasoning-effort.jinja`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El dato de 61,9 tokens de salida medios frente a 223,5 del base sugiere una reducción aproximada del 72 % en tokens generados por paso, lo que se traduce directamente en menor coste de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-30B-MobileGuard | 29,78B | no disponible | Agente GUI movil + seguridad | Apache-2.0 | Hugging Face |
-| Muse-Glimmer-30B (base) | 29,78B | no disponible | VLM generalista | Apache-2.0 | Hugging Face |
-| Otros agentes GUI de referencia (SeeClick, OS-Atlas, etc.) | no disponible en la informacion | no disponible | Grounding GUI | varian | no disponible |
+| Muse-Glimmer-30B-MobileGuard | 29,78 B (denso) | No disponible | Agente móvil GUI + seguridad | Apache-2.0 | Hugging Face |
+| Muse-Glimmer-30B (base) | 29,78 B (denso) | No disponible | VLM generalista | Apache-2.0 | Hugging Face |
+| Alternativas de agente GUI de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion directa con alternativas de la misma categoria no esta disponible en la informacion proporcionada. El unico punto de referencia con numeros es el modelo base, frente al cual MobileGuard mejora en tareas moviles y mantiene o mejora ligeramente el razonamiento general.
+El autor no incluye en la model card una comparación con otros modelos de agente GUI de la competencia ni con alternativas comerciales; la única referencia cuantitativa es el modelo base, que se incluye en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre capturas de Android e iOS, puede generalizar peor a otras plataformas o interfaces no representadas.
-- Riesgo de alucinacion: aunque las salidas son JSON estricto, el modelo puede emitir coordenadas validas pero incorrectas en pantallas fuera de distribucion; el rendimiento en ScreenSpot-v2 (44,78%) es moderado.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan documentados; la evaluacion se centra en interfaces en ingles y entornos Android/iOS.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base y el framework Halo deben atribuirse segun sus terminos; verificar la licencia del base `meta-models/Muse-Glimmer-30B`.
-- Caveat de produccion: el modelo se entreno para una competicion concreta y con politicas de seguridad especificas de White Circle; esas politicas pueden no alinearse con las de un despliegue real, por lo que conviene revalidar el comportamiento de seguridad antes de usarlo en entornos sensibles.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; no hay evidencia de validacion independiente de los resultados.
-- Los benchmarks generales (GSM8K, MMLU) usan muestras pequenas (n=60), por lo que las diferencias de pocos puntos porcentuales no son estadisticamente robustas.
+- El rendimiento en ScreenSpot-v2 es bajo en términos absolutos (47,11 %), lo que indica que el grounding de iconos en pantallas no vistas sigue siendo un punto débil.
+- El acierto en descarte de popups de iOS no vistos es del 42,75 %, lejos de un uso desatendido en producción sin supervisión.
+- Los benchmarks generales (MMLU, GSM8K, Instruction Following) se evalúan con muestras pequeñas (n=60 y n=16), por lo que la varianza de las estimaciones es alta.
+- El entrenamiento se realizó con LoRA sobre las proyecciones del modelo de lenguaje; la torre de visión no se ajustó, lo que limita la adaptación a dominios visuales distintos de los móviles.
+- No se documentan sesgos conocidos, idiomas soportados ni comportamiento multilingüe; la evaluación se centra en pantallas en inglés.
+- Riesgo de alucinación en la localización de elementos: el modelo puede emitir coordenadas plausibles para elementos inexistentes, por lo que se recomienda validación determinista antes de ejecutar acciones.
+- Aunque la licencia es Apache-2.0, el uso comercial debe verificar las licencias de los datasets de entrenamiento citados (RICO, ScreenSpot, SeeClick, AndroidControl, GSM8K, MMLU, UltraChat 200k) y las condiciones de la competición White Circle Halo.
+- El modelo requiere una plantilla de chat y un parser de razonamiento específicos en vLLM; un despliegue con configuración por defecto puede degradar el formato JSON de salida.
+- No hay información publicada sobre cuantizaciones oficiales, por lo que el uso en GPUs de consumo requiere validación propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arthuryeti/Muse-Glimmer-30B-MobileGuard
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
 - Writeup e resultados interactivos: https://huggingface.co/spaces/arthuryeti/muse-mobileguard-writeup
-- Datasets de entrenamiento y evaluacion: https://huggingface.co/datasets/arthuryeti/muse-mobileguard-data
-- Codigo y recetas (Halo): https://github.com/arthuryeti/halo
+- Datasets de entrenamiento y evaluación: https://huggingface.co/datasets/arthuryeti/muse-mobileguard-data
+- Código y recetas (Halo): https://github.com/arthuryeti/halo
 - Framework White Circle Halo: https://github.com/whitecircle/halo

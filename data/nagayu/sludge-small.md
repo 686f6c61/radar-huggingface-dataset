@@ -2,137 +2,107 @@
 
 ## Resumen
 
-Sludge-small es un modelo de clasificación de tokens (token-classification) de 12.011.719 parámetros desarrollado por el usuario NagaYu. Su función no es generar texto, sino leer un árbol de interfaz (accessibility tree, DOM con estilos computados o jerarquía AX) y devolver, para cada hallazgo, una terna formada por la disposición legal que podría verse implicada, el elemento concreto de esa disposición en cuestión y la evidencia en forma de identificador de elemento de la pantalla. Además, el modelo propone un cambio medible sobre la propia pantalla, por ejemplo indicar que un botón de rechazo debe renderizarse a 200×52 px con tipografía de 16 px para igualar al botón de aceptación.
+Sludge-small es un modelo de clasificación de tokens (token classification) de 12 millones de parámetros desarrollado por NagaYu, diseñado específicamente para detectar patrones oscuros (dark patterns) en árboles de interfaz de usuario: árboles de accesibilidad, DOM con estilos computados o jerarquías AX. A diferencia de los enfoques basados en capturas de pantalla, el modelo opera directamente sobre la estructura del árbol, lo que le permite acceder a cadenas exactas, geometría, colores, estado de selección por defecto y destinos de enlace sin necesidad de reconstruirlos mediante visión por computador u OCR.
 
-El modelo aborda la detección de dark patterns o diseño engañoso en interfaces de usuario, un problema relevante para equipos de cumplimiento normativo y protección al consumidor. La tesis del proyecto es que operar sobre el árbol de UI en lugar de sobre una captura de pantalla aporta cadenas, geometría, colores, estado de selección por defecto, jerarquía y destinos de enlace exactos, algo que un pipeline de visión por computador debe reconstruir con errores. El propio autor mide esa diferencia: el mismo analizador de reglas obtiene un micro-F1 de 0,767 sobre el árbol exacto y de 0,228 sobre una captura renderizada.
+El modelo devuelve, para cada hallazgo, una terna compuesta por la provisión legal que podría verse implicada, el elemento concreto de la pantalla que constituye la evidencia y una recomendación de corrección medida contra la propia pantalla (por ejemplo, renderizar el botón "Reject all" a 200×52 px igualando el botón "Accept all"). Cubre 7 categorías y 27 clases de patrones oscuros extraídas de la literatura publicada sobre la taxonomía. Es relevante ahora porque ofrece una vía automatizada y de bajo coste computacional para auditar interfaces de usuario en contextos de protección al consumidor y cumplimiento normativo, un área donde las revisiones manuales no escalan.
 
-El checkpoint sludge-small se publica como opción por defecto entre tres tamanos de la familia (tiny de 0,9 M, small de 12,0 M y base de 101,7 M), al considerarse el óptimo de relación precisión/coste y cumplir el requisito de milisegundos por pantalla. El modelo se distribuye bajo licencia Apache 2.0, solo soporta inglés y está pensado explícitamente como herramienta de revisión de interfaces, no como sistema para emitir dictámenes de legalidad.
+El modelo se entrenó exclusivamente con pantallas sintéticas del corpus NagaYu/sludge-ui-counterfactuals y se publica bajo licencia Apache 2.0. Con 12M de parámetros y un coste de 6,44 ms por pantalla en un solo hilo de CPU, está pensado para ejecutarse en dispositivo o en pipelines de revisión a gran escala, no como sustituto del juicio legal humano.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No especificada en detalle; modelo de clasificacion de tokens (token-classification) sobre arboles de UI |
-| Parametros totales | 12.011.719 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No se detallan niveles; se publican exportaciones CoreML, ONNX y GGUF |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | no disponible (modelo de clasificación de tokens sobre árboles de UI) |
+| Parámetros totales | 12.011.719 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (se distribuyen pesos en safetensors, CoreML, ONNX y GGUF) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (libreria declarada), CoreML, ONNX y GGUF |
-| Pipeline | token-classification |
-| Dataset de entrenamiento/evaluacion | NagaYu/sludge-ui-counterfactuals |
-| Tamano del repositorio | 0,1 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-19 |
-| Ultima actualizacion | 2026-09-19 |
+| Formato de pesos | safetensors, CoreML, ONNX, GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de su caracter de modelo de clasificacion de tokens con salida estructurada (terna de provision, elemento de la provision y evidencia, mas una sugerencia de cambio medida contra la pantalla). No se especifican el numero de capas, la dimension oculta, el mecanismo de atencion ni la longitud de contexto. El modelo se entrena sobre el corpus sintetico NagaYu/sludge-ui-counterfactuals, construido a partir de pares contrafactuales: una pantalla justa y la misma pantalla con un unico cambio introducido. Segun la model card, sobre layouts no vistos, 24 de 27 clases cruzan su propio umbral de decision ante esa edicion unica, lo que indica que el modelo responde al cambio concreto y no a la plantilla.
+La información disponible no detalla la arquitectura interna del modelo más allá de que se trata de un modelo de clasificación de tokens con 12.011.719 parámetros, implementado en PyTorch y exportado también a CoreML, ONNX y GGUF. El modelo consume árboles de interfaz (árbol de accesibilidad, DOM con estilo computado, jerarquía AX) y produce etiquetas a nivel de elemento, incluyendo la clase de patrón oscuro, el elemento de evidencia y la provisión potencialmente implicada.
 
-El checkpoint publicado sludge-small se entreno durante 8 epocas, la misma cifra que sludge-tiny, mientras que sludge-base se entreno solo 4 epocas en una maquina con recursos disputados y por eso rinde peor (micro-F1 0,892 frente a 0,917) sin que ello implique un escalado negativo. La particion del corpus es por plantilla de UI y nunca por muestra, de modo que ningun layout se comparte entre entrenamiento y evaluacion. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa; el modelo no es generativo en el sentido habitual.
-
-La model card incluye una comparacion entre ejecutar el mismo analizador de reglas sobre el arbol exacto (micro-F1 0,767, 1,36 ms/pantalla) y sobre una captura renderizada con deteccion de elementos OpenCV, recuperacion de color y estado de checkbox desde pixeles y OCR (micro-F1 0,228, 21,14 ms/pantalla). La diferencia de 0,539 micro-F1 se desglosa en 0,233 atribuible solo al error de recuperacion de texto y el resto a jerarquia perdida, roles adivinados y destinos de enlace que los pixeles no contienen.
+El entrenamiento se realizó exclusivamente sobre pantallas sintéticas del corpus NagaYu/sludge-ui-counterfactuals, con 8 épocas según la tabla de checkpoints de la model card. La partición del conjunto de evaluación es por plantilla de layout, nunca por muestra, de modo que ningún layout se comparte entre entrenamiento y test. No se especifica en la información proporcionada si hubo RLHF, DPO ni el número total de tokens de entrenamiento. La innovación técnica destacable es el uso del árbol de UI en lugar de capturas de pantalla: el mismo analizador de reglas obtiene 0,767 de micro-F1 sobre el árbol exacto frente a 0,228 sobre una captura renderizada, lo que cuantifica la pérdida de información al depender de píxeles.
 
 ## Capacidades
 
-- Clasificacion de tokens sobre arboles de UI: accessibility tree, DOM con estilo computado o jerarquia AX.
-- Deteccion de dark patterns y diseno enganoso, con 27 clases descritas en el corpus de evaluacion.
-- Localizacion de elementos: devuelve el identificador del elemento que sirve de base factual al hallazgo (hit rate declarado de 1,000 sobre pares correctamente clasificados).
-- Mapeo a disposiciones legales que podrian verse implicadas, con la parte concreta de la disposicion en cuestion (por ejemplo, Directiva 2011/83/EU Art. 22 y la condicion `express_consent_not_default_option`).
-- Sugerencia de remediacion medible contra la propia pantalla, con valores de geometria y tipografia (por ejemplo, 200×52 px con 16 px de tipografia frente al estado actual 95×29 px con 9 px).
-- Operacion en distintos puntos de funcionamiento calibrados: perfiles de triaje (10 % de FPR objetivo), revision (5 %) y auditoria (1 %), con 1356 puntuaciones distintas disponibles, frente a las 7 del motor de reglas y las 8 del pipeline de captura.
-- Exportacion a multiples runtimes (CoreML, ONNX, GGUF) para despliegue en dispositivo.
-- No dispone de soporte de tool calling, function calling, agentes, vision directa sobre pixeles, audio ni modo de razonamiento extendido, segun la informacion disponible.
+- Detección de patrones oscuros en árboles de interfaz de usuario, con 7 categorías y 27 clases de la taxonomía publicada.
+- Localización exacta del elemento de pantalla que constituye la evidencia del hallazgo (tasa de acierto de localización declarada de 1,000).
+- Identificación de la provisión legal que podría verse implicada (por ejemplo, Directiva 2011/83/EU Art. 22) y del elemento de dicha provisión en cuestión.
+- Generación de recomendaciones de corrección medidas contra la propia pantalla (dimensiones, tipografía, estado por defecto).
+- Procesamiento de árboles de accesibilidad, DOM con estilos computados y jerarquías AX.
+- Ejecución en CPU con latencia de milisegundos por pantalla, apta para despliegue en dispositivo.
+- Exportación a múltiples formatos (safetensors, CoreML, ONNX, GGUF) para integración en distintos entornos.
+- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades multimodales de visión o audio según la información disponible.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Revision de pantallas de consentimiento de cookies: el modelo recibe el arbol de accesibilidad y devuelve la terna con la disposicion potencialmente implicada, el elemento concreto y la evidencia, mas la correccion de geometria y tipografia necesaria para igualar las opciones de aceptar y rechazar.
-- Verificacion automatizada en integracion continua: al tardar 6,44-6,77 ms por pantalla, puede ejecutarse sobre cada layout del arbol de UI en cada pull request y bloquear cambios que introduzcan un patron detectado, con 1356 puntuaciones distintas para fijar umbrales finos.
-- Triaje de alto recall para equipos de cumplimiento: con un perfil de triaje a 10 % de FPR el modelo alcanza 0,987 de recall, de modo que un revisor humano solo examina las pantallas marcadas y no la totalidad del catalogo.
-- Auditoria con umbral estricto: el perfil de auditoria a 1 % de FPR mantiene 0,967 de recall, lo que permite generar informes internos defendibles sin inundar al equipo legal de falsos positivos.
-- Monitorizacion continua de experimentos A/B y redisenos: como el corpus se basa en pares contrafactuales y el modelo reacciona a una edicion unica en 24 de 27 clases, puede vigilar cambios de layout o de posicion de botones a lo largo del tiempo.
-- Analisis de flujos de cancelacion y suscripcion en aplicaciones moviles: el modelo trabaja sobre jerarquia AX y se exporta a CoreML, por lo que puede embeberse en la propia aplicacion o en una herramienta de inspeccion sin enviar datos a un servidor.
-- Asistencia a equipos de diseno: la salida de remediacion es una instruccion concreta y medible (dimensiones en pixeles, tamano de tipografia), lo que permite iterar el diseno antes de la revision legal.
-- Investigacion sobre patrones enganosos: el modelo y su corpus sirven como linea base reproducible frente a la cual comparar aproximaciones basadas en capturas de pantalla, que en la misma prueba rinden 0,228 de micro-F1.
+- Auditoría automatizada de flujos de consentimiento de cookies: el modelo analiza el árbol de UI de la pantalla de consentimiento e identifica botones de rechazo con menor tamaño o menor contraste que el de aceptación, devolviendo la geometría exacta y una corrección concreta.
+- Revisión de cumplimiento en equipos de protección al consumidor: se integra en pipelines que procesan lotes de pantallas capturadas en auditorías y prioriza los hallazgos con evidencia localizada para revisión humana posterior.
+- Integración en herramientas de diseño y QA: ejecutado sobre el árbol de accesibilidad generado por el propio framework de UI, detecta patrones oscuros antes de publicar una pantalla, con latencia de 6,44 ms que permite validación en tiempo real.
+- Monitorización continua de interfaces en producción: al ejecutarse en CPU y en formatos CoreML/ONNX, puede desplegarse en el dispositivo o en servidores modestos para revisar pantallas de forma periódica sin coste de GPU.
+- Investigación académica sobre diseño engañoso: proporciona etiquetado reproducible y localización de evidencia sobre corpus sintéticos, útil para estudios comparativos de taxonomías de patrones oscuros.
+- Formación de equipos de producto y legal: las recomendaciones medidas contra la pantalla (por ejemplo, igualar dimensiones y tipografía de los botones de aceptar y rechazar) sirven como material didáctico concreto en revisiones internas.
+- Generación de informes de accesibilidad y transparencia: el modelo produce ternas provisión-elemento-evidencia que pueden volcarse en informes estructurados para revisión por parte de un humano cualificado.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index sobre el split `test` del dataset NagaYu/sludge-ui-counterfactuals (corpus sintetico de contrafactuales). Ninguno esta verificado por un tercero.
+Resultados declarados por el autor del modelo (no verificados de forma independiente), sobre el split `test` del corpus sintético NagaYu/sludge-ui-counterfactuals, con partición por plantilla de layout:
 
-| Metrica | Valor |
-|---|---|
-| micro-F1 (screen x class) | 0,9172 |
-| macro-F1 | 0,8937 |
-| accuracy (element localisation hit rate) | 1,0000 |
-
-Comparacion de sistemas declarada por el autor:
-
-| Sistema | micro-F1 (test) | macro-F1 | Localizacion | ms/pantalla | micro-F1 (hard) |
+| Sistema | micro-F1 (test) | macro-F1 | Localización | ms/pantalla | micro-F1 (hard) |
 |---|---|---|---|---|---|
-| Reglas sobre el arbol exacto | 0,767 | No disponible | No disponible | 1,36 | 0,847 |
-| Captura + vision por computador y OCR (mismo analizador) | 0,228 | No disponible | No disponible | 21,14 | 0,326 |
-| Sludge | 0,917 (0,908-0,926) | 0,894 | 1,000 | 6,77 | 0,849 |
+| Reglas sobre el árbol exacto | 0,767 | no disponible | no disponible | 1,36 | 0,847 |
+| Captura CV+OCR (mismo analizador) | 0,228 | no disponible | no disponible | 21,14 | 0,326 |
+| Sludge-small | 0,917 (IC 95%: 0,908–0,926) | 0,894 | 1,000 | 6,77 | 0,849 |
 
-Aviso del autor: las dos columnas de F1 no son comparables entre si, porque las pantallas de `hard` contienen mas patrones cada una y el micro-F1 sube con la tasa de positivos; la comparacion debe hacerse dentro de una misma columna.
+Comparativa de checkpoints de la misma familia:
 
-Comparacion por tamano de checkpoint (declarada por el autor):
-
-| Checkpoint | Parametros | Epocas | micro-F1 | Localizacion | ms/pantalla |
+| Checkpoint | Parámetros | Épocas | micro-F1 | Localización | ms/pantalla |
 |---|---|---|---|---|---|
 | sludge-tiny | 0,9 M | 8 | 0,863 | 1,000 | 1,48 ms |
 | sludge-small | 12,0 M | 8 | 0,917 | 1,000 | 6,44 ms |
 | sludge-base | 101,7 M | 4 | 0,892 | 1,000 | 33,55 ms |
 
-Puntos de funcionamiento declarados (recall por objetivo de FPR):
-
-| Perfil | FPR objetivo | Reglas | Captura | Sludge |
-|---|---|---|---|---|
-| Triaje | 10 % | 0,928 | 0,394 | 0,987 |
-| Revision | 5 % | 0,928 | 0,394 | 0,981 |
-| Auditoria | 1 % | 0,928 | 0,076 | 0,967 |
+El autor advierte que las dos columnas de F1 no son comparables entre sí (las pantallas `hard` contienen más patrones y el micro-F1 sube con la tasa de positivos) y que la comparación entre checkpoints no es un estudio limpio de escalado, ya que el checkpoint mayor recibió menos épocas. Las cifras deben interpretarse como relativas entre sistemas, no como precisión de campo, dado que el entrenamiento fue solo con pantallas sintéticas.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: con 12,0 M de parametros, el modelo ocupa aproximadamente 48 MB en FP32 y 24 MB en FP16, por lo que cabe holgadamente en memoria de sistema y no requiere acelerador para funcionar.
-- GPU: no se especifican GPU recomendadas en la informacion disponible; dado el tamano, cualquier GPU consumer (incluidas gamas de entrada) o incluso CPU es suficiente. No hay datos publicados de rendimiento con A100, H100 o RTX 4090.
-- GPU consumer: si, cabe en cualquier GPU consumer e integrada; el cuello de botella no es memoria sino el coste por pantalla, declarado en 6,44-6,77 ms por pantalla en el checkpoint small y 1,48 ms en el tiny.
-- Despliegue: la libreria declarada es PyTorch, y el repositorio incluye exportaciones a CoreML, ONNX y GGUF. Esto permite servir el modelo con PyTorch o con ONNX Runtime y desplegarlo en dispositivo en plataformas Apple mediante CoreML. No se mencionan vLLM, TGI, Ollama ni llama.cpp en la informacion disponible, y al no ser un modelo generativo no aplican los pipelines habituales de generacion de texto.
-- Latencia y throughput: los unicos datos publicados son milisegundos por pantalla (6,44 ms para sludge-small en la tabla tamano/precision/coste y 6,77 ms en la tabla comparativa de sistemas). No hay mediciones de throughput agregado ni de latencia en GPU.
-- Tamano del repositorio: 0,1 GB, coherente con un checkpoint de 12 M de parametros mas las exportaciones.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 12M de parámetros; el modelo está diseñado para ejecutarse en CPU.
+- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente. En GPU, modelos como RTX 4090 o A100 no aportan ventaja significativa dado el tamaño.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos móviles, gracias a las exportaciones CoreML, ONNX y GGUF.
+- Opciones de despliegue: PyTorch nativo, CoreML, ONNX Runtime, llama.cpp/Ollama mediante el formato GGUF.
+- Latencia declarada: 6,44 ms por pantalla para sludge-small en un solo hilo de CPU (6,77 ms en la tabla de resultados principal); sludge-tiny baja a 1,48 ms y sludge-base sube a 33,55 ms.
+- Throughput estimado: no disponible de forma explícita, pero la latencia por pantalla permite procesar del orden de cientos de pantallas por segundo y núcleo en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos externos comparables en la informacion proporcionada. La comparacion factible es dentro de la propia familia Sludge y contra los enfoques alternativos evaluados por el autor:
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sludge-small | 12,0 M | no disponible | micro-F1 0,917 en corpus sintético | Apache 2.0 | Hugging Face |
+| Sludge-tiny | 0,9 M | no disponible | micro-F1 0,863 | no disponible | Hugging Face (misma familia) |
+| Sludge-base | 101,7 M | no disponible | micro-F1 0,892 | no disponible | Hugging Face (misma familia) |
+| Analizador de reglas sobre árbol | no aplica | no aplica | micro-F1 0,767 | no disponible | Referencia interna del autor |
 
-| Alternativa | Parametros | micro-F1 (test) | localizacion | ms/pantalla | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| sludge-small | 12,0 M | 0,917 | 1,000 | 6,44 | Apache 2.0 | Publicado (checkpoint por defecto) |
-| sludge-tiny | 0,9 M | 0,863 | 1,000 | 1,48 | No disponible en la informacion | Publicado en el mismo repositorio |
-| sludge-base | 101,7 M | 0,892 | 1,000 | 33,55 | No disponible en la informacion | No publicado; los pesos no se distribuyen |
-| Motor de reglas sobre arbol exacto | No aplica | 0,767 | No disponible | 1,36 | No aplica | No aplica |
-| Captura + vision por computador y OCR | No aplica | 0,228 | No disponible | 21,14 | No aplica | No aplica |
+No se dispone de información sobre modelos de terceros comparables en la misma categoría (detección de patrones oscuros sobre árboles de UI) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el modelo no determina la legalidad: solo informa de disposiciones que podrian verse implicadas y de los elementos de pantalla que constituyen la base factual. La evaluacion final corresponde a una persona cualificada.
-- El modelo no dispone de ninguna funcion que etiquete el producto de una empresa concreta como ilegal, ni esta disenado para adquirirla.
-- Solo soporta ingles (en), segun los metadatos del repositorio.
-- Los resultados de benchmark estan declarados por el autor y marcados como no verificados en el model-index; no hay validacion independiente.
-- La evaluacion se realiza sobre un corpus sintetico de pares contrafactuales (NagaYu/sludge-ui-counterfactuals). El rendimiento sobre interfaces reales de produccion no esta documentado en la informacion disponible.
-- Las dos columnas de F1 (test y hard) no son comparables entre si por diferencias en la tasa de positivos; el autor lo advierte explicitamente.
-- El checkpoint sludge-base no se publica porque esta subentrenado (4 epocas frente a 8 en una maquina con recursos disputados) y resulta dominado por sludge-small en todas las metricas; su fila en la tabla es una medicion real reproducible con `python scripts/train.py --preset base --epochs 8`.
-- No se especifica la longitud de contexto ni la arquitectura interna detallada, lo que dificulta estimar el comportamiento con arboles de UI muy grandes.
-- El model card proporcionado esta truncado en la seccion de runtimes exportados, por lo que no se dispone del detalle completo de las mediciones por formato (CoreML, ONNX, GGUF).
-- No hay informacion publicada sobre sesgos del modelo, comportamiento ante idiomas distintos del ingles ni analisis de falsos negativos por clase.
-- El modelo no admite tool calling, agentes ni entrada de imagen directa; la afirmacion del proyecto es precisamente que la entrada debe ser el arbol, no la captura.
-- Licencia Apache 2.0: permite uso comercial, pero la advertencia de "not-legal-advice" incluida en las etiquetas del repositorio debe tenerse en cuenta en cualquier integracion en produccion.
+- El modelo no determina legalidad: solo señala provisiones que podrían verse implicadas y los elementos de pantalla que constituyen la base fáctica. La evaluación final corresponde a un humano cualificado.
+- Entrenado exclusivamente con pantallas sintéticas; los resultados no deben interpretarse como precisión de campo sobre interfaces reales.
+- El corpus de evaluación está limitado al idioma inglés; no se ha validado su comportamiento en otros idiomas.
+- Riesgo de alucinación o falsos positivos en layouts no representados en el corpus sintético, especialmente en combinaciones de clases no vistas.
+- No dispone de funcionalidad para etiquetar productos de empresas concretas como ilegales, ni está diseñado para ello; su uso para publicar veredictos sobre interfaces está fuera de su propósito.
+- La licencia Apache 2.0 permite uso comercial, pero el autor incluye la etiqueta "not-legal-advice", por lo que no debe presentarse como asesoramiento jurídico.
+- La comparación entre checkpoints de la familia no es un estudio limpio de escalado; sludge-base está infraentrenado en la comparativa publicada.
+- No se documentan sesgos específicos ni limitaciones de longitud de contexto en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NagaYu/sludge-small
+- Demo (Space): https://huggingface.co/spaces/NagaYu/sludge
 - Dataset: https://huggingface.co/datasets/NagaYu/sludge-ui-counterfactuals
-- Demo: https://huggingface.co/spaces/NagaYu/sludge
-- Model card del autor: incluida en el repositorio de Hugging Face del modelo
-- La busqueda web realizada no ha devuelto ningun resultado relevante sobre este modelo, su dataset o su demo; los enlaces anteriores son los unicos disponibles en la informacion proporcionada.
+- Contacto del autor: https://nagayu-portfolio.nagayu.workers.dev/en

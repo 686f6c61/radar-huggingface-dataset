@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Vimoo-AI/Vimoo-1.0-Lite-Diffusers",
+  "slug": "vimoo-ai-vimoo-1-0-lite-diffusers",
+  "author": "Vimoo-AI",
+  "url": "https://huggingface.co/Vimoo-AI/Vimoo-1.0-Lite-Diffusers",
+  "created_at": "2026-12-08T09:18:52.000Z",
+  "updated_at": "2026-12-08T09:19:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-video",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "modular-diffusers",
+    "text-to-video",
+    "image-to-video",
+    "video-generation",
+    "Vimoo",
+    "image-text-to-video",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9526443328,
+  "parameters_human": "9.53B",
+  "storage_bytes": 37980547068,
+  "storage_human": "38.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

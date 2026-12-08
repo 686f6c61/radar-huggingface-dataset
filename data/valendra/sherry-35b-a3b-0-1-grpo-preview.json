@@ -60,36 +60,40 @@
   "benchmarks": [
     {
       "task": null,
+      "dataset": "MATH-500",
+      "metric": "math_verify",
+      "value": 0.971
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "exact_match",
+      "value": 0.562
+    },
+    {
+      "task": null,
+      "dataset": "GPQA-Diamond",
+      "metric": "exact_match",
+      "value": 0.783
+    },
+    {
+      "task": null,
+      "dataset": "AIME 2025",
+      "metric": "exact_match",
+      "value": 0.5
+    },
+    {
+      "task": null,
+      "dataset": "Valendra basic Python suite (40 tasks)",
+      "metric": "pass@1",
+      "value": 0.975
+    },
+    {
+      "task": null,
       "dataset": "Internal reasoning-effort math data",
       "metric": "Training reward (checkpoint-200)",
       "value": 2.2144
     }
   ],
-  "sources": [
-    {
-      "title": "已经知道案件号，在哪里去查询一下案件内容？ - 知乎",
-      "url": "https://www.zhihu.com/question/356146882",
-      "snippet": "1、当事人查案子，如果知道案件的承办人或者案号，可以直接与受案的法院诉讼服务中心联系，查承办人的电话；如果不知道受案法 …"
-    },
-    {
-      "title": "ai整个文件怎么转曲 - 百度经验",
-      "url": "https://jingyan.baidu.com/article/49ad8bce1c2e1b1934d8fadc.html",
-      "snippet": "1.双击“Adobe Illustrator CC 2015”图标，打开AI软件。 2.点击上方功能区的“选择”按钮。 3.在弹出的页面中点击“全部”，即可选中整个 …"
-    },
-    {
-      "title": "如何在Excel中插入可以打勾的方框 - 百度经验",
-      "url": "https://jingyan.baidu.com/article/574c5219f98b3e2c8c9dc11c.html",
-      "snippet": "Oct 2, 2019 · 如何在Excel中插入可以打勾的方框,Excel是我们日常工作学习中的常用工具之一，今天给大家分享一个小技巧，如何 …"
-    },
-    {
-      "title": "关于topshop裤子尺码？ - 知乎",
-      "url": "https://www.zhihu.com/question/34342597",
-      "snippet": "比如W2628 是什么意思，26以什么为单位的 或者以厘米怎么换算它？？？？"
-    },
-    {
-      "title": "什么是大专、中专、中职、高职、职中 和职高，他们的区别是什么？",
-      "url": "https://www.zhihu.com/question/50830786",
-      "snippet": "以上所有的名词，通过如下划分，会比较清晰： 1.划分维度一：所处的教育层次（即纵向上的，层次区别） 上述所有的名词，分别处 …"
-    }
-  ]
+  "sources": []
 }

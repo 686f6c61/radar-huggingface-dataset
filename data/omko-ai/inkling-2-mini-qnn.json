@@ -5,7 +5,7 @@
   "author": "omko-ai",
   "url": "https://huggingface.co/omko-ai/Inkling-2-Mini-QNN",
   "created_at": "2026-11-29T19:00:25.000Z",
-  "updated_at": "2026-12-06T11:39:21.000Z",
+  "updated_at": "2026-12-07T12:28:16.000Z",
   "license": "ooml",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 493,
+  "downloads_30d": 674,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

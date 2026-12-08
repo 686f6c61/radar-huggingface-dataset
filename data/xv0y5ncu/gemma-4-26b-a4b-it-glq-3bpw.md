@@ -2,78 +2,97 @@
 
 ## Resumen
 
-Este modelo es una cuantización de alta eficiencia del modelo multimodal `google/gemma-4-26B-A4B-it`, desarrollado por Google DeepMind. La cuantización, realizada por el autor `xv0y5ncu`, utiliza el método GLQ (E8-lattice codebook + randomized Hadamard transform + LDLQ) a 3.0 bits por peso, reduciendo el tamaño del modelo de 26B parámetros a un archivo de 7.485 millones de parámetros (15 GB en disco). Esto permite ejecutar un modelo de última generación en hardware con menos memoria, manteniendo la calidad en tareas de texto, razonamiento y multimodalidad.
+`gemma-4-26B-A4B-it-GLQ-3bpw` es una cuantización de 3,0 bits por peso del modelo multimodal `google/gemma-4-26B-A4B-it` de Google, publicada por el usuario xv0y5ncu. El modelo base es un transformer de mezcla de expertos (MoE) con capacidades de imagen-texto-a-texto, y esta versión aplica el método GLQ (codebook sobre retícula E8, transformada de Hadamard aleatorizada y LDLQ) para reducir el peso de los pesos del decodificador de texto manteniendo los torres de visión y audio en su formato nativo.
 
-El modelo base, Gemma 4 26B A4B, es un Mixture-of-Experts (MoE) con 26B parámetros totales y 4B activos, con una ventana de contexto de 256K tokens. La cuantización GLQ se aplica exclusivamente al decodificador de texto; los módulos de visión y audio se conservan en su formato nativo. El resultado es un modelo multimodal que puede procesar imágenes y texto, con soporte para thinking mode y function calling, y que se puede desplegar en entornos desde teléfonos de gama alta hasta servidores, democratizando el acceso a IA de última generación.
+La relevancia de esta ficha es doble: por un lado, documenta una técnica de cuantización poco habitual (retícula E8 en lugar de escalas lineales por grupo), y por otro, el propio autor marca esta build como superada por una variante posterior (`GLQ-trellis-3inst-3bpw`), lo que la convierte en referencia histórica más que en opción recomendada para producción. El repositorio ocupa 15,0 GB y declara 7.485.075.406 parámetros en safetensors, un dato que no cuadra con el nombre "26B-A4B" del modelo base y que conviene tratar con cautela.
 
-La relevancia de este modelo radica en su capacidad para mantener un rendimiento competitivo (SQNR de 14.16 dB en 7885 capas) mientras reduce drásticamente los requisitos de VRAM. Además, incluye una opción de KV cache cuantizada con E8, que reduce el espacio de la caché en ~4×, permitiendo contextos aún más largos en el mismo hardware. Es una opción práctica para desarrolladores que buscan desplegar un modelo multimodal de alto rendimiento sin necesidad de GPUs de gama alta.
+La licencia declarada es Apache 2.0, aunque el enlace de licencia apunta a los términos de Gemma 4 de Google, lo que introduce ambigüedad sobre las restricciones reales de uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) Transformer multimodal (texto + imagen) |
-| Parámetros totales | 26B (modelo base) · 7.485.075.406 (archivo safetensors) |
-| Parámetros activos | 4B (según modelo base) |
-| Longitud de contexto | 256K tokens (según modelo base) |
-| Tipos de cuantización | GLQ 3.0 bpw (uniforme) · KV cache E8 (opcional) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con mezcla de expertos en el modelo base |
+| Parametros totales | 7.485.075.406 (según safetensors del repo); el modelo base se denomina 26B-A4B |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de vLLM usa `max_model_len=4096`) |
+| Tipos de cuantizacion | GLQ a 3,0 bits/peso uniforme; codebook E8 de 65.536 puntos; segunda codebook residual a 3-4 bpw; KV cache E8 opcional (`e8_relaxed:1/2/3` ≈ 2/4/6 bits) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (con términos específicos de Gemma 4) |
-| Formato de pesos | safetensors |
+| Licencia | apache-2.0 (con `license_link` a los términos de Gemma 4 de Google) |
+| Formato de pesos | safetensors (repo de 15,0 GB); requiere `glq` y `transformers>=5.13.1,<5.15` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 26B parámetros con 4B activos por token, diseñado para procesamiento multimodal (imagen y texto). La cuantización GLQ se aplica únicamente al decodificador de texto, dejando los módulos de visión en su formato original. El método GLQ comprime los pesos en grupos de 8, aplicando una transformada de Hadamard aleatorizada y una cuantización LDLQ con un codebook de 65,536 puntos del lattice E8. El proceso de calibración se realizó con 128 muestras de WikiText-2, cada una de 2048 tokens, logrando una SQNR media de 14.16 dB sobre 7885 capas cuantizadas. No se dispone de información detallada sobre el entrenamiento del modelo base (datos, técnicas de RLHF/DPO, etc.) más allá de lo publicado por Google DeepMind.
+El modelo base `google/gemma-4-26B-A4B-it` es un transformer multimodal de la familia Gemma 4, con pipeline `image-text-to-text` y, según la nomenclatura "26B-A4B", un diseño de mezcla de expertos con aproximadamente 4 mil millones de parámetros activos sobre un total nominal de 26 mil millones. Esta build cuantizada conserva las torres de visión y audio en formato nativo y solo comprime el decodificador de texto mediante GLQ.
+
+El método GLQ agrupa los pesos de ocho en ocho, aplica una transformada de Hadamard aleatorizada (sign-flip fijo más rotación de Hadamard) para hacer incoherentes pesos y Hessiano de calibración, y luego redondea cada grupo al punto más cercano de un codebook de 65.536 entradas de la retícula E8. El error de redondeo se propaga hacia delante mediante la factorización LDL del Hessiano (LDLQ). La calibración usó 128 muestras de 2.048 tokens de WikiText-2, y el SQNR medio de pesos reportado es de 14,16 dB sobre 7.885 capas cuantizadas. A 3-4 bpw se añade un segundo codebook residual. La decuantización se realiza en el vuelo con kernels CUDA fusionados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-step con thinking mode (según la documentación de Gemma 4).
-- Procesamiento multimodal: acepta imágenes como entrada y genera texto (también soporta video y audio según la model card, aunque no se detalla).
-- Soporte de function calling / tool calling, lo que permite integrar el modelo en flujos de agentes y pipelines de automatización.
-- Capacidades multilingües (aunque no se especifican los idiomas en la información disponible).
-- Soporte de agentes y razonamiento multi-paso, con contexto de hasta 256K tokens.
-- Compatible con despliegue a través de vLLM (recomendado) y Transformers, con integración para agentes de código como pi-code y opencode.
+- Generación de texto conversacional e instrucciones, heredadas del modelo base ajustado (`-it`).
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), aunque el ejemplo de servicio de vLLM desactiva las entradas multimodales (`limit_mm_per_prompt` a cero) para servir solo texto.
+- Soporte de tool calling y function calling a través de un endpoint compatible con OpenAI (`vllm serve ... --port 8000`).
+- Integración con agentes de código: la model card documenta configuración para pi-code y opencode apuntando a la API local de vLLM.
+- Capacidades multilingües: no disponible (los idiomas no se declaran en el repo).
+- Modo de razonamiento extendido: no disponible en la información proporcionada.
+- KV cache comprimido en E8 para contexto largo en la misma VRAM.
+- Audio: la model card menciona torres de audio nativas, pero no detalla su uso.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada**: gracias a su ventana de contexto de 256K tokens, puede gestionar conversaciones multi-turno con historial extenso y documentos adjuntos, manteniendo coherencia a lo largo de la interacción.
-- **Generación de código en producción**: con soporte de function calling, se puede integrar en pipelines de CI/CD para generar, revisar y corregir código. El ejemplo de uso con pi-code y opencode muestra cómo se puede servir como endpoint OpenAI-compatible.
-- **Análisis de documentos con imágenes**: al ser multimodal, puede extraer información de documentos escaneados, diagramas y capturas de pantalla, y responder preguntas sobre ellos.
-- **Asistente de razonamiento para investigación**: su modo de pensamiento permite descomponer problemas complejos en pasos lógicos, útil para análisis de datos, planificación de experimentos o resolución de problemas matemáticos.
-- **Despliegue en entornos con recursos limitados**: gracias a la cuantización de 3 bpw y la opción de KV cache E8, se puede ejecutar en GPUs de consumo (como RTX 4090) o incluso en dispositivos de gama alta, sin sacrificar la calidad del texto.
-- **Servicio de inferencia de alta concurrencia**: al usar vLLM, se puede servir el modelo con alta eficiencia para aplicaciones multi-usuario, manteniendo baja latencia gracias a la optimización de kernels CUDA.
+- Servicio local de chat de texto: desplegar con `vllm serve` y consumir la API compatible con OpenAI para un asistente conversacional con contexto de 4.096 tokens, aprovechando que los pesos comprimidos caben en menos VRAM que el modelo en bf16.
+- Agente de codificación en el puesto de trabajo: configurar pi-code u opencode contra el endpoint local para autocompletado y edición de código sin enviar datos a la nube, gracias al soporte de tool calling y a la API compatible.
+- Prototipado de aplicaciones multimodales: usar la integración con Transformers (`AutoModelForImageTextToText`) para experimentar con entrada de imagen y texto, teniendo en cuenta que las torres de visión no están cuantizadas y consumen VRAM adicional.
+- Evaluación de técnicas de cuantización: servir como caso de estudio reproducible de GLQ frente a GPTQ/AWQ, con métricas declaradas de SQNR y comparación directa con la build trellis del mismo autor.
+- Contexto largo con VRAM limitada: activar el KV cache E8 (`GLQ_KV_QUANT=e8_relaxed:2`) para reducir aproximadamente 4 veces el espacio del caché y sostener conversaciones o documentos más largos en la misma GPU.
+- Investigación sobre retículas E8: reutilizar el codebook y los kernels fusionados como base para experimentos de cuantización sub-4 bits en otros modelos.
+- Despliegue en entornos con restricciones de memoria: al ocupar 15,0 GB el repo, encaja en GPUs de 24 GB con margen para el KV cache, algo inviable con el modelo base en bf16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se incluyen métricas como MMLU, HumanEval o GSM8K para este modelo cuantizado ni para el modelo base en la documentación proporcionada.
+La model card no publica resultados de benchmarks para esta build concreta. Sí menciona, a modo de comparación, que la build posterior `GLQ-trellis-3inst-3bpw` obtuvo un 82,1 % de media@8 en AIME-2026 (86,25 % a 4 bpw, dentro de la banda de ruido con n=30). No se dispone de cifras de MMLU, HumanEval, GSM8K ni de la propia build de 3 bpw.
+
+| Benchmark | Esta build (3 bpw E8) | Trellis 3 bpw | Trellis 4 bpw |
+|---|---|---|---|
+| AIME-2026 avg@8 | no disponible | 82,1 % | 86,25 % |
+| MMLU | no disponible | no disponible | no disponible |
+| HumanEval | no disponible | no disponible | no disponible |
+| GSM8K | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- El tamaño del repositorio es de 15.0 GB, lo que sugiere que el modelo puede cargarse en GPUs con al menos 16 GB de VRAM (por ejemplo, RTX 4080/4090, A4000). Sin embargo, no se especifican datos de VRAM exacta para la inferencia.
-- La cuantización de 3.0 bpw reduce el peso del modelo a ~7.48B parámetros, lo que implica un footprint de memoria inferior a los 26B originales. Se recomienda usar vLLM para optimizar la memoria.
-- Opciones de despliegue: vLLM (recomendado), Transformers (con la integración de GLQ), y se puede servir como endpoint OpenAI-compatible para agentes.
-- La opción de KV cache E8 permite reducir el espacio de caché en ~4×, lo que facilita contextos largos en la misma VRAM.
-- No se proporcionan datos de latencia o throughput específicos.
+- VRAM estimada: el repo pesa 15,0 GB, por lo que la inferencia requiere al menos 16 GB de VRAM para los pesos, más el KV cache y las torres multimodales si se activan.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para servicio de texto; en GPUs de 16 GB el margen es muy ajustado.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y potencialmente en RTX 4080 (16 GB) solo para texto y con contexto reducido.
+- Despliegue: vLLM 0.27.1 con `quantization="glq"` (recomendado) o Transformers con `glq.hf_integration`; requiere `transformers>=5.13.1,<5.15` porque la 5.15.0 rompe `config.head_dim` y vLLM falla al cargar.
+- Advertencia de ejecución: al lanzar vLLM como script es obligatorio el guard `if __name__ == "__main__"`, ya que el método de arranque `spawn` reimporta el fichero.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre otros modelos de tamaño y características comparables (como Mixtral 8x7B, Qwen 2.5 MoE o Llama 3.1 70B) para realizar una comparativa fiable.
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Esta build (GLQ 3bpw E8) | 7,49 B en safetensors (base 26B-A4B) | no disponible | GLQ 3,0 bpw | apache-2.0 | Hugging Face, 48 descargas |
+| `xv0y5ncu/gemma-4-26B-A4B-it-GLQ-trellis-3inst-3bpw` | mismo base | no disponible | GLQ trellis 3 bpw (11,9 GB) | apache-2.0 | Hugging Face, recomendada por el autor |
+| `google/gemma-4-26B-A4B-it` (bf16) | 26B nominales, ~4B activos | no disponible | bf16 | términos Gemma 4 | Hugging Face, oficial |
+
+La build trellis domina a esta en tamaño (11,9 GB frente a 15,0 GB) y calidad declarada, por lo que la comparativa interna del propio autor desaconseja la E8 para nuevos despliegues. Frente al modelo base en bf16, esta build reduce el peso a menos de la mitad a costa de una pérdida de precisión no cuantificada en benchmarks públicos.
 
 ## Limitaciones y advertencias
 
-- La cuantización GLQ introduce una pérdida de precisión (SQNR media de 14.16 dB), que puede afectar a tareas que requieren alta exactitud numérica, aunque el autor indica que el rango óptimo es 2–4 bits.
-- El modelo base es multimodal, pero la cuantización solo se aplica al decodificador de texto; los módulos de visión no están optimizados, lo que puede limitar el rendimiento en tareas de imagen.
-- La licencia es Apache 2.0, pero con términos específicos de Gemma 4 (enlace en la documentación). Es necesario revisar las restricciones comerciales y de uso.
-- La versión de Transformers debe ser `>=5.13.1,<5.15`; la versión 5.15.0 introduce un cambio que rompe la carga del modelo (error en `config.head_dim`). Esto puede afectar a despliegues en producción si se actualiza la librería.
-- No se especifican los idiomas soportados, por lo que no se puede garantizar el rendimiento en idiomas distintos del inglés.
-- El modelo es multimodal, pero la cuantización no cubre las partes de visión/audio, lo que puede implicar un mayor uso de VRAM para esas entradas.
-- Como con cualquier modelo de lenguaje, existe riesgo de alucinación y sesgos; no se han documentado medidas de mitigación específicas.
+- Build superada: el autor indica explícitamente que la variante trellis la domina en tamaño y calidad; los índices de etapa 2 de la E8 caen en int16, lo que explica los 15,0 GB.
+- Discrepancia de parámetros: safetensors declara 7,49 B frente al nombre "26B-A4B" del modelo base; conviene verificar la configuración antes de dimensionar el hardware.
+- Licencia ambigua: se declara apache-2.0 pero se enlazan los términos de Gemma 4 de Google, que pueden imponer restricciones adicionales al uso comercial.
+- Dependencia de versión frágil: `transformers` 5.15.0 rompe la carga tanto en esta build como en el modelo base en bf16.
+- Idiomas no declarados: no hay información sobre cobertura multilingüe ni sobre calidad fuera del inglés.
+- Riesgo de alucinación: inherente al modelo base; no se han publicado evaluaciones de fidelidad para esta cuantización.
+- Multimodalidad parcial: visión y audio no están cuantizados, por lo que el ahorro de VRAM se limita al decodificador de texto.
+- Sin benchmarks propios: no hay datos de MMLU, HumanEval o GSM8K para esta build, lo que dificulta evaluar la degradación real frente a bf16.
+- Adopción muy baja (48 descargas, 0 likes): sin validación comunitaria significativa.
 
 ## Enlaces
 
-- [Hugging Face - xv0y5ncu/gemma-4-26B-A4B-it-GLQ-3bpw](https://huggingface.co/xv0y5ncu/gemma-4-26B-A4B-it-GLQ-3bpw)
-- [Modelo base: google/gemma-4-26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)
-- [Repositorio GLQ (GitHub)](https://github.com/cnygaard/glq)
-- [Página de Gemma 4 en Google DeepMind](https://deepmind.google/models/gemma/gemma-4/)
-- [Documentación de Gemma 4 26B A4B IT en Google Cloud](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/google/gemma-4-26b-a4b-it)
-- [Gemma 4 26B A4B IT en Vast.ai](https://vast.ai/model/gemma-4-26b-a4b-it)
+- Repositorio Hugging Face: https://huggingface.co/xv0y5ncu/gemma-4-26B-A4B-it-GLQ-3bpw
+- Build recomendada por el autor: https://huggingface.co/xv0y5ncu/gemma-4-26B-A4B-it-GLQ-trellis-3inst-3bpw
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

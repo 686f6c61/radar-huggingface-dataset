@@ -2,55 +2,55 @@
 
 ## Resumen
 
-coder543/parakeet-tdt-ctc-110m-coreai es una conversión del modelo de reconocimiento automático del habla (ASR) NVIDIA Parakeet TDT–CTC 110M al formato Core AI y Core ML de Apple, pensada para ejecutarse sobre el Neural Engine en dispositivos Apple (Mac, iPhone y Apple Watch). El autor, coder543, no reentrena el modelo: parte de los pesos originales de NVIDIA y los reempaqueta en grafos optimizados para el hardware de Apple, preservando tanto la decodificación TDT como la CTC desde el mismo codificador.
+Parakeet TDT–CTC 110M para Core AI es una conversión del modelo de reconocimiento automático del habla (ASR) `nvidia/parakeet-tdt_ctc-110m` de NVIDIA, publicada por el usuario coder543, orientada a su ejecución nativa en el Apple Neural Engine mediante Core ML y Core AI. El modelo original es un sistema ASR en inglés de 110 millones de parámetros con arquitectura FastConformer y doble cabecera de decodificación (TDT y CTC), y esta conversión preserva los pesos originales sin reentrenamiento, comprimiéndolos a W8A16 para reducir el tamaño y acelerar la inferencia en hardware Apple.
 
-El modelo base, desarrollado conjuntamente por los equipos de NVIDIA NeMo y Suno.ai, es un híbrido FastConformer TDT-CTC de aproximadamente 110-114 millones de parámetros entrenado sobre unas 36.000 horas de audio en inglés con puntuación y capitalización. La conversión mantiene la arquitectura original: un codificador FastConformer de 17 capas y 512 dimensiones, un predictor TDT basado en una LSTM de una capa y 640 dimensiones, y una cabeza CTC separada. Se distribuye en tres paquetes (fast, quality y coreml) con políticas de troceado distintas.
+La relevancia de esta ficha radica en que demuestra un patrón de despliegue de ASR en el dispositivo (on-device), sin dependencia de la nube, con latencias del orden de decenas de milisegundos para fragmentos cortos y un rendimiento de hasta 1.787× tiempo real en un MacBook Air M3. La conversión ofrece dos perfiles (fast y quality) y cinco bundles que cubren Core AI, Core ML para macOS, iOS y watchOS, con soporte de timings nativos a nivel de token y palabra.
 
-Su relevancia actual radica en que permite transcripción de voz en inglés completamente local y de baja latencia en el ecosistema Apple, con cifras de rendimiento medidas que alcanzan cientos o miles de veces el tiempo real (RTFx) y con marcas de tiempo nativas a nivel de token y palabra. Está licenciado bajo CC-BY-4.0 y solo soporta inglés.
+El modelo está pensado para desarrolladores que quieran integrar transcripción de audio en inglés dentro de aplicaciones Apple, con licencia CC BY 4.0 y un tamaño de repositorio de 0,4 GB. No es un modelo de propósito general: es una especialización de ASR monolingüe con un ecosistema de ejecución muy concreto (dispositivos físicos Apple con macOS/iOS 27 y soporte de Core AI).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador FastConformer (17 capas, 512 de ancho) + predictor LSTM TDT (1 capa, 640 de ancho) + cabeza CTC |
-| Parametros totales | 110M (modelo base NVIDIA Parakeet TDT–CTC 110M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible; politicas de troceado de 15 s (fast/coreml) y hasta 120 s (quality) |
-| Tipos de cuantizacion | W8A16 en matrices acusticas; FP16 en salidas de convolucion y proyecciones de posicion relativa; FP16 en el grafo TDT; FP32 en el predictor CPU opcional |
-| Idiomas soportados | ingles (en) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | Core AI (.aimodel) y Core ML (.mlpackage); pesos originales preservados sin reentrenamiento |
+| Arquitectura | FastConformer (encoder de 17 capas y 512 de ancho) + predictor LSTM TDT de 1 capa y 640 de ancho + cabecera CTC separada; conversión a Core ML / Core AI |
+| Parametros totales | 110 M (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Fragmentos de hasta 15 s (perfil fast) y hasta 120 s (perfil quality); 192 y 1.504 posiciones de encoder respectivamente |
+| Tipos de cuantizacion | W8A16 (matrices acústicas aprendidas); salidas de convolución y proyecciones de posición relativa en FP16; predictor TDT en FP16 y predictor CPU opcional en FP32 original |
+| Idiomas soportados | Inglés (en) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | `.aimodel` (Core AI), `.mlmodelc` (Core ML compilado para macOS/iOS/watchOS), con paquetes fuente en `coreml/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un híbrido TDT-CTC sobre un codificador FastConformer. El codificador tiene 17 capas con anchura 512, y sobre él operan dos cabezales de decodificación: un predictor TDT implementado como una LSTM de una capa con anchura 640, y una cabeza CTC independiente. Esta doble naturaleza permite elegir entre decodificación TDT (habitualmente más precisa) y CTC (habitualmente más rápida) reutilizando el mismo codificador. Según la documentación del modelo base en NGC, fue entrenado por NVIDIA NeMo y Suno.ai sobre un conjunto de aproximadamente 36.000 horas de audio en inglés, con puntuación y capitalización.
+El modelo base es un FastConformer de NVIDIA con encoder de 17 capas y dimensión 512, un predictor LSTM TDT de una capa y 640 de ancho, y una cabecera CTC independiente que comparte el mismo encoder. Esta conversión no reentrena ni ajusta los pesos: parte de los pesos publicados por NVIDIA y los transforma para su ejecución en el Apple Neural Engine. La compresión W8A16 se aplica a las matrices acústicas aprendidas, mientras que las salidas de convolución sensibles y las proyecciones de posición relativa se mantienen en FP16 para preservar precisión; el grafo TDT usa FP16 y el predictor CPU opcional conserva los pesos FP32 originales.
 
-La conversión de coder543 no reentrena ni modifica los pesos, sino que los empaqueta en grafos ejecutables sobre Core AI y Core ML. La cuantización aplicada es W8A16 (pesos de 8 bits, activaciones de 16 bits) para las matrices acústicas aprendidas, mientras que las salidas de convolución sensibles y las proyecciones de posición relativa conservan precisión FP16. El grafo TDT usa FP16 y el predictor CPU opcional mantiene los pesos originales en FP32. Cada perfil Core AI soporta decodificación TDT y CTC desde el mismo codificador, con marcas de tiempo nativas de token y palabra. Se incluyen tres paquetes: fast (recortes fijos de hasta 15 segundos, 192 posiciones de codificador, 144,7 MB), quality (hasta 120 segundos, 1.504 posiciones, 149,7 MB) y coreml (hasta 15 segundos, 192 posiciones, 141,3 MB). Los dos primeros son Core AI y el tercero un paquete portátil Core ML. Los recortes largos se procesan en fragmentos contiguos sin descartar muestras; no hay detección de actividad de voz (VAD) ni eliminación de silencios.
+Una innovación destacable es que cada perfil de Core AI soporta decodificación TDT y CTC desde el mismo encoder, lo que permite elegir entre ambas estrategias sin cargar dos modelos distintos. Además, se generan timings nativos de token y palabra. La política de fragmentación (chunks) mantiene atención bidireccional completa dentro de cada fragmento y procesa grabaciones largas mediante fragmentos contiguos sin descartar muestras; no hay VAD ni eliminación de silencios en estas políticas. Los bundles Core ML están compilados con Xcode 27 para un target de despliegue 27.0 y se especializan en el dispositivo durante la carga.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés con puntuación y capitalización.
-- Doble decodificación desde el mismo codificador: modo TDT y modo CTC, seleccionables según el compromiso precisión/velocidad deseado.
-- Marcas de tiempo nativas a nivel de token y de palabra, finitas, ordenadas y acotadas por la duración del audio.
-- Ejecución en el Neural Engine (ANE) de Apple, con trazas medidas en iPhone que muestran ejecución ANE con cero intervalos de GPU en el proceso objetivo.
-- Procesamiento por fragmentos con atención bidireccional completa dentro de cada fragmento y sin pérdida de muestras entre fragmentos contiguos.
-- Soporte de concurrencia de hasta cuatro peticiones simultáneas en tiempo de ejecución (no es un lote de tensor de cuatro fragmentos).
-- Conversión de audio de larga duración: el perfil quality procesa grabaciones de hasta 120 segundos por fragmento y, por troceado, grabaciones completas (se midió una de 18 min 15 s).
-- No dispone de tool calling, capacidades de agente, visión ni audio más allá del ASR: es un modelo puramente de transcripción.
+- Reconocimiento automático del habla en inglés con dos modos de decodificación: TDT y CTC, ambos desde el mismo encoder.
+- Generación de timings nativos a nivel de token y de palabra, acotados por la duración del audio.
+- Procesamiento de grabaciones largas mediante fragmentos contiguos (hasta 15 s en fast y hasta 120 s en quality) sin pérdida de muestras.
+- Ejecución en el Apple Neural Engine con trazas que muestran cero intervalos de GPU en el proceso objetivo.
+- Soporte de concurrencia de hasta cuatro peticiones simultáneas en el runtime, con decodificación TDT en CPU para un máximo de dos fragmentos y predictor ANE por lotes para grabaciones mayores.
+- Distribución multiplataforma: Core AI (macOS/iOS 27) y Core ML compilado para macOS, iOS y watchOS.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es un modelo puramente ASR.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Transcripción local en iPhone: el paquete fast en modo CTC transcribe 20 segundos de audio en 21,6 ms (RTFx de 926×) en un iPhone 15 Pro Max; sirve para dictado y notas de voz sin enviar audio a la nube.
-- Subtitulado en tiempo real: las marcas de tiempo nativas de token y palabra permiten alinear subtítulos con el audio sin postprocesado adicional, y la latencia de decodificación CTC (19,3 ms para 20 s en un M3) es compatible con flujos casi en vivo.
-- Indexación y búsqueda de audio: transcribir grandes archivos de audio en Mac con el perfil quality (2,354 s para 1.095,32 s de audio en TDT, RTFx 465×) para generar texto buscable de entrevistas o podcasts.
-- Aplicaciones de Apple Watch: el paquete Core ML fue cualificado en Apple Watch Ultra 4 y ejecutó en CPU+ANE, lo que permite transcripción en el propio reloj sin depender del teléfono.
-- Privacidad y cumplimiento: al ejecutarse íntegramente en el dispositivo con Core AI/Core ML, el audio no sale del equipo, lo que encaja en escenarios con requisitos de protección de datos.
-- Transcripción de reuniones: el perfil quality reduce el WER respecto a fast (2,93% frente a 4,14% en TDT en Mac sobre la grabación de referencia) a costa de mayor tiempo de cómputo, adecuado para procesamiento por lotes.
-- Dictado en aplicaciones de escritorio en Mac: integrable mediante Core ML en apps nativas, aprovechando la atención bidireccional por fragmento y la entrega ordenada de resultados.
+- Transcripción de reuniones y notas de voz en macOS: el perfil quality, con fragmentos de hasta 120 s y 1.504 posiciones de encoder, permite transcribir grabaciones largas con timings de palabra para generar actas indexadas; en un M3 MacBook Air procesa 18 minutos de audio en 1,17 s con CTC.
+- Subtitulado y alineación de audio en aplicaciones iOS: los timings nativos de token y palabra facilitan la generación de subtítulos sincronizados sin post-procesado adicional, con latencias de 21,6 ms para un fragmento de 20 s en un iPhone 15 Pro Max.
+- Dictado por voz en el dispositivo: el perfil fast con CTC ofrece 926× tiempo real en iPhone 15 Pro Max, adecuado para transcripción incremental en tiempo real sin enviar audio a la nube.
+- Aplicaciones de accesibilidad en watchOS: el bundle coreml-watch permite transcripción local en Apple Watch, aunque el autor indica que Core AI no pudo ejecutar el modelo en la versión de Watch probada y que fue Core ML (CPU+ANE) quien lo hizo.
+- Procesamiento por lotes de archivos de audio en servidores Mac: la concurrencia de hasta cuatro peticiones y el rendimiento de 1.787× tiempo real con CTC en M3 permiten transcribir grandes volúmenes de grabaciones en inglés de forma local.
+- Integración en pipelines de análisis de llamadas: la combinación de timings y WER del 2,93–3,06 % en el perfil quality sobre el discurso de JFK lo hace viable para extracción de métricas y búsqueda sobre transcripciones.
+- Prototipado de asistentes de voz offline: al no requerir red, el modelo sirve para demos y productos con requisitos de privacidad estrictos, siempre que el audio esté en inglés.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor sobre el discurso «We choose to go to the Moon» de JFK, con un extracto de 20 segundos y la grabación completa de 18 min 15 s (1.095,32 segundos). RTFx es segundos de audio divididos por segundos de inferencia; más alto es mejor. Medianas de tres ejecuciones tras calentamiento.
+Los datos publicados corresponden a mediciones del autor sobre el discurso "We choose to go to the Moon" de JFK (extracto de 20 s y grabación completa de 1.095,32 s). RTFx es segundos de audio dividido entre segundos de inferencia; mayor es mejor.
 
 | Dispositivo | Perfil | Modo | Inferencia 20 s | RTFx 20 s | Inferencia completa | RTFx completo |
 |---|---|---:|---:|---:|---:|---:|
@@ -63,67 +63,50 @@ Datos medidos por el autor sobre el discurso «We choose to go to the Moon» de 
 | iPhone 15 Pro Max | Quality | CTC | 123,5 ms | 162× | 1,362 s | 804× |
 | iPhone 15 Pro Max | Quality | TDT | 136,3 ms | 147× | 2,839 s | 386× |
 
-Calidad de transcripción (WER normalizado por Whisper English, distancia de edición de palabras, 2.220 palabras de referencia, incluye errores de frontera de fragmento):
+WER normalizado con Whisper English normalization y distancia de edición por palabra (2.220 palabras de referencia):
 
 | Perfil | Mac CTC | Mac TDT | iPhone CTC | iPhone TDT |
 |---|---:|---:|---:|---:|
-| Fast | 4,50% | 4,14% | 4,50% | 4,14% |
-| Quality | 3,06% | 2,93% | 3,33% | 3,02% |
+| Fast | 4,50 % | 4,14 % | 4,50 % | 4,14 % |
+| Quality | 3,06 % | 2,93 % | 3,33 % | 3,02 % |
 
-Preparación observada del modelo:
-
-| Dispositivo / perfil | Primera preparación | Preparación cacheada posterior |
-|---|---:|---:|
-| M3 / Core AI Fast | ~17,5 s | ~0,03 s |
-| iPhone / Core AI Fast | 19,2 s | ~0,05-0,12 s |
-| M3 / Core AI Quality | ~57,3 s | ~0,09 s |
-| iPhone / Core AI Quality | 64,6 s | ~0,06-0,08 s |
-| M3 / Core ML | ~33,1 s | ~0,16 s |
-| iPhone / Core ML | ~18,4 s | ~0,27 s |
-| Apple Watch Ultra 4 / Core ML | ~58,4 s | ~0,9 s |
-
-El autor advierte que las cifras de WER de quality corresponden a una única grabación y no constituyen una clasificación amplia de precisión. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo ASR.
+No se han publicado resultados de benchmarks estándar (LibriSpeech, Common Voice, etc.) en la información disponible; los datos anteriores son mediciones propias del autor sobre una única grabación y no constituyen un ranking amplio de precisión.
 
 ## Requisitos de hardware
 
-- No requiere GPU NVIDIA: está diseñado para ejecutarse sobre el Neural Engine (ANE) de Apple y CPU mediante Core AI/Core ML.
-- Requiere un dispositivo Apple físico con Core AI y macOS/iOS 27 para los paquetes Core AI; los grafos Core ML se cualificaron en macOS/iOS/watchOS 27.0.1.
-- Tamaño de cada paquete: fast 144,7 MB, quality 149,7 MB, coreml 141,3 MB (repo total de 0,4 GB).
-- Dispositivos cualificados en las mediciones: M3 MacBook Air de 16 GB, iPhone 15 Pro Max y Apple Watch Ultra 4 (este último solo con Core ML CPU+ANE; Core AI no pudo ejecutar el modelo en la versión de Watch probada).
-- Memoria: el modelo base ronda los 110-114M de parámetros, por lo que el peso es pequeño; no se especifica VRAM ni RAM exacta necesaria, más allá del tamaño de los paquetes.
-- Despliegue: Core AI (.aimodel) y Core ML (.mlpackage). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Los activos distribuidos son fuentes `.aimodel` y `.mlpackage`, no cachés compiladas por arquitectura; el primer uso incluye especialización en el dispositivo (ver tabla de preparación).
-- Concurrencia en tiempo de ejecución de hasta cuatro peticiones simultáneas; TDT usa decodificación CPU para un máximo de dos fragmentos y un predictor ANE por lotes para grabaciones mayores; CTC no carga el predictor recurrente.
+- Dispositivo físico Apple con macOS/iOS 27 y soporte de Core AI para los bundles Core AI; los bundles Core ML requieren macOS/iOS/watchOS 27.0.1 (probados) con target de despliegue 27.0.
+- Tamaño de descarga por bundle: 144,7 MB (fast), 149,7 MB (quality), 141,3 MB (coreml-macos, coreml-ios y coreml-watch).
+- Memoria: no se publica un requisito explícito de VRAM/RAM; el modelo base es de 110 M de parámetros y el repo completo ocupa 0,4 GB.
+- GPU recomendadas: no aplica en el sentido tradicional; el objetivo es el Apple Neural Engine (ANE) y la CPU. El autor reporta ejecución en ANE con cero intervalos de GPU en el proceso objetivo.
+- Cabe en hardware de consumo Apple: MacBook Air M3 con 16 GB, iPhone 15 Pro Max y Apple Watch (esta última solo con Core ML CPU+ANE, no con Core AI).
+- Opciones de despliegue: Core AI (`.aimodel`) y Core ML (`.mlmodelc`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este formato.
+- Latencia y throughput: ver tabla de benchmarks; el perfil fast con CTC alcanza 1.787× tiempo real en M3 y 1.565× en iPhone 15 Pro Max sobre la grabación completa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / politica | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| coder543/parakeet-tdt-ctc-110m-coreai | 110M (base) | fragmentos de 15 s (fast/coreml) y hasta 120 s (quality) | en | cc-by-4.0 | Core AI / Core ML | Conversión para ANE de Apple |
-| nvidia/parakeet-tdt_ctc-110m | ~110-114M | maximo no especificado en la informacion; entrenado sobre 36.000 h | en | no disponible en la informacion | no disponible (pesos NeMo) | Modelo base original de NVIDIA/Suno.ai |
-| Modelos ASR alternativos (p. ej. Whisper) | no disponible | no disponible | no disponible | no disponible | no disponible | No se han aportado cifras comparativas de WER o rendimiento en la informacion disponible |
+| Modelo | Parámetros | Contexto / fragmento | Idiomas | Licencia | Formato / despliegue |
+|---|---|---|---|---|---|
+| coder543/parakeet-tdt-ctc-110m-coreai | 110 M | 15 s (fast) / 120 s (quality) | Inglés | CC BY 4.0 | Core AI, Core ML |
+| nvidia/parakeet-tdt_ctc-110m (base) | 110 M | no disponible en la información | Inglés | no disponible en la información | Pesos originales (no especificado) |
+| Alternativas ASR de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos comparativos de rendimiento frente a alternativas de la misma categoría, por lo que no es posible establecer una comparación cuantitativa de precisión o latencia con otros modelos ASR.
+No se dispone de datos de benchmarks comparativos con otros modelos ASR en la información proporcionada; la comparación se limita al modelo base del que deriva esta conversión.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay capacidades multilingües.
-- Es un modelo de ASR, no un modelo de lenguaje: no hace razonamiento, generación de código ni tool calling.
-- Riesgo de errores de transcripción, especialmente en fronteras de fragmento; el WER medido varía entre 2,93% y 4,50% según perfil y modo.
-- Las cifras de calidad (WER) corresponden a una única grabación de referencia y no deben interpretarse como una clasificación general de precisión.
-- Las marcas de tiempo nativas no han sido evaluadas contra fronteras de palabra anotadas por humanos.
-- Dependencia estricta del ecosistema Apple: Core AI exige dispositivo Apple físico con macOS/iOS 27; no puede ejecutarse en hardware no Apple.
-- Las políticas de troceado (15 s, 120 s) son decisiones de distribución del autor, no la longitud máxima de contexto del modelo original; no incluyen VAD ni eliminación de silencios.
-- Core AI no pudo ejecutar el modelo en la versión de Watch probada; en ese dispositivo solo funcionó Core ML CPU+ANE.
-- Las mediciones de preparación son «primeras preparaciones observadas», no garantías de instalación limpia con caché vaciada; la caché del compilador es opaca y puede variar.
-- La detección de ejecución ANE demuestra que el modelo se ejecuta en el ANE, pero no implica utilización aritmética, de ancho de banda de memoria ni eficiencia energética concretas.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; conviene revisar también los términos del modelo base de NVIDIA.
+- Modelo monolingüe en inglés; no soporta otros idiomas.
+- Los resultados de WER proceden de una única grabación (discurso de JFK) y el propio autor advierte que no constituyen un ranking amplio de precisión.
+- Las políticas de fragmentación no incluyen VAD ni eliminación de silencios, lo que puede afectar a grabaciones con pausas largas.
+- Los timings nativos son finitos, ordenados y acotados por el audio, pero no se han evaluado contra límites de palabra anotados por humanos.
+- Los tiempos del perfil fast en iPhone se midieron con grafos equivalentes antes de eliminar metadatos de localización del compilador; los paquetes finales se volvieron a medir en Mac.
+- Las cargas en iPhone y Watch de las distribuciones compiladas no se han vuelto a medir; Core AI no pudo ejecutar el modelo en la versión de Watch probada.
+- Requiere hardware Apple físico y versiones de sistema muy recientes (macOS/iOS 27), lo que limita su despliegue en flotas antiguas.
+- Riesgo de alucinación y errores en audio con ruido, acentos no representados en el entrenamiento o solapamiento de hablantes; no se documentan sesgos específicos en la información disponible.
+- Licencia CC BY 4.0: permite uso comercial con atribución; deben respetarse las condiciones de la licencia del modelo base de NVIDIA.
 
 ## Enlaces
 
-- Hugging Face (conversión): https://huggingface.co/coder543/parakeet-tdt-ctc-110m-coreai
-- Modelo base NVIDIA: https://huggingface.co/nvidia/parakeet-tdt_ctc-110m
-- NVIDIA NGC (Parakeet-TDT_CTC-110M): https://catalog.ngc.nvidia.com/orgs/nvidia/nemo/models/parakeet-tdt_ctc-110m/
-- Colección STT Core AI de coder543: https://huggingface.co/collections/coder543/stt-core-ai
-- Ficha en llmboard.ai: https://www.llmboard.ai/models/nvidia-parakeet-tdt-ctc-110m
-- Ficha en aibase: https://model.aibase.com/models/details/1915693345676091394
+- Modelo en Hugging Face: https://huggingface.co/coder543/parakeet-tdt-ctc-110m-coreai
+- Modelo base: https://huggingface.co/nvidia/parakeet-tdt_ctc-110m
+- Directorios de bundles en el repo: `fast/`, `quality/`, `coreml-macos/`, `coreml-ios/`, `coreml-watch/`, `coreml/`
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la información disponible.

@@ -5,7 +5,7 @@
   "author": "laion",
   "url": "https://huggingface.co/laion/Humaneness-Voice-Large-1.7",
   "created_at": "2026-11-04T12:17:52.000Z",
-  "updated_at": "2026-12-07T01:06:37.000Z",
+  "updated_at": "2026-12-08T07:43:43.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 159,
+  "downloads_30d": 330,
   "trending_score": 0,
   "parameters": 4129990144,
   "parameters_human": "4.13B",
@@ -60,31 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LAION · Open AI research for everyone",
-      "url": "https://laion.ai/",
-      "snippet": "Aug 4, 2025 · LAION is a non-profit organization making machine-learning datasets, tools, and models openly available for research …Read more"
-    },
-    {
-      "title": "LAION - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/LAION",
-      "snippet": "LAION (acronym for Large-scale Artificial Intelligence Open Network) is a German non-profit organization which makes open …Read more"
-    },
-    {
-      "title": "LAION — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/LAION",
-      "snippet": "Jeux de données d'images LAION a mis à disposition de tous plusieurs grands jeux de données de type « paires image-légende », …Read more"
-    },
-    {
-      "title": "Projects · LAION",
-      "url": "https://laion.ai/projects/",
-      "snippet": "Aug 30, 2024 · Datasets, models, tools, papers, and historical releases from LAION and its research community."
-    },
-    {
-      "title": "laion (LAION eV) – Datasets - Hugging Face",
-      "url": "https://huggingface.co/laion/datasets",
-      "snippet": "laion/german-english-voice-acting-challenges ... laion/laion-cell-000 ... laion/academic-textbook-links ... laion/singing-voice-data-lab …Read more"
-    }
-  ]
+  "sources": []
 }

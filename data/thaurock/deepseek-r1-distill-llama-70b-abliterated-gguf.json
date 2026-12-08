@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 38040,
+  "downloads_30d": 40341,
   "trending_score": 0,
   "parameters": 70553706560,
   "parameters_human": "70.55B",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Thaurock-z/DeepSeek-R1-Distill-Llama-70B-abliterated-GGUF",
+  "renamed_at": "2026-12-08T05:51:54.422Z",
   "benchmarks": [],
   "sources": []
 }

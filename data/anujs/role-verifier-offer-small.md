@@ -2,111 +2,116 @@
 
 ## Resumen
 
-role-verifier-offer-small es un cross-encoder de 142 millones de parámetros desarrollado por el usuario anujs, publicado como release de investigación. Se trata de un fine-tuning del modelo cross-encoder/nli-deberta-v3-small (revisión fa28048) especializado en una tarea muy concreta: decidir si un fragmento de texto marcado dentro de un documento corresponde al rol descrito en lenguaje natural. No es un extractor general, sino un verificador de esquema fijo pensado para cartas de oferta de empleo con 13 campos, incluyendo pares que se confunden con facilidad como empleador frente a agencia de reclutamiento, responsable de contratación frente a firmante, o plazo de aceptación frente a fecha del documento.
+role-verifier-offer-small es un cross-encoder de 142 millones de parámetros desarrollado por el usuario anujs, fine-tuneado a partir de `cross-encoder/nli-deberta-v3-small`. Su función es puntuar si un fragmento candidato marcado dentro de un documento corresponde al rol descrito en lenguaje natural. Está diseñado específicamente para un esquema fijo de 13 campos en cartas de oferta laboral, incluyendo pares que se confunden fácilmente como empleador ↔ agencia de reclutamiento, responsable de contratación ↔ firmante, aceptación ↔ plazo del documento y bonus de incorporación ↔ ayuda de mudanza.
 
-El modelo resuelve un problema clásico de los pipelines de extracción de información: los modelos de NER o los extractores generativos tienden a producir falsos positivos cuando un mismo tipo de entidad aparece varias veces con roles distintos. La propuesta del autor es separar la generación de candidatos (mediante GLiNER tipado) de la verificación del rol, delegando esta segunda fase a un cross-encoder pequeño y rápido que además incorpora abstención: si la mejor puntuación no supera un umbral calibrado (0,97 en el pipeline de referencia), el sistema devuelve "sin coincidencia" en lugar de forzar una respuesta.
+El modelo se presenta como una release de investigación. No genera texto: recibe un par de cadenas (descripción del campo y unos 400 caracteres de contexto con el candidato marcado entre comillas angulares) y devuelve dos logits, donde la etiqueta 1 indica que el candidato tiene el rol descrito. La intención de uso es puntuar todas las apariciones de todos los candidatos del mismo tipo, quedarse con la mejor y devolver "sin coincidencia" cuando la mejor puntuación queda por debajo de un umbral calibrado (0,97 en el pipeline de referencia).
 
-La relevancia del modelo es doble. Por un lado, demuestra que un cross-encoder de 142M puede reducir drásticamente los falsos positivos en campos ausentes (de 0,661 a 0,080) frente a un baseline de GLiNER, con una latencia mediana de 0,74 segundos por carta en CPU. Por otro, el autor publica una comparación honesta contra LLMs locales de 4 a 9B, reconociendo que estos últimos encuentran más campos y no requieren entrenamiento, lo que sitúa al modelo como un componente especializado y no como un sustituto de un LLM generalista.
+Es relevante porque aborda el problema de la abstención en extracción de información: en lugar de forzar una respuesta, el verificador puede rechazar candidatos ausentes. Sin embargo, los resultados publicados por el propio autor muestran que su ventaja se limita a datos sintéticos y que no transfiere bien a cartas de oferta reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en DeBERTa-v2 (fine-tuning de cross-encoder/nli-deberta-v3-small) |
+| Arquitectura | Transformer encoder (DeBERTa-v2), cross-encoder de clasificación de pares |
 | Parametros totales | 141.896.450 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens en la configuracion de referencia (truncation="longest_first") |
-| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en precision completa) |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (max_length usado en el pipeline de referencia) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder: recibe un par de cadenas (descripción del campo y contexto del documento con el candidato marcado entre comillas angulares) y produce dos logits, donde la etiqueta 1 indica que el candidato desempeña el rol descrito. Se construye sobre cross-encoder/nli-deberta-v3-small, un DeBERTa-v2 afinado previamente para inferencia de lenguaje natural, lo que aporta una base de comparación semántica entre premisa y hipótesis. El contexto de entrada ronda los 400 caracteres y se trunca a 256 tokens.
+Se trata de un cross-encoder basado en DeBERTa-v2, fine-tuneado desde `cross-encoder/nli-deberta-v3-small` (revisión `fa28048`). El modelo procesa conjuntamente la descripción del campo y el contexto del documento con el candidato marcado, produciendo dos logits de clasificación. No emplea generación autoregresiva ni mecanismos de atención lineal: es un encoder de clasificación de pares estándar.
 
-El entrenamiento se realizó exclusivamente con datos sintéticos: 40.000 pares (9.135 positivos) extraídos de 960 cartas de oferta generadas por el generador G1, organizadas en familias de contraste con variantes base, intercambiadas y ausentes. Para cada campo se usaron siete descripciones de entrenamiento disjuntas de las de evaluación, con una similitud Jaccard máxima de 0,67 entre el par más cercano de entrenamiento y evaluación. La configuración fue de 2 épocas, learning rate 3e-5, batch de 16, semilla 0 y entrenamiento en un Apple M5 Pro con MPS durante 1.643 segundos. No se menciona RLHF ni DPO; es un fine-tuning supervisado de clasificación.
-
-La innovación técnica principal no está en la arquitectura sino en el diseño del pipeline: el verificador se combina con un proponente de candidatos tipado (GLiNER2.5) y un umbral de abstención calibrado. El autor reporta que en cartas donde un valor aparece dos veces, el verificador eligió la ocurrencia con rol correcto en 1.854 de 1.854 casos.
+El entrenamiento se realizó sobre 40.000 pares (9.135 positivos) extraídos de 960 cartas de oferta sintéticas generadas por un generador denominado G1. Estos datos forman familias de contraste con variantes base, intercambiadas y ausentes. Se usaron siete descripciones de entrenamiento por campo, disjuntas de las descripciones de evaluación (la pareja más cercana entre entrenamiento y evaluación tiene una similitud Jaccard de 0,67). Los ajustes fueron: 2 épocas, learning rate 3e-5, batch 16, semilla 0, sobre un Apple M5 Pro (MPS) durante 1.643 segundos. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Verificación de roles: puntúa si un fragmento marcado en un documento corresponde a una descripción de campo dada en lenguaje natural.
-- Abstención calibrada: devuelve "sin coincidencia" cuando la mejor puntuación no supera un umbral, lo que reduce falsos positivos en campos ausentes.
-- Desambiguación de roles look-alike: distingue pares como empleador frente a agencia de reclutamiento, responsable de contratación frente a firmante, aceptación frente a plazo del documento, y bonus de incorporación frente a ayuda de mudanza.
-- Selección entre candidatos del mismo tipo: dado un conjunto de candidatos propuestos por un extractor, elige el que mejor encaja con el rol descrito.
-- Clasificación de pares texto-texto: salida de dos logits con probabilidad softmax para la clase positiva.
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Clasificación de pares texto-texto: puntúa si un candidato marcado corresponde a una descripción de rol dada.
+- Verificación con abstención: devuelve "sin coincidencia" cuando la mejor puntuación no supera un umbral calibrado.
+- Desambiguación de campos similares en cartas de oferta (empleador vs. agencia, responsable vs. firmante, aceptación vs. plazo, bonus vs. ayuda de mudanza).
+- Selección de la ocurrencia correcta cuando un valor aparece varias veces: en el conjunto sintético eligió la ocurrencia portadora del rol en 1.854 de 1.854 casos.
+- Extracción de información asistida por proponente: se integra con candidatos tipados de GLiNER2.5 en el pipeline de referencia.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento.
 - Capacidad multilingüe limitada al inglés.
-- Integración con pipelines de extracción de información mediante la librería transformers (AutoTokenizer y AutoModelForSequenceClassification).
 
 ## Casos de uso
 
-- Extracción estructurada de cartas de oferta de empleo: el modelo actúa como segunda fase de un pipeline donde GLiNER propone candidatos y el verificador decide cuál desempeña cada uno de los 13 campos del esquema, reduciendo los falsos positivos en campos ausentes de 0,661 a 0,080 según las mediciones del autor.
-- Desambiguación de entidades en contratos y documentos legales: aunque el modelo no transfiere bien a otros tipos de documento (recall de 0,33 en fechas de CUAD), puede servir como referencia metodológica para construir verificadores específicos de esquema en dominios jurídicos.
-- Automatización de procesos de RRHH: en un flujo de incorporación, el modelo puede verificar que la persona firmante es el responsable de contratación y no otra figura, o que la fecha de aceptación no se confunde con la fecha del documento.
-- Componente de abstención en sistemas de extracción en producción: cuando la confianza es baja, el sistema puede derivar el documento a revisión humana en lugar de emitir un dato incorrecto, gracias al umbral calibrado.
-- Evaluación comparativa de pipelines de extracción: el modelo y su benchmark asociado (role-contrast-bench) permiten medir si un LLM generalista o un extractor especializado es más adecuado para una tarea concreta, separando recall, falsos positivos y latencia.
-- Prototipado rápido en CPU: con una latencia mediana de 0,74 segundos por carta en CPU de 4 hilos, el modelo permite iterar sobre esquemas de extracción sin depender de GPU ni de APIs externas.
-- Filtrado previo en pipelines con LLM: dado su bajo coste computacional, puede usarse como primera pasada para descartar candidatos claramente incorrectos antes de invocar un LLM más caro, aunque el autor advierte que los LLM locales de 4 a 9B superan al verificador en recall global.
+- Verificación de campos en pipelines de extracción de cartas de oferta: dado un candidato propuesto por un extractor (por ejemplo, GLiNER), el verificador confirma o rechaza si ese candidato corresponde al rol descrito, reduciendo falsos positivos en campos ausentes.
+- Desambiguación de pares confundibles: en documentos donde aparecen tanto la empresa empleadora como la agencia de reclutamiento, el modelo puntúa cada candidato contra la descripción del campo y selecciona el correcto.
+- Abstención controlada en producción: cuando ningún candidato supera el umbral de 0,97, el sistema devuelve "sin coincidencia" en lugar de inventar un valor, lo que es útil en flujos donde un falso positivo es más costoso que un hueco.
+- Prefiltrado barato en CPU: con una latencia mediana de 0,74 s por carta en CPU (4 hilos), puede usarse como primera etapa antes de invocar un LLM más caro solo en los campos no resueltos.
+- Investigación en extracción de información con abstención: sirve como baseline reproducible para estudiar el equilibrio entre recall y falsos positivos en esquemas fijos de campos.
+- Evaluación comparativa de verificadores: su diseño y sus resultados publicados permiten comparar cross-encoders pequeños frente a LLMs generativos en tareas de verificación de roles.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos localmente por el autor sobre un test sintético del generador G2 (distinto del G1 usado en entrenamiento), con umbral congelado en calibración:
+Resultados medidos localmente por el autor sobre un test sintético de un generador distinto (G2), con umbral congelado en calibración:
 
 | Pipeline | Recall | Peor de 7 descripciones | Falsos positivos en campos ausentes | F1 |
 |---|---|---|---|---|
 | GLiNER2.5-base (baseline) | 0,867 | 0,846 | 0,661 | 0,842 |
+| GLiFormer 0.4B v1.5 (baseline) | 0,771 | 0,689 | 0,502 | 0,795 |
 | Candidatos GLiNER tipados + este verificador | 0,862 | 0,781 | 0,080 | 0,905 |
+| Qwen3-0.6B fine-tuneado, generativo | 0,963 | 0,948 | 0,013 | 0,972 |
 
-Comparación con LLMs locales sobre el mismo test (añadida el 2026-12-01):
+Comparación con LLMs locales (mismo test):
 
-| Sistema | Recall | Peor descripción | Falsos positivos en ausentes | F1 | p50 / p95 s por carta |
+| Sistema | Recall | Peor descripción | FP en ausentes | F1 | p50 / p95 s por carta |
 |---|---|---|---|---|---|
 | Candidatos tipados + este verificador (CPU) | 0,862 | 0,781 | 0,080 | 0,905 | 0,74 / 3,63 |
 | qwen3.5:9b, extracción de carta completa (Ollama, GPU) | 0,960 | 0,937 | 0,185 | 0,953 | 8,27 / 10,38 |
 | gemma4:e4b, extracción de carta completa | 0,929 | 0,891 | 0,390 | 0,909 | 3,58 / 4,30 |
 | ministral-3:8b, elección entre los mismos candidatos | 0,813 | 0,782 | 0,186 | 0,846 | 7,09 / 20,60 |
 
-En cartas donde un valor aparece dos veces, el verificador eligió la ocurrencia con rol correcto en 1.854 de 1.854 casos.
+Cartas de oferta reales de filings SEC (20 cartas, descripción d1):
+
+| Sistema | Recall | FP en ausentes | F1 |
+|---|---|---|---|
+| Verificador 142M (candidatos tipados, t=0,97) | 0,314 | 0,060 | 0,375 |
+| Qwen3-0.6B fine-tuneado | 0,440 | 0,179 | 0,484 |
+| GLiNER2.5-base | 0,497 | 0,762 | 0,424 |
+| qwen3.5:9b, extracción de carta completa | 0,766 | 0,071 | 0,759 |
+| gemma4:e4b, extracción de carta completa | 0,771 | 0,155 | 0,750 |
+| qwen3.5:4b, extracción de carta completa | 0,720 | 0,071 | 0,730 |
+| ministral-3:8b, extracción de carta completa | 0,691 | 0,095 | 0,680 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 141,9M de parámetros; en fp32 ocupa aproximadamente 0,57 GB de pesos, y en fp16 alrededor de 0,28 GB. Con overhead de activaciones y tokenizador, cabe holgadamente en menos de 2 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 4090 o RTX 3060 ejecutan el modelo sin problema. También funciona en CPU, que es el escenario medido por el autor.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU con 4 hilos.
-- Opciones de despliegue: transformers (AutoTokenizer y AutoModelForSequenceClassification), con posibilidad de exportación a ONNX no documentada. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos generativos.
-- Latencia y throughput: p50 de 0,74 s y p95 de 3,63 s por carta en CPU con 4 hilos, incluyendo el proponente tipado de candidatos. No se reporta throughput en GPU.
+- VRAM estimada: el modelo tiene 142M parámetros; en fp32 ocupa aproximadamente 0,57 GB y en fp16 unos 0,28 GB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; el autor reporta latencia en CPU (4 hilos) con p50 de 0,74 s y p95 de 3,63 s por carta. Cualquier GPU moderna (RTX 3060 o superior) aceleraría la inferencia, aunque no se publican cifras de throughput en GPU.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: transformers (AutoTokenizer y AutoModelForSequenceClassification), según el ejemplo de la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI; al ser un encoder de clasificación, los motores de generación no son aplicables directamente.
+- Latencia: p50 de 0,74 s y p95 de 3,63 s por carta en CPU con 4 hilos, incluyendo el proponente tipado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| role-verifier-offer-small | 141,9M | 256 tokens | Verificación de roles en cartas de oferta | Apache 2.0 | Hugging Face |
-| cross-encoder/nli-deberta-v3-small (base) | ~141M | 512 tokens (típico en NLI) | Inferencia de lenguaje natural general | Apache 2.0 | Hugging Face |
-| GLiNER2.5-base | no disponible en la información | no disponible | Extracción de entidades zero-shot | no disponible | Hugging Face |
-| qwen3.5:9b | ~9B | no disponible | LLM generativo local | no disponible | Ollama |
-
-La comparación con LLMs locales del propio autor muestra que qwen3.5:9b supera al verificador en recall (0,960 frente a 0,862) y F1 (0,953 frente a 0,905), pero con peor tasa de falsos positivos en campos ausentes (0,185 frente a 0,080) y mayor latencia (8,27 s frente a 0,74 s de mediana). Frente a ministral-3:8b, que elige entre los mismos candidatos, el verificador gana en F1 (0,905 frente a 0,846) y en latencia.
+| Modelo | Parámetros | Contexto | F1 (test sintético) | F1 (SEC real) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| role-verifier-offer-small | 142M | 256 tokens | 0,905 | 0,375 | Apache 2.0 | Hugging Face |
+| Qwen3-0.6B fine-tuneado (role-gen-qwen3-0.6b-offer) | 0,6B | no disponible | 0,972 | 0,484 | no disponible | Hugging Face |
+| GLiNER2.5-base | no disponible | no disponible | 0,842 | 0,424 | no disponible | no disponible |
+| GLiFormer 0.4B v1.5 | 0,4B | no disponible | 0,795 | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No transfiere a campos no vistos: al dejar un par de campos fuera del entrenamiento, el recall de ese par cayó a aproximadamente 0,2.
-- Degrada con estilos de escritura nuevos: en un conjunto piloto con estilo diferente, el recall fue de 0,46, con una tasa baja de falsos positivos de 0,019.
+- No transfiere a campos no vistos: al dejar fuera de entrenamiento un par de campos, el recall de ese par cayó a aproximadamente 0,2.
+- Se degrada con estilos de redacción nuevos: en un conjunto piloto de estilo distinto, el recall fue de 0,46, con una tasa baja de falsos positivos de 0,019.
 - No transfiere a otros tipos de documento: en fechas de contratos CUAD, el recall fue de 0,33.
-- Entrenado únicamente con datos sintéticos: no hay evaluación sobre cartas de oferta reales.
-- Latencia en CPU: p95 de 3,6 segundos por carta con el proponente tipado y 4 hilos, lo que puede ser limitante en procesamiento por lotes de gran volumen.
-- Solo inglés: no cubre otros idiomas.
-- Uso restringido a esquema fijo: debe emplearse como componente específico de esquema, no como extractor general que sigue descripciones arbitrarias.
-- Riesgo de alucinación bajo en la tarea de clasificación, pero el pipeline completo depende de la calidad del proponente de candidatos; si GLiNER no propone el candidato correcto, el verificador no puede recuperarlo.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios reales.
-- Los resultados de benchmarks son mediciones locales del autor, no evaluaciones independientes.
+- Entrenado solo con datos sintéticos: en cartas de oferta reales de la SEC el recall cae a 0,314 y el F1 a 0,375, muy por debajo de LLMs locales de 4-9B.
+- Los LLMs locales no fine-tuneados le superan en documentos reales (CUAD, facturas FCC y cartas SEC), aunque el verificador abstiene mejor en datos sintéticos.
+- Solo inglés: no hay soporte multilingüe.
+- Ventana de contexto limitada a 256 tokens, suficiente para el fragmento de 400 caracteres pero no para documentos completos.
+- Umbral de 0,97 calibrado sobre datos sintéticos; su validez en dominios reales no está garantizada.
+- Licencia Apache 2.0 permite uso comercial, pero el rendimiento en producción sobre documentos reales es bajo según los propios datos del autor.
+- Las etiquetas del conjunto SEC fueron redactadas por Claude y revisadas por el autor, sin segundo anotador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anujs/role-verifier-offer-small
 - Modelo base: https://huggingface.co/cross-encoder/nli-deberta-v3-small
+- Baseline generativo fine-tuneado: https://huggingface.co/anujs/role-gen-qwen3-0.6b-offer
+- Repositorio nlu-regex: https://github.com/asadani/nlu-regex
 - Dataset de entrenamiento: https://huggingface.co/datasets/anujs/role-contrast-offer-letters
-- Informe completo: https://github.com/asadani/nlu-regex/blob/master/next_v2/experiment/REPORT.md
-- Repositorio del pipeline: https://github.com/asadani/nlu-regex
-- Benchmark role-contrast-bench: https://github.com/asadani/role-contrast-bench

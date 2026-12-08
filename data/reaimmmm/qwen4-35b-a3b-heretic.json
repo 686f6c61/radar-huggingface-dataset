@@ -5,7 +5,7 @@
   "author": "ReAimmmm",
   "url": "https://huggingface.co/ReAimmmm/Qwen4-35B-A3B-heretic",
   "created_at": "2026-12-06T14:38:48.000Z",
-  "updated_at": "2026-12-06T14:39:48.000Z",
+  "updated_at": "2026-12-07T18:28:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 24,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

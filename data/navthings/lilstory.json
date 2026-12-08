@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "L'expression : \" Je te kiff \" - Forum libre Psychologie - Doctissimo",
-      "url": "https://forum.doctissimo.fr/psychologie/psychologie-libre/expression-kiff-sujet_148071_1.htm",
-      "snippet": "Nov 8, 2004 · alors s il te dit tu es belle jte kiff, ca veux dire que c est un gros bouffon, qui se prend pour un séducteur a 20 centimes, …"
-    },
-    {
-      "title": "navthings/lilstory/model - ollama.com",
-      "url": "https://ollama.com/navthings/lilstory:latest/blobs/0f86a1ef2ec3",
-      "snippet": "ModelsDownloadDocsPricingSign in navthings/lilstory:latest Updated an hour ago a lil story model trained on tinystories, 8m parameters a lil story model trained on tinystories, 8m parameters Cancel lilstory:latest..."
-    },
-    {
-      "title": "différence entre \"kiffer\" et \"aimer\" - Relations amoureuses - FORUM ...",
-      "url": "https://forum.doctissimo.fr/psychologie/amour/difference-entre-kiffer-sujet_156506_1.htm",
-      "snippet": "Jan 20, 2006 · Aimer, c'est avoir des sentiments surs, des sentiments qui ne s'envoleront pas en une journée, car ça, c'est un kiff. …"
-    },
-    {
-      "title": "navthings/lilstory",
-      "url": "https://ollama.com/navthings/lilstory:latest",
-      "snippet": "ModelsDocsPricing Sign inDownload ModelsDownloadDocsPricingSign in navthings/lilstory:latest Updated an hour ago a lil story model trained on tinystories, 8m parameters a lil story model trained on tinystories, 8m parameters"
-    },
-    {
-      "title": "When to use 'je te kiffe'? - French Language Stack Exchange",
-      "url": "https://french.stackexchange.com/questions/7407/when-to-use-je-te-kiffe",
-      "snippet": "Apr 13, 2017 · Recently I read a question on how to say I like you in French. None of these answers provided the expression 'je te …"
-    }
-  ]
+  "sources": []
 }

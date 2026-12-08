@@ -2,121 +2,106 @@
 
 ## Resumen
 
-Sico-GUI-4B-MLX-8bit es una versión cuantizada a 8 bits, en formato MLX, del modelo multimodal Sico-GUI-4B desarrollado por Microsoft Sico. El modelo original es un agente de interfaz gráfica (GUI) para Android que observa la pantalla del teléfono mediante capturas y ejecuta acciones estructuradas (tap, type, scroll, navigate, answer) para completar tareas de extremo a extremo. Esta conversión, publicada por Xylolabs, permite ejecutar el modelo en hardware Apple Silicon mediante el framework MLX, manteniendo el codificador visual en BF16 y aplicando cuantización de 8 bits al resto de pesos.
+Sico-GUI-4B-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo multimodal Sico-GUI-4B, desarrollado originalmente por Microsoft Research dentro del proyecto Sico. El modelo base es un agente de interfaz grafica (GUI agent) especializado en Android: observa la pantalla del telefono mediante capturas y emite acciones estructuradas (tap, type, scroll, navigate, answer) para completar tareas de extremo a extremo. Esta version concreta la publica Xylolabs y esta pensada para ejecucion en hardware Apple Silicon mediante la libreria MLX.
 
-El modelo base se construye sobre Qwen3.5-4B mediante un proceso de co-evolución datos-modelo en siete rondas, en el que las trayectorias de interacción del agente alimentan la generación de nuevos datos de entrenamiento. Con 4.539.265.536 parámetros y una ventana de contexto de 262.144 tokens, está diseñado específicamente para automatización de tareas móviles, no como un modelo de propósito general.
+El modelo base parte de Qwen3.5-4B y se afina a lo largo de siete rondas de "co-evolucion datos-modelo", un bucle cerrado en el que las interacciones del modelo generan nuevos datos de entrenamiento que refinan la siguiente iteracion. Con 4.539.265.536 parametros y una ventana de contexto de 262.144 tokens, esta orientado a tareas de automatizacion movil que requieren razonamiento multi-paso sobre capturas de pantalla.
 
-La relevancia de esta ficha radica en que combina un agente GUI especializado con un formato de despliegue eficiente para equipos Apple, algo poco habitual en el ecosistema de agentes multimodales. La cuantización a 8 bits reporta una divergencia KL de 0,001266 frente a la referencia BF16, con un 98,14% de acuerdo top-1, lo que la sitúa como una opción viable para producción en local.
+La relevancia de esta ficha radica en que ofrece una alternativa cuantizada (5,14 GB) que mantiene una fidelidad muy alta respecto al modelo BF16 de referencia, con una divergencia KL de 0,001266 en WikiText-2 y un 98,14% de acuerdo top-1, lo que la hace viable para despliegue local en equipos Apple sin reentrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only multimodal (imagen + texto → texto), basado en Qwen3.5-4B |
-| Parámetros totales | 4.539.265.536 |
-| Parámetros activos | no disponible (no es MoE) |
+| Parametros totales | 4.539.265.536 (4B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantización | 8 bits (esta versión); el autor publica también 3, 4 y 6 bits |
+| Tipos de cuantizacion | 8 bits (esta version); el autor publica tambien 3, 4 y 6 bits |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), codificador visual en BF16 |
-| Tamaño del repositorio | 5,2 GB (pesos 8 bits: 5,14 GB) |
-| Modelo base | microsoft/Sico-GUI-4B (a su vez fine-tune de Qwen/Qwen3.5-4B) |
-| Librería | mlx |
-| Pipeline | image-text-to-text |
-| Fecha de publicación | 5 de diciembre de 2026 |
+| Formato de pesos | safetensors (MLX), vision encoder en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only multimodal que recibe como entrada la tarea del usuario en texto, la captura de pantalla actual y resúmenes de pasos previos, y produce un bloque de razonamiento y resumen del paso seguido de un bloque de llamada a herramienta con una acción JSON etiquetada en XML. El codificador visual procesa las capturas de pantalla de Android, mientras que el decodificador de lenguaje, heredado de Qwen3.5-4B, genera las acciones.
+El modelo es un transformer decoder-only multimodal que acepta como entrada la tarea del usuario en texto, la captura de pantalla actual y resumenes de pasos previos, y produce un bloque de razonamiento y resumen de paso seguido de un bloque de llamada a herramienta con una accion JSON etiquetada en XML. El codificador de vision se mantiene en BF16 en esta cuantizacion, mientras que el resto del modelo se cuantiza a 8 bits mediante una tecnica de optimizacion OBS (Optimal Brain Surgeon) de dos pasadas con refit Gauss-Seidel.
 
-El entrenamiento del modelo base se realizó entre octubre y noviembre de 2026 sobre 8 GPUs NVIDIA H20 durante 3,4 días en total, distribuidos en siete rondas de co-evolución datos-modelo. En cada ronda, un modelo más fuerte explora el entorno, produce trayectorias que enriquecen el State Machine Graph (SMG) de cada aplicación y generan nuevas tareas y datos de entrenamiento. Esta conversión de Xylolabs aplica cuantización de 8 bits con una técnica de 2-pass full-H OBS y refit Gauss-Seidel, manteniendo el codificador visual en BF16. No se dispone de información sobre el volumen total de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
+El entrenamiento del modelo base se realizo entre octubre y noviembre de 2026 sobre 8 GPU NVIDIA H20 durante 3,4 dias en total, repartidos en siete rondas de co-evolucion datos-modelo. Cada ronda combina la exploracion de trayectorias por parte de un modelo mas fuerte, la actualizacion del State Machine Graph (SMG) de cada aplicacion y la sintesis de tareas de correccion y cobertura para la siguiente iteracion. No se especifica en la informacion disponible el volumen total de tokens ni la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de acciones GUI estructuradas sobre Android: tap, type, scroll, navigate y answer, emitidas como JSON etiquetado en XML.
-- Razonamiento multimodal: interpreta capturas de pantalla y las combina con el texto de la tarea y el historial de pasos.
-- Razonamiento multi-paso con resumen de estado: produce un bloque de razonamiento y un resumen del paso antes de cada acción.
-- Llamada a herramientas (tool calling) mediante el bloque de acción JSON, integrable en un harness de agente.
-- Ejecución de tareas de extremo a extremo en aplicaciones Android dentro de un bucle de agente.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan capacidades de audio ni modos de pensamiento extendido más allá del bloque de razonamiento descrito.
+- Generacion de texto y razonamiento multi-paso sobre capturas de pantalla.
+- Comprension de imagenes (image-text-to-text) para interpretar la interfaz de Android.
+- Emision de acciones estructuradas de GUI: tap, type, scroll, navigate y answer.
+- Soporte de tool calling / function calling mediante bloques JSON etiquetados en XML.
+- Comportamiento de agente: razonamiento encadenado con resumen de pasos previos.
+- Capacidad conversacional multi-turno.
+- Ventana de contexto muy amplia (262.144 tokens) para mantener historial de interacciones.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Automatización de pruebas de aplicaciones Android: el modelo puede recorrer flujos de la app emitiendo acciones estructuradas y verificar el estado mediante capturas, integrándose en pipelines de QA para regresión visual y funcional.
-- Asistentes de accesibilidad: un agente que interpreta la pantalla y ejecuta acciones en nombre de usuarios con dificultades motoras, aprovechando la ventana de 262.144 tokens para mantener el contexto de tareas largas.
-- Automatización de tareas repetitivas en el móvil: rellenar formularios, navegar menús de configuración o gestionar notificaciones mediante instrucciones en lenguaje natural.
-- Investigación en agentes GUI: servir como referencia ejecutable en Apple Silicon para reproducir experimentos de AndroidWorld sin depender de GPUs NVIDIA.
-- Prototipado local de agentes móviles: desarrolladores con Mac pueden validar bucles de agente y prompts antes de desplegar en infraestructura GPU, gracias al formato MLX y a la licencia MIT.
-- Generación de datos sintéticos de interacción: el modelo puede producir trayectorias etiquetadas que alimenten procesos de co-evolución datos-modelo o fine-tuning posterior.
-- Evaluación comparativa de cuantizaciones: las métricas KL y top-1 publicadas por el autor permiten estudiar el impacto de la cuantización en tareas de agente.
+- Automatizacion de pruebas de aplicaciones Android: el modelo puede ejecutar flujos de usuario de extremo a extremo sobre capturas de pantalla, sustituyendo scripts fragiles por un agente que interpreta la interfaz y emite acciones, aprovechando su contexto de 262.144 tokens para mantener el estado de pruebas largas.
+- Asistentes de accesibilidad movil: interpretaria la pantalla y ejecutaria acciones en nombre de usuarios con dificultades motoras, traduciendo instrucciones en lenguaje natural a taps y desplazamientos concretos.
+- RPA (automatizacion robotica de procesos) en dispositivos moviles: completaria tareas repetitivas como rellenar formularios, navegar menus o responder mensajes, con la ventaja de adaptarse a cambios de interfaz sin reprogramacion.
+- Agente de soporte remoto: guiaria al usuario paso a paso emitiendo acciones sugeridas y respuestas (answer) basadas en lo que muestra la pantalla, con razonamiento explicito en cada paso.
+- Extraccion de datos de aplicaciones: navegaria por pantallas para recopilar informacion estructurada y responder consultas, usando el bloque de llamada a herramienta para devolver resultados en JSON.
+- Despliegue local en Mac con Apple Silicon: al estar cuantizado en MLX a 8 bits (5,14 GB), permite ejecutar el agente en un portatil Apple sin GPU dedicada, util para desarrollo y pruebas de integracion de agentes GUI.
+- Investigacion en co-evolucion datos-modelo: sirve como referencia cuantizada fiel (98,14% top-1) para reproducir experimentos del proyecto Sico en entornos sin GPU NVIDIA.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de fidelidad de la cuantización frente a la referencia BF16 en GPU completa, no resultados de tareas de agente para esta conversión concreta:
+Metricas de fidelidad de la cuantizacion respecto al modelo BF16 de referencia (control self-KL 0,000000), segun la model card:
 
-| Cuantización | Tamaño | WikiText-2 KL | top-1 | Chat KL | Held-out KL | top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|
-| 3 bits | 2,93 GB | 0,114312 | 84,54% | 0,137352 | 0,104636 | 85,06% |
-| 4 bits | 3,25 GB | 0,040179 | 90,58% | 0,050589 | 0,036278 | 91,25% |
-| 6 bits | 4,08 GB | 0,004768 | 96,45% | 0,005332 | 0,004465 | 96,33% |
-| 8 bits | 5,14 GB | 0,001266 | 98,14% | 0,001242 | 0,001087 | 98,24% |
+| Xylolabs 8bit | 5,14 GB | 0,001266 | 98,14% | 0,001242 | 0,001087 | 98,24% |
+| Xylolabs MLX 6-bit | 4,08 GB | 0,004768 | 96,45% | 0,005332 | 0,004465 | 96,33% |
+| Xylolabs MLX 4-bit | 3,25 GB | 0,040179 | 90,58% | 0,050589 | 0,036278 | 91,25% |
+| Xylolabs MLX 3-bit | 2,93 GB | 0,114312 | 84,54% | 0,137352 | 0,104636 | 85,06% |
 
-Para el modelo base, la model card reporta la tasa de éxito en AndroidWorld (116 tareas), media de tres ejecuciones:
-
-| Modelo | Qwen3.5 (base) | Sico-GUI | Δ |
-|---|---:|---:|---:|
-| Sico-GUI-0.8B | 12,4 | 29,0 | +16,7 |
-| Sico-GUI-2B | 12,1 | 41,1 | +29,0 |
-| Sico-GUI-4B | 37,4 | 54,3 | +17,0 |
-| Sico-GUI-9B | 45,4 | 61,5 | +16,1 |
-
-No se han publicado resultados de benchmarks de tareas de agente para esta conversión MLX de 8 bits en la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K ni tasa de exito en AndroidWorld) para esta version cuantizada; la model card menciona evaluacion en AndroidWorld (116 tareas) para el modelo base pero el texto aparece truncado.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: unos 5,2 GB para los pesos en 8 bits más overhead del runtime y del codificador visual en BF16; en la práctica se recomienda al menos 8 GB de memoria unificada.
-- Hardware objetivo: Apple Silicon con MLX (M1, M2, M3, M4 y variantes Pro/Max/Ultra). El tamaño de 5,14 GB cabe en cualquier Mac con 16 GB o más.
-- GPUs NVIDIA: esta conversión es específica de MLX; para CUDA habría que usar los pesos originales de microsoft/Sico-GUI-4B en BF16 con vLLM 0.24.0 y Transformers 5.12.1.
-- Despliegue: runtime MLX con soporte para la arquitectura de microsoft/Sico-GUI-4B; el modelo base documenta vLLM como opción de referencia en GPU.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 5,14 GB de pesos en 8 bits; el codificador de vision en BF16 anade algo mas de memoria. Para inferencia comoda se recomienda disponer de 8-10 GB de memoria unificada o VRAM.
+- GPU recomendadas: hardware Apple Silicon (M1, M2, M3, M4 y superiores) con al menos 8 GB de memoria unificada; no esta pensado para GPU NVIDIA por el formato MLX.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con 8 GB o mas de memoria unificada. No es compatible con CUDA de forma nativa.
+- Opciones de despliegue: runtime MLX (libreria mlx); no se indica soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | AndroidWorld (TSR) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| Sico-GUI-4B-MLX-8bit (esta ficha) | 4,5B | 262.144 | no disponible para la conversión (base: 54,3) | MIT | Hugging Face, formato MLX |
-| Sico-GUI-4B (original) | 4B | 262.144 | 54,3 | MIT | Hugging Face, BF16 |
-| Sico-GUI-9B | 9B | no disponible | 61,5 | MIT | Hugging Face |
-| Sico-GUI-2B | 2B | no disponible | 41,1 | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Sico-GUI-4B-MLX-8bit (esta ficha) | 4B | 262.144 | MLX safetensors 8-bit | MIT | Hugging Face |
+| Sico-GUI-4B (Microsoft, BF16) | 4B | 262.144 | safetensors | MIT | Hugging Face |
+| Sico-GUI-9B (Microsoft) | 9B | no disponible | safetensors | MIT | Hugging Face |
+| Sico-GUI-2B (Microsoft) | 2B | no disponible | safetensors | MIT | Hugging Face |
 
-No se dispone de datos de otros agentes GUI comparables en la información proporcionada.
+Las alternativas de la misma familia permiten elegir entre mayor capacidad (9B) o menor huella (2B y 0.8B). No se dispone de datos de rendimiento de tarea comparativos entre ellas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo está entrenado para agentes GUI en Android; su rendimiento en tareas generales de texto, código o matemáticas no está documentado y probablemente sea inferior al de Qwen3.5-4B sin fine-tuning.
-- Dependencia del harness: las acciones se emiten como JSON etiquetado en XML y requieren un entorno de ejecución compatible; no es un modelo de chat convencional.
-- Riesgo de alucinación de acciones: puede emitir taps o tipos sobre elementos inexistentes o desactualizados si la captura no refleja el estado real.
-- Idiomas: no se especifican los idiomas soportados; la cobertura multilingüe es incierta.
-- Sesgos: no se documentan análisis de sesgos en la información disponible.
-- Licencia MIT: permite uso comercial, pero el modelo base Qwen3.5-4B y los datos de entrenamiento pueden tener condiciones adicionales que conviene verificar.
-- La cuantización a 8 bits introduce una divergencia KL de 0,001266 y un 98,14% de acuerdo top-1; para tareas de agente con pasos encadenados, los errores pueden acumularse.
-- Sin métricas de agente para esta conversión: no hay resultados de AndroidWorld publicados para la versión MLX, por lo que el rendimiento real en tareas puede diferir del modelo BF16.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria.
+- Es una cuantizacion: introduce una divergencia pequena pero no nula respecto al BF16 (KL de 0,001266 en WikiText-2), por lo que en tareas criticas conviene validar contra el modelo original.
+- Formato MLX: solo ejecutable en hardware Apple; no es portable a CUDA ni a otras pilas de inferencia sin reconversion.
+- Especifico de Android: el modelo esta entrenado para interfaces de Android; su comportamiento en iOS, escritorio u otras plataformas no esta garantizado.
+- Riesgo de alucinacion: como agente que emite acciones, puede generar taps o tipos incorrectos sobre la interfaz; requiere supervision o sandbox en produccion.
+- Idiomas soportados no documentados: no se puede confirmar el rendimiento multilingue mas alla de lo que indique el modelo base.
+- Datos de entrenamiento incompletos: no se especifica el volumen de tokens ni la composicion del dataset, lo que limita la evaluacion de sesgos.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-4B y de Microsoft Sico-GUI-4B por si anaden restricciones adicionales.
+- Contexto de 262.144 tokens: el uso de ventanas muy largas incrementa el consumo de memoria y puede degradar la latencia en equipos con poca RAM unificada.
 
 ## Enlaces
 
-- Hugging Face (esta conversión): https://huggingface.co/Xylolabs/Sico-GUI-4B-MLX-8bit
+- Hugging Face (esta version): https://huggingface.co/Xylolabs/Sico-GUI-4B-MLX-8bit
 - Modelo base: https://huggingface.co/microsoft/Sico-GUI-4B
-- Colección Sico-GUI: https://huggingface.co/collections/microsoft/sico-gui-6b1266389a3bc20e7a9c1de4
-- Sico-GUI-0.8B: https://huggingface.co/microsoft/Sico-GUI-0.8B
-- Sico-GUI-2B: https://huggingface.co/microsoft/Sico-GUI-2B
-- Sico-GUI-9B: https://huggingface.co/microsoft/Sico-GUI-9B
-- Qwen3.5-4B (modelo origen): https://huggingface.co/Qwen/Qwen3.5-4B
+- Version 3-bit: https://huggingface.co/Xylolabs/Sico-GUI-4B-MLX-3bit
+- Version 4-bit: https://huggingface.co/Xylolabs/Sico-GUI-4B-MLX-4bit
+- Version 6-bit: https://huggingface.co/Xylolabs/Sico-GUI-4B-MLX-6bit
+- Coleccion Sico-GUI en Hugging Face: https://huggingface.co/collections/microsoft/sico-gui-6b1266389a3bc20e7a9c1de4
+- Repositorio GitHub del proyecto Sico: https://github.com/microsoft/Sico
 - Paper Sico-GUI: https://github.com/microsoft/Sico/blob/main/docs/papers/sico-gui.pdf
-- Repositorio GitHub Sico: https://github.com/microsoft/Sico
-- Harness de evaluación: https://github.com/microsoft/Sico/tree/main/evolution/model-evolver/sico-gui
-- Publicación Microsoft Research: https://www.microsoft.com/en-us/research/publication/agentic-evolution-from-self-improving-agents-to-co-evolving-human-ai-systems/
+- Harness de codigo: https://github.com/microsoft/Sico/tree/main/evolution/model-evolver/sico-gui
+- Publicacion de Microsoft Research: https://www.microsoft.com/en-us/research/publication/agentic-evolution-from-self-improving-agents-to-co-evolving-human-ai-systems/
 - AndroidWorld: https://github.com/google-research/android_world
-- vLLM: https://github.com/vllm-project/vllm
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B

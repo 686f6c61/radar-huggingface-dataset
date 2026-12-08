@@ -2,86 +2,84 @@
 
 ## Resumen
 
-Vertex-salvador es un ajuste fino (fine-tuning) del modelo Gemma 4 E4B en su variante instructiva, publicado por el usuario Denisijcu en Hugging Face. El modelo base es `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`, una version del Gemma 4 E4B-it de Google ya cuantizada a 4 bits por Unsloth para facilitar el entrenamiento con recursos limitados. El autor ha empleado la libreria Unsloth y TRL para realizar el ajuste, segun los tags del repositorio.
+vertex-salvador es un adaptador LoRA (QLoRA) desarrollado por Denis Sánchez Leyva (Vertex Coders LLC) sobre el modelo base Gemma 4 E4B de Google, en su variante ya cuantizada a 4 bits publicada por Unsloth. El adaptador está especializado en explicar la historia de El Salvador a partir de una biblioteca de documentos verificados, con la particularidad de que busca en esa biblioteca mediante llamadas a herramientas (tool use) y atribuye cada versión y cada cifra a la fuente que la sostiene. El repositorio contiene únicamente los pesos del adaptador (140 MB), la configuración LoRA, la plantilla de chat de Gemma 4 con soporte de herramientas y el tokenizador.
 
-Se trata de un modelo de generacion de texto de tipo transformer, derivado de la familia Gemma 4 de Google. La nomenclatura "E4B" sugiere una variante eficiente de aproximadamente 4 mil millones de parametros, aunque la model card no detalla especificaciones tecnicas concretas sobre arquitectura, contexto o datos de entrenamiento. El repositorio tiene un tamano de 0,2 GB, lo que es coherente con pesos cuantizados a 4 bits.
+El modelo resuelve un problema muy concreto: la generación de respuestas históricas verificables y trazables, evitando que el modelo invente cifras o atribuya hechos sin respaldo documental. Para ello se apoya en el protocolo MCP (Model Context Protocol) y en un conjunto de entrenamiento de 261 conversaciones propias en español e inglés, de las cuales 256 incluyen llamadas a herramientas, complementadas con conversaciones generales de oasst2.
 
-La relevancia de este modelo es limitada en el momento de su publicacion: cuenta con cero descargas y cero "likes", y no incluye documentacion sobre el dataset de ajuste, los objetivos del entrenamiento ni evaluaciones de rendimiento. Se presenta como un ejemplo de ajuste fino accesible mediante Unsloth sobre un modelo Gemma 4 cuantizado, pero carece de la informacion necesaria para evaluar su calidad o idoneidad para produccion.
+Es relevante ahora porque demuestra un patrón de afinamiento muy ligero (QLoRA con r=16 sobre solo las capas de lenguaje) aplicado a un caso de uso vertical de nicho, con un resultado medible en pérdida de validación (de 2,0652 a 1,1118 sobre 44 ejemplos). No es un modelo generalista: es un adaptador de dominio que se distribuye bajo licencia Apache 2.0 y que requiere el modelo base para funcionar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Gemma 4 E4B) |
-| Parametros totales | no disponible (la nomenclatura E4B sugiere ~4B, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Modelo base en bnb-4bit; cuantizaciones del ajuste no disponibles |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Gemma 4 E4B) |
+| Parametros totales | No disponible (adaptador de 140 MB; el modelo base Gemma 4 E4B no reporta cifra en la informacion disponible) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 3072 tokens (longitud maxima de entrenamiento) |
+| Tipos de cuantizacion | Entrenado en 4 bits (bnb-4bit); existe GGUF en Denisijcu/vertex-salvador-GGUF |
+| Idiomas soportados | Espanol e ingles (la model card declara es y en; los tags de Hugging Face solo listan en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (adapter_model.safetensors), GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`, que a su vez es una version del Gemma 4 E4B instructivo de Google cuantizada a 4 bits mediante bitsandbytes y optimizada por Unsloth. La arquitectura subyacente corresponde a la familia Gemma 4, de tipo transformer decoder-only, aunque la model card no proporciona detalles sobre el numero exacto de capas, dimensiones ocultas, mecanismos de atencion ni ventana de contexto.
+El adaptador se aplica sobre Gemma 4 E4B, un transformer decoder-only de Google, en la version instruction-tuned y cuantizada a 4 bits de Unsloth. El afinamiento emplea QLoRA con rango 16 y alpha 16, aplicado exclusivamente a las capas de lenguaje, sin tocar el resto de la arquitectura. La plantilla de chat incluida es la de Gemma 4 con soporte de herramientas, lo que permite que el modelo emita llamadas estructuradas a funciones durante la conversacion.
 
-El entrenamiento se realizo con la libreria Unsloth, que segun la model card permitio un entrenamiento "2x mas rapido", y con TRL (Transformer Reinforcement Learning) de Hugging Face. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si se aplicaron tecnicas de RLHF, DPO o SFT, ni los hiperparametros utilizados. Tampoco se documenta ninguna innovacion tecnica adicional mas alla del uso de Unsloth para acelerar el ajuste sobre pesos cuantizados a 4 bits.
+El conjunto de datos consta de 261 conversaciones propias en espanol e ingles, 256 de ellas con llamadas a herramientas, mezcladas con conversaciones generales de oasst2 en proporcion 60/25/15. La mascara de perdida se aplica solo a los turnos generados por el modelo, dejando fuera el contenido devuelto por las herramientas, de modo que el adaptador aprende a formular la llamada y a interpretar el resultado, pero no a reproducir literalmente el texto de los documentos. Los hiperparametros son tasa de aprendizaje constante de 5e-5, lote efectivo de 8, una epoca y longitud maxima de 3072 tokens. La perdida de validacion paso de 2,0652 a 1,1118 sobre 44 ejemplos.
 
 ## Capacidades
 
-- Generacion de texto en ingles, heredada del modelo base Gemma 4 E4B-it.
-- Razonamiento y respuesta a instrucciones (variante "it" del modelo base).
-- Capacidades de codigo y matematicas presumiblemente heredadas del modelo base, aunque no verificadas en este ajuste.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun el campo `language` del repositorio.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en espanol e ingles sobre tematica historica salvadorena.
+- Llamada a herramientas (tool use) mediante la plantilla de chat de Gemma 4, orientada a consultar una biblioteca de documentos verificados.
+- Integracion con MCP (Model Context Protocol) para exponer la busqueda documental como herramienta.
+- Atribucion de fuentes: el modelo esta entrenado para vincular cada version de un hecho y cada cifra a la fuente que la sostiene.
+- Razonamiento multi-turno con contexto de hasta 3072 tokens.
+- Capacidades generales heredadas del modelo base Gemma 4 E4B (no evaluadas de forma especifica en la informacion disponible).
 
 ## Casos de uso
 
-- Experimentacion con ajuste fino sobre Gemma 4: el modelo sirve como ejemplo practico de como aplicar Unsloth y TRL sobre un checkpoint cuantizado a 4 bits para adaptar un modelo Gemma 4 a una tarea concreta, util para desarrolladores que quieran replicar el flujo de trabajo.
-- Prototipado rapido de asistentes en ingles: al derivar de un modelo instructivo, puede emplearse para generar respuestas conversacionales en ingles en entornos de prueba con recursos de GPU limitados, gracias a su cuantizacion a 4 bits.
-- Evaluacion comparativa de ajustes finos: investigadores pueden usar este checkpoint como referencia para estudiar el impacto de ajustes finos sobre modelos Gemma 4 cuantizados frente al modelo base sin ajustar.
-- Generacion de texto en pipelines de Hugging Face Transformers: al estar en formato safetensors y ser compatible con `text-generation-inference`, puede integrarse en servicios de inferencia estandar de Hugging Face para pruebas de generacion de texto.
-- Docencia y formacion: util como material didactico para ilustrar el ciclo completo de ajuste fino de un modelo open source con licencia Apache 2.0 y herramientas accesibles como Unsloth.
-- Base para futuros ajustes: al tener licencia Apache 2.0, puede servir como punto de partida para otros desarrolladores que quieran continuar el ajuste con sus propios datos, siempre que acepten la falta de documentacion sobre el entrenamiento original.
+- Consulta historica con trazabilidad: un usuario pregunta por una cifra o un acontecimiento y el modelo invoca la herramienta de busqueda sobre la biblioteca de documentos verificados, devuelve la respuesta y cita la fuente concreta. Es el caso para el que fue entrenado.
+- Asistente educativo para aulas salvadorenas: el modelo puede mantener conversaciones multi-turno sobre historia nacional y mostrar las distintas versiones historiograficas de un mismo hecho, util para enseñar pensamiento critico sobre fuentes.
+- Verificacion de datos en redaccion periodistica: integrado en un flujo de trabajo editorial, el modelo consulta la biblioteca y devuelve que fuente sostiene cada cifra, reduciendo el riesgo de publicar datos sin respaldo.
+- Chatbot de museo o archivo historico: desplegado con el GGUF en LM Studio o llama.cpp, permite a un visitante preguntar sobre documentos del archivo y recibir respuestas atribuidas.
+- Generacion de resumenes documentales con origen: dado un conjunto de documentos, el modelo puede sintetizar las posturas y marcar que documento defiende cada una, gracias al entrenamiento con mascara sobre los turnos del modelo.
+- Prototipo de agente MCP: sirve como ejemplo funcional de como afinar un modelo pequeno para que use herramientas MCP en un dominio vertical, reutilizable como plantilla para otros dominios.
+- Base para reentrenamiento o fusion: al distribuirse como adaptador LoRA, puede combinarse con el modelo base o exportarse a otros formatos para experimentar con nuevos corpus documentales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la perdida de validacion:
+
+| Metrica | Antes | Despues |
+|---|---|---|
+| Perdida de validacion (44 ejemplos) | 2,0652 | 1,1118 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo de ~4B parametros en 4 bits, se puede estimar un uso de VRAM en torno a 2-4 GB para los pesos, mas el overhead de activaciones y contexto, aunque esta cifra no esta confirmada por el autor.
-- GPU recomendadas: no disponible. Por el tamano del repositorio (0,2 GB) y la cuantizacion a 4 bits, es plausible que quepa en GPUs de consumo como RTX 3060, RTX 4060 o superiores, pero no hay confirmacion oficial.
-- Si cabe en consumer GPU: probablemente si, dado el tamano reducido del checkpoint, aunque no se especifica.
-- Opciones de despliegue: compatible con `text-generation-inference` segun los tags; tambien deberia funcionar con Transformers, y potencialmente con vLLM o llama.cpp si se generan las cuantizaciones adecuadas (no confirmado).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma exacta; al tratarse de un adaptador sobre Gemma 4 E4B en 4 bits, la huella depende del modelo base y de la cuantizacion elegida.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en GPU de consumo: previsiblemente si, al usar el GGUF en LM Studio o llama.cpp, pero no se confirma en la informacion disponible.
+- Opciones de despliegue: Unsloth (carga del adaptador), LM Studio y llama.cpp mediante el GGUF de Denisijcu/vertex-salvador-GGUF. Otras opciones (vLLM, TGI, Ollama) no estan documentadas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Denisijcu/vertex-salvador | no disponible (~4B por nomenclatura) | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| unsloth/gemma-4-E4B-it-unsloth-bnb-4bit (base) | no disponible (~4B) | no disponible | no disponible en la informacion | Hugging Face (modelo base) |
-| Gemma 4 E4B-it (original de Google) | no disponible | no disponible | no disponible en la informacion | Distribucion oficial de Google |
-
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a aspectos de licencia y disponibilidad.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA verticales sobre Gemma 4 E4B con soporte de tool use y MCP).
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion sobre el dataset de entrenamiento, los objetivos del ajuste y los hiperparametros, lo que impide evaluar que comportamiento se ha modificado respecto al modelo base.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia de que el ajuste mejore o degrade las capacidades del modelo base.
-- Cero descargas y cero interacciones en Hugging Face: no existe validacion por parte de la comunidad.
-- Idioma limitado al ingles segun el campo `language`; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la falta de evaluacion especifica de este ajuste.
-- Sesgos potenciales heredados del modelo base Gemma 4 y del dataset de ajuste no documentado.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo en produccion.
-- El modelo base esta cuantizado a 4 bits, lo que puede implicar una perdida de calidad respecto a los pesos originales en precision completa.
-- No se documenta soporte de tool calling, agentes ni capacidades multimodales, por lo que no debe asumirse su disponibilidad.
+- Dominio muy restringido: el adaptador esta afinado para historia de El Salvador con busqueda documental; su rendimiento fuera de ese ambito no esta evaluado.
+- Dependencia del modelo base: no es un modelo autonomo, requiere cargar Gemma 4 E4B y el adaptador, o bien usar el GGUF del repositorio separado.
+- Contexto limitado a 3072 tokens, suficiente para conversaciones y documentos cortos pero no para corpus extensos.
+- Riesgo de alucinacion: aunque el entrenamiento busca atribuir cada dato a una fuente, el modelo puede generar atribuciones incorrectas si la herramienta de busqueda falla o devuelve resultados ambiguos.
+- Sesgos: el corpus propio (261 conversaciones) y la mezcla con oasst2 pueden introducir sesgos de seleccion documental y de estilo; no se documenta ninguna evaluacion de sesgo.
+- Idiomas: la model card declara espanol e ingles, pero los tags de Hugging Face solo listan ingles; conviene validar el comportamiento en espanol en produccion.
+- Licencia Apache 2.0, apta para uso comercial, pero sujeta tambien a las condiciones del modelo base Gemma 4.
+- Sin evaluacion de benchmarks publicada: no hay evidencia cuantitativa de calidad mas alla de la perdida de validacion.
+- Repositorio con muy poca traccion (48 descargas, 0 likes) y sin mantenimiento documentado mas alla de noviembre de 2026.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Denisijcu/vertex-salvador
+- Hugging Face del adaptador: https://huggingface.co/Denisijcu/vertex-salvador
+- GGUF para LM Studio: https://huggingface.co/Denisijcu/vertex-salvador-GGUF
 - Modelo base: https://huggingface.co/unsloth/gemma-4-E4B-it-unsloth-bnb-4bit
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth

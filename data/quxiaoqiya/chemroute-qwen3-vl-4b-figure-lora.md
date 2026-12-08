@@ -2,97 +2,98 @@
 
 ## Resumen
 
-ChemRoute-Qwen3-VL-4B-figure-lora es un adaptador LoRA (PEFT) desarrollado por el usuario quxiaoqiya que especializa el modelo multimodal Qwen3-VL-4B-Instruct en el analisis de figuras cientificas y sus pies de figura en el ambito de la quimica y la ciencia de materiales. No es un modelo autonomo: requiere descargar por separado los pesos base de Qwen3-VL-4B-Instruct y cargar el adaptador sobre ellos. Su funcion es transformar una imagen de figura mas su caption en un objeto JSON compacto con campos estructurados sobre relevancia y tipo de figura, estructura de paneles, fuentes de evidencia, objetivos de extraccion, indicadores de calidad y, opcionalmente, cajas delimitadoras de regiones.
+ChemRoute-Qwen3-VL-4B-figure-lora es un adaptador LoRA congelado, desarrollado por el usuario quxiaoqiya, que especializa el modelo multimodal Qwen3-VL-4B-Instruct para el análisis de figuras y pies de figura en el ámbito de la química y la ciencia de materiales. No es un modelo autónomo: requiere descargar por separado los pesos base de Qwen3-VL-4B-Instruct y cargar el adaptador mediante PEFT. Su función es transformar una imagen científica junto con su pie de figura en un objeto JSON compacto con metadatos estructurados.
 
-El adaptador esta pensado como componente de un servicio interno de analisis de figuras (ChemRoute), no como un modelo de proposito general. El checkpoint publicado corresponde a la seleccion `formal-lr1e-4-seed42::checkpoint-30`, elegido sobre un conjunto de validacion de 16 ejemplos derivados de anotacion humana. La relevancia practica es acotada pero concreta: ofrece un contrato de tarea congelado (prompt y esquema JSON incluidos en el repositorio) que permite integrar analisis estructurado de figuras cientificas en pipelines de extraccion documental.
+El adaptador predice campos como la relevancia y el tipo de figura, la estructura de paneles, las fuentes de evidencia, los objetivos de extracción, las banderas de calidad y, opcionalmente, cajas delimitadoras de regiones. Está pensado como componente de un servicio interno denominado ChemRoute figure-analysis, no como un producto generalista. El repositorio tiene un tamaño de 0,0 GB (solo pesos del adaptador) y registra 52 descargas y 3 likes en el momento de la consulta.
 
-Por su naturaleza de adaptador sobre una base de 4B parametros, el coste computacional es el de Qwen3-VL-4B-Instruct mas el pequeno delta de los pesos LoRA. La licencia declarada es Apache 2.0, aunque el uso queda sujeto tambien a la licencia del modelo base. El proyecto esta en fase temprana: cero descargas y cero likes en el momento de la consulta, y sin resultados de benchmarks publicos sobre el rendimiento real en dominios cientificos nuevos.
+La relevancia de esta ficha es doble: por un lado, documenta un caso de especialización vertical de un VLM de 4B parámetros mediante LoRA; por otro, advierte de que las métricas publicadas proceden de conjuntos de desarrollo y validación muy pequeños (115 y 16 ejemplos), por lo que no permiten extrapolar rendimiento a dominios científicos nuevos. La licencia del adaptador es Apache 2.0, pero el uso del modelo base queda sujeto a su propia licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen3-VL-4B-Instruct (transformer multimodal vision-lenguaje) |
-| Parametros totales | No disponible (adaptador LoRA; la base Qwen3-VL-4B-Instruct tiene 4B) |
+| Arquitectura | Adaptador LoRA sobre transformer multimodal Qwen3-VL-4B-Instruct (image-text-to-text) |
+| Parametros totales | No disponible (el adaptador LoRA no declara recuento; el modelo base es de 4B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de la base Qwen3-VL-4B-Instruct; no declarada en la model card) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende de la base) |
+| Longitud de contexto | No disponible (heredada del modelo base, no declarada en la model card) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (sujeta ademas a la licencia del modelo base) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Licencia | Apache 2.0 (adaptador); el modelo base se rige por su propia licencia |
+| Formato de pesos | safetensors (adapter_model.safetensors), cargado con PEFT |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-VL-4B-Instruct, un modelo multimodal de tipo vision-lenguaje que procesa pares imagen-texto y genera texto. El adaptador en si es un LoRA entrenado con PEFT 0.17.1 sobre PyTorch 2.6.0+cu124, Transformers 4.57.1, Accelerate 1.7.0 y Pillow 11.3.0. No se especifica en la model card el rango del LoRA, los modulos objetivo ni el numero de parametros entrenables.
+El adaptador se construye sobre Qwen3-VL-4B-Instruct, un modelo vision-language de tipo image-text-to-text. La especialización se realiza mediante LoRA (Low-Rank Adaptation) congelada, de modo que los pesos base permanecen intactos y solo se entrenan las matrices de bajo rango. El checkpoint seleccionado es `formal-lr1e-4-seed42::checkpoint-30`, lo que indica una tasa de aprendizaje de 1e-4, semilla 42 y selección en el paso 30. La selección del adaptador se hizo sobre un split de validación de 16 ejemplos, separados por familia de artículos para evitar filtración entre publicaciones.
 
-El entrenamiento utilizo un split de desarrollo congelado de 115 ejemplos de figuras derivados de anotacion humana y un split de validacion de 16 ejemplos, separados por familia de papers para evitar filtracion. La seleccion del checkpoint se hizo sobre validacion. Se menciona que un candidato adicional entrenado con un delta de anotacion fue rechazado para promocion y no esta representado por este adaptador. No se detalla la composicion del dataset, el numero de tokens de entrenamiento ni si hubo RLHF o DPO; al tratarse de un adaptador de tarea con salida JSON, lo probable es un ajuste supervisado sobre pares figura-caption y salida estructurada, pero esto no se confirma en la informacion disponible.
-
-La innovacion tecnica destacable no esta en la arquitectura sino en el contrato de tarea: el prompt congelado y el esquema JSON se distribuyen junto al adaptador para que las aplicaciones conserven exactamente la interfaz de inferencia con la que fue entrenado. Las cajas delimitadoras usan coordenadas enteras de 0 a 1000 con origen en la esquina superior izquierda.
+Los datos de entrenamiento proceden de anotaciones humanas: un split de desarrollo congelado de 115 ejemplos de figuras y un split de validación de 16 ejemplos. No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset. Se rechazó otro candidato entrenado con un delta de anotación, que no está representado por este adaptador. El contrato de tarea (prompt congelado y esquema JSON) se distribuye junto con el adaptador para que las aplicaciones mantengan la interfaz estable. Las cajas delimitadoras usan coordenadas enteras de 0 a 1000 con origen en la esquina superior izquierda.
 
 ## Capacidades
 
-- Analisis de figuras cientificas de quimica y ciencia de materiales a partir de la imagen y su pie de figura.
-- Prediccion de un objeto JSON estructurado con relevancia y tipo de figura, estructura de paneles, fuentes de evidencia, objetivos de extraccion y flags de calidad.
-- Generacion opcional de cajas delimitadoras de regiones en coordenadas normalizadas 0-1000.
-- Procesamiento image-text-to-text: entrada multimodal (imagen mas caption) y salida textual en formato JSON.
-- Integracion con el chat template del processor de Qwen3-VL para construir la conversacion.
-- No se declaran capacidades de tool calling, function calling, razonamiento multi-paso agentico, audio ni modo thinking en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Análisis de figuras científicas de química y ciencia de materiales junto con su pie de figura.
+- Predicción de un objeto JSON compacto con relevancia y tipo de figura.
+- Detección de estructura de paneles dentro de una figura compuesta.
+- Identificación de fuentes de evidencia y objetivos de extracción.
+- Emisión de banderas de calidad sobre la figura o el pie.
+- Generación opcional de cajas delimitadoras de regiones en coordenadas 0-1000.
+- Procesamiento multimodal imagen-texto mediante el procesador del modelo base.
+- No se documentan capacidades de tool calling, agentes, matemáticas, código ni audio en la información disponible.
 
 ## Casos de uso
 
-- Extraccion documental automatizada en pipelines de revision bibliografica: el adaptador convierte cada figura y su caption en un JSON con tipo de figura y objetivos de extraccion, lo que permite indexar y filtrar figuras de papers de quimica y materiales a escala sin revision manual inicial.
-- Enrutamiento de figuras en un servicio de analisis (el caso de uso original de ChemRoute): el campo de relevancia y tipo de figura permite decidir que figuras pasan a etapas posteriores de procesamiento y cuales se descartan, reduciendo coste en el resto del pipeline.
-- Control de calidad de figuras y captions: los flags de calidad del JSON sirven para marcar figuras con problemas (resolucion, paneles ambiguos, caption incompleto) antes de que un humano las revise.
-- Anotacion asistida de datasets cientificos: las cajas delimitadoras de regiones y la estructura de paneles pueden precargar anotaciones que un revisor humano corrige, acelerando la construccion de datasets de vision cientifica.
-- Asistencia a investigadores en lectura de figuras: dado que el modelo devuelve fuentes de evidencia y regiones, puede usarse como ayuda para localizar que parte de una figura sustenta una afirmacion del caption, siempre con revision humana.
-- Prototipado de herramientas de mineria de materiales: al estructurar la evidencia visual de figuras, facilita la construccion de bases de datos de resultados experimentales extraidos de literatura, con validacion de esquema obligatoria en cada salida.
+- Enrutamiento de figuras en pipelines de revisión bibliográfica: el adaptador clasifica cada figura por tipo y relevancia, lo que permite descartar automáticamente figuras no informativas antes de pasarlas a un extractor más costoso.
+- Extracción estructurada de metadatos para bases de datos de materiales: el JSON de salida con objetivos de extracción y fuentes de evidencia se puede volcar a un esquema relacional para indexar gráficos y tablas de artículos.
+- Control de calidad de figuras en preprints: las banderas de calidad permiten marcar figuras con pies ambiguos o paneles mal etiquetados para revisión humana.
+- Localización de regiones de interés: las cajas delimitadoras en coordenadas 0-1000 permiten recortar paneles concretos y enviarlos a un OCR o a un modelo de visión especializado.
+- Asistencia a revisores y editores: el adaptador resume la estructura de paneles y las fuentes de evidencia de una figura, lo que acelera la comprobación de que el pie describe lo que muestra la imagen.
+- Prototipado de asistentes de laboratorio: al ser un adaptador LoRA sobre un VLM de 4B, se puede desplegar en una GPU de consumo para experimentar con flujos de análisis de figuras antes de invertir en modelos mayores.
+- Integración en servicios de documentación técnica: el contrato JSON congelado facilita versionar la interfaz de salida y validar el esquema en producción.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos de evaluacion publicados en la model card son los siguientes:
+| Metrica | Valor |
+|---|---|
+| Tasa de parseo JSON (40 ejemplos ciegos) | 1,0 |
+| Tasa de validez de esquema (40 ejemplos ciegos) | 0,675 |
+| Exactitud de tarea en ciega | No calculada (sin respuestas de referencia en el host de entrenamiento) |
+| Tamano del split de desarrollo | 115 ejemplos |
+| Tamano del split de validacion | 16 ejemplos |
 
-| Metrica | Resultado | Conjunto |
-|---|---|---|
-| Tasa de parseo JSON | 1.0 | 40 ejemplos ciegos |
-| Tasa de validez de esquema | 0.675 | 40 ejemplos ciegos |
-| Precision de tarea ciega | No calculada (sin respuestas de referencia en el host de entrenamiento) | 40 ejemplos ciegos |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor advierte que estos resultados provienen de un dataset pequeno y no establecen rendimiento en dominios cientificos o publicaciones nuevas.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras anteriores proceden de una ejecución ciega de 40 ejemplos y no establecen rendimiento en dominios científicos nuevos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al cargar la base Qwen3-VL-4B-Instruct en bfloat16 se requiere aproximadamente el espacio de un modelo de 4B mas el delta LoRA y el procesador de vision, pero no se publica una cifra concreta.
-- GPU recomendadas: no disponibles en la informacion proporcionada; el ejemplo de carga usa `device_map="auto"` y `torch_dtype=torch.bfloat16`, lo que permite repartir el modelo entre GPUs disponibles.
-- Cabe en GPU de consumo: no confirmado; depende de la cuantizacion de la base, que no se documenta para este adaptador.
-- Opciones de despliegue: carga mediante `peft.PeftModel` sobre `Qwen3VLForConditionalGeneration` con Transformers; el repositorio incluye `infer.py` para inferencia de una sola imagen. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un VLM de 4B en bfloat16, se requiere espacio para los pesos base más el adaptador y las activaciones de visión.
+- GPU recomendadas: no declaradas en la model card; el entorno de origen usó PyTorch 2.6.0+cu124, lo que sugiere GPU NVIDIA con CUDA 12.4.
+- GPU de consumo: no se confirma compatibilidad; un modelo de 4B en bfloat16 puede caber en GPU de consumo con VRAM suficiente, pero debe verificarse en el entorno destino.
+- Opciones de despliegue: carga mediante Transformers, PEFT y Accelerate; el repositorio incluye `infer.py` para inferencia de una sola imagen. No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Entorno de referencia declarado: PyTorch 2.6.0+cu124, Transformers 4.57.1, PEFT 0.17.1, Accelerate 1.7.0, Pillow 11.3.0, huggingface-hub 0.36.2. La revision de la base esta fijada en `ebb281ec70b05090aa6165b016eac8ec08e71b17`.
+- Dependencias declaradas: PyTorch 2.6.0+cu124, Transformers 4.57.1, PEFT 0.17.1, Accelerate 1.7.0, Pillow 11.3.0, huggingface-hub 0.36.2.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este adaptador frente a alternativas, y no se han identificado en la informacion proporcionada adaptadores comparables de analisis de figuras cientificas sobre Qwen3-VL. La comparativa se limita a datos estructurales conocidos.
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ChemRoute-Qwen3-VL-4B-figure-lora | Adaptador sobre base de 4B | No disponible | Figuras de química y materiales | Apache 2.0 (adaptador) | Hugging Face, 52 descargas |
+| Qwen3-VL-4B-Instruct | 4B | No disponible | VLM generalista | La del modelo base | Hugging Face |
+| Alternativas de VLM especializados en ciencia | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ChemRoute-Qwen3-VL-4B-figure-lora | Adaptador LoRA sobre base de 4B | No disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen3-VL-4B-Instruct (base) | 4B | No disponible en esta ficha | Sujeta a la licencia de Qwen | Hugging Face |
-| Alternativas de analisis de figuras cientificas | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks comparativos con otros adaptadores o VLMs científicos en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin los pesos base de Qwen3-VL-4B-Instruct no funciona, y el uso de la base queda sujeto a su propia licencia ademas de la Apache 2.0 del adaptador.
-- La salida JSON puede ser invalida o incorrecta; el propio autor exige validar el esquema y revisar las conclusiones cientificas y las cajas delimitadoras contra la figura original.
-- No debe tratarse como fuente de hechos experimentales verificados.
-- La evaluacion se basa en 115 ejemplos de desarrollo y 16 de validacion, con una tasa de validez de esquema de 0.675 en 40 ejemplos ciegos; no hay evidencia de generalizacion a nuevos dominios cientificos o publicaciones.
-- La precision de tarea no se calculo por falta de respuestas de referencia, por lo que no hay medida de acierto real en la tarea.
-- Riesgo de alucinacion en la descripcion de paneles, fuentes de evidencia y regiones, especialmente con figuras de baja resolucion o captions incompletos.
-- No se declaran idiomas soportados ni sesgos conocidos; la ausencia de esta informacion es en si misma un riesgo para produccion.
-- El proyecto esta en fase temprana (cero descargas, cero likes) y el codigo de carga no ha sido validado de forma independiente contra una copia recien descargada del Hub.
-- El repositorio incluye un hash SHA-256 del archivo de pesos del adaptador; conviene verificar la integridad de la descarga antes de desplegar.
+- Es un adaptador, no un modelo autónomo: sin los pesos base de Qwen3-VL-4B-Instruct no funciona, y el uso del base queda sujeto a su licencia.
+- El JSON de salida puede ser inválido o incorrecto; la tasa de validez de esquema en la prueba ciega fue de 0,675, es decir, aproximadamente un tercio de las salidas no cumplió el esquema.
+- No debe tratarse como fuente de hechos experimentales verificados; las conclusiones científicas y las cajas delimitadoras deben revisarse contra la figura original.
+- Los conjuntos de desarrollo y validación son muy pequeños (115 y 16 ejemplos) y están separados por familia de artículos; no se establece rendimiento en dominios o publicaciones nuevas.
+- No se calculó la exactitud de tarea en la prueba ciega por falta de respuestas de referencia.
+- Los idiomas soportados no están declarados.
+- La revisión del modelo base está fijada en `ebb281ec70b05090aa6165b016eac8ec08e71b17`; los pesos base no se rehashearon durante el empaquetado.
+- El código de ejemplo no ha sido validado de forma independiente contra una copia recién descargada del Hub.
+- El identificador del adaptador en los ejemplos de carga (`quxiaoqiya/ChemRoute-20260817`) difiere del ID del repositorio (`quxiaoqiya/ChemRoute-Qwen3-VL-4B-figure-lora`), lo que puede provocar errores de resolución; conviene verificar cuál es el publicado.
+- No se documentan sesgos conocidos ni restricciones adicionales de uso comercial más allá de la licencia Apache 2.0 del adaptador.
 
 ## Enlaces
 
 - Repositorio del adaptador: https://huggingface.co/quxiaoqiya/ChemRoute-Qwen3-VL-4B-figure-lora
-- Modelo base Qwen3-VL-4B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Referencia externa encontrada en la busqueda web (no relacionada con el modelo): https://en.wikipedia.org/wiki/Cloud_computing
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

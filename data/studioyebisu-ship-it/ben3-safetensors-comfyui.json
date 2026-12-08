@@ -5,7 +5,7 @@
   "author": "StudioYebisu-ship-it",
   "url": "https://huggingface.co/StudioYebisu-ship-it/BEN3-safetensors-ComfyUI",
   "created_at": "2026-12-02T06:23:33.000Z",
-  "updated_at": "2026-12-02T07:47:10.000Z",
+  "updated_at": "2026-12-08T01:49:38.000Z",
   "license": "mit-and-dinov3",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 97,
-  "downloads_30d": 196,
+  "downloads_30d": 219,
   "trending_score": 26.5,
   "parameters": null,
   "parameters_human": null,

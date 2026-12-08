@@ -2,84 +2,91 @@
 
 ## Resumen
 
-Qwen2.5-7B-Instruct-heretic1x-code es una variante "abliterated" (decensored) del modelo Qwen2.5-7B-Instruct de Alibaba, publicada por el usuario richardyoung bajo el marco tecnico de la familia Heretic 1.x. El modelo parte de los pesos del instruct oficial de Qwen de 7.615.616.512 parametros y aplica tecnicas de ablacion de direcciones de rechazo en el espacio de activaciones, con el objetivo de eliminar las negativas aprendidas por alineamiento. El sufijo "code" sugiere un ajuste orientado a generacion de codigo, aunque no se documenta en la informacion disponible.
+Qwen2.5-7B-Instruct-heretic1x-code es un ajuste fino (fine-tune) del modelo Qwen2.5-7B-Instruct de Alibaba, publicado por el usuario richardyoung en Hugging Face. Se enmarca dentro de la familia de modelos "heretic" (versión 1.x), una línea de trabajo centrada en la "abliteración" o eliminación de direcciones de rechazo en el espacio de activaciones, con el objetivo de reducir las negativas del modelo ante peticiones que el modelo base rechazaría. El sufijo "code" sugiere un sesgo hacia tareas de programación, aunque la model card no aporta detalles adicionales sobre el dataset de ajuste.
 
-La relevancia de este tipo de publicaciones es doble: por un lado, sirve como banco de pruebas para estudiar como el alineamiento de seguridad condiciona el comportamiento generativo de un transformer denso de 7B; por otro, permite a investigadores explorar los limites del modelo base en tareas que el modelo original rechaza por defecto. No obstante, se trata de un artefacto de investigacion, con acceso restringido en Hugging Face, y no de un modelo recomendado para despliegues de produccion sin evaluacion previa.
+El modelo conserva la arquitectura transformer decoder-only densa de Qwen2.5, con aproximadamente 7.615 millones de parámetros y una ventana de contexto nativa de 32.768 tokens (extensible a 131.072 en la familia Qwen2.5). Está pensado para investigación sobre alineación, robustez y comportamiento de rechazo, no como un modelo de producción listo para uso general.
 
-Al estar construido sobre Qwen2.5-7B-Instruct, hereda su arquitectura transformer densa, su ventana de contexto y su tokenizador, pero las modificaciones de alineamiento pueden alterar el comportamiento en tareas sensibles. La ficha se limita a los datos verificables en la informacion proporcionada.
+Su relevancia actual radica en que permite estudiar empíricamente cómo la abliteración afecta a las capacidades del modelo base y a su comportamiento en dominios sensibles, así como evaluar el equilibrio entre utilidad y seguridad. La licencia declarada es Apache 2.0, aunque el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2, decoder-only) |
+| Arquitectura | Transformer decoder-only denso (familia Qwen2.5) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | no disponible (formato publicado en safetensors; cuantizaciones GGUF/AWQ no listadas) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 (etiqueta del repo); acceso restringido en Hugging Face |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens nativos (según familia Qwen2.5; no confirmado en la model card de este fine-tune) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (repo en safetensors; cuantizaciones GGUF/AWQ no listadas) |
+| Idiomas soportados | Inglés (tag `en`); el modelo base Qwen2.5 soporta multilingüe, pero este fine-tune declara solo inglés |
+| Licencia | Apache 2.0 (acceso restringido/gated en HF) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso de la familia Qwen2, con 7.615.616.512 parametros, derivado por fine-tuning del checkpoint Qwen/Qwen2.5-7B-Instruct. La modificacion principal consiste en tecnicas de abliteration (ablacion de direcciones de rechazo) propias de la linea Heretic 1.x, que actuan sobre las activaciones del modelo para reducir la probabilidad de respuestas de negativa. El sufijo "code" indica un posible ajuste adicional orientado a codigo, aunque no se detalla en la informacion disponible ni la composicion del dataset de ajuste, ni el numero de tokens, ni si se empleo RLHF o DPO.
+El modelo parte de Qwen2.5-7B-Instruct, un transformer decoder-only denso con normalización RMSNorm, atención con RoPE y sesgos QKV, entrenado por Alibaba sobre un corpus multilingüe de varios billones de tokens (el dato exacto del modelo base no se detalla en la información proporcionada). Sobre esa base, richardyoung aplica una técnica de "abliteración" (heretic 1.x) que, en lugar de un ajuste supervisado clásico, modifica las direcciones de activación asociadas a la negativa a responder, reduciendo la tasa de rechazos sin reentrenar el modelo desde cero.
 
-No se dispone de informacion sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, mezcla de expertos, etc.). El modelo conserva el pipeline de text-generation y es compatible con text-generation-inference y endpoints, segun las etiquetas del repositorio.
+La model card no especifica el volumen de datos de ajuste, la composición del dataset ni si se emplearon etapas de RLHF o DPO adicionales. El sufijo "code" indica un posible sesgo hacia datos de programación, pero no se documenta su proporción. No se describen innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) más allá de la propia abliteración.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del base Qwen2.5-7B-Instruct.
-- Generacion de codigo (por el sufijo "code" y la base instruct), si bien no se documenta el alcance exacto del ajuste.
-- Razonamiento y matematicas basicas propias de un modelo instruct de 7B.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible para esta variante concreta.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente.
-- Multilingue: limitado a ingles segun la etiqueta de idiomas del repositorio.
-- Modo thinking, vision o audio: no disponible.
+- Generación de texto conversacional multi-turno, heredada de Qwen2.5-7B-Instruct.
+- Razonamiento y matemáticas de nivel medio, coherente con un modelo de 7B.
+- Generación y explicación de código, presumiblemente reforzada por el ajuste "code" (no cuantificado en la model card).
+- Soporte de tool calling / function calling heredado del modelo base (no verificado tras la abliteración).
+- Capacidad de seguir instrucciones y mantener contexto largo (hasta 32K tokens según la familia base).
+- Comportamiento de rechazo reducido: responde a peticiones que el modelo base declinaría (objetivo declarado del ajuste heretic).
+- Idiomas: inglés declarado; el multilingüismo del base puede degradarse tras el ajuste.
+- No se documentan capacidades de visión, audio ni modo "thinking" explícito.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como la ablacion de direcciones de rechazo afecta a la distribucion de respuestas en un transformer de 7B, comparando con el base Qwen2.5-7B-Instruct.
-- Generacion de codigo en entornos controlados: puede emplearse en pipelines internos de generacion de fragmentos de codigo donde se requiera un modelo de 7B con pesos abiertos y sin restricciones de rechazo.
-- Analisis de robustez de filtros: util para equipos de seguridad que evaluan clasificadores y guardrails frente a modelos decensored.
-- Prototipado de asistentes conversacionales en ingles: adecuado para pruebas de concepto con contexto multi-turno, siempre que se valide el comportamiento etico.
-- Red teaming de aplicaciones LLM: sirve como generador adversario para probar defensas en sistemas desplegados.
-- Fine-tuning posterior para dominios especificos: al ser un checkpoint safetensors de 7B, puede reentrenarse con LoRA o QLoRA sobre datos propios en ingles.
+- Investigación sobre alineación y seguridad: permite medir cuantitativamente cómo varía la tasa de rechazos y la calidad de respuesta tras la abliteración, comparando con Qwen2.5-7B-Instruct en el mismo benchmark.
+- Evaluación de robustez de filtros: útil para probar clasificadores de contenido y sistemas de moderación frente a un modelo con negativas atenuadas.
+- Generación de código en entornos controlados: el sesgo "code" y la ventana de 32K permiten trabajar con repositorios y archivos largos en tareas de refactorización o explicación.
+- Asistente conversacional de propósito general en inglés: adecuado para prototipos y demos donde se prioriza la fluidez sobre las salvaguardas.
+- Análisis de sesgos y comportamientos emergentes: estudio de cómo la modificación de direcciones de activación afecta a sesgos y a la factualidad.
+- Fine-tuning posterior para dominios específicos: al ser un modelo de 7B con licencia Apache 2.0, sirve como base para ajustes adicionales en investigación.
+- Extracción y transformación de texto estructurado: tareas de parsing, resumen y reescritura con contexto largo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15,2 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica se recomienda 24 GB o mas.
-- VRAM estimada en cuantizacion 8 bits: en torno a 8-9 GB para pesos; en 4 bits, en torno a 4-5 GB.
-- GPU recomendadas: A100 40/80 GB, H100 para despliegues concurrentes; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 para cuantizaciones de 8 o 4 bits.
-- Cabe en GPU consumer: si, en RTX 4090 en FP16 con contexto limitado, y en GPUs de 12-16 GB con cuantizacion.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp/Ollama (previa conversion a GGUF, no publicada en el repo).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en fp16/bf16: ~15,2 GB de pesos, más overhead de activaciones y KV cache; se recomienda al menos 20-24 GB para contexto moderado.
+- VRAM en cuantización de 8 bits: ~8 GB de pesos; en 4 bits: ~4-5 GB, más KV cache.
+- GPU recomendadas: A100 40/80 GB o H100 para fp16 con contexto largo; RTX 4090 (24 GB) para fp16 con contexto reducido o 8 bits con contexto completo.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) en fp16 con contexto moderado, y en GPUs de 12-16 GB con cuantización 8/4 bits.
+- Opciones de despliegue: transformers, text-generation-inference (tag TGI), vLLM, llama.cpp/Ollama (requiere conversión a GGUF, no publicada en el repo), y endpoints compatibles.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-7B-Instruct-heretic1x-code | 7,6B | no disponible | apache-2.0 | gated | Variante abliterated con posible ajuste en codigo |
-| Qwen/Qwen2.5-7B-Instruct | 7,6B | no disponible | apache-2.0 (según base) | abierto | Modelo base alineado, referencia directa |
-| Otras variantes abliterated de Qwen2.5-7B | 7,6B | no disponible | variable | variable | No se dispone de datos comparativos verificables |
+| Qwen2.5-7B-Instruct-heretic1x-code | 7,6B | 32K (familia) | Apache 2.0 | Gated | Fine-tune abliterado, solo inglés declarado |
+| Qwen/Qwen2.5-7B-Instruct | 7,6B | 32K (hasta 131K) | Apache 2.0 | Abierto | Modelo base alineado, multilingüe |
+| Meta Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community | Gated | Multilingüe, alineado |
+| Mistral 7B Instruct v0.3 | 7,2B | 32K | Apache 2.0 | Abierto | Alternativa densa de tamaño similar |
 
-No se dispone de resultados de benchmarks que permitan comparar rendimiento numerico entre estas variantes.
+Los datos de rendimiento comparado no están disponibles en la información proporcionada; la comparación se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo decensored: la ablacion de rechazo puede incrementar respuestas a solicitudes que el modelo base rechazaria; no apto para uso sin moderacion.
-- Riesgo elevado de alucinacion y de generar contenido inapropiado o inseguro en produccion.
-- Idiomas: solo ingles segun la etiqueta del repositorio; no se garantiza buen rendimiento en castellano.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face; el uso comercial queda sujeto a la licencia apache-2.0 y a las condiciones del autor.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento ni de degradacion respecto al base.
-- No se documenta el proceso exacto de entrenamiento ni la composicion de datos, lo que dificulta la reproducibilidad.
-- Uso recomendado exclusivamente en investigacion y entornos controlados.
+- La abliteración reduce las negativas de seguridad: el modelo puede producir contenido que el base rechazaría, con riesgo para uso en producción sin filtros externos.
+- Riesgo elevado de alucinación, inherente a modelos de 7B y potencialmente agravado por el ajuste.
+- Idiomas: solo se declara inglés; el multilingüismo del base puede haberse degradado.
+- La model card no documenta dataset, hiperparámetros ni evaluación; la reproducibilidad es limitada.
+- Licencia Apache 2.0 declarada, pero el acceso es gated y el uso comercial debe evaluarse con cautela por el comportamiento del modelo.
+- No se han publicado cuantizaciones oficiales (GGUF, AWQ, GPTQ); el despliegue eficiente requiere conversión propia.
+- El tag `openrail++` aparece junto a `license:apache-2.0`, lo que genera ambigüedad sobre las condiciones reales de uso.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de que las capacidades del base se conserven tras el ajuste.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/richardyoung/Qwen2.5-7B-Instruct-heretic1x-code
+- Modelo en Hugging Face: https://huggingface.co/richardyoung/Qwen2.5-7B-Instruct-heretic1x-code
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Referencia arXiv citada en tags: arxiv:2612.06691 (no verificable en la información proporcionada)
+- Repositorio de transformers: https://github.com/huggingface/transformers
+- Documentación de TGI: https://huggingface.co/docs/text-generation-inference

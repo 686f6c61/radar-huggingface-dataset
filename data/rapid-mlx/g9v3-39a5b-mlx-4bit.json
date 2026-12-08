@@ -56,31 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AMAZON archiver une commande [Résolu] - Consommation & Internet",
-      "url": "https://forums.commentcamarche.net/forum/affich-38255175-amazon-archiver-une-commande",
-      "snippet": "Dec 10, 2025 · Bonjour à tous, Quand je consulte mes commandes la liste commence à s’allonger. Avant il y avait un bouton de type …"
-    },
-    {
-      "title": "rapid-mlx/G9v3-39A5B-MLX-4bit · Hugging Face",
-      "url": "https://huggingface.co/rapid-mlx/G9v3-39A5B-MLX-4bit",
-      "snippet": "Instructions to use rapid-mlx/G9v3-39A5B-MLX-4bit with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Compte Amazon verrouillé, commande annulée",
-      "url": "https://forums.commentcamarche.net/forum/affich-34962423-compte-amazon-verrouille-commande-annulee",
-      "snippet": "Oct 29, 2017 · Voici ce que cette adresse (adresse-verification@amazon.com) m’a envoyé : Cher client, Nous ne sommes pas en …"
-    },
-    {
-      "title": "GitHub - raullenchai/Rapid-MLX: The fastest local AI engine for Apple ...",
-      "url": "https://github.com/raullenchai/Rapid-MLX",
-      "snippet": "See alternative install methods and install security. The guided installer prefers a runnable model already cached on this Mac when it fits the RAM tier. Otherwise its quick first-chat download is lfm2.5-1b-4bit below 16 GB and qwen3.5-4b-4bit at 16 GB or above; larger quality picks remain available through rapid-mlx recipe and the model picker."
-    },
-    {
-      "title": "Commande Amazon : mauvais produit reçu , Amazon refuse de …",
-      "url": "https://forum.quechoisir.org/commande-amazon-mauvais-produit-recu-amazon-refuse-de-rembourser-malgre-un-renvoi-en-bonne-et-due-forme-t307612.html",
-      "snippet": "Sep 3, 2021 · Re: Commande Amazon : mauvais produit reçu , Amazon refuse de rembourser malgré un Renvoi en bonne et due …"
-    }
-  ]
+  "sources": []
 }

@@ -2,116 +2,98 @@
 
 ## Resumen
 
-Sakura Gemma 4 E2B DualMode es un ajuste fino experimental publicado por el usuario webmp3 que unifica generacion autoregresiva y recuperacion densa en un unico backbone Gemma 4. La idea central es evitar tener dos modelos residentes en memoria (un LLM generativo y un codificador de embeddings) mediante un modo `generate(...)` que usa la cabeza LM nativa y un modo `embed(...)` que produce embeddings densos de 768 dimensiones compatibles con Matryoshka (MRL), usando atencion bidireccional, una proyeccion lineal y un adaptador LoRA especifico.
+Sakura Gemma 4 E2B DualMode es un prototipo de investigacion publicado por el usuario webmp3 que combina en un unico backbone dos funcionalidades habitualmente separadas: generacion de texto autoregresiva y generacion de embeddings densos para recuperacion (retrieval). El modelo parte de `google/gemma-4-E2B-it` como columna vertebral compartida y anade un adaptador LoRA y una cabeza de proyeccion que permiten obtener vectores de 768 dimensiones sin cargar un segundo modelo de embeddings en memoria. La destilacion se realiza desde `google/embeddinggemma-2`, que actua unicamente como profesor durante el entrenamiento y no se fusiona en los pesos ni se requiere en tiempo de ejecucion.
 
-El modelo parte de `google/gemma-4-E2B-it` como backbone compartido y de `google/embeddinggemma-2` como profesor de destilacion para el modo de recuperacion (el profesor no se fusiona en los pesos ni se necesita en tiempo de ejecucion). El sobrecoste de los adaptadores es de 1.703.936 parametros (3,25 MB en BF16), un +0,0755% respecto al backbone de texto denso, lo que en la practica elimina la necesidad de mantener un segundo backbone de embeddings.
+La propuesta resulta relevante para stacks de RAG local donde tipicamente conviven un generador y un embedder. DualMode reduce el coste de memoria en aproximadamente 267,4 M de parametros (unos 510 MB en BF16) frente a mantener EmbeddingGemma 2 de forma independiente. El sobrecoste anadido sobre el checkpoint base es minimo: 3.555.328 parametros (6,78 MB en BF16), lo que representa un 0,0694 % de los 5.123 B parametros almacenados del modelo original.
 
-El autor lo posiciona explicitamente como una prueba de concepto de investigacion (PoC) de viabilidad arquitectonica: no es un reemplazo directo de `embeddinggemma-2` en produccion, no es compatible 1:1 con indices generados por el profesor y no esta optimizado para despliegue movil. La cuantizacion y el preentrenamiento a gran escala quedan como trabajo futuro. El repositorio es muy reciente (creado el 6 de octubre de 2026) y practicamente sin traccion (0 descargas, 1 like).
+Se trata de una version Phase 3 / v0.2, con una Phase 2 / v0.1 conservada en el historial git del repositorio. El autor la posiciona explicitamente como prototipo de investigacion y modelo comunitario, sin vinculacion oficial con Google, y advierte que no es un reemplazo directo de EmbeddingGemma 2 ni es compatible a nivel de indice con los vectores que este produce.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Gemma 4) de 35 capas con modo dual: atencion causal para generacion y atencion bidireccional para embeddings |
-| Parametros totales | 5.123.178.979 (~5,12 B) en el checkpoint multimodal completo; 4.647.449.891 (~4,65 B) en la ruta de texto |
-| Parametros activos | No es MoE. Clase de computo "E2B" (Effective 2B): 1.854.643.235 parametros en las 35 capas transformer + 402.653.184 de embeddings de tokens (2,257 B densos); los 2.390.151.936 de tablas PLE y las torres multimodales (475,73 M) no se activan en pasadas de solo texto |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el autor indica que la cuantizacion esta planificada como trabajo futuro) |
+| Arquitectura | Transformer decoder-only (Gemma 4 E2B-it) con modo dual: atencion causal para generacion y atencion bidireccional para embeddings |
+| Parametros totales | 5.123 B almacenados en el checkpoint base; 2.257 B densos de texto; sobrecoste del adaptador de 3.555.328 parametros |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (entrenamiento y evaluacion limitados a 128 tokens) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (existe version GGUF con parche de llama.cpp) |
 | Idiomas soportados | en, de |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (auditoria sobre el commit `3e22461f65e89153144f8adb70e3b8c2cc9845a7` de Gemma 4 E2B-it) |
-| Adaptadores dual-mode | Cabeza lineal Linear(1536 → 768, sin bias) de 1.179.648 parametros + LoRA de solo embeddings de rango 8, alpha 16, aplicado a q, k, v y o en las capas 27–34, con 524.288 parametros |
-| Pooling | Mean pooling sobre la capa 34, seguido de normalizacion L2 |
-| Repositorio | 0,0 GB, 0 descargas, 1 like |
+| Licencia | gemma |
+| Formato de pesos | Safetensors (adaptador + runtime Python) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza un unico backbone Gemma 4 E2B-it de 35 capas transformer (capas 0–34) con token embeddings atados a la `lm_head`. En modo generacion se comporta como un decoder causal estandar sobre la cabeza LM nativa. En modo embedding activa atencion bidireccional, un adaptador LoRA de rango 8 (alpha 16) restringido a las capas 27–34 en las proyecciones q, k, v y o, un mean pooling sobre la capa 34 y una proyeccion lineal de 1536 a 768 dimensiones con normalizacion L2 posterior. Los vectores resultantes son compatibles con Matryoshka Representation Learning, lo que permite truncar la dimensionalidad sin reentrenar.
+El modelo reutiliza el backbone de Gemma 4 E2B-it, que comparte claves y valores (K/V) entre sus ultimas 20 capas: las capas 15 a 34 leen las K/V de capas anteriores. Esa particularidad condiciona el diseno del adaptador. En modo generacion, el adaptador se bypassa por completo y el comportamiento es identico bit a bit al de Gemma 4 original. En modo embedding se activa atencion bidireccional, un LoRA de rango 16 (alpha 32) aplicado solo a `q_proj` y `o_proj` en las capas 15 a 33 (38 modulos), se toma el estado oculto tras la capa 33 (hidden_states[34], antes de la normalizacion final), se aplica mean pooling sobre los tokens validos, una proyeccion lineal 1536 a 768 sin sesgo y normalizacion L2. El modelo soporta MRL, de modo que los vectores pueden truncarse a 768, 512, 256 o 128 dimensiones.
 
-El entrenamiento del modo de recuperacion es una destilacion cuyo profesor es `google/embeddinggemma-2`. El autor no detalla en la informacion disponible el volumen de tokens, la composicion del dataset, ni si hubo etapas de RLHF o DPO especificas para este ajuste; tampoco se documenta el proceso de cuantizacion. La contribucion tecnica principal es el presupuesto de parametros: los 1,70 M de parametros adicionales suponen un +0,0919% frente a las capas transformer, un +0,0755% frente al backbone de texto denso (2,257 B), un +0,0367% frente a los parametros de texto almacenados (4,647 B) y un +0,0333% frente al checkpoint multimodal completo (5,123 B).
-
-El desglose de parametros auditado es el siguiente: embeddings de tokens 402.653.184 (768,00 MB en BF16, compartidos con `lm_head`), capas transformer de texto 1.854.643.235 (3.537,45 MB), tablas de entradas por capa (PLE) 2.390.151.936 (4.558,85 MB), RMSNorm final 1.536, torre de vision y proyecciones 168.544.704 (321,47 MB) y torre de audio y proyecciones 307.184.384 (585,91 MB).
+El desglose de parametros anadidos es: cabeza de embedding Linear(1536 a 768, sin bias) con 1.179.648 parametros (2,25 MB en BF16) y LoRA de 2.375.680 parametros (4,53 MB en BF16). La eleccion de solo `q_proj` y `o_proj` en las capas 15 a 33 responde a que el LoRA sobre `k_proj` y `v_proj` en esas capas no tiene efecto por el sharing de K/V, y la capa 34 queda despues del estado oculto que se agrupa. La Phase 2 (rango 8, q/k/v/o, capas 27 a 34) contenia modulos muertos por este motivo. La destilacion se realiza desde EmbeddingGemma 2 con prompts diferenciados: `task: search result | query: ` para consultas y `title: <title> | text: ` para documentos. No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante la cabeza LM nativa de Gemma 4 E2B-it.
-- Extraccion de features y embeddings densos de 768 dimensiones a traves del modo `embed(...)`, con atencion bidireccional.
-- Embeddings compatibles con MRL (Matryoshka), lo que permite truncar dimensiones para indexacion aproximada.
-- Recuperacion densa (dense retrieval) para pipelines de RAG y busqueda semantica.
-- Similitud entre frases (sentence similarity) y tareas de feature-extraction, que es la pipeline declarada del repositorio.
-- Coexistencia de ambos modos sobre un unico modelo residente, sin cargar un segundo backbone de texto.
-- Capacidad multimodal heredada del checkpoint base (torres de vision de 168,5 M de parametros y de audio de 307,2 M), si bien el autor no documenta modos de uso especificos para ellas en esta ficha.
-- Soporte de tool calling, function calling, razonamiento multi-paso en modo agente o thinking mode explicito: no disponible en la informacion proporcionada.
-- Idiomas: ingles y aleman declarados en los metadatos del modelo.
+- Generacion de texto autoregresiva en modo Generate, con comportamiento identico al de Gemma 4 E2B-it.
+- Generacion de embeddings densos de 768 dimensiones en modo Embed para recuperacion semantica.
+- Soporte de MRL (Matryoshka Representation Learning): vectores truncables a 512, 256 y 128 dimensiones.
+- Recuperacion densa (dense retrieval) para pipelines de RAG.
+- Similitud semantica entre frases (sentence-similarity).
+- Feature extraction mediante el pipeline de transformers.
+- Capacidades multilingues limitadas a ingles y aleman segun los metadatos.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- RAG en dispositivos de borde: un unico backbone residente atiende tanto la generacion de respuestas como la codificacion de consultas y documentos, lo que evita cargar dos modelos en memoria. Es adecuado porque el sobrecoste de los adaptadores es de solo 3,25 MB en BF16 y el ahorro medido por el autor es de 516,30 MB de VRAM asignada y 1.305,66 MB de pico.
-- Agentes de dispositivo con memoria semantica: el modelo puede generar la siguiente accion y, con el mismo backbone, vectorizar el historial o los artefactos recuperados para alimentar una memoria a largo plazo en un espacio de 768 dimensiones.
-- Busqueda semantica sobre corpus locales en ingles y aleman: indexacion con `embed(...)` y normalizacion L2, con posibilidad de truncar dimensiones gracias a MRL para acelerar la busqueda en entornos con poca memoria.
-- Cache semantico de prompts: usar los embeddings de 768 dimensiones para detectar consultas equivalentes o casi equivalentes y reutilizar respuestas generadas previamente, reduciendo el numero de invocaciones al modo generativo.
-- Deduplicacion y agrupacion de documentos: clustering sobre los embeddings normalizados para detectar duplicados o contenido muy similar en repositorios documentales multilingues (en/de).
-- Clarificacion de requisitos: el modelo puede generar respuestas y, simultaneamente, vectorizar cada turno para clasificar la intencion del usuario y enrutar la consulta a un recuperador especifico.
-- Sistemas de recomendacion basados en similitud de texto: comparar embeddings de descripciones, resenas o articulos para construir similitudes item-item sin desplegar un encoder independiente.
-- Investigacion sobre destilacion de embeddings: el repositorio sirve como banco de pruebas para medir la degradacion de un encoder destilado cuando comparte pesos con el LLM generador.
-
-Advertencia transversal: todos estos casos deben tratarse como escenarios de prototipado, dado que el autor declara explicitamente que el modelo no es un reemplazo listo para produccion de `embeddinggemma-2`.
+- RAG local con un unico modelo residente: el mismo backbone genera la respuesta y produce los vectores de recuperacion, eliminando la necesidad de cargar EmbeddingGemma 2 en paralelo y ahorrando unos 510 MB en BF16.
+- Busqueda semantica en corpus cientificos: los resultados en SciFact (Recall@10 de 0,8733 y MRR de 0,7097) lo hacen utilizable para recuperacion de articulos en dominios academicos en ingles.
+- Recuperacion en dominios biomedicos y de nutricion: NFCorpus alcanza MRR de 0,3262 y Recall@10 de 0,482, adecuado para busquedas exploratorias donde se tolera menor precision que con el profesor.
+- Sistemas con restricciones de memoria en GPU consumer: el adaptador de 6,78 MB permite anadir retrieval a un despliegue existente de Gemma 4 E2B sin rehacer el stack.
+- Indexacion con vectores truncados: gracias a MRL, se pueden usar vectores de 256 o 128 dimensiones para reducir el tamano del indice a costa de calidad, util en despliegues con almacenamiento limitado.
+- Prototipado e investigacion en destilacion de embeddings: sirve como referencia para estudiar la transferencia de un profesor de retrieval a un backbone generativo con LoRA de bajo rango.
+- Aplicaciones en aleman e ingles: busqueda documental bilingue dentro de esos dos idiomas, los unicos declarados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, MTEB u otros) en la informacion disponible.
+Evaluacion externa fuera de dominio (subconjunto de 500 documentos, maximo 128 tokens, comparacion profesor EmbeddingGemma 2 frente a este modelo sobre los mismos textos):
 
-El unico dato cuantitativo publicado es una medicion de memoria y runtime realizada en Windows 11 sobre graficos AMD Radeon 8060S UMA con PyTorch 2.12.0a0+rocm7.13.0a20260313, comparando subprocesos aislados. La tabla original esta truncada en la informacion recibida, por lo que no se pueden reproducir los valores de RSS por configuracion.
+| Benchmark | MRR profesor | MRR este modelo | MRR vs profesor | nDCG@10 profesor / este | nDCG vs profesor |
+|---|---:|---:|---:|---:|---:|
+| MTEB SciFact test (300 consultas) | 0,8971 | 0,7097 | 79,1 % | 0,9137 / 0,7413 | 81,1 % |
+| MTEB NFCorpus test (249 consultas) | 0,4609 | 0,3262 | 70,8 % | 0,3099 / 0,1906 | 61,5 % |
 
-| Metrica de ahorro frente a la pila de dos modelos | Valor |
-|---|---|
-| VRAM/UMA asignada ahorrada | 516,30 MB |
-| VRAM en pico ahorrada | 1.305,66 MB |
-| RSS de proceso ahorrado | 250,79 MB |
-| Hardware de medida | AMD Radeon 8060S UMA |
-| Stack de medida | Windows 11, PyTorch 2.12.0a0+rocm7.13.0a20260313 |
-| Post-load RSS por configuracion | no disponible (tabla truncada) |
+Detalle en SciFact (estudiante a estudiante): Recall@1 0,6233, Recall@5 0,8067, Recall@10 0,8733. En espacio cruzado: consulta del estudiante contra documentos del profesor, MRR 0,7190; consulta del profesor contra documentos del estudiante, MRR 0,7517. En NFCorpus: Recall@1 0,241, Recall@5 0,418, Recall@10 0,482. Como referencia, la Phase 2 (v0.1) obtenia en SciFact un MRR de 0,0380, es decir, un 4,2 % del profesor. El profesor a 512 tokens alcanza MRR 0,935 en SciFact, por encima de las cifras mostradas aqui, que se limitan a 128 tokens.
 
 ## Requisitos de hardware
 
-- Peso de los pesos en BF16 segun la auditoria del autor: 8.864,31 MB para toda la ruta de texto y 9.771,69 MB para el checkpoint completo con torres de vision y audio. Los adaptadores dual-mode anaden 3,25 MB.
-- Estimacion de VRAM para inferencia en BF16: en torno a 10–11 GB solo para texto y en torno a 11–13 GB con el checkpoint multimodal completo, sumando cache KV y activaciones (estimacion aritmetica a partir de los tamanos de pesos publicados por el autor, no una medicion publicada).
-- GPU con 24 GB (RTX 4090, L40S, A100 40 GB, H100) pueden alojar el modelo completo en BF16 con margen para contexto y lote. Tarjetas de 16 GB son viables para la ruta de solo texto en BF16. Tarjetas de 12 GB quedan al limite y dependen de la longitud de contexto, ya que no hay pesos cuantizados publicados.
-- El autor midio el modelo sobre graficos integrados AMD Radeon 8060S con memoria unificada y ROCm, lo que indica viabilidad en hardware de clase consumer con UMA, aunque sin cifras de latencia ni throughput publicadas.
-- Opciones de despliegue: no documentadas en la informacion disponible. No hay pesos GGUF publicados, por lo que llama.cpp u Ollama no son aplicables sin una conversion previa; tampoco se confirma soporte de vLLM o TGI para este ajuste concreto.
-- Latencia y throughput: no disponibles.
+- El checkpoint base Gemma 4 E2B-it almacena 5.123 B parametros; el adaptador anade solo 6,78 MB en BF16, por lo que el requisito de VRAM lo domina el backbone.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada; depende de la cuantizacion del backbone base, que no se detalla.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Encaje en GPU consumer: no confirmado en la informacion disponible; el reducido tamano del adaptador sugiere que, si el backbone base cabe, el modo embedding no anade presion significativa de memoria.
+- Opciones de despliegue: transformers (libreria declarada), runtime Python propio del repositorio y llama.cpp mediante la version GGUF con un parche pequeno.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-La comparativa natural es frente a la pila de dos modelos que este PoC pretende sustituir, y frente a los dos modelos base declarados.
-
-| Modelo | Rol | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sakura Gemma 4 E2B DualMode | Generacion + embeddings 768d en un solo backbone | 5,123 B almacenados (2,257 B densos de texto) + 1,70 M de adaptadores | no disponible | gemma | Hugging Face, repo de 0,0 GB, 0 descargas |
-| google/gemma-4-E2B-it | Backbone generativo de partida | 5,123 B almacenados (clase de computo E2B, 2,257 B densos) | no disponible | gemma | Hugging Face (modelo base declarado) |
-| google/embeddinggemma-2 | Codificador denso, profesor de destilacion | no disponible | no disponible | no disponible | Hugging Face (modelo base declarado) |
-| Pila separada Gemma 4 E2B-it + EmbeddingGemma 2 | Generacion y recuperacion con dos modelos residentes | Suma de ambos | no disponible | gemma | Requiere cargar dos backbones de texto |
+| Sakura Gemma 4 E2B DualMode | 5.123 B almacenados + 3,56 M de adaptador | no disponible (evaluado a 128 tokens) | Generacion + embeddings 768d en un backbone | gemma | Hugging Face, Safetensors y GGUF |
+| google/embeddinggemma-2 | 271,00 M (516,89 MB en BF16) | no disponible | Solo embeddings | gemma | Hugging Face |
+| google/gemma-4-E2B-it | 5.123 B almacenados | no disponible | Solo generacion | gemma | Hugging Face |
 
-El argumento diferencial del PoC es el ahorro de memoria (516,30 MB asignados, 1.305,66 MB en pico, 250,79 MB de RSS) a cambio de no ser compatible a nivel de indice con los vectores del profesor y de no alcanzar todavia calidad de produccion. No hay datos de benchmarks que permitan comparar calidad de recuperacion entre Sakura y EmbeddingGemma 2.
+Frente a EmbeddingGemma 2, este modelo pierde entre un 21 % y un 29 % de MRR en los benchmarks externos, pero evita cargar un segundo modelo y aporta generacion en el mismo backbone. Frente a Gemma 4 E2B-it, anade retrieval con un sobrecoste de 6,78 MB y sin alterar la generacion. No se dispone de comparacion con otros modelos duales de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor lo clasifica como prueba de concepto de investigacion: no es un reemplazo directo de `google/embeddinggemma-2` en produccion.
-- Los indices generados con el profesor `embeddinggemma-2` no son compatibles 1:1 con los embeddings de este modelo, por lo que cualquier base vectorial existente debe regenerarse.
-- No esta optimizado para despliegue movil y no se han publicado pesos cuantizados; el autor indica que la cuantizacion es trabajo futuro.
-- No hay resultados de benchmarks de calidad publicados, ni de recuperacion (MTEB u otros) ni de generacion (MMLU, GSM8K, HumanEval). Cualquier evaluacion de calidad en produccion requeriria validacion propia.
-- El sobrecoste de parametros es minimo, pero tambien lo es la huella del repositorio (0,0 GB, 0 descargas, 1 like), lo que sugiere un artefacto experimental sin validacion externa.
-- Idiomas declarados limitados a ingles y aleman; el rendimiento en otras lenguas no esta documentado.
-- Longitud de contexto no especificada, lo que impide planificar escenarios de contexto largo.
-- Licencia Gemma: el uso comercial esta sujeto a los terminos de Google para la familia Gemma, que imponen obligaciones de uso aceptable y de atribucion; deben revisarse antes de cualquier despliegue comercial.
-- Riesgo de alucinacion: inherente al backbone generativo Gemma 4 E2B-it, no mitigado de forma especifica en este ajuste.
-- Sesgos: no documentados en la informacion disponible; al derivar de un modelo base entrenado mayoritariamente en ingles, es esperable un sesgo hacia ese idioma, pero no hay mediciones publicadas.
-- La compatibilidad MRL permite truncar dimensiones, pero no se documenta la curva de degradacion de recuperacion por dimensionalidad.
-- La tabla de benchmarks de memoria esta truncada en la informacion recibida, por lo que no se pueden replicar las mediciones por configuracion.
+- Prototipo de investigacion: el propio autor lo califica como tal, no como producto listo para produccion.
+- No es un reemplazo directo de EmbeddingGemma 2 y no es compatible a nivel de indice con sus vectores; hay que reindexar con este modelo si se migra.
+- Calidad de retrieval inferior al profesor: 79,1 % de MRR en SciFact y 70,8 % en NFCorpus, con nDCG en NFCorpus al 61,5 %.
+- Entrenamiento y evaluacion limitados a 128 tokens; no se documenta comportamiento en contextos largos.
+- Idiomas restringidos a ingles y aleman.
+- Licencia Gemma: conviene revisar los terminos de uso comercial asociados a la licencia Gemma antes de desplegar.
+- Riesgo de alucinacion en modo generacion heredado del modelo base Gemma 4 E2B-it; no se documentan mitigaciones especificas.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- La version GGUF requiere un parche de llama.cpp, lo que anade complejidad de despliegue.
+- El repositorio es de caracter comunitario, sin soporte oficial de Google.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/webmp3/Sakura-Gemma4-E2B-DualMode
-- Modelo base generativo: https://huggingface.co/google/gemma-4-E2B-it
-- Modelo base profesor de embeddings: https://huggingface.co/google/embeddinggemma-2
-- Papers, blogs tecnicos, repositorios de codigo o demos adicionales: no disponible en la informacion proporcionada.
+- Version GGUF: https://huggingface.co/webmp3/Sakura-Gemma4-E2B-EmbeddingGemma2-DualMode-GGUF (el autor indica que el enlace estara activo cuando el repositorio sea publico)
+- Modelo base de generacion: https://huggingface.co/google/gemma-4-E2B-it
+- Profesor de embeddings: https://huggingface.co/google/embeddinggemma-2

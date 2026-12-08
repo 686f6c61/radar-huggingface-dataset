@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 48,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,11 +46,5 @@
   "renamed_to": "quxiaoqiya/ChemRoute-20260817",
   "renamed_at": "2026-11-24T12:24:41.827Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Cloud computing - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Cloud_computing",
-      "snippet": "Cloud computing can shorten time to market by offering pre-configured tools, scalable resources, and managed services, allowing …Read more"
-    }
-  ]
+  "sources": []
 }

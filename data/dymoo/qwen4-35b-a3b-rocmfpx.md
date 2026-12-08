@@ -2,106 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ROCmFPx es una colección de cuantizaciones GGUF de precisión mixta del modelo base Qwen/Qwen4-35B-A3B (BF16), publicada por el usuario dymoo. No se trata de un modelo entrenado desde cero, sino de un artefacto de compresión derivado: aplica el formato propietario ROCmFPx/ROCmIQ (tipos GGML 100..108 con bloques UE4M3) sobre los pesos originales, guiado por un perfil de sensibilidad por capa calculado en BF16. El objetivo es ofrecer alternativas a las cuantizaciones estándar IQ/K-quant con mejor relación calidad/tamaño en hardware AMD (ROCm/HIP) y Vulkan, incluyendo el iGPU Strix Halo.
+Qwen4-35B-A3B-ROCmFPx es una colección de cuantizaciones GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario dymoo bajo licencia Apache-2.0. No se trata de un modelo entrenado desde cero, sino de una reempaquetación optimizada del modelo original de Qwen mediante una técnica propia denominada ROCmFPx (v3.1), que combina formatos de punto flotante de baja precisión con una asignación de bits guiada por sensibilidad por tensor. El objetivo es reducir el peso del modelo manteniendo una degradación mínima en perplejidad y divergencia KL respecto al original en BF16.
 
-El modelo base es un MoE de 35.896.263.296 parámetros totales con 3B activos (según la nomenclatura A3B), y la cuantización conserva la arquitectura completa: protege todas las normas 2D PLE en F32, fija ple_key/ple_value en BF16, y mantiene las hyper-conexiones de 4 streams, atención, GDN y shared-experts en Q8_0, con tensores .scale por experto para preservar el rango dinámico UE4M3 en los 256 expertos enrutados.
+El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 35.896.263.296 parámetros totales y, según el nombre, aproximadamente 3.000 millones de parámetros activos por token. La model card menciona además componentes SSM (ssm_conv1d, ssm_alpha/beta) y mecanismos de Hyper-Connections de cuatro flujos, lo que apunta a una arquitectura híbrida. Los ficheros publicados ocupan entre 13,98 GB y 21,95 GB según la variante de cuantización, con valores de bits por peso (BPW) entre 3,11 y 4,89.
 
-La relevancia es doble: por un lado, demuestra una metodología reproducible de cuantización guiada por sensibilidad (con verificación KLD/PPL contra logits BF16 exactos); por otro, ataca un nicho poco cubierto, el despliegue de MoE grandes en GPUs integradas AMD mediante llama.cpp con soporte ROCmFPX. El repo ocupa 54,3 GB e incluye cuatro variantes (ROCmFP2, ROCmFP3, ROCmFP4-FAST y ROCmFP4-STRIX) más el engram companion IQ4_NL referenciado en los comandos de ejecución.
+La relevancia de esta ficha es doble: por un lado, documenta una familia de cuantizaciones GGUF pensadas para ejecución en hardware ROCm (aunque los ficheros son compatibles con motores GGML estándar); por otro, sirve como referencia de cómo se evalúa una cuantización con métricas objetivas de divergencia KL y perplejidad a dos longitudes de contexto (512 y 4096 tokens). La información disponible proviene exclusivamente de la model card del autor; el modelo base Qwen4-35B-A3B no aporta aquí más datos que los derivados de sus metadatos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (modelo base Qwen4-35B-A3B); cuantización GGUF de precisión mixta ROCmFPx/ROCmIQ |
-| Parametros totales | 35.896.263.296 |
-| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | 32.768 tokens (valor usado en el comando de ejemplo `-c 32768`; el máximo del modelo base no se especifica en la información disponible) |
-| Tipos de cuantizacion | ROCmFP2 (3.191 BPW), ROCmFP3 (4.201 BPW), ROCmFP4-FAST (4.706 BPW), ROCmFP4-STRIX (4.898 BPW); tipos GGML 100..108 con bloques UE4M3 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (ROCmFPx/ROCmIQ); repo de 54,3 GB con cuatro ficheros |
+| Arquitectura | Transformer MoE híbrido con componentes SSM y Hyper-Connections de 4 flujos (según model card) |
+| Parametros totales | 35.896.263.296 (~35,9 mil millones) |
+| Parametros activos | ~3 mil millones (deducido del nombre A3B; no confirmado en la model card) |
+| Longitud de contexto | Evaluado a 512 y 4096 tokens; máximo nativo no disponible |
+| Tipos de cuantizacion | ROCmFP4-STRIX (4,8883 BPW), ROCmFP4-FAST (4,6778 BPW), ROCmFP3 (4,06 BPW), ROCmFP2 (3,11 BPW), MXFP4 de referencia (4,6759 BPW) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (pesos base también Apache-2.0) |
+| Formato de pesos | GGUF (tipos GGML 100/101/102/104/107, con tensores .scale F32) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena pesos nuevos: parte del checkpoint BF16 de Qwen/Qwen4-35B-A3B y aplica cuantización mixta guiada por un perfil de sensibilidad por capa calculado en BF16 (publicado en dymoo/Qwen4-35B-A3B-Sensitivity). La herramienta empleada es el fork HarshaVardhan3002/ROCmFPX@qwen4, con `LLAMA_ROCMFPX_TENSOR_SCALE=1` y una imatrix BF16 con coincidencia del 100%. Los tipos GGML 100..108 y los layouts de bloque UE4M3 son binariamente compatibles con charlie12345/ROCmFPX una vez que este fusione el soporte qwen4_moe.
+El modelo base Qwen4-35B-A3B es, según los indicios de la model card, un transformer con mezcla de expertos (MoE) que incorpora capas de estado espacio-temporal (SSM) y conexiones residuales de cuatro flujos denominadas Hyper-Connections. La nomenclatura de tensores presente en la receta de cuantización (ffn_gate_inp, ffn_gate_inp_shexp, ffn_down_exps, ssm_conv1d, ssm_alpha/beta, blk.1.ple_key/ple_value, indexer QSA) confirma una arquitectura híbrida con atención y componentes recurrentes/selectivos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
-La innovación técnica principal es la protección selectiva de tensores: las normas 2D PLE se fijan en F32, ple_key/ple_value en BF16, y las hyper-conexiones de 4 streams, atención, GDN y shared-experts en Q8_0, mientras que los 256 expertos enrutados reciben tensores .scale individuales para preservar el rango dinámico UE4M3. Cada fichero se valida con comprobación de bytes de escala UE4M3 válidos (<= 0x7e), ausencia de fugas de cuantización en tensores no-expertos, y evaluación KLD/PPL contra los mismos logits BF16 de referencia mediante expansión FP16 sin pérdida (0 ULP, error de redondeo 0,00e+00 en todos los formatos UE4M3) con `llama-perplexity --kl-divergence` estándar.
+La innovación técnica de esta ficha no está en el entrenamiento, sino en el proceso de cuantización. ROCmFPx v3.1 aplica una asignación de precisión guiada por sensibilidad: fija en F32 los tensores críticos (ffn_gate_inp, ffn_gate_inp_shexp, ssm_conv1d y todas las normas), mantiene en BF16 blk.1.ple_key/ple_value y el indexer QSA, y reserva Q8_0 para las Hyper-Connections, output.weight y ssm_alpha/beta. Además, promueve a Q6_0_ROCMFPX el pico de ffn_down_exps en las capas 20 a 29 (patrón en U invertida). Cada tensor ROCmFPx lleva un tensor compañero .scale en F32, y todos los ficheros se validan bloque a bloque con auditoría de integridad UE4M3 y verificación de que ningún tensor no experto se filtre a formatos ROCmFPx. La evaluación se hace dequantizando a FP16 con 0 ULP y comparando contra una línea base BF16 idéntica.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento, heredados del modelo base Qwen4-35B-A3B (MoE con 3B activos).
-- Capacidad de código y matemáticas del modelo base (no cuantificada de forma específica en la información disponible).
-- Soporte de plantillas de chat vía `--jinja` en llama-server, lo que habilita tool calling y function calling si el modelo base lo soporta.
-- Ejecución en backends Vulkan, HIP (ROCm) y CPU mediante llama.cpp con el fork ROCmFPX.
-- Soporte de engram/PL E mediante fichero companion `Qwen4-35B-A3B-engram-IQ4_NL.gguf_file` y `-ot per_layer_token_embd=CPU`.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generación de texto conversacional: el tag conversational y la compatibilidad con endpoints indican uso previsto en diálogo multi-turno.
+- Razonamiento y matemáticas: capacidades heredadas del modelo base Qwen4, no detalladas en la model card.
+- Generación de código: presumible en la familia Qwen, aunque no se documenta explícitamente en esta ficha.
+- Soporte de contexto largo: evaluado hasta 4096 tokens con métricas de divergencia KL; el máximo real del modelo base no se especifica.
+- Tool calling y function calling: no documentado en la información disponible.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Multilingüismo: no disponible el listado de idiomas.
+- Modo thinking: no mencionado en la model card.
 
 ## Casos de uso
 
-- Despliegue en iGPU AMD Strix Halo: la variante ROCmFP4-STRIX (22,00 GB) está pensada para ejecutarse en la GPU integrada de Strix Halo con `-ngl 99` y contexto de 32K, aprovechando el soporte HIP/Vulkan del fork ROCmFPX; es el escenario principal del autor.
-- Servidor de inferencia local con llama-server: el comando de ejemplo arranca un servidor compatible con la API de OpenAI (`--jinja`, `-c 32768`), adecuado para prototipos y herramientas internas que necesiten un MoE de 35B en una sola máquina.
-- Comparación de metodologías de cuantización: los datos de KLD/PPL frente a BF16 y frente a Unsloth permiten evaluar empíricamente el impacto de ROCmFPx frente a IQ/K-quant en tareas de generación, útil para investigadores que estudien compresión de MoE.
-- Reproducción de pipelines de cuantización: el repo documenta la herramienta, el perfil de sensibilidad y los comandos, lo que sirve como referencia para cuantizar otros MoE con protección selectiva de tensores.
-- Evaluación de calidad bajo restricciones de memoria: ROCmFP2 (14,33 GB) permite probar el modelo en equipos con VRAM limitada, a costa de una caída notable en coincidencia Top-1 (78,42%) frente a BF16.
-- Investigación sobre decodificación especulativa: el companion DFly2 (zero-KV speculative drafter) del mismo autor se puede combinar con estas cuantizaciones para acelerar la generación, aunque la información disponible no detalla su integración exacta.
+- Despliegue en hardware AMD con ROCm: los ficheros están construidos con la rama qwen4 de ROCmFPX y tipos GGML compatibles, lo que permite ejecutar el modelo en GPUs AMD con aceleración ROCm sin recurrir a CUDA.
+- Inferencia en GPUs de consumo con 24 GB de VRAM: la variante ROCmFP4-FAST ocupa 21,0 GB y cabe en una RTX 4090 o una L4, lo que facilita prototipado local de un MoE de 35,9 mil millones de parámetros.
+- Servicios de chat con contexto medio: con ventana de 4096 tokens verificada y perplejidad de 5,9762 en c4096, es adecuado para asistentes conversacionales que no requieran documentos muy largos.
+- Evaluación comparativa de cuantizaciones: el conjunto de métricas KLD y PPL a dos contextos permite medir el impacto real de cada nivel de compresión antes de elegir uno para producción.
+- Pipelines de investigación en cuantización: la receta detallada (tensores fijados, patrón L20-29, escalas F32) sirve como referencia reproducible para experimentos con otras arquitecturas MoE.
+- Despliegue en entornos con presupuesto de memoria ajustado: la variante ROCmFP2 de 13,98 GB permite ejecutar el modelo en GPUs de 16 GB, a costa de una KLD de 0,214 en c512.
+- Integración en motores GGML estándar: al ser GGUF engine-agnostic, puede cargarse en llama.cpp, Ollama u otros motores compatibles con los tipos 100/101/102/104/107.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son de fidelidad de cuantización (KLD, PPL y coincidencia Top-1) frente a BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de tareas en la información disponible.
+Datos publicados en la model card. Línea base BF16: c512 PPL = 6,1370; c4096 PPL = 5,9508. KLD menor es mejor; Top-1 mayor es mejor.
 
-| Variante | BPW no-engram | Tamano | KLD medio vs BF16 | KLD mediana | KLD 99,9% | PPL | Top-1 igual |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Qwen4-35B-A3B BF16 (ref) | 16,000 | 71,85 GB | 0,0000 | 0,0000 | 0,000 | 6,1439 | 100,00% |
-| SG-ROCmFP2 | 3,191 | 14,33 GB | — | 0,1278 | 5,963 | — | 78,42% |
-| SG-IQ3_S | 4,071 | 18,28 GB | 0,0969 | 0,0322 | 2,993 | 6,2665 | 87,57% |
-| UD-IQ3_S (Unsloth) | 4,073 | 18,29 GB | 0,0740 | 0,0265 | 2,204 | 5,8898 | 89,35% |
-| SG-ROCmFP3 | 4,201 | 18,87 GB | — | 0,0430 | 4,336 | — | 85,93% |
-| SG-IQ4_XS | 4,562 | 20,48 GB | 0,0646 | 0,0211 | 2,321 | 6,1730 | 90,04% |
-| UD-IQ4_XS (Unsloth) | 4,569 | 20,52 GB | 0,0615 | 0,0202 | 1,864 | 6,1820 | 90,52% |
-| SG-MXFP4 | 4,688 | 21,05 GB | 0,0798 | 0,0271 | 2,263 | 6,0915 | 88,80% |
-| SG-ROCmFP4-FAST | 4,706 | 21,13 GB | — | 0,0226 | 2,402 | — | 89,89% |
-| SG-ROCmFP4-STRIX | 4,898 | 22,00 GB | — | 0,0199 | 2,256 | — | 90,45% |
-| SG-Q4_K | 5,251 | 23,58 GB | 0,0495 | 0,0152 | 2,051 | 6,1302 | 91,43% |
-| UD-Q4_K_M (Unsloth) | 5,270 | 23,66 GB | 0,0445 | 0,0143 | 1,509 | 6,1131 | 91,57% |
+| Fichero | Version | Tamano | BPW | KLD c512 | KLD c4096 | PPL c4096 | Top-1 c4096 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| SG-ROCmFP4-STRIX | v3.1 | 21,952 GB | 4,8883 | 0,06262 | 0,04720 | 6,0246 | 91,28% |
+| SG-ROCmFP4-FAST | v3.1 | 21,006 GB | 4,6778 | 0,06714 | 0,05181 | 5,9762 | 90,42% |
+| SG-MXFP4 (referencia) | — | 20,998 GB | 4,6759 | 0,09037 | 0,07147 | no disponible | no disponible |
+| SG-ROCmFP3 | v2 | 18,25 GB | 4,06 | 0,097 | no disponible | no disponible | no disponible |
+| SG-ROCmFP2 | v2 | 13,98 GB | 3,11 | 0,214 | no disponible | no disponible | no disponible |
 
-Lectura técnica: las variantes ROCmFPx no publican KLD medio ni PPL en la tabla (marcados con —), solo mediana, cola 99,9% y Top-1. En términos de Top-1, ROCmFP4-STRIX (90,45%) queda por encima de SG-IQ4_XS (90,04%) y ligeramente por debajo de UD-IQ4_XS (90,52%), con tamaños comparables (22,00 GB frente a 20,52 GB). ROCmFP2 es la opción más agresiva (14,33 GB) pero con Top-1 del 78,42%, lo que sugiere degradación apreciable.
+Comparaciones destacadas por el autor: ROCmFP4-FAST (4,6778 BPW) mejora a MXFP4 estándar al mismo BPW en 0,0232 (c512) y 0,0197 (c4096) de KLD. ROCmFP4-STRIX (4,8883 BPW) supera a Unsloth UD-IQ4_XS tanto en c512 (0,06262 frente a 0,06331) como en c4096 (0,04720 frente a 0,04755).
 
 ## Requisitos de hardware
 
-- VRAM estimada (solo pesos): 14,33 GB (ROCmFP2), 18,87 GB (ROCmFP3), 21,13 GB (ROCmFP4-FAST), 22,00 GB (ROCmFP4-STRIX). Hay que sumar KV cache para el contexto elegido; con 32K tokens el consumo adicional puede ser significativo en un MoE de este tamaño.
-- GPU objetivo declarada: iGPU AMD Strix Halo con ROCm/HIP y Vulkan. El comando del autor usa `-ngl 99` (todas las capas en GPU) y desplaza `per_layer_token_embd` a CPU.
-- GPU recomendadas: no se especifican modelos discretos; por tamaño, ROCmFP2 cabría en GPUs consumer con 16 GB o más (RTX 4080/4090, RX 7900 XT/XTX), y las variantes FP4 en GPUs con 24 GB o más. No confirmado por el autor.
-- Despliegue: llama.cpp con el fork HarshaVardhan3002/ROCmFPX@qwen4 (rama qwen4); no se menciona soporte en vLLM, TGI, Ollama ni otros motores. Se requiere el fichero companion de engram para el flag `--ple`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: entre 14 GB (ROCmFP2) y 22 GB (ROCmFP4-STRIX) solo para pesos; añadir overhead de contexto KV y buffers del motor.
+- GPUs recomendadas: AMD con soporte ROCm (el autor cita NVIDIA A100-SXM4-40GB y L4 24GB para la construcción); en NVIDIA, A100, H100, L4 y RTX 4090 son suficientes para las variantes de 4 bits.
+- ¿Cabe en GPU de consumo? Sí: ROCmFP4-FAST (21,0 GB) y ROCmFP4-STRIX (22,0 GB) caben en RTX 4090 (24 GB) y L4 (24 GB). ROCmFP2 (14,0 GB) cabe en GPUs de 16 GB.
+- Opciones de despliegue: llama.cpp y motores GGML compatibles con los tipos 100/101/102/104/107; Ollama si soporta dichos tipos; el autor indica compatibilidad con endpoints.
+- Latencia y throughput: no disponibles. El ledger de cómputo reporta 6,85 horas totales de GPU (2,00 h en A100 para v2 y 4,85 h en L4 para v3.1), pero no mide inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dymoo/Qwen4-35B-A3B-ROCmFPx | 35,9B totales / 3B activos | 32K (ejemplo) | apache-2.0 | GGUF ROCmFPx | Cuantización mixta guiada por sensibilidad, orientada a ROCm/Vulkan |
-| dymoo/Qwen4-35B-A3B-GGUF | 35,9B / 3B activos | no disponible | apache-2.0 | GGUF IQ/K-quant | Misma base, cuantizaciones estándar guiadas por sensibilidad |
-| unsloth/Qwen4-35B-A3B-GGUF | 35,9B / 3B activos | no disponible | no disponible | GGUF UD-* | Referencia de comparación en la tabla KLD/PPL del autor |
-| Qwen/Qwen4-35B-A3B (base) | 35,9B / 3B activos | no disponible | apache-2.0 | safetensors BF16 | Modelo original sin cuantizar (71,85 GB en GGUF BF16) |
+| Qwen4-35B-A3B-ROCmFPx (este) | 35,9 mil M (MoE) | 4096 evaluado | ROCmFP4/FP3/FP2 GGUF | Apache-2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35,9 mil M (MoE) | no disponible | BF16 safetensors | Apache-2.0 | Hugging Face |
+| Unsloth UD-IQ4_XS (referencia del autor) | 35,9 mil M | no disponible | IQ4_XS GGUF | Apache-2.0 (heredada) | Hugging Face |
+| MXFP4 estándar (referencia del autor) | 35,9 mil M | no disponible | MXFP4 GGUF | Apache-2.0 (heredada) | Hugging Face |
+
+La comparación se limita a las alternativas citadas en la propia model card, ya que no se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: hereda todos los sesgos, alucinaciones y limitaciones del modelo base Qwen4-35B-A3B, que no se documentan en esta ficha por falta de información.
-- La cuantización introduce degradación medible: ROCmFP2 baja al 78,42% de coincidencia Top-1 frente a BF16; ROCmFP3 al 85,93%; ROCmFP4-FAST al 89,89%; ROCmFP4-STRIX al 90,45%. Para tareas sensibles a la fidelidad, conviene usar las variantes FP4 o superiores.
-- Dependencia de un fork no oficial de llama.cpp (HarshaVardhan3002/ROCmFPX@qwen4); la compatibilidad binaria con charlie12345/ROCmFPX depende de que se fusione qwen4_moe. Sin ese fork, los ficheros no son utilizables en llama.cpp estándar.
-- El flag `--ple` requiere un fichero companion de engram separado (Qwen4-35B-A3B-engram-IQ4_NL.gguf_file) y el offload de `per_layer_token_embd` a CPU; omitirlo puede impedir la carga o alterar el comportamiento.
-- Idiomas soportados no documentados en esta ficha; la cobertura multilingüe real depende del modelo base.
-- Licencia apache-2.0 en el artefacto de cuantización; conviene verificar que la licencia del modelo base permite el uso comercial en el contexto previsto (la información disponible indica apache-2.0 para ambos, pero no se detallan restricciones adicionales).
-- Repo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de validación independiente de los resultados KLD/PPL publicados por el autor.
-- No hay datos de throughput ni latencia en Strix Halo, por lo que el rendimiento real en producción es desconocido.
+- Sesgos conocidos: no documentados en la model card; se heredan los del modelo base Qwen4-35B-A3B, no analizados aquí.
+- Riesgo de alucinación: no evaluado; las métricas publicadas miden fidelidad distribucional (KLD, PPL), no veracidad factual.
+- Limitaciones de contexto: la validación solo cubre 512 y 4096 tokens; el comportamiento más allá de 4096 no está verificado en esta ficha.
+- Idiomas: no se especifica la cobertura lingüística, lo que impide garantizar calidad multilingüe.
+- Licencia: Apache-2.0 permite uso comercial, pero los pesos base siguen sujetos a la licencia de Qwen/Qwen4-35B-A3B (también Apache-2.0 según la model card).
+- Compatibilidad de motores: los tipos GGML 100/101/102/104/107 son específicos de ROCmFPx; motores que no los implementen no podrán cargar los ficheros.
+- Variantes v2 (ROCmFP3 y ROCmFP2): solo tienen métrica KLD a c512 y no se han reevaluado con la receta v3.1; su calidad a contexto 4096 es desconocida.
+- Reproducibilidad: la receta depende de la rama qwen4 del repositorio ROCmFPX y de la variable LLAMA_ROCMFPX_TENSOR_SCALE=1; cambios aguas arriba pueden afectar a la build.
+- Ausencia de datos de tool calling, agentes y modo thinking: no se puede confirmar su soporte sin pruebas adicionales.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/dymoo/Qwen4-35B-A3B-ROCmFPx
+- Modelo en Hugging Face: https://huggingface.co/dymoo/Qwen4-35B-A3B-ROCmFPx
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Perfil de sensibilidad BF16 por capa: https://huggingface.co/dymoo/Qwen4-35B-A3B-Sensitivity
-- GGUFs estándar guiados por sensibilidad: https://huggingface.co/dymoo/Qwen4-35B-A3B-GGUF
-- Drafter especulativo DFly2: https://huggingface.co/dymoo/Qwen4-35B-A3B-DFly2
-- Colección del autor: https://huggingface.co/collections/dymoo/qwen4-35b-a3b-open-speculative-and-quantization-suite-6b1320b154a19681daddba0f
-- Fork ROCmFPX (rama qwen4): https://github.com/HarshaVardhan3002/ROCmFPX/tree/qwen4
-- GGUFs de referencia Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Repositorio ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX
+- Colección del autor (Open Speculative & Quantization Suite): https://huggingface.co/collections/dymoo/qwen4-35b-a3b-open-speculative-and-quantization-suite-6b1320b154a19681daddba0f
+- Modelo de sensibilidad del autor: https://huggingface.co/dymoo/Qwen4-35B-A3B-Sensitivity

@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Kintu-Mask-1.0 es un modelo de tipo masked language model (fill-mask) basado en la arquitectura RoBERTa, entrenado desde cero especificamente para el idioma luganda (codigo ISO `lg`). Lo desarrolla henryhale y se distribuye bajo licencia CC-BY-4.0. Con 27,4 millones de parametros, es un modelo pequeno orientado a tareas de puntuacion y validacion de texto en luganda, no a generacion libre.
+Kintu-Mask-1.0 es un modelo de tipo masked language model (fill-mask) basado en la arquitectura RoBERTa, entrenado desde cero especificamente para luganda (codigo ISO `lg`), una lengua bantu hablada principalmente en Uganda. Lo desarrolla el autor independiente henryhale y se distribuye bajo licencia CC-BY-4.0. Su proposito no es la generacion de texto libre, sino puntuar texto en luganda y detectar palabras que "suenan mal", por ejemplo en salidas generadas por modelos de lenguaje grandes que producen luganda defectuoso.
 
-El modelo resuelve un problema concreto: la falta de herramientas de calidad linguistica para luganda, un idioma con recursos limitados. Su proposito principal es puntuar texto en luganda y detectar palabras o construcciones que parecen incorrectas, por ejemplo en texto generado por modelos de lenguaje grandes. Tambien sirve como base para ajuste fino en tareas especificas de procesamiento del lenguaje natural en luganda.
+El modelo es deliberadamente pequeno: 27,4 millones de parametros, 6 capas de transformer, tamano oculto 512 y 8 cabezas de atencion, con una ventana de 132 posiciones. Incorpora un tokenizador SentencePiece unigram propio de 16.000 piezas, con una fertilidad de 1,70 piezas por palabra frente a 2,67 de XLM-RoBERTa, lo que reduce el coste de secuencia en esta lengua de bajos recursos.
 
-La relevancia actual radica en que el luganda cuenta con escasos modelos dedicados y la mayoria de los modelos multilingues tienen una fertilidad de tokenizacion alta para este idioma. Kintu-Mask-1.0 incorpora su propio tokenizador SentencePiece entrenado especificamente, con una fertilidad de 1,70 piezas por palabra frente a 2,67 de XLM-RoBERTa, lo que reduce el coste computacional y mejora la representacion del idioma.
+Es relevante ahora porque cubre un hueco concreto: existen muy pocos recursos de calidad para evaluar y filtrar texto en luganda, y este modelo ofrece una herramienta ligera (repo de 0,1 GB) que cabe en cualquier entorno y sirve tanto para control de calidad de corpus como para ajuste fino posterior en tareas de PNL para luganda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa (`RobertaForMaskedLM`) |
+| Arquitectura | RoBERTa (`RobertaForMaskedLM`), transformer encoder |
 | Parametros totales | 27.456.130 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 piezas (posiciones de embedding: 132, incluyendo offset) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 132 posiciones (128 piezas + offset para `<pad>`) |
+| Tipos de cuantizacion | no disponible (repo en safetensors; cuantizacion no documentada) |
 | Idiomas soportados | luganda (lg) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-Kintu-Mask-1.0 es un transformer encoder de tipo RoBERTa con 6 capas, tamano oculto de 512, 8 cabezas de atencion y tamano de feed-forward de 2.048. Emplea embeddings posicionales de 132 posiciones (128 piezas mas un offset para `<pad>`). El tokenizador es SentencePiece unigram con 16.000 piezas mas `<pad>` y `<mask>`, totalizando 16.002 tokens. Los tokens especiales son `<unk>` (0), `<s>` (1), `</s>` (2), `<pad>` (3) y `<mask>` (4).
+El modelo sigue la arquitectura RoBERTa clasica en configuracion compacta: 6 capas, tamano oculto 512, 8 cabezas de atencion, feed-forward de 2.048 y 132 posiciones de embedding posicional. El tokenizador es un SentencePiece unigram de 16.000 piezas mas dos tokens especiales adicionales (16.002 en total), con los identificadores `<unk>` 0, `<s>` 1, `</s>` 2, `<pad>` 3 y `<mask>` 4. La fertilidad de 1,70 piezas por palabra sobre texto reservado es notablemente inferior a la de XLM-RoBERTa (2,67), lo que indica un vocabulario mejor adaptado al luganda.
 
-El entrenamiento se realizo desde cero sobre texto en luganda escrito por humanos, con un total de 4,15 millones de frases. La composicion del dataset abarca una amplia variedad de fuentes: Wikipedia en luganda, corpus de noticias, corpus medicos, textos religiosos, pares de traduccion ingles-luganda, corpus de preguntas y respuestas, datos de reconocimiento de entidades y etiquetado gramatical de Masakhane, y corpus multilingues como Glot500, GlotCC-V1, fineweb-2, HPLT2.0 y madlad-91-african, entre otros. No se especifica en la informacion disponible si se aplicaron tecnicas de RLHF o DPO, algo por otra parte inusual en un modelo masked LM.
+El entrenamiento se realizo desde cero sobre texto escrito por humanos en luganda, con un corpus declarado de 4,15 millones de frases. La model card enumera una treintena de fuentes de datos, entre ellas Wikipedia y Wikianc, corpus noticiosos (MasakhaNews, Luganda News), corpus paralelos ingles-luganda, corpus sanitarios (Lacuna Luganda Health Corpus), datos lexicograficos (UgandaLex, UgandaLex2) y grandes colecciones multilingues filtradas para luganda (Glot500, GlotCC-V1, FineWeb-2, HPLT2.0, MADLAD-91-african, FineTranslations, MURI). No se documenta en la informacion disponible el numero exacto de tokens de entrenamiento ni si hubo fases de RLHF o DPO (poco probables en un modelo masked-LM de este tipo).
 
 ## Capacidades
 
-- Relleno de mascaras (fill-mask): predice la pieza mas probable para una posicion oculta en una frase en luganda.
-- Puntuacion de texto: asigna log-probabilidades a cada pieza de una frase, permitiendo identificar palabras o construcciones de baja probabilidad.
-- Deteccion de texto danado: identifica errores tipicos como augmentos incorrectos tras `mu`/`ku`, elision ausente, duplicacion de letras (l/r/w/y), erratas de una letra y palabras adyacentes intercambiadas.
-- Base para ajuste fino: puede adaptarse a tareas especificas de luganda como clasificacion, NER o POS.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues limitadas al luganda; no se declaran otros idiomas.
-- No dispone de modo de razonamiento (thinking mode), vision ni audio.
+- Prediccion de tokens enmascarados (fill-mask): dado un texto con `<mask>`, devuelve las k piezas mas probables con sus log-probabilidades.
+- Puntuacion de texto: asigna log-probabilidad a cada pieza de un texto enmascarandola individualmente, lo que permite ordenar fragmentos por verosimilitud.
+- Deteccion de errores en luganda: identifica palabras anomalas por augmento incorrecto tras `mu`/`ku`, elision faltante, consonantes duplicadas (l/r/w/y), errores tipograficos de una letra e intercambio de palabras contiguas.
+- Control de calidad de corpus y de salidas de LLM en luganda.
+- Base para ajuste fino en tareas descendentes de PNL para luganda (clasificacion, NER, etc.).
+- No soporta generacion de texto libre, tool calling, razonamiento multi-paso, vision ni audio.
+- Capacidad multilingue: limitada a luganda; no se declaran otras lenguas.
 
 ## Casos de uso
 
-- Validacion de texto generado por LLM: el modelo puntua cada pieza de una frase en luganda y senala las palabras con baja probabilidad, lo que permite detectar y corregir errores en texto generado automaticamente por modelos multilingues que producen luganda de baja calidad.
-- Correccion ortografica y gramatical: dado que el modelo distingue frases reales de frases danadas con una tasa superior al 85% en la mayoria de categorias de error, puede integrarse en un corrector que marque augmentos incorrectos, elisiones ausentes o duplicaciones de letras.
-- Control de calidad en traduccion automatica: al puntuar las piezas de una traduccion al luganda, se pueden identificar segmentos sospechosos antes de publicarlos, usando la log-probabilidad por pieza como metrica de confianza.
-- Preprocesamiento para pipelines de NLP en luganda: el modelo puede servir como base para ajuste fino en tareas como clasificacion de textos, reconocimiento de entidades nombradas o etiquetado gramatical, aprovechando su tokenizador especifico con fertilidad de 1,70 piezas por palabra.
-- Filtrado de corpus: en la construccion de datasets en luganda, el modelo puede puntuar frases y descartar aquellas con probabilidad muy baja, mejorando la calidad del corpus de entrenamiento para otros modelos.
-- Educacion y aprendizaje del luganda: el modelo puede sugerir la palabra mas probable en un hueco de una frase, sirviendo como herramienta de apoyo para estudiantes o hablantes que necesiten verificar construcciones.
-- Investigacion linguistica: la puntuacion por pieza permite analizar que construcciones resultan mas probables en luganda y estudiar patrones gramaticales como el uso de augmentos o elisiones.
+- Filtrado de corpus en luganda: puntuar cada frase de un dataset con `score()` y descartar las que caigan por debajo de un umbral de log-probabilidad, mejorando la calidad antes de entrenar modelos mayores.
+- Deteccion de alucinaciones en luganda generado por LLM: pasar la salida de un modelo generativo por `score()` para localizar palabras improbables y marcarlas para revision o reescritura.
+- Correccion ortografica asistida: usar `fill()` sobre la posicion sospechosa para proponer la pieza mas probable y comparar con la original.
+- Validacion en pipelines de traduccion automatica: comprobar la verosimilitud del lado luganda de traducciones ingles-luganda antes de publicarlas.
+- Anotacion y preprocesado para NER y POS en luganda: el modelo sirve como encoder base para ajuste fino sobre MasakhaNER2 y MasakhaPOS.
+- Investigacion linguistica: analizar que formas gramaticales (augmentos, elisiones) el modelo considera mas probables para estudiar patrones del luganda escrito.
+- Despliegue en entornos con recursos limitados: con 27M de parametros y 0,1 GB de repo, puede ejecutarse en CPU o en GPUs de gama baja para tareas de validacion en lote.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados):
+Resultados declarados por el autor (no verificados) sobre frases de luganda reservadas del conjunto `kintu-valid`, con el 15% de las piezas enmascaradas (7.985 piezas sobre 2.000 frases):
 
 | Metrica | Valor |
 |---|---|
-| Perplexity (masked LM) | 24,1 |
+| Loss | 3,18 |
+| Perplexity | 24,1 |
 | Accuracy@1 | 41,3% |
 | Accuracy@5 | 60,7% |
-| Loss | 3,18 |
 
-Evaluacion sobre 2.000 frases con el 15% de las piezas enmascaradas (7.985 piezas), sobre frases reservadas para validacion pero procedentes de las mismas fuentes que el entrenamiento.
+Deteccion de frases danadas (300 frases por tipo de dano). "Prefiere real" indica la frecuencia con que el modelo puntua mejor la frase real que la danada; "Encuentra palabra danada" indica la frecuencia con que la palabra peor puntuada es la danada (entre parentesis, la tasa por azar):
 
-Deteccion de frases danadas (300 frases por categoria):
-
-| Tipo de dano | Prefiere la real | Encuentra la palabra danada |
+| Tipo de dano | Prefiere real | Encuentra palabra danada |
 |---|---|---|
-| Augmento incorrecto tras mu/ku | 100% | 51,7% (azar: 5,5%) |
-| Elision ausente | 85,7% | 23,0% (azar: 6,3%) |
-| Duplicacion de l/r/w/y | 100% | 62,7% (azar: 8,0%) |
-| Errata de una letra | 99,3% | 60,3% (azar: 8,2%) |
-| Palabras adyacentes intercambiadas | 96,0% | 53,3% (azar: 16,2%) |
+| Augmento incorrecto tras mu/ku | 100% | 51,7% (5,5%) |
+| Elision faltante | 85,7% | 23,0% (6,3%) |
+| Duplicacion de l/r/w/y | 100% | 62,7% (8,0%) |
+| Error tipografico de una letra | 99,3% | 60,3% (8,2%) |
+| Intercambio de palabras contiguas | 96,0% | 53,3% (16,2%) |
+
+El autor advierte que las frases de test proceden de las mismas fuentes que el entrenamiento, por lo que estas cifras sobreestiman el rendimiento en texto de otros dominios.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (fp32), dado que el modelo tiene 27,4 millones de parametros. En fp16 o cuantizacion de 8 bits ocupa menos de 200 MB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en tarjetas como RTX 3060, RTX 4090 o incluso en CPU.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de VRAM; tambien funciona en CPU sin problemas.
-- Opciones de despliegue: transformers (pipeline `fill-mask`), llama.cpp (previa conversion a GGUF), ONNX Runtime, TGI. No se dispone de datos de latencia o throughput especificos en la informacion proporcionada.
-- El reducido tamano del modelo y su ventana de contexto de 128 piezas lo hacen adecuado para despliegues de bajo coste y procesamiento por lotes.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (27M de parametros); en la practica cabe en cualquier GPU consumer, incluso en GPUs integradas.
+- GPU recomendadas: no requiere GPU dedicada; funciona correctamente en CPU. Una RTX 4090 o A100 estan sobredimensionadas para este modelo.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 3050, etc.) y en entornos sin GPU.
+- Opciones de despliegue: transformers (referencia), ONNX Runtime, TorchScript; no se documenta soporte especifico para vLLM, llama.cpp, Ollama o TGI (no disponible).
+- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano, se espera procesamiento por lotes de miles de frases por minuto en CPU moderna.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Kintu-Mask-1.0 | 27,4 M | 128 piezas | Luganda | CC-BY-4.0 | Tokenizador especifico, fertilidad 1,70 |
-| XLM-RoBERTa (base) | 278 M | 512 piezas | 100 idiomas | MIT | Fertilidad 2,67 en luganda; mucho mayor y mas costoso |
-| AfroXLMR-base | 125 M | 512 piezas | 17 idiomas africanos | MIT | Incluye luganda; mayor tamano y contexto |
+| Kintu-Mask-1.0 | 27,4M | 132 | lg | CC-BY-4.0 | Masked LM especifico de luganda |
+| XLM-RoBERTa (base) | ~278M | 512 | 100 | MIT | Masked LM multilingue |
+| AfroXLMR-base | ~278M | 512 | 17 africanas (incl. lg) | MIT | Masked LM africano |
 
-No se dispone de resultados de benchmarks comparativos directos entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros, contexto y licencia.
+Frente a XLM-RoBERTa y AfroXLMR, Kintu-Mask-1.0 es un orden de magnitud mas pequeno y esta especializado en una sola lengua, con un tokenizador mas eficiente para luganda (fertilidad 1,70 frente a 2,67). No se dispone de comparaciones directas de rendimiento entre estos modelos en la informacion proporcionada (no disponible).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al entrenarse sobre un corpus concreto de fuentes diversas, puede reflejar sesgos presentes en esos textos (por ejemplo, sesgos de genero o regionales). No se detallan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion: como modelo masked LM, no genera texto libre, pero puede asignar alta probabilidad a construcciones incorrectas si aparecen en el corpus de entrenamiento.
-- Limitaciones de contexto: la ventana es de solo 128 piezas, lo que restringe el analisis a frases cortas; no puede procesar documentos largos de una sola pasada.
-- Limitaciones de idioma: solo soporta luganda; no se ha entrenado para otros idiomas.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion, pero requiere citar al autor y la licencia.
-- Caveat para produccion: los resultados de evaluacion proceden de frases de las mismas fuentes que el entrenamiento, por lo que sobreestiman el rendimiento en textos de otros dominios. El propio autor lo advierte.
-- El modelo es debil detectando elisiones ausentes (23,0% de acierto), ya que `na abaana` sigue siendo comun en texto real.
-- No dispone de soporte para tool calling, agentes ni razonamiento multi-paso, lo que limita su uso en aplicaciones conversacionales complejas.
+- Modelo masked-LM: no genera texto de forma autoregresiva; su uso esta limitado a puntuacion y prediccion de tokens enmascarados.
+- Ventana de contexto muy corta (132 posiciones); no apta para documentos largos.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre corpus mayoritariamente noticiosos y religiosos, puede reflejar los sesgos de esas fuentes.
+- Riesgo de alucinacion: bajo en el sentido generativo, pero las predicciones de `fill()` pueden ser plausibles sin ser correctas en contextos especializados (por ejemplo, terminologia sanitaria).
+- Rendimiento sobreestimado: las metricas provienen de frases de las mismas fuentes que el entrenamiento; en dominios nuevos el rendimiento sera inferior.
+- Debilidad documentada en la deteccion de elisiones faltantes (23,0% de acierto en localizar la palabra danada), ya que formas como `na abaana` son frecuentes en texto real.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; conviene revisar las condiciones de las fuentes de datos subyacentes.
+- Solo soporta luganda; no debe usarse para otras lenguas bantu sin reentrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/henryhale/Kintu-Mask-1.0
+- Modelo en Hugging Face: https://huggingface.co/henryhale/Kintu-Mask-1.0
 - Resultados de evaluacion: https://huggingface.co/henryhale/Kintu-Mask-1.0/blob/main/eval_results.json
-- Paquete ganda-grammar en PyPI: https://pypi.org/project/ganda-grammar/
+- Paquete `ganda-grammar` en PyPI: https://pypi.org/project/ganda-grammar/
+- Perfil del autor: https://huggingface.co/henryhale

@@ -5,7 +5,7 @@
   "author": "kjarni-ai",
   "url": "https://huggingface.co/kjarni-ai/whisper-large-v3-turbo",
   "created_at": "2026-12-04T15:20:04.000Z",
-  "updated_at": "2026-12-04T15:20:26.000Z",
+  "updated_at": "2026-12-07T10:10:37.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -225,7 +225,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 36,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": 808878080,
   "parameters_human": "808.9M",

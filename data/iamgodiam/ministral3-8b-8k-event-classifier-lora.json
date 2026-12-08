@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "IAmGodIAm/ministral3-8b-8k-event-classifier-lora",
+  "slug": "iamgodiam-ministral3-8b-8k-event-classifier-lora",
+  "author": "IAmGodIAm",
+  "url": "https://huggingface.co/IAmGodIAm/ministral3-8b-8k-event-classifier-lora",
+  "created_at": "2026-12-08T09:44:38.000Z",
+  "updated_at": "2026-12-08T11:08:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "base_model:mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "base_model:finetune:mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2139309432,
+  "storage_human": "2.1 GB",
+  "context_length": null,
+  "base_model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Biologics and Infection Risk: Time to Rethink Prevention?",
+      "url": "https://www.medscape.com/viewarticle/biologics-and-infection-risk-time-rethink-prevention-2026a1000r0r",
+      "snippet": "Aug 7, 2026 · Infection risk varies by biologic target, supporting tailored screening, vaccination, and monitoring rather than a one-size …Read more"
+    }
+  ]
+}

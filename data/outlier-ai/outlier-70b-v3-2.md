@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Outlier-70B-V3.2 es un checkpoint de investigación publicado por Outlier-Ai, construido como un adaptador (overlay) sobre el modelo base Qwen/Qwen2.5-32B-Instruct. A pesar de la denominación "70B" en el nombre, el modelo base declarado tiene 32B parámetros y la arquitectura se describe con etiquetas de mixture-of-experts (MoE) con cuantización ternaria de 1 bit, lo que sugiere una representación comprimida y dispersa más que un modelo denso de 70B parámetros convencional. El repositorio ocupa 118,9 GB.
+Outlier-70B-V3.2 es un checkpoint de investigación publicado por Outlier-Ai, un artefacto histórico de una línea de modelos anterior (previa a la lineup v1.8) que ya no se recomienda para descarga ni uso en producción. Se trata de un modelo de mezcla de expertos (MoE) construido como un adaptador sobre Qwen/Qwen2.5-32B-Instruct, con una propuesta técnica poco habitual: pesos ternarios y de 1 bit ("ternary", "1-bit") orientados a inferencia local en Apple Silicon y Mac. El repositorio lleva las etiquetas "superseded" y "archival", lo que indica explícitamente que ha sido reemplazado.
 
-El propio autor marca este repositorio como **superseded** (reemplazado) y **archival**: es un artefacto de una línea de producto anterior que se conserva únicamente por reproducibilidad e interés histórico. No forma parte de la aplicación Outlier que se distribuye actualmente y sus cifras proceden de experimentos internos, no de las pruebas de release oficiales. Por tanto, no debe considerarse una recomendación de producción.
+El modelo resuelve, en teoría, el problema de ejecutar capacidades de un modelo grande en hardware de consumo mediante cuantización extrema y una arquitectura dispersa tipo overlay sobre un modelo base denso. Sin embargo, la propia model card advierte que las cifras internas provienen de experimentos internos y no de pruebas de release, y que puede contener adaptadores o variantes de cuantización que nunca llegaron al producto final.
 
-La relevancia de esta ficha es, sobre todo, documental: permite entender una aproximación experimental a la compresión extrema (ternaria/1-bit) de un modelo instruct de 32B con vocación de ejecución local en Apple Silicon. Para uso real, el autor redirige a sus tiers vigentes (Nano 4B, Lite 9B, Quick 26B, Core 27B, Vision 35B-A3B).
+Por su estado (archivado, superseded, sin benchmarks publicados en la información disponible), es relevante únicamente como referencia histórica o para reproducibilidad de experimentos, no como una opción a evaluar frente a modelos actuales. El tamaño del repositorio es de 118,9 GB y las descargas registradas son 241, con 3 likes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen2.5-32B-Instruct, con overlay MoE y cuantización ternaria (etiquetas: mixture-of-experts, moe, ternary, 1-bit, sparse) |
-| Parametros totales | No disponible de forma fiable (el nombre indica "70B", pero el modelo base declarado es de 32B; el autor no publica el recuento efectivo) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (no especificada en la información proporcionada) |
-| Tipos de cuantizacion | Ternaria / 1-bit (según etiquetas); variantes MLX de 4 bits mencionadas solo para los modelos sustitutos, no para este checkpoint |
-| Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl (15 idiomas) |
+| Arquitectura | Mezcla de expertos (MoE) como adaptador/overlay sobre Qwen2.5-32B-Instruct; pesos ternarios y de 1 bit |
+| Parámetros totales | 70B (según denominación del modelo); no disponible el desglose exacto |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Ternaria y 1 bit (etiquetas "ternary", "1-bit"); no se detallan otros formatos |
+| Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos en formato transformers (safetensors presumiblemente, no confirmado); requiere `custom_code` (código personalizado de modelado) |
+| Formato de pesos | no disponible (repositorio de 118,9 GB; la model card no especifica safetensors, GGUF ni MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como un adaptador sobre Qwen2.5-32B-Instruct (`base_model_relation: adapter`), con un "overlay" que introduce componentes de mezcla de expertos y una representación de pesos ternaria (1-bit). Las etiquetas del repositorio incluyen `outlier_moe`, `overlay`, `sparse`, `ternary` y `1-bit`, lo que apunta a una técnica de compresión agresiva orientada a ejecución local en dispositivos con memoria limitada, en particular Apple Silicon y Mac. El repositorio requiere `custom_code`, es decir, una implementación de modelado propia que no está integrada en transformers estándar.
+La información disponible es muy limitada. El modelo se describe como una mezcla de expertos (MoE) dispersa implementada como un adaptador ("adapter", "overlay") sobre el modelo base Qwen/Qwen2.5-32B-Instruct, con pesos ternarios y de 1 bit. Las etiquetas incluyen "custom_code", lo que sugiere que requiere código personalizado para cargarse con transformers, y "outlier_moe" como identificador de arquitectura propia. No se especifican el número de expertos, el mecanismo de enrutamiento, la longitud de contexto ni los detalles del entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO).
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado adicionales más allá del modelo base. El autor advierte explícitamente que este artefacto puede contener adaptadores, overlays o variantes de cuantización experimentales que no llegaron al producto final, y que cualquier afirmación técnica de revisiones anteriores de la model card debe considerarse provisional.
+La model card indica explícitamente que se trata de un artefacto de investigación y que las afirmaciones técnicas de revisiones anteriores de la ficha deben considerarse provisionales. No hay información sobre innovaciones como decodificación especulativa o atención lineal más allá de la cuantización extrema y la dispersión MoE.
 
 ## Capacidades
 
 - Generación de texto conversacional, heredada del modelo base Qwen2.5-32B-Instruct.
-- Razonamiento y conocimiento general propios de un modelo instruct de 32B (sujeto a la degradación que pueda introducir la compresión ternaria).
-- Soporte multilingüe declarado para 15 idiomas, incluido el español.
-- Orientación a ejecución local y on-device (etiquetas `local-llm`, `on-device`, `apple-silicon`, `mac`).
-- Soporte de tool calling / function calling: no confirmado en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información proporcionada.
-- Capacidades de visión, audio o modo "thinking": no disponibles.
-- Estado del repositorio: marcado como superseded y archival; no recomendado para producción.
+- Soporte multilingüe para 15 idiomas: inglés, chino, francés, español, portugués, alemán, italiano, ruso, japonés, coreano, árabe, vietnamita, tailandés, neerlandés y polaco.
+- Orientación a inferencia local y on-device, con etiquetas específicas para Apple Silicon y Mac.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
+- Al ser un adaptador sobre un modelo instruct, cabe esperar comportamiento de instrucciones, pero no está verificado en la documentación proporcionada.
 
 ## Casos de uso
 
-- **Investigación sobre compresión extrema de modelos**: el checkpoint sirve como referencia reproducible para estudiar cómo se comporta un modelo instruct de 32B cuando se representa con pesos ternarios y un overlay MoE, comparando calidad frente al base sin comprimir.
-- **Reproducción de experimentos históricos**: útil para replicar resultados de la línea Outlier anterior a la v1.8 y documentar la evolución de la técnica en publicaciones o auditorías internas.
-- **Pruebas de ejecución local en Apple Silicon**: las etiquetas `apple-silicon` y `mac` indican que el artefacto se diseñó para entornos de memoria unificada; puede emplearse para medir latencia y consumo en Mac con chip de la serie M.
-- **Evaluación de degradación por cuantización ternaria**: permite construir comparativas controladas (perplejidad, exactitud en tareas de razonamiento) frente al Qwen2.5-32B-Instruct original.
-- **Prototipado de pipelines con código personalizado**: al requerir `custom_code`, es un banco de pruebas para integrar implementaciones de modelado no estándar en transformers.
-- **Docencia y formación técnica**: como ejemplo documentado de arquitectura MoE con cuantización de 1 bit y de las advertencias asociadas (artefacto de investigación, no producto).
+- Reproducibilidad de investigación: el repositorio se conserva para replicar experimentos de cuantización ternaria y 1 bit sobre un modelo denso de 32B, útil para grupos que estudien compresión extrema de pesos.
+- Estudio de arquitecturas MoE como overlay: permite analizar cómo se comporta un adaptador disperso sobre un modelo base denso sin reentrenar el modelo completo.
+- Experimentación con inferencia en Apple Silicon: las etiquetas "apple-silicon", "mac" y "local-llm" lo sitúan como banco de pruebas para despliegue local en hardware de consumo, aunque sin garantías de rendimiento.
+- Docencia y análisis comparativo: sirve como ejemplo histórico de una línea de modelos que evolucionó hacia las tiers actuales (Nano 4B, Lite 9B, Quick 26B, Core 27B).
+- Pruebas de robustez multilingüe: al cubrir 15 idiomas, puede usarse en experimentos de evaluación lingüística, siempre con la cautela de que no hay benchmarks publicados.
+- Archivado y auditoría de licencias: con licencia Apache 2.0, puede inspeccionarse libremente para estudiar prácticas de publicación de checkpoints de investigación.
+
+No se recomienda su uso en producción, atención al cliente, generación de código en pipelines ni tareas críticas, dado su estado superseded y la ausencia de validación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que las cifras de revisiones anteriores de la model card procedían de experimentos internos y no de las pruebas de release oficiales, por lo que no se recogen aquí.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que las cifras internas de experimentos no corresponden a pruebas de release y no se incluyen en el repositorio.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible. El repositorio ocupa 118,9 GB, pero al tratarse de un overlay con cuantización ternaria el peso efectivo en memoria podría ser muy inferior; el autor no publica cifras.
-- **GPU recomendadas**: no especificadas. Las etiquetas apuntan a Apple Silicon (Mac con memoria unificada) como plataforma objetivo.
-- **Compatibilidad con GPU de consumo**: no confirmada. No hay datos sobre ejecución en RTX 4090, 3090 u otras GPU consumer.
-- **Opciones de despliegue**: requiere `custom_code` en transformers; no se confirma soporte en vLLM, llama.cpp, Ollama o TGI. Los modelos sustitutos del autor se distribuyen en formato MLX de 4 bits.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada: no disponible. El repositorio ocupa 118,9 GB, lo que sugiere que los pesos completos no caben en GPUs de consumo; la cuantización ternaria/1 bit podría reducir la huella, pero no se documenta el tamaño efectivo.
+- GPU recomendadas: no disponible. Las etiquetas apuntan a Apple Silicon y Mac como objetivo, no a GPUs NVIDIA.
+- Compatibilidad con GPU de consumo: no confirmada. No hay datos sobre RTX 4090, A100, H100 ni otras.
+- Opciones de despliegue: requiere transformers con código personalizado ("custom_code"); no se documentan soportes de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Estado | Disponibilidad |
 |---|---|---|---|---|---|
-| Outlier-70B-V3.2 | No disponible (base 32B) | No disponible | Apache 2.0 | Superseded / archival | Overlay MoE ternario 1-bit, requiere custom_code |
-| Qwen2.5-32B-Instruct | 32B | No disponible en esta ficha | Apache 2.0 | Activo | Modelo base sin comprimir del que deriva |
-| Outlier Core 27B | 27B (según nombre) | No disponible | No disponible | Tier vigente | Sustituto recomendado por el autor, formato MLX 4-bit |
-| Outlier Nano 4B | 4B (según nombre) | No disponible | No disponible | Tier vigente | Tier de entrada actual, formato MLX 4-bit |
+| Outlier-70B-V3.2 | 70B (MoE, adaptador sobre Qwen2.5-32B) | no disponible | Apache 2.0 | Archivado / superseded | Hugging Face (241 descargas) |
+| Outlier Core 27B | 27B | no disponible | no disponible | Tier actual por defecto | Hugging Face (MLX 4-bit) |
+| Outlier Nano 4B | 4B | no disponible | no disponible | Tier actual de entrada | Hugging Face (MLX 4-bit) |
+| Qwen2.5-32B-Instruct | 32B | no disponible en la información | no disponible en la información | Modelo base original | Hugging Face |
+
+La comparación se limita a datos de denominación y estado, ya que no hay benchmarks ni especificaciones de contexto publicadas para el modelo evaluado.
 
 ## Limitaciones y advertencias
 
-- **Modelo obsoleto**: el autor lo marca explícitamente como superseded y archival; no es la descarga recomendada ni se distribuye en la aplicación Outlier.
-- **Cifras no verificadas**: los números de revisiones anteriores procedían de experimentos internos, no de pruebas de release; el autor pide tratarlos como provisionales.
-- **Riesgo de alucinación**: inherente a los modelos generativos; la compresión ternaria puede agravar la pérdida de fidelidad factual, aunque no hay mediciones publicadas.
-- **Ambigüedad de tamaño**: el nombre "70B" no concuerda con el modelo base de 32B declarado; el recuento real de parámetros no está documentado.
-- **Dependencia de código personalizado**: requiere `custom_code`, lo que complica el despliegue en stacks estándar y en herramientas de inferencia habituales.
-- **Contexto e idiomas**: la longitud de contexto no está especificada; el rendimiento en los 15 idiomas declarados no está verificado, incluido el español.
-- **Licencia**: Apache 2.0 permite uso comercial, pero al derivar de Qwen2.5-32B-Instruct conviene revisar también las condiciones del modelo base.
-- **Sesgos**: no documentados por el autor; se heredan los del modelo base y no hay evaluación específica publicada.
+- Estado archivado y superseded: la propia model card indica que no es la descarga recomendada y que pertenece a una línea anterior.
+- Sin benchmarks de release: las cifras internas no son verificables y no se publican resultados formales.
+- Posible presencia de adaptadores o variantes experimentales que no llegaron al producto final.
+- Arquitectura con código personalizado: puede requerir versiones específicas de transformers y no funcionar con herramientas estándar de inferencia.
+- Riesgo de alucinación y sesgos: no evaluado en la información disponible; al derivar de Qwen2.5-32B-Instruct, hereda los sesgos del modelo base, pero no hay análisis publicado.
+- Contexto e idiomas: se listan 15 idiomas, pero no se especifica la calidad por idioma ni la longitud de contexto efectiva.
+- Licencia Apache 2.0 permite uso comercial, pero el estado de investigación y la falta de validación desaconsejan su uso en producción.
+- No se documentan limitaciones específicas de tool calling ni de agentes porque no se confirma que los soporte.
 
 ## Enlaces
 
-- [Hugging Face: Outlier-Ai/Outlier-70B-V3.2](https://huggingface.co/Outlier-Ai/Outlier-70B-V3.2)
-- [Sitio del autor (outlier.host)](https://outlier.host/?utm_source=hf&utm_medium=modelcard&utm_campaign=outlier_70b_v3_2)
-- [Outlier Nano 4B (MLX 4-bit)](https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit)
-- [Outlier Lite 9B (MLX 4-bit)](https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit)
-- [Outlier Quick 26B (MLX 4-bit)](https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit)
-- [Outlier Core 27B (MLX 4-bit)](https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit)
-- [Outlier Vision 35B-A3B (MLX 4-bit)](https://huggingface.co/Outlier-Ai/Outlier-Vision-35B-A3B-MLX-4bit)
-- [DeepSeek-R1-Distill-Qwen-7B (MLX 4-bit)](https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit)
-- [Qwen3-Coder-30B-A3B-Instruct (MLX 4-bit)](https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit)
-- [Modelo base: Qwen/Qwen2.5-32B-Instruct](https://huggingface.co/Qwen/Qwen2.5-32B-Instruct)
+- Hugging Face: https://huggingface.co/Outlier-Ai/Outlier-70B-V3.2
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
+- Outlier Nano 4B: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
+- Outlier Lite 9B: https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
+- Outlier Quick 26B: https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
+- Outlier Core 27B: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+- Outlier Vision 35B-A3B: https://huggingface.co/Outlier-Ai/Outlier-Vision-35B-A3B-MLX-4bit
+- DeepSeek-R1-Distill-Qwen-7B (MLX): https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
+- Qwen3-Coder-30B-A3B (MLX): https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
+- Sitio del proveedor: https://outlier.host/

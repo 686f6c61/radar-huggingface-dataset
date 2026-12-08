@@ -2,85 +2,93 @@
 
 ## Resumen
 
-Singularity-MARC-0.8B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo Singularity-MARC-0.8B, publicado por el usuario mradermacher en Hugging Face. El modelo base pertenece a la organizacion singularity-layer. Se trata, por tanto, de un artefacto derivado orientado a la inferencia local con llama.cpp y herramientas compatibles, no de un modelo entrenado desde cero por el autor de esta ficha.
+Singularity-MARC-0.8B es un modelo de decisión especializado en la selección de herramientas, servicios y composición de flujos de trabajo dentro de entornos de agentes. Lo desarrolla singularity-layer y esta versión concreta la publica mradermacher como cuantizaciones GGUF estáticas del modelo original. Con 752.393.024 parámetros reales (según safetensors), se posiciona como un modelo compacto orientado a tareas de enrutamiento y toma de decisiones tipadas, no a generación de texto general.
 
-El modelo base es un transformer de aproximadamente 0,8 mil millones de parametros (el dato exacto no esta confirmado en la informacion disponible). La relevancia de esta publicacion radica en que ofrece el modelo en multiples niveles de cuantizacion (desde Q2_K hasta F16), lo que permite ejecutarlo en hardware modesto, incluidas GPU de consumo y CPU.
+El modelo se asocia a conceptos como x402, MCP (Model Context Protocol) y "halo", lo que sugiere su uso como componente de orquestación en sistemas multiagente: dado un contexto, decide qué herramienta o servicio invocar y cómo componer la secuencia de pasos. Su licencia Apache 2.0 y su reducido tamaño lo hacen adecuado para despliegues locales y de baja latencia.
 
-La informacion publica es muy escasa: no se detallan licencia, idiomas, arquitectura exacta ni datos de entrenamiento. Esta ficha recoge lo que se puede verificar y marca explicitamente como "no disponible" todo aquello que no aparece en la model card ni en los metadatos de Hugging Face.
+Esta ficha se centra en la versión GGUF publicada por mradermacher, que ofrece múltiples niveles de cuantización (desde Q2_K de 0,5 GB hasta f16 de 1,6 GB) para facilitar la inferencia en CPU, GPU consumer y Apple Silicon. La información pública disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es limitada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalle no disponible) |
-| Parametros totales | ~0,8B (segun el nombre del modelo; cifra exacta no disponible) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (etiquetas: singularity-layer, decision-model) |
+| Parametros totales | 752.393.024 |
+| Parametros activos | no aplica (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Singularity-MARC-0.8B mas alla de que ha sido convertible a formato GGUF mediante un pipeline de conversion tipo HF (el campo `convert_type: hf` aparece en los metadatos de la model card). El tamano de 0,8B sugiere un transformer denso de escala pequena, pero no se confirma el tipo de atencion, la composicion del dataset ni el numero de tokens de entrenamiento.
+No se dispone de detalles publicados sobre la arquitectura interna del modelo base (tipo de transformer, número de capas, dimensiones de atención ni mecanismo de atención). Las etiquetas del modelo indican que se trata de un "decision-model" orientado a "tool-selection", "service-selection" y "workflow-composition", lo que sugiere un entrenamiento orientado a tareas de clasificación o generación estructurada de decisiones tipadas.
 
-Tampoco se documenta si el modelo base paso por fases de RLHF, DPO o ajuste supervisado, ni si incorpora innovaciones como decodificacion especulativa o atencion lineal. Los metadatos de la model card solo describen el proceso de cuantizacion (version 2, tensor quantised activado), no el entrenamiento del modelo original. Toda esta seccion debe considerarse no verificada.
+Los datasets declarados en la model card son singularity-layer/MARC-train, singularity-layer/MARC-eval-unseen, MaziyarPanahi/AgentToolDecisions-180K, OpenAssistant/oasst2 y LocalLLaMA/typed-decisions. No se especifica el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La presencia de oasst2 apunta a datos conversacionales, mientras que AgentToolDecisions-180K y typed-decisions indican un enfoque en decisiones de invocación de herramientas.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguaje de 0,8B, aunque no se documentan tareas concretas en la model card.
-- Razonamiento y matematicas: no confirmado.
-- Generacion de codigo: no confirmado.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Modo thinking, vision o audio: no disponible.
-- Cuantizacion para inferencia local: si, con 12 variantes GGUF listas para llama.cpp.
+- Selección de herramientas (tool selection) en entornos de agentes.
+- Selección de servicios (service selection) dentro de ecosistemas x402 y MCP.
+- Composición de flujos de trabajo (workflow composition) en varios pasos.
+- Generación de decisiones tipadas (typed decisions).
+- Conversación multi-turno (etiqueta conversational).
+- Soporte para inferencia con vLLM y transformers.
+- Compatible con MLX para Apple Silicon.
+- Capacidades multilingües limitadas al inglés.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Inferencia en CPU o portatiles sin GPU: las variantes Q4_K_M y Q3_K_M permiten ejecutar el modelo en equipos de gama media usando llama.cpp, con requisitos de memoria reducidos.
-- Prototipado rapido de asistentes conversacionales: el tamano de 0,8B facilita iteraciones rapidas en local antes de escalar a modelos mayores.
-- Pruebas de integracion en pipelines de llama.cpp: util para validar tooling de cuantizacion y despliegue antes de aplicar el mismo flujo a modelos mas grandes.
-- Despliegue en dispositivos con memoria limitada: la variante Q2_K o IQ4_XS reduce el peso del modelo a unos cientos de MB, apta para entornos embebidos o contenedores ligeros.
-- Evaluacion comparativa de cuantizaciones: al ofrecer 12 niveles, permite medir el impacto de la cuantizacion en calidad y velocidad sobre un mismo modelo base.
-- Educacion e investigacion: modelo pequeno para experimentar con tecnicas de inferencia (prompting, muestreo, temperatura) sin coste de GPU dedicada.
+- Enrutamiento de herramientas en agentes LLM: el modelo recibe el contexto de la conversación y decide qué herramienta invocar entre un catálogo definido, reduciendo la carga del modelo principal y la latencia del pipeline.
+- Orquestación de servicios en arquitecturas MCP: actúa como capa de decisión que selecciona el servidor o servicio MCP adecuado según la petición del usuario.
+- Composición de workflows multi-paso: dado un objetivo, genera la secuencia de servicios o herramientas necesarios para completarlo, útil en automatización de procesos.
+- Filtrado previo en pipelines RAG: decide si una consulta requiere recuperación externa, invocación de API o respuesta directa, ahorrando llamadas costosas.
+- Despliegue en el borde (edge): con cuantizaciones de 0,5 a 0,9 GB, puede ejecutarse en dispositivos con recursos limitados para tareas de enrutamiento en local.
+- Prototipado rápido de agentes: al ser Apache 2.0 y ligero, sirve para validar arquitecturas de agentes antes de escalar a modelos mayores.
+- Integración en sistemas de pago x402: selección de servicios y decisión de rutas dentro de flujos con micropagos, según las etiquetas del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en Q2_K, 0,6 GB en Q4_K_M y 1,6 GB en F16 (estimaciones a partir de 0,8B parametros; no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060 o superiores para F16.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas, incluso en iGPU con memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama (previa importacion del GGUF), LM Studio y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles; dependen del hardware y de la cuantizacion elegida.
+- VRAM estimada: entre 0,5 GB (Q2_K) y 1,6 GB (f16) para los pesos; añadir overhead de contexto y runtime.
+- Cabe en cualquier GPU consumer con 2 GB o más de VRAM (GTX 1050, RTX 3050, RTX 4090, etc.).
+- Ejecutable en CPU con llama.cpp y en Apple Silicon mediante MLX.
+- Opciones de despliegue: llama.cpp, Ollama (a partir de GGUF), vLLM (modelo base en safetensors), transformers y MLX.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
 |---|---|---|---|---|---|
-| Singularity-MARC-0.8B-GGUF | ~0,8B | no disponible | no disponible | GGUF | Cuantizaciones estaticas de un modelo base poco documentado |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32k | Apache 2.0 | safetensors, GGUF | Alternativa bien documentada y con licencia permisiva |
-| Llama 3.2 1B Instruct | 1,2B | 128k | Llama 3.2 Community License | safetensors, GGUF | Mayor contexto y ecosistema consolidado |
+| Singularity-MARC-0.8B | 752 M | no disponible | Apache 2.0 | GGUF, safetensors | Decisión y selección de herramientas |
+| Modelos de enrutamiento tipo clasificador (p. ej. RouteLLM) | variable | no disponible | variable | safetensors | Enrutamiento entre modelos |
+| LLM pequeños generalistas (p. ej. Qwen2.5-0.5B) | ~500 M | 32 K (según familia) | Apache 2.0 | GGUF, safetensors | Generación de texto general |
 
-La comparativa se ofrece como referencia de categoria (modelos sub-2B); no se dispone de datos de rendimiento del modelo Singularity-MARC para una comparacion cuantitativa.
+La comparación con alternativas concretas no está disponible en la información proporcionada; los modelos citados son referencias de categoría y sus datos deben verificarse en sus respectivas fichas.
 
 ## Limitaciones y advertencias
 
-- Informacion publica muy limitada: sin licencia, idiomas ni datos de entrenamiento documentados, lo que dificulta evaluar su idoneidad para produccion.
-- Licencia no especificada: no se puede confirmar el uso comercial; conviene contactar con el autor o consultar el modelo base en singularity-layer antes de desplegarlo.
-- Riesgo de alucinacion: esperable en modelos de 0,8B, especialmente en tareas de razonamiento o conocimiento factual.
-- Sesgos: no documentados, pero probables al no conocerse la composicion del dataset de entrenamiento.
-- Contexto e idiomas: desconocidos, lo que impide garantizar un rendimiento adecuado en castellano o en conversaciones de contexto largo.
-- Procedencia: es una cuantizacion de terceros; la calidad depende del modelo base y del proceso de conversion, no verificado de forma independiente.
-- Sin benchmarks: no hay evidencia publica de su calidad frente a alternativas de tamano similar.
+- Modelo especializado: no está pensado para generación de texto general ni para razonamiento abierto; su uso fuera de tareas de decisión puede dar resultados pobres.
+- Idiomas: solo se declara inglés; el rendimiento en castellano no está documentado.
+- Contexto: se desconoce la longitud máxima de contexto, lo que limita su uso en conversaciones largas sin validación previa.
+- Riesgo de alucinación en la selección de herramientas o servicios inexistentes en el catálogo.
+- Los sesgos del modelo base no están documentados; los datasets incluyen oasst2 y datos sintéticos de decisiones, con posible sesgo de dominio.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento si se redistribuye el modelo.
+- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar la calidad de las decisiones; se recomienda Q4_K_M o superior para producción.
+- No se han publicado evaluaciones independientes ni benchmarks que permitan estimar su fiabilidad en producción.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Singularity-MARC-0.8B-GGUF
 - Modelo base: https://huggingface.co/singularity-layer/Singularity-MARC-0.8B
-- Perfil del autor de la cuantizacion: https://huggingface.co/mradermacher
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Singularity-MARC-0.8B-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/singularity-layer/MARC-train
+- Dataset de evaluación: https://huggingface.co/datasets/singularity-layer/MARC-eval-unseen
+- Dataset AgentToolDecisions-180K: https://huggingface.co/datasets/MaziyarPanahi/AgentToolDecisions-180K
+- Dataset OpenAssistant oasst2: https://huggingface.co/datasets/OpenAssistant/oasst2
+- Dataset typed-decisions: https://huggingface.co/datasets/LocalLLaMA/typed-decisions

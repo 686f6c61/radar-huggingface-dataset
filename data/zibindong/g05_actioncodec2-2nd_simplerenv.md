@@ -2,111 +2,109 @@
 
 ## Resumen
 
-G05_ActionCodec2-2nd_SimplerEnv es una política vision-language-action (VLA) publicada por ZibinDong, resultado del ajuste fino del modelo base OpenGalaxea/G05 sobre el conjunto de datos Bridge. Su objetivo concreto es la evaluación en SimplerEnv con el robot WidowX, un entorno simulado habitual para comparar políticas de manipulación robótica. El modelo combina un backbone VLA con un tokenizador de acciones específico, ActionCodec2, que discretiza los comandos motores en tokens y permite tratarlos con el mismo formalismo que el texto.
+G05_ActionCodec2-2nd_SimplerEnv es una política visión-lenguaje-acción (VLA) para control robótico, desarrollada por ZibinDong y publicada en Hugging Face. Se trata de un ajuste fino del modelo base OpenGalaxea/G05 sobre el conjunto de datos Bridge, empleando el tokenizador de acciones ActionCodec2 en su variante «2nd» y la configuración `paper-o2-5mm-4k-2bin-1p2ms` (edición Paper, resolución de 5 mm, presupuesto de 4096 tokens por perfil). El objetivo es la evaluación sobre WidowX en el entorno SimplerEnv.
 
-El checkpoint tiene 2.221.181.760 parámetros (aproximadamente 2,22 mil millones) y se distribuye en safetensors con un tamaño de repositorio de 8,9 GB. Incorpora en el propio repositorio el tokenizador de acciones, los assets ajustados y el tokenizador de texto, de modo que la inferencia funciona sin conexión y sin necesidad de descargar el checkpoint base G0.5 ni otro repositorio de tokenizadores. La variante de tokenizador utilizada es `paper-o2-5mm-4k-2bin-1p2ms`, la edición Paper de 5 mm descrita en el artículo de ActionCodec2, con un presupuesto de 4.096 tokens por perfil.
+El modelo resuelve el problema de generar secuencias de acciones motrices a partir de instrucciones en lenguaje natural e imágenes de cámara, es decir, traduce observaciones visuales y texto en comandos de control del efector final. Su relevancia actual radica en que integra un tokenizador de acciones en streaming que discretiza el movimiento continuo, lo que permite reutilizar la arquitectura de un modelo de lenguaje multimodal para la predicción de acciones en bucle cerrado.
 
-La relevancia de esta ficha es doble: por un lado, documenta un ejemplo práctico de integración de un tokenizador de acciones en un pipeline VLA; por otro, advierte de las restricciones de la licencia G0.5 Community, que prohíbe el despliegue comercial. El modelo está pensado para investigación y evaluación en simulación, no para control de robots en producción.
+Con 2.221.181.760 parámetros (aproximadamente 2,22 mil millones) y un tamaño de repositorio de 8,9 GB, el checkpoint incluye sus propios activos de tokenización (tokenizador de acciones, activos ajustados y tokenizador de texto), de modo que la inferencia funciona sin conexión tras la descarga completa, sin necesidad del checkpoint base G0.5 ni de otro repositorio de tokenizadores.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en OpenGalaxea/G05, con tokenizador de acciones ActionCodec2 |
+| Arquitectura | Política visión-lenguaje-acción (VLA) basada en G0.5 con tokenizador de acciones ActionCodec2 |
 | Parámetros totales | 2.221.181.760 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (el tokenizador de texto incluido es Qwen3.5, pero no se declaran idiomas) |
-| Licencia | g05-community (G0.5 Community License; no comercial, sin derechos de despliegue comercial) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | G0.5 Community License (no comercial; sin derechos de despliegue comercial) |
 | Formato de pesos | safetensors |
-
-Otros parámetros operativos relevantes:
-
-| Parámetro | Valor |
-|---|---|
-| Entrada de imagen | 256 × 256, RGB uint8, una cámara (`observation.images.image_0`) |
+| Modelo base | OpenGalaxea/G05 (ajuste fino) |
+| Tokenizador de acciones | `paper-o2-5mm-4k-2bin-1p2ms` (edición Paper, 5 mm, 4096 tokens por perfil) |
+| Tamaño de imagen de entrada | 256 × 256 |
 | Forma de acción devuelta | (10, 7) |
 | Frecuencia de control | 5 Hz |
-| Espacio de acción | `delta_eef` |
-| Representación de rotación | `euler_xyz` |
+| Espacio de acción | delta_eef |
+| Representación de rotación | euler_xyz |
 | Acciones ejecutadas antes de replanificar | 5 |
-| Estado observado requerido | no |
-| Acción previa requerida | sí, vector de longitud 7 en cada predicción |
-| Tokenizador de acciones | `paper-o2-5mm-4k-2bin-1p2ms` (edición Paper, 5 mm, 4.096 tokens por perfil) |
-| Frecuencia del tokenizador | 15 Hz (el adaptador convierte desde los 5 Hz de control) |
-| Entorno de referencia | WidowX en SimplerEnv |
-| Dataset de ajuste | Bridge |
+| Estado observado | no requerido |
+| Cámaras | `observation.images.image_0` (una cámara, en ese orden) |
+| Tamaño del repositorio | 8,9 GB |
+| Pipeline | robotics |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una política VLA derivada de OpenGalaxea/G05 mediante ajuste fino. El backbone procesa imágenes RGB y una instrucción de tarea en lenguaje natural, y genera acciones motoras a través de un decodificador de acciones. La innovación principal es el uso de ActionCodec2 como tokenizador de acciones: los comandos continuos se discretizan en tokens con una frecuencia de 15 Hz y un presupuesto de 4.096 tokens por perfil, de forma que el modelo puede tratarlos con el mismo mecanismo de secuencia que el texto. El adaptador incluido convierte las acciones devueltas a 5 Hz al límite de 15 Hz del tokenizador.
+El modelo es un ajuste fino del VLA OpenGalaxea/G05 sobre el dataset Bridge, orientado a la evaluación con WidowX en SimplerEnv. La innovación principal reside en el tokenizador de acciones ActionCodec2, descrito en el artículo «ActionCodec2: A Streaming Action Tokenizer». Este tokenizador discretiza el movimiento continuo del robot en tokens con un presupuesto de 4096 tokens por perfil y una resolución de 5 mm en la edición Paper. El adaptador del modelo convierte las acciones devueltas (a 5 Hz) al límite de 15 Hz propio del tokenizador.
 
-El ajuste fino se realizó sobre el conjunto de datos Bridge, orientado a manipulación con el robot WidowX, y el checkpoint se evalúa en SimplerEnv. La model card no proporciona el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO; tampoco detalla innovaciones adicionales como decodificación especulativa o atención lineal más allá de la mención a Flash Linear Attention y Liger entre las dependencias opcionales del paquete `cuda`.
-
-Un detalle técnico importante es que los IDs de token están ligados a los pesos entrenados: el vocabulario incluido en el checkpoint no debe sustituirse por el de la edición Extended de ActionCodec2, que fue reentrenada tras un proceso adicional de limpieza y filtrado de los datos de preentrenamiento y ofrece más precisión y opciones de vocabulario. Mezclar vocabularios invalidaría la política.
+El checkpoint incorpora de forma autocontenida el tokenizador de acciones, los activos ajustados y el tokenizador de texto (basado en Qwen3.5), de manera que no depende del checkpoint base para inferir. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset más allá de Bridge, ni si se emplearon técnicas de RLHF o DPO. La inferencia se ha verificado con Python 3.12, PyTorch 2.7.1 y Transformers 5.14.1, y el paquete `actioncodec2[cuda]` añade Liger y Flash Linear Attention.
 
 ## Capacidades
 
-- Generación de acciones motoras de manipulación a partir de imágenes RGB y una instrucción de tarea en lenguaje natural.
-- Control de robot tipo WidowX en el simulador SimplerEnv, con espacio de acción `delta_eef` y rotación en `euler_xyz`.
-- Predicción en bloque: devuelve 10 acciones de 7 dimensiones por llamada y ejecuta 5 antes de replanificar.
-- Uso de acción previa como contexto: acepta el último vector de acción ejecutado (longitud 7) para mantener la coherencia temporal.
-- Inferencia offline: el repositorio incluye tokenizador de acciones, assets ajustados y tokenizador de texto, sin dependencia del checkpoint base G0.5.
-- Integración con el paquete `actioncodec2` (extra `cuda` con Liger y Flash Linear Attention) y con clientes de evaluación incluidos en el archivo fuente.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general fuera del bucle de control ni audio.
+- Generación de secuencias de acciones motrices para control de robot manipulador a partir de imágenes RGB e instrucción en lenguaje natural.
+- Predicción en bucle cerrado con replanificación cada 5 acciones ejecutadas.
+- Procesamiento de instrucciones de tarea en texto (por ejemplo, «pick up the object»).
+- Control del efector final en espacio `delta_eef` con rotación en `euler_xyz`.
+- Uso de acción previa (`previous_action`, vector de longitud 7) como contexto de movimiento.
+- No requiere estado observado del robot para predecir.
+- Inferencia sin conexión una vez descargado el repositorio completo.
+- Capacidades multilingües: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes multi-paso: no disponible.
+- Modo de razonamiento explícito (thinking mode): no disponible.
 
 ## Casos de uso
 
-- Evaluación comparativa en SimplerEnv: el modelo está entrenado explícitamente para WidowX en este simulador, por lo que sirve como referencia para comparar políticas VLA con tokenizadores de acciones frente a políticas con salidas continuas.
-- Investigación sobre tokenización de acciones: al fijar el vocabulario `paper-o2-5mm-4k-2bin-1p2ms`, permite estudiar el efecto del presupuesto de tokens y de la frecuencia de discretización (15 Hz) en la calidad de la manipulación.
-- Reproducción de experimentos con el dataset Bridge: el ajuste fino sobre Bridge facilita reproducir resultados publicados y analizar la transferencia de Bridge a la evaluación en SimplerEnv.
-- Desarrollo de adaptadores de acción: el contrato de inferencia (5 Hz de control, conversión al límite de 15 Hz, acción previa obligatoria) sirve como base para construir adaptadores hacia otros robots o entornos simulados.
-- Docencia y prototipado en robótica: al ejecutarse en GPU con CUDA y requerir solo imágenes de 256 × 256 y una instrucción de texto, es viable en laboratorios con hardware de gama media.
-- Pruebas de integración de pipelines VLA: el paquete incluye recetas de entrenamiento, clientes de evaluación y documentación, lo que permite validar un pipeline completo de carga, predicción y conversión de acciones antes de pasar a hardware real.
+- Evaluación de referencia en SimplerEnv: el modelo está diseñado específicamente para la evaluación de WidowX en SimplerEnv, por lo que sirve como punto de comparación reproducible de políticas VLA sobre tareas de manipulación simuladas.
+- Manipulación robótica de recogida y colocación: con una instrucción textual y una imagen de cámara, el modelo genera una secuencia de 10 acciones de las que se ejecutan 5 antes de replanificar, adecuado para tareas de pick-and-place en entornos controlados.
+- Investigación en tokenización de acciones: al incorporar el tokenizador ActionCodec2 con vocabulario vinculado a los pesos, permite estudiar el efecto de la discretización de acciones en streaming sobre el rendimiento de políticas VLA.
+- Prototipado de pipelines VLA en laboratorio: la API `load_policy` y `policy.predict` facilita integrar el modelo en scripts de investigación con observaciones sintéticas o reales.
+- Control de brazo WidowX en simulación: la configuración de cámara única, frecuencia de 5 Hz y espacio delta_eef encaja con el montaje de WidowX en SimplerEnv para experimentos de imitación.
+- Reproducibilidad de resultados académicos: al fijar una revisión concreta (`revision="<commit>"`) y ser autocontenido, permite replicar experimentos sin depender de artefactos externos.
+- Despliegue offline en entornos aislados: al no requerir el checkpoint base ni repositorios de tokenizadores adicionales, es viable en máquinas sin acceso a red tras la descarga.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tasas de éxito en SimplerEnv ni comparaciones numéricas con otras políticas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 2,22 mil millones de parámetros en safetensors y un repositorio de 8,9 GB, la carga en precisión nativa requiere del orden de 9 GB solo para pesos, más memoria para activaciones y el tokenizador; en FP16 o BF16 se reduce aproximadamente a la mitad de ese peso, aunque no se documentan cuantizaciones oficiales.
-- GPU recomendadas: no se especifican modelos concretos. La model card solo exige una GPU compatible con CUDA.
-- GPU de consumo: no se confirma compatibilidad con tarjetas consumer; la ausencia de variantes cuantizadas documentadas hace que el margen en GPUs de 8-12 GB sea incierto.
-- Opciones de despliegue: paquete `actioncodec2` con extra `cuda` (instalación desde el archivo fuente v0.1.0), PyTorch 2.7.1, Transformers 5.14.1, Python 3.12 o superior y compilador C++17. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Solo se conoce la frecuencia de control de 5 Hz y la ejecución de 5 acciones antes de replanificar.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 2,22 mil millones de parámetros en precisión completa (fp32) se estiman en torno a 8,9 GB solo para pesos, a los que se suman activaciones y activos del tokenizador. La model card no publica cifras de VRAM.
+- GPU recomendadas: la model card exige una GPU con soporte CUDA; no especifica modelos concretos.
+- ¿Cabe en GPU de consumo? No confirmado en la información disponible; por tamaño de pesos es plausible en GPUs con 12-16 GB o más, pero no se aporta dato verificado.
+- Opciones de despliegue: paquete `actioncodec2` (extra `cuda`) con `load_policy` y `policy.predict`; requiere Python 3.12 o superior, compilador C++17, PyTorch 2.7.1 y Transformers 5.14.1. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la información proporcionada. La siguiente tabla recoge únicamente lo que puede afirmarse con los datos disponibles:
-
-| Modelo | Parámetros | Contexto | Entorno de evaluación | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| G05_ActionCodec2-2nd_SimplerEnv | 2.221.181.760 | no disponible | SimplerEnv (WidowX) | g05-community (no comercial) | Hugging Face |
-| OpenGalaxea/G05 (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Otras políticas VLA para SimplerEnv | no disponible | no disponible | no disponible | no disponible | no disponible |
+| G05_ActionCodec2-2nd_SimplerEnv | 2,22 mil millones | no disponible | VLA con tokenizador ActionCodec2 | G0.5 Community (no comercial) | Hugging Face |
+| OpenGalaxea/G05 (base) | no disponible | no disponible | VLA | no disponible | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo con otros modelos VLA en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no comercial: la G0.5 Community License prohíbe el despliegue comercial. Cualquier uso en producto o servicio requiere autorización expresa del titular.
-- Ámbito restringido: la política está ajustada para WidowX en SimplerEnv con el dataset Bridge; no hay evidencia de generalización a otros robots, tareas o entornos reales.
-- Dependencia del vocabulario: los IDs de token están ligados a los pesos entrenados; sustituir el vocabulario por el de la edición Extended de ActionCodec2 rompe la política.
-- Contrato de inferencia estricto: exige pasar la acción previa (longitud 7) en cada predicción y respetar las unidades y la convención de pinza; un vector de ceros solo es válido si el movimiento precedente es realmente nulo.
-- Riesgo de alucinación y errores de planificación: no se documentan métricas de fiabilidad ni análisis de fallos; en robótica, un error de acción puede tener consecuencias físicas.
-- Idiomas: no se declaran idiomas soportados; el tokenizador de texto es Qwen3.5, pero no se especifica el comportamiento multilingüe de las instrucciones de tarea.
-- Sesgos: no se documentan sesgos conocidos ni la composición del dataset Bridge, lo que impide evaluar sesgos de percepción o de instrucciones.
-- Sin benchmarks publicados: no hay tasas de éxito ni comparaciones numéricas que permitan estimar el rendimiento esperado.
-- Madurez: 39 descargas y 0 likes en el momento de la consulta; es un artefacto de investigación, no un modelo validado para producción.
+- Licencia G0.5 Community: uso no comercial y sin derechos de despliegue comercial. Cualquier uso en producción comercial está restringido.
+- Los activos de ActionCodec2 incluidos usan Apache-2.0, y el tokenizador de texto Qwen3.5 tiene su propia licencia (`LICENSE_QWEN3_5.txt`); es necesario revisar ambas.
+- Los IDs de token están vinculados a los pesos entrenados: no se debe sustituir el vocabulario incluido por el de la edición Extended ni por otro tokenizador.
+- El modelo está ajustado para Bridge y evaluado en SimplerEnv con WidowX; su generalización a otros robots, cámaras o entornos no está documentada.
+- Requiere proporcionar `previous_action` en cada predicción; usar un vector de ceros solo es válido cuando se sabe que el movimiento precedente es nulo.
+- Frecuencia de control de 5 Hz y replanificación cada 5 acciones: no adecuado para tareas que exijan control de alta frecuencia sin adaptación.
+- Una sola cámara (`observation.images.image_0`): no aprovecha configuraciones multi-cámara.
+- Sesgos conocidos y riesgo de alucinación: no documentados en la información disponible; en políticas VLA el riesgo se traduce en acciones incorrectas ante observaciones fuera de distribución.
+- Idiomas soportados: no disponible.
+- No se publican benchmarks ni métricas de éxito en SimplerEnv en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ZibinDong/G05_ActionCodec2-2nd_SimplerEnv
-- Modelo base OpenGalaxea/G05: https://huggingface.co/OpenGalaxea/G05
-- Repositorio del paquete ActionCodec2: https://huggingface.co/ZibinDong/ActionCodec2
-- Archivo fuente del paquete (v0.1.0): https://hf-mirror.com/ZibinDong/ActionCodec2/resolve/v0.1.0/actioncodec2-0.1.0.tar.gz
+- Modelo base: https://huggingface.co/OpenGalaxea/G05
+- Artículo (arXiv): https://arxiv.org/abs/2611.15490
+- Página del paper en HF: https://huggingface.co/papers/2611.15490
+- Código: https://github.com/ZibinDong/actioncodec2
+- Página del proyecto: https://zibindong.github.io/actioncodec2-page/
+- Paquete ActionCodec2: https://huggingface.co/ZibinDong/ActionCodec2
 - Configuración de la política: https://huggingface.co/ZibinDong/G05_ActionCodec2-2nd_SimplerEnv/blob/main/policy_config.json
-- Licencia G0.5 Community: https://huggingface.co/ZibinDong/G05_ActionCodec2-2nd_SimplerEnv/blob/main/LICENSE
-- Aviso legal: https://huggingface.co/ZibinDong/G05_ActionCodec2-2nd_SimplerEnv/blob/main/NOTICE
-- Licencia del tokenizador de texto Qwen3.5: https://huggingface.co/ZibinDong/G05_ActionCodec2-2nd_SimplerEnv/blob/main/LICENSE_QWEN3_5.txt
-- Licencia de los assets del tokenizador: https://huggingface.co/ZibinDong/G05_ActionCodec2-2nd_SimplerEnv/blob/main/assets/tokenizer_artifact/LICENSE

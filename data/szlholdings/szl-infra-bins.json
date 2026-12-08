@@ -5,13 +5,16 @@
   "author": "SZLHOLDINGS",
   "url": "https://huggingface.co/SZLHOLDINGS/szl-infra-bins",
   "created_at": "2026-12-04T12:14:05.000Z",
-  "updated_at": "2026-12-06T23:34:57.000Z",
+  "updated_at": "2026-12-08T02:47:20.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "szl-estate",
+    "estate",
+    "tooling",
     "region:us"
   ],
   "likes": 0,

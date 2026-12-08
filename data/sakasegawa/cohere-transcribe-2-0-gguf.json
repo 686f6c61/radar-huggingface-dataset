@@ -5,7 +5,7 @@
   "author": "sakasegawa",
   "url": "https://huggingface.co/sakasegawa/cohere-transcribe-2.0-GGUF",
   "created_at": "2026-12-07T20:11:37.000Z",
-  "updated_at": "2026-12-07T20:14:57.000Z",
+  "updated_at": "2026-12-07T22:19:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -52,7 +52,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 201,
   "trending_score": 0,
   "parameters": 2147056519,
   "parameters_human": "2.15B",

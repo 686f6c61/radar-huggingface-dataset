@@ -44,32 +44,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Best AI Tools for Electrical Engineers (2026): Design Smarter",
-      "url": "https://cognitivefuture.ai/best-ai-tools-for-electrical-engineering/",
-      "snippet": "Explore the best AI tools for electrical engineering. Improve circuit design, simulation, and power systems with practical AI software."
+      "task": "Electrical symbol detection on E-sheets",
+      "dataset": "Synthetic held-out sheets (800 tiles, scan-degraded)",
+      "metric": "Symbols F1 (all classes)",
+      "value": 0.966
     },
     {
-      "title": "Constructelligence - GitHub",
-      "url": "https://github.com/Constructelligence",
-      "snippet": "Constructelligence has 67 repositories available. Follow their code on GitHub."
+      "task": "Circuit connectivity on real E-sheets",
+      "dataset": "Real US E-sheets, held out (5 plan regions)",
+      "metric": "Circuited devices found",
+      "value": 0.736
     },
     {
-      "title": "Connectivity Model | Electric Power Engineers (EPE)",
-      "url": "https://epeconsulting.com/epe-intelligence/publications/connectivity-model",
-      "snippet": "The ENER-i .AI Electrical Connectivity Model shall have the latest connectivity information about all the grid stages, including forecasting, planning, designing, as-built, and as-operated views for both transmission and distribution."
+      "task": "Circuit connectivity on real E-sheets",
+      "dataset": "Real US E-sheets, held out (5 plan regions)",
+      "metric": "Wiring runs F1",
+      "value": 0.541
     },
     {
-      "title": "A Survey of Circuit Foundation Model: Foundation AI Models for VLSI ...",
-      "url": "https://arxiv.org/html/2504.03711v2",
-      "snippet": "This new paradigm brings many advantages: model generalization, less reliance on labeled circuit data, efficient adaptation to new tasks, and unprecedented generative capability. In this paper, we propose referring to AI models developed with this new paradigm as circuit foundation models (CFMs)."
-    },
-    {
-      "title": "EEschematic: Multimodal-LLM Based AI Agent for Schematic Generation of ...",
-      "url": "https://arxiv.org/html/2510.17002",
-      "snippet": "To address this limitation, we propose EEschematic, an AI agent for automatic analog schematic generation based on a Multimodal Large Language Model (MLLM). EEschematic integrates textual, visual, and symbolic modalities to translate SPICE netlists into schematic diagrams represented in a human-editable format."
+      "task": "Circuit connectivity on real E-sheets",
+      "dataset": "Real US E-sheets, held out (5 plan regions)",
+      "metric": "Same-circuit pair F1",
+      "value": 0.759
     }
-  ]
+  ],
+  "sources": []
 }

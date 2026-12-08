@@ -2,90 +2,87 @@
 
 ## Resumen
 
-Muse-Robotics-1.1 es un modelo de visión-lenguaje-acción (VLA) desarrollado por Muse-Ltd para manipulación robótica condicionada por instrucciones en lenguaje natural. Se trata de una evolución del modelo Muse-Robotics-1, con un ajuste fino más prolongado sobre un conjunto sustancialmente mayor de demostraciones reales y con aumento de instrucciones que le proporciona cobertura multilingüe práctica en siete idiomas: inglés, chino, español, alemán, francés, japonés y coreano.
+Muse-Robotics-1.1 es un modelo vision-language-action (VLA) desarrollado por Muse-Ltd para manipulación robótica condicionada por lenguaje natural. Con aproximadamente 121,7 millones de parámetros, es una evolución del modelo Muse-Robotics-1 con un ajuste fino más prolongado sobre una mezcla mayor de demostraciones reales de robot y aumentación de instrucciones que le confiere cobertura multilingüe práctica en siete idiomas. Su pipeline en Hugging Face es `robotics` y se publica bajo licencia MIT.
 
-El modelo mantiene una arquitectura compacta de aproximadamente 120 millones de parámetros (121.710.745 exactamente), entrenada de extremo a extremo desde una inicialización aleatoria. Consume dos vistas de cámara RGB de 224×224 píxeles, un vector de estado propioceptivo y una instrucción de texto arbitraria (que puede estar vacía), y produce un fragmento de acción de dieciséis pasos. Su diseño integra un codificador visual compartido para ambas cámaras, un codificador de lenguaje con tokenizador BPE a nivel de byte, una pila de fusión "perceive" de doce capas y una etapa de deliberación mediante tokens de plan latente, todo ello entrenado conjuntamente con el objetivo de control.
+La arquitectura es compacta y auto-contenida: recibe dos vistas de cámara de 224×224 píxeles, un vector de estado propioceptivo y una instrucción en lenguaje natural, y produce un chunk de dieciséis acciones. Todo el modelo —codificador visual, codificador de lenguaje, fusión, deliberación y generador de acciones— se entrena de extremo a extremo desde inicialización aleatoria, sin recurrir a backbones preentrenados profundos.
 
-La relevancia actual de este modelo radica en su tamaño reducido y su capacidad multilingüe, lo que lo hace adecuado para despliegue en hardware modesto y para entornos de investigación donde se requiera un VLA entrenable de extremo a extremo sin depender de backbones preentrenados masivos. Su licencia MIT permite uso comercial sin restricciones significativas.
+Su relevancia actual radica en que demuestra que un VLA de ~120 M de parámetros puede entrenarse de forma tractable en hardware modesto manteniendo un mecanismo de "pensamiento" latente (ocho tokens de plan refinados en tres iteraciones) que separa la percepción de la generación de acciones. Es un modelo orientado a investigación y prototipado en robótica de manipulación, no a despliegues de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) con Vision Transformer compartido, codificador de lenguaje bidireccional de 6 capas, pila de fusión "perceive" de 12 capas y deliberación con 8 tokens de plan latente |
-| Parametros totales | 121.710.745 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (procesa dos imágenes de 224×224 y una secuencia de tokens de instrucción; no se especifica un límite explícito) |
-| Tipos de cuantizacion | no disponible (no se mencionan en la documentación) |
-| Idiomas soportados | en, zh, es, de, fr, ja, ko |
+| Arquitectura | Vision-language-action (VLA) con transformer de fusión y tokens de plan latentes |
+| Parámetros totales | 121.710.745 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (tokenizador BPE de 8192 entradas; instrucciones de longitud arbitraria) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés, chino, español, alemán, francés, japonés y coreano |
 | Licencia | MIT |
-| Formato de pesos | safetensors (según tags y tamaño del repositorio de 0,5 GB) |
+| Formato de pesos | Safetensors (librería PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-Muse-Robotics-1.1 emplea una arquitectura totalmente entrenable de extremo a extremo, sin backbones preentrenados. Cada imagen de cámara se divide en parches de 16×16 píxeles, se proyectan linealmente a tokens y se les añaden codificaciones posicionales sinusoidales que preservan la disposición 2D. Un único Vision Transformer de escala pequeña procesa ambas vistas (exterior y muñeca) con pesos compartidos, lo que fomenta características invariantes a la perspectiva, mientras que una incrustación de tipo de vista aprendida permite distinguir las cámaras.
+El modelo sigue un diseño en tres etapas. Primero, un codificador visual ViT de escala pequeña, compartido entre las dos vistas de cámara (exterior y muñeca), divide cada fotograma en parches de 16×16 píxeles con codificaciones posicionales sinusoidales 2D y un embedding aprendido de tipo de vista. En paralelo, un codificador de lenguaje de seis capas bidireccional procesa la instrucción con un tokenizador BPE a nivel de byte de 8192 entradas, con símbolos dedicados para relleno, límites de secuencia e instrucción vacía. Ambos codificadores están igualados en anchura para concatenarse sin proyección intermedia.
 
-Las instrucciones se codifican con un tokenizador byte-level BPE de tamaño 8192, con símbolos dedicados para padding, límites de secuencia y la instrucción vacía. Un transformer bidireccional de seis capas produce representaciones contextuales de los word pieces, con enmascaramiento de atención para que el padding no influya. El codificador de lenguaje está alineado en ancho con el codificador visual para permitir la concatenación directa sin cuellos de botella de proyección.
+La secuencia heterogénea (tokens visuales, lingüísticos y el token de estado proyectado) se procesa mediante un stack "perceive" de doce capas con pre-normalización y feed-forward de factor cuatro, que construye una memoria compartida entre modalidades. Sobre esa memoria, ocho tokens de plan latentes aprendidos se refinan en tres iteraciones de un bloque transformer compartido con auto-atención, cross-attention hacia la memoria y actualización feed-forward, con un embedding de iteración distinto en cada paso. La representación pooled del plan condiciona el generador de acciones, que emite dieciséis acciones por paso de control.
 
-Los tokens visuales, lingüísticos y el token de estado proyectado se concatenan en una secuencia heterogénea, con incrustaciones de tipo y espaciales aprendidas. Esta secuencia se procesa mediante una pila "perceive" de doce capas con pre-normalización y expansión feed-forward de factor cuatro, que construye una memoria compartida de dependencias cruzadas entre modalidades.
-
-La etapa de deliberación utiliza ocho tokens de plan latente aprendidos, que se refinan mediante tres iteraciones de un bloque transformer compartido. Cada iteración aplica auto-atención entre los tokens de plan, atención cruzada hacia la memoria "perceive" y una actualización feed-forward, con incrustaciones de iteración aprendidas que diferencian cada paso. El plan final condiciona un generador de acciones que produce un fragmento de dieciséis pasos. Todo el modelo se entrena conjuntamente con el objetivo de control, y la normalización de estado y acción se incorpora en la configuración publicada, de modo que el consumidor recibe comandos en el espacio nativo del robot.
-
-El entrenamiento se realizó mediante ajuste fino prolongado desde la inicialización de la versión 1.0, con un conjunto ampliado de demostraciones reales y aumento de instrucciones multilingüe. No se especifican el número exacto de tokens de entrenamiento ni la composición detallada del dataset.
+El entrenamiento se realiza de extremo a extremo desde inicialización aleatoria sobre demostraciones reales de robot, con aumentación por traducción para las siete lenguas y normalización de estado y acción calculada sobre la distribución de entrenamiento e incrustada en el fichero de configuración. No se especifican en la información disponible el número de tokens, la composición exacta del dataset ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de acciones de manipulación robótica: produce fragmentos de acción de dieciséis pasos a partir de observaciones visuales, estado propioceptivo e instrucciones de texto.
-- Comprensión multilingüe de instrucciones: soporta siete idiomas (en, zh, es, de, fr, ja, ko) mediante manejo a nivel de byte y aumento de traducción en el entrenamiento, sin necesidad de tokenizadores o modelos separados por idioma.
-- Procesamiento de dos vistas de cámara: integra simultáneamente imágenes de una vista exterior y una vista de muñeca, con pesos compartidos para aprender características invariantes a la perspectiva.
-- Manejo explícito de instrucciones vacías: la política puede operar sin instrucción textual, tratándola como una entrada válida en lugar de un error.
-- Razonamiento interno mediante tokens de plan latente: la etapa de deliberación con tres iteraciones de un bloque compartido permite una forma de razonamiento implícito antes de generar acciones.
-- Entrenamiento de extremo a extremo: todos los parámetros (visión, lenguaje, fusión, deliberación y generación de acciones) se actualizan conjuntamente, sin dependencia de backbones preentrenados.
-- Normalización integrada: el modelo denormaliza internamente las acciones, por lo que el consumidor recibe comandos en el espacio nativo del robot sin necesidad de estadísticas del dataset.
+- Manipulación robótica condicionada por lenguaje natural: genera chunks de dieciséis acciones a partir de instrucciones arbitrarias, incluidas instrucciones vacías.
+- Percepción multimodal: procesa simultáneamente dos vistas RGB de 224×224 y un vector propioceptivo de posición de articulaciones o efector final y estado de la pinza.
+- Razonamiento latente: ocho tokens de plan refinados en tres iteraciones actúan como cuello de botella diferenciable entre percepción y acción.
+- Multilingüismo: instrucciones en inglés, chino, español, alemán, francés, japonés y coreano con el mismo tokenizador y modelo.
+- Entrenamiento completo: todos los parámetros son ajustables de extremo a extremo desde la inicialización 1.0.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión general, audio ni modo de pensamiento explícito con etiquetas think.
 
 ## Casos de uso
 
-- Control de brazos robóticos en laboratorios de investigación: el modelo puede ejecutar tareas de manipulación como coger, colocar o empujar objetos a partir de instrucciones en lenguaje natural, gracias a su salida de dieciséis pasos de acción y su procesamiento de dos vistas de cámara. Su tamaño reducido permite iterar rápidamente en entornos de experimentación.
-- Automatización de tareas de pick-and-place en líneas de producción: con su capacidad multilingüe, puede recibir órdenes en varios idiomas sin reentrenamiento, lo que facilita su integración en entornos industriales con equipos diversos. La licencia MIT permite su uso comercial sin restricciones.
-- Robótica educativa y prototipado: al ser un modelo de solo 120 millones de parámetros, puede ejecutarse en GPUs de gama media o incluso en CPU para demostraciones, lo que lo hace adecuado para cursos de robótica y aprendizaje por refuerzo.
-- Investigación en aprendizaje de políticas visomotoras: su arquitectura totalmente entrenable desde cero permite estudiar el efecto de la co-entrenamiento de visión, lenguaje y control sin la influencia de representaciones preentrenadas, lo que resulta útil para publicaciones y tesis.
-- Sistemas de asistencia a la manipulación en entornos domésticos: un robot equipado con este modelo podría interpretar comandos como "abre el cajón" o "coge la taza" en español, inglés o japonés, gracias a su soporte multilingüe y su manejo de instrucciones vacías para tareas autónomas.
-- Desarrollo de agentes robóticos con razonamiento de alto nivel: la etapa de deliberación con tokens de plan latente permite que el modelo internalice el objetivo antes de actuar, lo que puede aprovecharse en tareas que requieren planificación de múltiples pasos, como apilar bloques o ensamblar piezas.
+- Investigación en VLA compactos: servir como base reproducible de ~120 M de parámetros para estudiar el efecto de los tokens de plan latentes en tareas de manipulación, con entrenamiento viable en una sola GPU de gama media.
+- Prototipado de pick-and-place condicionado por lenguaje: integrar el modelo en un bucle de control que reciba dos cámaras y el estado del robot y ejecute los chunks de dieciséis acciones para tareas de recogida y colocación en laboratorio.
+- Manipulación de cajones y contenedores: la memoria cross-modal del stack perceive asocia términos como "cajón" con regiones de la imagen, lo que permite entrenar apertura y cierre de contenedores con instrucciones cortas.
+- Evaluación multilingüe de políticas robóticas: comparar el rendimiento de la misma tarea con instrucciones en español, alemán o japonés sin cambiar de modelo ni de tokenizador.
+- Aumentación de datos y ablaciones: al ser totalmente entrenable, permite congelar selectivamente codificadores y medir la contribución de cada módulo (visión compartida, fusión, deliberación) en el éxito de la tarea.
+- Despliegue en hardware embebido de laboratorio: con 121,7 M de parámetros y pesos safetensors de ~0,5 GB, es candidato para inferencia en GPUs de consumo dentro de plataformas robóticas de investigación.
+- Base para ajuste fino en dominios específicos: partir de los pesos publicados y reentrenar con demostraciones propias de un robot concreto, aprovechando la normalización incrustada en la configuración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas como tasas de éxito en tareas de manipulación, ni comparaciones con otros modelos VLA. Se recomienda consultar el repositorio oficial o publicaciones futuras para obtener datos de rendimiento.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 121,7 millones de parámetros, el modelo ocupa aproximadamente 487 MB en FP32 (121.710.745 × 4 bytes). Con cuantización a 8 bits, el peso se reduciría a unos 122 MB, aunque no se documentan formatos de cuantización oficiales. En la práctica, cabría en cualquier GPU con al menos 1 GB de VRAM, incluidas tarjetas integradas modernas.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (por ejemplo, NVIDIA GTX 1650, RTX 2060, RTX 3060) sería suficiente para inferencia. Para entrenamiento de extremo a extremo, se recomienda al menos 8 GB de VRAM (RTX 3070 o superior) para manejar los lotes y el gradiente.
-- Compatibilidad con consumer GPU: sí, el modelo es lo suficientemente pequeño para ejecutarse en GPUs de gama baja e incluso en CPU para inferencia puntual, aunque con mayor latencia.
-- Opciones de despliegue: al ser un modelo PyTorch con pesos en safetensors, puede servirse con frameworks estándar como vLLM (si se adapta a la interfaz de generación de acciones), o mediante scripts personalizados en PyTorch. No se menciona soporte nativo para llama.cpp, Ollama o TGI, pero al ser un modelo denso y pequeño, podría convertirse a ONNX o TensorRT para optimización.
-- Latencia y throughput: no se proporcionan datos oficiales. Dado el tamaño, se espera una latencia de decenas de milisegundos por paso de control en una GPU moderna, pero estos valores dependen del hardware y de la implementación.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 121,7 M de parámetros en FP32 los pesos ocupan aproximadamente 0,49 GB, y en FP16/BF16 alrededor de 0,24 GB, a lo que hay que sumar activaciones de dos flujos de vídeo de 224×224 y el estado del robot.
+- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU con al menos 4-8 GB de VRAM debería ser suficiente para inferencia en precisión reducida.
+- GPU de consumo: previsiblemente cabe en RTX 3060, RTX 4060, RTX 4090 y similares, aunque el dato no está confirmado en la información disponible.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de robótica con pipeline propio, el despliegue esperado es mediante PyTorch y el código específico del autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativos en la información proporcionada. Sin embargo, se pueden mencionar alternativas conocidas en la categoría de VLA:
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Muse-Robotics-1.1 | 121,7 M | No disponible | MIT | VLA compacto con tokens de plan latentes |
+| Muse-Robotics-1 | No disponible | No disponible | MIT (presumible) | Versión previa, mismo diseño base |
+| Alternativas VLA de gran escala (p. ej. RT-2, OpenVLA) | No disponible en la información proporcionada | No disponible | No disponible | VLA basados en backbones preentrenados de mayor tamaño |
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Robotics-1.1 | 121,7 M | no disponible | 7 (en, zh, es, de, fr, ja, ko) | MIT | Hugging Face |
-| OpenVLA | 7 B | 2048 tokens | principalmente inglés | MIT | Hugging Face |
-| RT-2 (Google) | 55 B | no disponible | inglés | propietaria | no público |
-
-Muse-Robotics-1.1 se distingue por su tamaño mucho menor (120 M frente a 7 B o 55 B), lo que permite despliegue en hardware modesto y entrenamiento desde cero. Su soporte multilingüe es más amplio que el de OpenVLA, que se centra en inglés. No obstante, al no haber benchmarks publicados, no es posible comparar el rendimiento en tareas de manipulación real.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al entrenarse con demostraciones reales, el modelo puede heredar sesgos presentes en los datos, como preferencias por ciertos objetos o configuraciones de escena. No se documentan evaluaciones de sesgo.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede malinterpretar instrucciones ambiguas o generar acciones incoherentes si la entrada visual no coincide con el contexto lingüístico. En robótica, esto puede provocar movimientos inseguros; se recomienda supervisión humana en entornos reales.
-- Limitaciones de contexto: no se especifica la longitud máxima de la secuencia de tokens, pero al procesar dos imágenes de 224×224 (196 parches cada una) más tokens de lenguaje, el contexto efectivo es limitado. Instrucciones muy largas o múltiples turnos podrían no ser manejables.
-- Limitaciones de idioma: aunque soporta siete idiomas, la cobertura puede ser desigual según la cantidad de datos de entrenamiento por idioma. El español, alemán, francés, japonés y coreano podrían tener menor robustez que el inglés o el chino.
-- Restricciones de licencia: la licencia MIT permite uso comercial sin restricciones, pero no incluye garantías de seguridad. El usuario es responsable de implementar salvaguardas en aplicaciones robóticas.
-- Caveat para producción: el modelo no incluye mecanismos de seguridad integrados (límites de velocidad, detección de colisiones). Es necesario integrarlo con un controlador de bajo nivel y sistemas de supervisión antes de su uso en entornos no controlados.
+- Modelo de investigación: no se documentan evaluaciones formales de robustez, seguridad ni generalización fuera de la distribución de entrenamiento.
+- Riesgo de alucinación motora: al generar acciones directamente, una instrucción ambigua o fuera de distribución puede producir trayectorias incorrectas sin señal de error explícita.
+- Sesgos de datos: el comportamiento depende de la mezcla de demostraciones reales, cuya composición no se detalla; pueden existir sesgos hacia objetos, entornos o morfologías concretas.
+- Cobertura multilingüe basada en aumentación por traducción: la calidad en español, alemán, francés, japonés, coreano y chino puede ser inferior a la del inglés.
+- Contexto: no se especifica una longitud máxima de instrucción; el tokenizador BPE de 8192 entradas limita el vocabulario efectivo.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni asume responsabilidad por daños derivados del uso en robots reales.
+- Sin soporte documentado de cuantización, tool calling ni despliegue en servidores de inferencia estándar, lo que complica la integración en producción.
+- Normalización incrustada en la configuración: cambiar de robot o de distribución de estados requiere recalcular las estadísticas y reentrenar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Muse-Ltd/Muse-Robotics-1.1
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios) en la búsqueda web. Los resultados obtenidos corresponden a la banda de rock Muse y no al modelo.
+- Paper de referencia citado en los tags: https://arxiv.org/abs/2403.12945
+- Paper de referencia citado en los tags: https://arxiv.org/abs/2410.24164

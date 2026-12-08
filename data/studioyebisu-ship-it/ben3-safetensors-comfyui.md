@@ -2,100 +2,94 @@
 
 ## Resumen
 
-BEN3 (Background Erase Network 3) es un modelo de segmentación de imágenes especializado en la eliminación de fondos (background removal) y en la generación de recortes con canal alfa. Lo desarrolla el equipo de BackgroundErase / Prama LLC (Maxwell Meyer y Jack Spruyt) y esta ficha describe la conversión a `.safetensors` publicada por `StudioYebisu-ship-it`, pensada para su uso directo en ComfyUI. El modelo original vive en `PramaLLC/BEN3`; esta versión no altera los pesos, solo los empaqueta en un formato compatible con el ecosistema ComfyUI.
+BEN3 (Background Erase Network 3) es un modelo de segmentación de imágenes especializado en la eliminación de fondos (*background removal*) y en la segmentación dicotómica de objetos (*Dichotomous Image Segmentation*, DIS). Lo desarrollan Maxwell Meyer y Jack Spruyt en BackgroundErase / Prama LLC, y este repositorio concreto (`StudioYebisu-ship-it/BEN3-safetensors-ComfyUI`) es una conversión comunitaria de los pesos originales a formato `.safetensors` para su uso directo en ComfyUI.
 
-Tecnicamente, BEN3 se apoya en una arquitectura de segmentación multi-hipotesis (MHFNet) construida sobre S3OD, con un decodificador de fusión multiescala derivado de DPT y un encoder visual DINOv3 (ViT-B/16, `facebook/dinov3-vitb16-pretrain-lvd1689m`). El resultado es un modelo de segmentación dicotómica (DIS) que produce máscaras alfa de alta calidad para recortes de sujetos, objetos y personajes, incluyendo ilustración y anime.
+El modelo se apoya en una arquitectura de generación multi-hipótesis heredada de S3OD, con un codificador visual DINOv3 (ViT-B/16) y un decodificador multi-escala basado en bloques DPT. Genera varias propuestas de máscara alfa y las fusiona para producir un recorte (cutout) RGBA de alta calidad, incluso en casos difíciles como pelo, bigotes o bordes finos.
 
-Su relevancia practica esta en que ofrece una alternativa abierta a los servicios comerciales de eliminación de fondos, con pesos redistribuibles (sujetos a la licencia DINOv3) y una integración lista para ComfyUI. El repo ocupa 0,7 GB e incluye pesos en FP32 y FP16. No es un modelo de lenguaje: no genera texto ni razona; su tarea es puramente de visión por computador.
+Es relevante ahora porque ofrece una alternativa abierta y ligera (repo de 0,7 GB) a modelos propietarios de eliminación de fondos, con integración nativa en ComfyUI mediante un nodo personalizado, y porque la conversión a safetensors facilita su despliegue sin depender de pesos `.pth` de PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Segmentación de imágenes multi-hipotesis (MHFNet sobre S3OD) con encoder DINOv3 ViT-B/16 y decodificador de fusión multiescala tipo DPT |
-| Parametros totales | no disponible (no se indica el recuento exacto; el `state_dict` contiene 371 tensores) |
+| Arquitectura | Transformer híbrido: codificador DINOv3 ViT-B/16 + decodificador multi-escala DPT con generación multi-hipótesis (S3OD/MHFNet) |
+| Parametros totales | no disponible (repo de 0,7 GB; ViT-B/16 implica ~86 M en el codificador, total no confirmado) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; no procesa secuencias de texto) |
-| Tipos de cuantizacion | FP32 (`ben3.safetensors`) y FP16 (`ben3_fp16.safetensors`); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (no aplica; el modelo no procesa lenguaje) |
-| Licencia | `mit-and-dinov3` (MIT para el código y pesos BEN3, sujeta a la licencia DINOv3 de Meta para el encoder visual) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
+| Tipos de cuantizacion | FP32 (`ben3.safetensors`) y FP16 (`ben3_fp16.safetensors`) |
+| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
+| Licencia | MIT + DINOv3 License (`mit-and-dinov3`) |
 | Formato de pesos | safetensors (FP32 y FP16), convertidos desde `ben3.pth` |
-| Tamano del repo | 0,7 GB |
-| Pipeline | image-segmentation |
-| Libreria | pytorch |
-| Modelo base | PramaLLC/BEN3 (revision `7b3e49e2b12e5ea3fc18ca52a410dc9fe3e9f538`) |
-| Entrada / salida | imagen RGB a máscara alfa / recorte RGBA |
 
 ## Arquitectura y entrenamiento
 
-BEN3 implementa una red de segmentación dicotómica (DIS) basada en el enfoque de múltiples hipótesis de S3OD (Kupyn, Kataoka y Rupprecht), que genera varias propuestas de máscara y las fusiona para mejorar la precisión en bordes y detalles finos. El backbone visual es DINOv3 en su variante ViT-B/16 preentrenada (`facebook/dinov3-vitb16-pretrain-lvd1689m`), y el decodificador incorpora bloques de fusión multiescala procedentes de DPT (Intel ISL). La red de fusión propietaria MHFNet que usa el servicio comercial de BEN3 no forma parte de la release publica.
+BEN3 combina un codificador visual DINOv3 (ViT-B/16, pesos preentrenados `facebook/dinov3-vitb16-pretrain-lvd1689m`) con un decodificador multi-escala inspirado en DPT (Intel ISL) y un mecanismo de generación multi-hipótesis derivado de S3OD. El modelo produce varias máscaras candidatas y las fusiona mediante la red MHFNet (Multi-Hypothesis Fusion Network), descrita en el paper arXiv:2611.38399 de Meyer y Spruyt (2026).
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF/DPO (no aplicables a un modelo de segmentación). La conversión a `.safetensors` es bit-idéntica en FP32 respecto al `state_dict` original en los 371 tensores; la variante FP16 castea los tensores flotantes a media precisión conservando los buffers enteros.
+La conversión de este repositorio es bit-idéntica en los 371 tensores respecto al `ben3.pth` original de `PramaLLC/BEN3` (revisión `7b3e49e2b12e5ea3fc18ca52a410dc9fe3e9f538`). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF/DPO (no aplica en un modelo de segmentación). La red de fusión propietaria del servicio comercial BEN3 no está incluida en la release pública.
 
 ## Capacidades
 
-- Eliminación de fondo (background removal) y generación de recortes con canal alfa (RGBA) a partir de imágenes RGB.
-- Segmentación dicotómica de sujetos y objetos con máscaras de alta calidad en bordes y detalles finos.
-- Generación de máscaras alfa independientes, útiles para composición y postproceso.
-- Funciona sobre fotografías y también sobre ilustración y personajes de anime (se muestran ejemplos generados con Krea 2 Turbo).
-- Salida directa en PNG transparente (RGBA) en los ejemplos documentados.
-- Integración nativa con ComfyUI mediante el nodo personalizado `ComfyUI-BEN3` y el nodo `BEN3 Model Loader`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- Eliminación de fondos (*background removal*) con salida RGBA y máscara alfa.
+- Segmentación dicotómica de objetos (DIS) de alta precisión en bordes finos.
+- Generación multi-hipótesis: produce varias máscaras candidatas y las fusiona.
+- Manejo de casos difíciles: pelo, bigotes, bordes semitransparentes.
+- Funciona sobre imágenes fotorrealistas y personajes de anime (ejemplo con Krea 2 Turbo).
+- Integración con ComfyUI mediante nodo personalizado (`ComfyUI-BEN3`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo puramente visual).
 
 ## Casos de uso
 
-- Automatización de recortes para e-commerce: procesar lotes de fotos de producto para generar imágenes con fondo transparente listas para catálogo, aprovechando la calidad de borde del decoder multiescala.
-- Postproducción fotográfica: extraer sujetos de retratos y composiciones para sustituir fondos en flujos de edición, usando la máscara alfa como capa independiente.
-- Generación de assets para videojuegos e ilustración: recortar personajes de anime o arte conceptual para sprites, avatares o material promocional, un escenario cubierto por los ejemplos de la model card.
-- Pipelines de diseño gráfico automatizados: integrar el modelo en ComfyUI junto con otros nodos (generación, upscaling, composición) para crear flujos end-to-end de creación de imágenes con fondo transparente.
-- Preprocesado para otros modelos de visión: generar máscaras de sujeto que alimenten tareas posteriores de inpainting, matting o segmentación semántica.
-- Moderación y anonimización de imágenes: aislar sujetos para censurar o sustituir regiones sensibles en flujos de revisión de contenido.
-- Prototipado rápido en investigación de segmentación: usar los pesos abiertos como baseline para experimentos de DIS comparando con S3OD u otras arquitecturas.
+- Eliminación de fondos en pipelines de e-commerce: generar recortes RGBA limpios de productos sobre fondos variados para catálogos y fichas de producto, aprovechando la máscara alfa de alta calidad en bordes.
+- Post-procesado en generación de imágenes con Stable Diffusion / Krea: integrar BEN3 como nodo en ComfyUI tras el muestreo para obtener PNGs transparentes directamente, como muestra el ejemplo de anime del repo.
+- Edición fotográfica automatizada: separar sujetos (retratos, mascotas) del fondo para composición, retoque o cambio de fondo en lote.
+- Preprocesado para *matting* de vídeo o imagen: usar las máscaras alfa como entrada para etapas posteriores de refinado temporal.
+- Creación de assets para diseño gráfico y publicidad: recortes de personas y objetos para carteles, banners y montajes.
+- Investigación en segmentación dicotómica: servir como baseline abierto (MIT + DINOv3) para comparar con modelos propietarios de DIS.
+- Automatización de flujos creativos en ComfyUI: encadenar BEN3 con otros nodos (generación, upscaling) para producir composiciones con transparencia sin salir del grafo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas (IoU, F-measure, S-measure, MAE) ni comparaciones numéricas con otros modelos de segmentación.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Al tratarse de un ViT-B/16 con decodificador DPT, el consumo es moderado; el repo pesa 0,7 GB y la variante FP16 reduce el footprint en disco y memoria.
-- GPU recomendadas: los ejemplos de la model card se generaron en una GPU CUDA; no se especifica el modelo concreto. Por tamaño, debería ejecutarse en GPUs consumer modernas (RTX 3060 en adelante) y en GPUs de datacenter (A100, H100) sin problema.
-- Cabe en GPU consumer: sí, previsiblemente en la mayoría de GPUs con suficiente VRAM para un ViT-B; no se confirma el mínimo exacto.
-- Opciones de despliegue: ComfyUI (nodo `ComfyUI-BEN3`, ComfyUI >= 0.21.0 recomendado); al ser pesos PyTorch (`state_dict`), puede cargarse con PyTorch directamente. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada: no disponible de forma explícita; por el tamaño del repo (0,7 GB) y la arquitectura ViT-B/16, la inferencia en FP16 debería caber holgadamente en GPUs consumer de 8 GB o menos.
+- GPU recomendadas: cualquier GPU CUDA con suficiente VRAM para ViT-B/16; el autor menciona generación en GPU CUDA sin especificar modelo.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060/4060 y superiores (no confirmado en la información).
+- Opciones de despliegue: ComfyUI (nodo `ComfyUI-BEN3`, ComfyUI >= 0.21.0 recomendado), PyTorch nativo, Space oficial en ZeroGPU de PramaLLC.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Backbone | Licencia | Disponibilidad | Notas |
+| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BEN3 (esta ficha) | Segmentación DIS / background removal | DINOv3 ViT-B/16 | MIT + DINOv3 | Pesos abiertos en HF, integración ComfyUI | Multi-hipotesis MHFNet sobre S3OD |
-| S3OD | Segmentación multi-hipotesis | no disponible en la información | MIT | GitHub `KupynOrest/s3od` | Base arquitectónica de BEN3 |
-| BiRefNet | Background removal | no disponible en la información | no disponible | Cargador integrado en ComfyUI | Alternativa mencionada indirectamente por compartir carpeta de modelos |
-| DINOv3 | Backbone visual (no segmentador) | ViT | DINOv3 License | `facebook/dinov3-vitb16-pretrain-lvd1689m` | Encoder usado por BEN3, no es un modelo de recorte |
+| BEN3 (este repo) | Segmentación DIS / background removal | no disponible (ViT-B/16) | imagen | MIT + DINOv3 | safetensors, ComfyUI, Space |
+| BiRefNet | Segmentación de alta resolución | no disponible en la información | imagen | no disponible | integrado en ComfyUI (`Load Background Removal Model`) |
+| S3OD | Segmentación multi-hipótesis | no disponible en la información | imagen | MIT | GitHub `KupynOrest/s3od` |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- La red de fusión MHFNet propietaria del servicio comercial BEN3 no esta incluida; los resultados pueden diferir de los del servicio de pago.
-- La licencia es `mit-and-dinov3`: el uso y la redistribución estan sujetos también a la licencia DINOv3 de Meta, que incluye condiciones de redistribución (§1.b.i), reconocimiento para investigación (§1.b.ii) y restricciones de control de exportaciones (§1.b.v). Es imprescindible revisar `DINOV3_LICENSE.md` antes de un uso comercial.
-- Riesgo de fallo en imágenes con sujetos ambiguos, fondos complejos o bordes muy finos (pelo, transparencias); no se documentan métricas de robustez.
-- No se documentan sesgos específicos, pero como modelo de visión puede comportarse de forma desigual segun el tipo de imagen, iluminación o dominio.
-- La carpeta `ComfyUI/models/background_removal/` se comparte con el cargador integrado de BiRefNet; hay que seleccionar los archivos BEN3 solo en `BEN3 Model Loader` para evitar conflictos.
-- No se especifican requisitos mínimos de VRAM ni latencias, lo que dificulta el dimensionado en producción.
-- El modelo se publicó en diciembre de 2026 y cuenta con pocas descargas (97) y likes (47); la validación comunitaria es todavía limitada.
+- La licencia es dual: MIT para el código y pesos BEN3, pero los pesos contienen parámetros del codificador DINOv3 de Meta, por lo que la redistribución y el uso quedan también sujetos a la DINOv3 License (incluye cláusulas de redistribución, reconocimiento de investigación y restricciones de control de exportaciones).
+- La red de fusión MHFNet propietaria del servicio comercial BEN3 no está incluida; el rendimiento del modelo abierto puede diferir del servicio de pago.
+- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes.
+- Riesgo de errores en bordes muy complejos o imágenes de baja calidad; no se documentan métricas de robustez.
+- El repo `ComfyUI/models/background_removal/` es compartido con el loader de BiRefNet; hay que seleccionar los ficheros BEN3 solo en el nodo `BEN3 Model Loader` para evitar conflictos.
+- No se documentan sesgos demográficos ni de dominio; conviene validar en el caso de uso concreto antes de producción.
+- La conversión es comunitaria (no oficial de Prama LLC); aunque el autor afirma que es bit-idéntica, conviene verificar la integridad de los pesos en despliegues críticos.
 
 ## Enlaces
 
-- Hugging Face (esta conversión): https://huggingface.co/StudioYebisu-ship-it/BEN3-safetensors-ComfyUI
-- Modelo base: https://huggingface.co/PramaLLC/BEN3
-- Repositorio GitHub de BEN3: https://github.com/PramaLLC/BEN3
+- Repositorio Hugging Face: https://huggingface.co/StudioYebisu-ship-it/BEN3-safetensors-ComfyUI
+- Modelo base original: https://huggingface.co/PramaLLC/BEN3
+- Demo oficial (ZeroGPU Space): https://huggingface.co/spaces/PramaLLC/BEN3
 - Nodo ComfyUI: https://github.com/yebisu0529-ship-it/ComfyUI-BEN3
-- Sitio del autor: https://backgrounderase.com/
-- Paper MHFNet (arXiv:2611.38399): https://arxiv.org/abs/2611.38399
-- Paper S3OD (arXiv:2510.21605): https://arxiv.org/abs/2510.21605
-- Repositorio S3OD: https://github.com/KupynOrest/s3od
+- GitHub de BEN3: https://github.com/PramaLLC/BEN3
+- Web de BackgroundErase: https://backgrounderase.com/
+- Paper MHFNet: https://arxiv.org/abs/2611.38399
+- Paper S3OD: https://arxiv.org/abs/2510.21605
+- Repo S3OD: https://github.com/KupynOrest/s3od
 - DPT (Intel ISL): https://github.com/isl-org/DPT
 - DINOv3 (Meta AI): https://github.com/facebookresearch/dinov3
 - Licencia DINOv3: https://huggingface.co/StudioYebisu-ship-it/BEN3-safetensors-ComfyUI/blob/main/DINOV3_LICENSE.md

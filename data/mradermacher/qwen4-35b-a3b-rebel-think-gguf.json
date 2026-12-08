@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen4-35B-A3B-Rebel-Think-GGUF",
+  "slug": "mradermacher-qwen4-35b-a3b-rebel-think-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen4-35B-A3B-Rebel-Think-GGUF",
+  "created_at": "2026-12-08T09:02:56.000Z",
+  "updated_at": "2026-12-08T09:23:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "heretic",
+    "uncensored",
+    "decensored",
+    "abliterated",
+    "moe",
+    "qwen4",
+    "research",
+    "en",
+    "base_model:richardyoung/Qwen4-35B-A3B-Rebel-Think",
+    "base_model:quantized:richardyoung/Qwen4-35B-A3B-Rebel-Think",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56376690560,
+  "parameters_human": "56.38B",
+  "storage_bytes": 413020572416,
+  "storage_human": "413.0 GB",
+  "context_length": 1048576,
+  "base_model": "richardyoung/Qwen4-35B-A3B-Rebel-Think",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Create a Capsule Wardrobe: 9 Essentials for Every Season",
+      "url": "https://thelifeology.com/how-to-create-a-capsule-wardrobe/",
+      "snippet": "Dec 27, 2025 · Wondering how to create a capsule wardrobe that works year-round? It’s easier than you think! A capsule wardrobe …Read more"
+    }
+  ]
+}

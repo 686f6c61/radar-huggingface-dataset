@@ -2,53 +2,52 @@
 
 ## Resumen
 
-QuantVex es un modelo publicado en Hugging Face por el usuario VeriklarNexus bajo licencia Apache 2.0. El repositorio, creado el 8 de noviembre de 2026, ocupa 4,7 GB y no incluye ninguna model card sustantiva: el README se limita a la declaracion de licencia, sin descripcion de arquitectura, datos de entrenamiento, capacidades ni idiomas soportados. El pipeline no esta declarado en la plataforma y el modelo acumula cero descargas y cero likes en el momento de la consulta.
+QuantVex es un modelo de lenguaje publicado en Hugging Face por el usuario VeriklarNexus bajo licencia Apache 2.0. Segun los metadatos del repositorio, cuenta con 26.213.016.704 parametros almacenados en formato safetensors, lo que lo situa en la categoria de modelos de aproximadamente 26 mil millones de parametros, un rango poco habitual que sugiere posibles pesos en precision reducida o una arquitectura con componentes adicionales.
 
-La informacion disponible es, por tanto, extremadamente escasa. No se especifican parametros totales, longitud de contexto, tipos de cuantizacion ni formato de pesos, aunque el tamano del repositorio (4,7 GB) es compatible con un modelo de aproximadamente 7-8 mil millones de parametros en precision de 16 bits, o con un modelo mayor cuantizado; esta estimacion es una inferencia a partir del tamano y no un dato confirmado por el autor. Tampoco hay resultados de benchmarks publicados.
+La model card publicada es practicamente inexistente: solo contiene la declaracion de licencia, sin informacion sobre arquitectura, datos de entrenamiento, contexto, idiomas o capacidades. El repositorio ocupa 160 GB, un tamano considerablemente superior al que corresponderia a 26 mil millones de parametros en FP16 (unos 52 GB), lo que apunta a la presencia de multiples formatos de pesos, checkpoints intermedios u otros artefactos en el repositorio.
 
-La busqueda web no aporta documentacion tecnica sobre el modelo. Los dos resultados encontrados corresponden a entidades con nombres similares pero sin relacion demostrada con el repositorio: un servicio de analisis cuantitativo de mercados (quant-vex.com) y una operadora india de exportacion agricola (veriklarnexus.com). Ninguno de los dos describe el modelo ni proporciona especificaciones tecnicas, por lo que no deben considerarse fuentes validas sobre QuantVex.
+El modelo acumula 44 descargas y ningun "like" desde su creacion el 8 de noviembre de 2026, y su ultima actualizacion data del 14 de noviembre de 2026. La ausencia de documentacion tecnica, de pipeline declarado y de idiomas soportados hace imposible una evaluacion rigurosa; esta ficha recoge exclusivamente los datos verificables de los metadatos y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (el tamano del repo, 4,7 GB, es compatible con ~7-8B en FP16, estimacion no confirmada) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros totales | 26.213.016.704 |
+| Parametros activos | no disponible (no se confirma que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio contiene 4,7 GB de datos, formato no declarado) |
+| Formato de pesos | safetensors (confirmado por metadatos); otros formatos no disponibles |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no indica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un modelo hibrido. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF, DPO o ajuste por instrucciones, ni ninguna innovacion tecnica como atencion lineal o decodificacion especulativa.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con componentes de espacio de estados o cualquier otra variante. Tampoco se indica el numero de capas, dimensiones ocultas, mecanismo de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa.
 
-El unico dato estructural verificable es el tamano del repositorio (4,7 GB), que sugiere pesos de un modelo de escala media, pero sin confirmacion del autor no es posible determinar la arquitectura ni el regimen de entrenamiento. Cualquier afirmacion adicional sobre el proceso de entrenamiento seria especulativa.
+Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composicion del corpus, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre el proceso de tokenizacion. El unico dato estructural fiable es el recuento de parametros en safetensors (26.213.016.704) y el tamano total del repositorio (160 GB), que sugiere la coexistencia de varios conjuntos de pesos o artefactos auxiliares, pero sin documentacion que lo confirme.
 
 ## Capacidades
 
 - No se han documentado capacidades especificas en la informacion disponible.
-- No hay confirmacion de soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No hay confirmacion de soporte de tool calling ni function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues ni de los idiomas cubiertos.
-- No hay confirmacion de modo de razonamiento (thinking mode), vision, audio ni otras modalidades.
-- El pipeline de Hugging Face no esta declarado, por lo que ni siquiera la tarea principal (text-generation, image-text-to-text, etc.) esta confirmada.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No consta capacidad multilingue declarada.
+- No consta modo de razonamiento extendido, vision, audio ni otras capacidades especiales.
+- El unico dato funcional implicito es que, al ser un modelo de lenguaje con pesos safetensors, seria susceptible de generar texto, pero su calidad y alcance no pueden verificarse sin documentacion ni evaluaciones publicadas.
 
 ## Casos de uso
 
-Dado que no se han documentado capacidades, los siguientes casos de uso son escenarios genericos para modelos de lenguaje de escala media y deben validarse empiricamente antes de cualquier adopcion:
+Dado que no se han publicado capacidades, contexto ni evaluaciones, no es posible recomendar casos de uso concretos con garantias. A modo orientativo, y solo si una evaluacion propia confirma un comportamiento correcto, un modelo de este tamano podria explorarse en:
 
-- Evaluacion experimental en laboratorio: el modelo puede servir como base para pruebas comparativas internas, dado que su licencia Apache 2.0 permite modificacion y redistribucion sin restricciones de uso comercial.
-- Fine-tuning supervisado: al estar bajo Apache 2.0, es posible ajustarlo con datasets propios para tareas especificas, siempre que se confirme primero su arquitectura y formato de pesos.
-- Generacion de texto en prototipos: uso en entornos de desarrollo para validar pipelines de inferencia antes de migrar a modelos con documentacion completa.
-- Clasificacion o extraccion de informacion: si el modelo resulta ser un modelo de lenguaje causal, podria adaptarse mediante prompting o ajuste a tareas de extraccion estructurada, previa validacion de su calidad.
-- Base para cuantizacion y despliegue en hardware consumer: el tamano del repositorio sugiere que podria caber en GPU de consumo tras cuantizacion a 4 bits, aunque esto requiere verificacion practica.
-- Estudio de casos de modelos poco documentados: util como ejemplo en analisis de gobernanza y trazabilidad de modelos publicados en Hugging Face sin model card sustantiva.
+- Experimentacion e investigacion: servir como base para estudiar tecnicas de cuantizacion o ajuste fino, dado que los pesos estan en safetensors y la licencia Apache 2.0 permite modificaciones.
+- Prototipado interno: desplegar en entornos controlados para comparar comportamiento frente a modelos documentados, sin asumir ninguna capacidad concreta.
+- Generacion de texto generica: solo tras validar manualmente la calidad de las salidas, ya que no hay benchmarks que la respalden.
+- Ajuste fino supervisado: la licencia permisiva permitiria especializar el modelo en un dominio concreto, siempre que se disponga de recursos de computo suficientes.
+- Evaluacion de seguridad y sesgos: analizar el comportamiento del modelo en tareas sensibles antes de cualquier uso productivo.
+- Docencia: ilustrar el ciclo de vida de un modelo publicado sin documentacion y la importancia de la trazabilidad en model cards.
 
-En todos los casos, la ausencia de especificaciones y benchmarks implica que el modelo no es adecuado para produccion sin una evaluacion previa completa.
+En ningun caso se recomienda su uso en produccion sin una evaluacion previa exhaustiva por parte del equipo adoptante.
 
 ## Benchmarks y rendimiento
 
@@ -56,41 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa no confirmada, un modelo de ~7-8B en FP16 requeriria del orden de 14-16 GB de VRAM, y en cuantizacion de 4 bits del orden de 4-6 GB, pero estos valores dependen de una estimacion por tamano de repositorio y no de especificaciones publicadas.
-- GPU recomendadas: no disponible. Por la escala estimada, GPUs como RTX 3090, RTX 4090, A100 o H100 serian candidatas habituales para modelos de ese tamano, sin confirmacion para este caso concreto.
-- Compatibilidad con GPU de consumo: probable tras cuantizacion, no verificada.
-- Opciones de despliegue: no disponible. Habria que confirmar primero el formato de pesos para determinar si procede vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada solo en el recuento de parametros, 26,2 mil millones en FP16 requeririan aproximadamente 52 GB de VRAM; en cuantizacion de 8 bits, unos 26 GB; en 4 bits, unos 13-15 GB. Estos calculos son estimaciones tecnicas, no datos del autor.
+- GPU recomendadas: no disponibles. Por tamano, un despliegue en FP16 necesitaria GPUs de 80 GB (A100, H100) o multiples GPUs menores.
+- Compatibilidad con GPU de consumo: no confirmada. En cuantizaciones agresivas (4 bits) podria intentarse en GPUs con 16-24 GB (RTX 4090, RTX 3090), pero sin garantias al desconocerse la arquitectura.
+- Opciones de despliegue: no documentadas. Al estar en safetensors, seria compatible con frameworks estandar (vLLM, TGI, transformers) solo si la arquitectura es soportada por dichos frameworks, algo que no puede confirmarse.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen los parametros, la arquitectura y el rendimiento del modelo. La siguiente tabla recoge unicamente los datos verificables frente a la ausencia de informacion:
+No es posible establecer una comparativa fiable porque se desconocen arquitectura, contexto, rendimiento y capacidades del modelo. Como referencia puramente dimensional, se incluyen modelos de orden de magnitud similar, sin que ello implique equivalencia funcional:
 
-| Aspecto | QuantVex | Alternativa comparable |
-|---|---|---|
-| Parametros | no disponible | no disponible (no se identifican modelos comparables) |
-| Contexto | no disponible | no disponible |
-| Rendimiento en benchmarks | no disponible | no disponible |
-| Licencia | Apache 2.0 | no disponible |
-| Disponibilidad | Repositorio en Hugging Face, sin descargas ni likes | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Documentacion |
+|---|---|---|---|---|
+| QuantVex | 26,2 B | no disponible | Apache 2.0 | Practicamente inexistente |
+| Gemma 2 27B | 27 B | 8K tokens | Gemma license | Completa, con benchmarks |
+| Mistral Large (referencia de rango) | no confirmado | no disponible | Comercial | Parcial |
 
-No se identifican en la informacion proporcionada modelos de la misma categoria con los que comparar QuantVex.
+La comparativa de rendimiento con alternativas no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentacion sobre arquitectura, entrenamiento, datos ni evaluacion, lo que impide una evaluacion tecnica rigurosa.
-- Riesgo elevado de alucinacion y comportamiento impredecible: sin benchmarks ni validacion publicada, no hay evidencia de calidad en ninguna tarea.
-- Sesgos desconocidos: al no documentarse la composicion del dataset ni fases de alineacion, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Idiomas no declarados: se desconoce si el modelo cubre el castellano o cualquier otra lengua distinta del ingles.
-- Contexto y limites operativos desconocidos: no se puede planificar su uso en escenarios que dependan de ventanas de contexto largas.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion, pero la licencia no sustituye la debida diligencia tecnica ni exime de responsabilidad sobre el comportamiento del modelo.
-- Cero descargas y cero likes: no existe validacion por parte de la comunidad, lo que incrementa el riesgo de que el repositorio contenga pesos incompletos o no funcionales.
-- Ausencia de pipeline declarado: la propia plataforma no identifica la tarea del modelo, lo que complica su carga automatica en frameworks de inferencia.
-- Los resultados de busqueda web asociados a nombres similares no documentan el modelo y no deben usarse como fuente de especificaciones.
+- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluaciones, lo que impide valorar sesgos, alucinacion o robustez.
+- Riesgo elevado de alucinacion y comportamiento impredecible al desconocerse el proceso de alineacion.
+- Idiomas soportados no declarados; no puede asumirse un buen rendimiento en castellano ni en ningun otro idioma.
+- Longitud de contexto desconocida, lo que impide planificar aplicaciones que dependan de ventanas largas.
+- Licencia Apache 2.0: permisiva para uso comercial, pero el adoptante asume toda la responsabilidad sobre el comportamiento del modelo.
+- Repositorio de 160 GB: el almacenamiento y la descarga pueden ser costosos; conviene inspeccionar los archivos antes de clonar.
+- Procedencia y autor sin historial verificable en la informacion disponible; se recomienda auditar los pesos antes de cualquier uso.
+- No apto para produccion sin evaluacion propia y sin documentacion adicional por parte del autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/VeriklarNexus/QuantVex
-- QuantVex — Quantitative AI Intelligence (entidad homonima, sin relacion demostrada con el modelo): https://quant-vex.com/index.html
-- Veriklar Nexus (entidad homonima, sin relacion demostrada con el modelo): https://veriklarnexus.com/
-- Paper, blog, repositorio de codigo o demo: no disponible.
+- Hugging Face: https://huggingface.co/VeriklarNexus/QuantVex
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

@@ -2,100 +2,105 @@
 
 ## Resumen
 
-FRCRN_SE_16K-Tensix-BF16 es una conversión de pesos del modelo de mejora de voz FRCRN_SE_16K, publicado originalmente por alibabasglab, al formato bfloat16 (BF16) para su ejecución en las NPU Tensix de Tenstorrent (arquitecturas Wormhole y Blackhole). El trabajo de conversión y empaquetado lo firma Xylolabs, y no introduce cambios en la arquitectura ni en los pesos más allá del plegado y el cambio de precisión.
+FRCRN_SE_16K-Tensix-BF16 es una conversión de pesos del modelo de mejora de voz FRCRN_SE_16K, originalmente publicado por Alibaba (alibabasglab) bajo licencia Apache-2.0. Esta versión, mantenida por Xylolabs, reempaqueta los pesos en formato bfloat16 (BF16) y los adapta para su ejecución sobre aceleradores Tenstorrent Tensix (arquitecturas Wormhole y Blackhole), mediante el stack TTNN. El modelo base es una red convolucional recurrente (FRCRN, *Frequency-Recurrent Convolutional Recurrent Network*) pensada para supresión de ruido y mejora de habla en audio de 16 kHz.
 
-FRCRN (Frequency-Recurrent Convolutional Recurrent Network) es una red neuronal convolucional-recurrente que opera sobre el espectro complejo de la señal de audio: recibe una representación espectral normalizada de una señal a 16 kHz (FFT de 640 puntos, salto de 320 muestras) y devuelve una máscara compleja que, aplicada al espectro de entrada, produce la señal mejorada. El objetivo es la supresión de ruido y la mejora de la inteligencia de la voz en entornos ruidosos.
+A diferencia de un LLM, este modelo no genera texto: opera como un modelo audio-a-audio que recibe un espectro complejo normalizado y devuelve una máscara compleja que, aplicada al espectro de entrada, produce la señal mejorada. El checkpoint contiene 23.760.720 parámetros (aproximadamente 23,8 M) y ocupa unos 0,05 GB en BF16. Su relevancia actual radica en la disponibilidad de pesos listos para hardware alternativo a GPU (NPUs de Tenstorrent), lo que permite desplegar mejora de voz en infraestructura no-CUDA.
 
-El interés de esta ficha radica en que es un artefacto de despliegue específico para hardware Tenstorrent, no un modelo nuevo: sirve para llevar un modelo de mejora de voz de 23,76 millones de parámetros a NPU de bajo consumo en lugar de GPU convencional. El repositorio ocupa 0,05 GB en BF16 y no incluye el código de preprocesado ni de síntesis, que debe aportar la implementación consumidora.
+La propuesta es, por tanto, de nicho: no compite con modelos de lenguaje sino con pipelines clásicos de reducción de ruido (RNNoise, Demucs, DeepFilterNet) y está orientada a desarrolladores que trabajan con audio en tiempo real sobre Tensix. La información pública sobre entrenamiento, idiomas y benchmarks es escasa; la ficha refleja lo disponible y marca explícitamente lo que no se ha publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FRCRN (Frequency-Recurrent Convolutional Recurrent Network), convolucional-recurrente sobre espectro complejo |
-| Parametros totales | 23.760.720 |
+| Arquitectura | FRCRN (Frequency-Recurrent Convolutional Recurrent Network), convolucional + recurrente sobre espectrograma |
+| Parametros totales | 23.760.720 (~23,8 M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio por tramas, no de texto) |
-| Tipos de cuantizacion | BF16 (bfloat16); no se publican otras variantes |
-| Idiomas soportados | no disponible (procesamiento de voz independiente del idioma) |
+| Longitud de contexto | no disponible (procesa tramas de audio; FFT de 640 puntos, hop de 320 muestras, entrada `[1, 2, 321, 51]`) |
+| Tipos de cuantizacion | BF16 (único formato publicado en este repo) |
+| Idiomas soportados | no disponible (el procesamiento es de señal, independiente del idioma) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16) |
-| Entrada | espectro complejo normalizado `[1, 2, 321, 51]` a 16 kHz, FFT de 640 puntos, salto de 320 |
-| Salida | máscara compleja `tanh(u1) + tanh(u2)` en el mismo layout real/imaginario |
-| Hardware objetivo | NPU Tenstorrent Tensix (Wormhole, Blackhole) |
-| Tamano del repo | 0,05 GB (carpeta `bf16/`) |
+| Formato de pesos | safetensors (BF16), carpeta `bf16/` |
+| Frecuencia de muestreo | 16 kHz |
+| Pipeline | audio-to-audio |
+| Modelo base | alibabasglab/FRCRN_SE_16K |
+| Hardware objetivo | Tenstorrent Tensix (Wormhole, Blackhole) vía TTNN |
+| Tamano del repo | 0,0 GB (pesos ~0,05 GB) |
 
 ## Arquitectura y entrenamiento
 
-FRCRN es una red convolucional-recurrente que procesa el espectro complejo de la señal de voz. Combina capas convolucionales para modelar patrones locales en frecuencia y tiempo con capas recurrentes que capturan dependencias temporales, y produce dos ramas de salida (`u1` y `u2`) que se combinan mediante tangente hiperbólica para formar la máscara compleja final. La implementación consumidora debe aportar el enmarcado, la normalización, la aplicación de la máscara y la síntesis.
+El modelo sigue la arquitectura FRCRN, una red que combina capas convolucionales con módulos recurrentes y conexiones de recurrencia en el eje de frecuencias. La entrada es un espectro complejo normalizado con forma `[1, 2, 321, 51]` (parte real e imaginaria para audio de 16 kHz con FFT de 640 puntos y hop de 320 muestras). La salida es una máscara compleja calculada como `tanh(u1) + tanh(u2)` con el mismo layout real/imaginario, que se aplica al espectro de entrada para obtener la señal mejorada. La implementación consumidora debe encargarse del enmarcado, la normalización, la aplicación de la máscara y la síntesis (IFFT y solapamiento).
 
-No se dispone de datos sobre el entrenamiento original (número de tokens o de horas de audio, composición del dataset, uso de RLHF/DPO) en la información proporcionada; esos detalles corresponden a la model card de alibabasglab/FRCRN_SE_16K, que es la fuente a citar. Esta conversión concreta no entrena ni ajusta el modelo: solo pliega los pesos y los almacena en BF16 para TTNN/Tensix, con un script de conversión (`convert_frcrn.py`) publicado bajo Apache-2.0.
+Esta release concreta no aporta detalles sobre el dataset de entrenamiento, el número de tokens o muestras, ni sobre el uso de técnicas de ajuste fino (RLHF/DPO no aplican a un modelo de audio de este tipo). La model card indica únicamente que los pesos proceden de alibabasglab/FRCRN_SE_16K, se han "plegado" (folded) y almacenado en BF16 para Tensix, y que el script de conversión `convert_frcrn.py` es de Xylolabs bajo Apache-2.0. No se documenta ninguna innovación de decodificación o atención; la innovación es puramente de empaquetado y compatibilidad de hardware.
 
 ## Capacidades
 
-- Mejora de voz y supresión de ruido sobre audio a 16 kHz.
-- Predicción de máscara compleja sobre el espectro, aplicable a la reconstrucción de la señal limpia.
-- Procesamiento audio-a-audio (pipeline `audio-to-audio`).
-- Ejecución en NPU Tenstorrent Tensix (Wormhole, Blackhole) mediante TTNN.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
-- No es un modelo multilingüe en sentido lingüístico: procesa señal de voz, no texto.
-- No incluye visión, audio generativo ni modo de razonamiento.
+- Mejora de voz y supresión de ruido en audio de 16 kHz (pipeline audio-to-audio).
+- Estimación de máscara compleja sobre espectrograma (parte real e imaginaria).
+- Procesamiento de señal independiente del idioma hablado (no modela texto).
+- Ejecución sobre NPUs Tenstorrent Tensix (Wormhole, Blackhole) mediante TTNN.
+- Carga de pesos individuales con `safetensors` (`safe_open`).
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No soporta generación de texto, código, matemáticas ni visión.
+- No dispone de modo "thinking" ni etiquetas think (no es un modelo generativo de lenguaje).
+- No se documentan capacidades multilingües explícitas; el procesamiento es acústico.
 
 ## Casos de uso
 
-- Limpieza de audio en llamadas VoIP: el modelo recibe el espectro de la señal del micrófono y devuelve una máscara que atenúa el ruido de fondo antes de la codificación, reduciendo el ancho de banda percibido y mejorando la inteligibilidad.
-- Preprocesado para ASR: aplicar FRCRN antes de un reconocedor de voz para aumentar la relación señal-ruido en entornos ruidosos (call centers, coches, oficinas) y reducir la tasa de error del transcriptor.
-- Captura de voz en dispositivos de borde con NPU Tenstorrent: al ser un modelo de 23,76 M de parámetros en BF16 (0,05 GB), cabe en aceleradores de bajo consumo y permite supresión de ruido local sin enviar audio a la nube.
-- Reuniones y videoconferencia: mejora en tiempo real de la pista de micrófono de cada participante, con procesamiento por tramas de 320 muestras a 16 kHz.
-- Postproducción de pódcasts y grabaciones de campo: limpieza de grabaciones con ruido estacionario o de fondo antes de la mezcla final.
-- Telefonía y atención al cliente: integración en pasarelas de voz para mejorar la calidad percibida y la precisión de la analítica de llamadas.
-- Investigación en mejora de voz: banco de pruebas para comparar la inferencia en NPU Tensix frente a CPU/GPU con el mismo checkpoint base.
+- Cancelación de ruido en llamadas VoIP o videoconferencia: el modelo recibe el espectro de la señal del micrófono y devuelve la máscara que atenúa ruido de fondo antes de la codificación, adecuado por su bajo coste computacional (~23,8 M de parámetros) y su latencia compatible con tramas de 320 muestras a 16 kHz.
+- Preprocesado para sistemas de reconocimiento automático de voz (ASR): aplicar la mejora antes de un motor ASR mejora la relación señal-ruido y reduce errores en entornos ruidosos, sin modificar el modelo ASR.
+- Limpieza de grabaciones de campo o entrevistas: procesar por lotes archivos de 16 kHz para eliminar ruido estacionario y no estacionario antes de transcripción o publicación.
+- Despliegue en hardware no-CUDA: al estar empaquetado para Tensix (Wormhole/Blackhole), permite ejecutar mejora de voz en servidores con NPUs de Tenstorrent, útil cuando no hay GPUs disponibles o se busca eficiencia energética.
+- Integración en pipelines de audio en tiempo real: el formato de entrada/salida fijo (`[1, 2, 321, 51]`) facilita el encadenamiento con etapas de enmarcado y síntesis propias.
+- Investigación y evaluación de modelos de mejora de voz: sirve como referencia reproducible en BF16 para comparar máscaras y SNR frente al checkpoint original en CPU.
+- Prototipado de auriculares o dispositivos IoT con procesamiento de audio: el tamaño reducido del modelo permite evaluar su viabilidad en entornos embebidos con aceleradores compatibles.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica una comparación numérica de la máscara y el espectro mejorado (SNR) frente al modelo original en CPU:
+La model card reporta únicamente una comparación numérica de SNR de máscara/espectro mejorado frente al modelo original ejecutado en CPU:
 
 | Metrica | Resultado |
 |---|---|
-| SNR de máscara/espectro mejorado, espectros normalizados reservados | 27,87 / 39,12 dB |
-| SNR de máscara/espectro mejorado, espectros sintéticos | 17,46 / 17,66 dB |
+| SNR de máscara / espectro mejorado, espectros normalizados reservados (held-out) | 27,87 / 39,12 dB |
+| SNR de máscara / espectro mejorado, espectros sinteticos | 17,46 / 17,66 dB |
 
-No se han publicado resultados de benchmarks estándar (PESQ, STOI, DNSMOS, MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni métricas como PESQ, STOI o SI-SDR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint BF16 ocupa 0,05 GB; en CPU o GPU convencional la inferencia cabe en cualquier tarjeta con unos pocos cientos de MB libres, incluyendo GPUs integradas.
-- GPU recomendadas: no aplica como requisito; el objetivo es NPU Tenstorrent Tensix (Wormhole, Blackhole). En GPU, cualquier modelo consumer reciente sirve para pruebas de referencia.
-- Cabe en GPU consumer: sí, con margen amplio (RTX 3060, RTX 4090, etc.), aunque el destino previsto es la NPU.
-- Opciones de despliegue: TTNN sobre Tenstorrent; en CPU/GPU, safetensors con PyTorch y una implementación propia del enmarcado, normalización, máscara y síntesis. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica en el sentido convencional; los pesos BF16 ocupan ~0,05 GB, por lo que la huella de memoria es mínima (del orden de decenas de MB).
+- GPU recomendadas: el modelo está empaquetado para Tenstorrent Tensix (Wormhole, Blackhole); no se documenta soporte oficial para GPU NVIDIA/AMD en esta release.
+- ¿Cabe en GPU consumer? Por tamaño sí (cualquier GPU con >1 GB de memoria podría alojar los pesos), pero la implementación publicada está orientada a TTNN y no se garantiza su ejecución en CUDA sin trabajo de portabilidad.
+- Opciones de despliegue: TTNN sobre Tenstorrent; carga de pesos con `safetensors`; el repositorio incluye `convert_frcrn.py` para la conversión. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Hardware objetivo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / formato | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FRCRN_SE_16K-Tensix-BF16 (esta ficha) | 23,76 M | Mejora de voz FRCRN, BF16 | NPU Tensix | Apache-2.0 | Hugging Face |
-| alibabasglab/FRCRN_SE_16K | no disponible | Mejora de voz FRCRN, checkpoint original | CPU/GPU | Apache-2.0 (segun el original) | Hugging Face |
-| Alternativas de mejora de voz (p. ej. Demucs, DeepFilterNet) | no disponible | Supresion de ruido / separacion | CPU/GPU | variable | Hugging Face / GitHub |
+| FRCRN_SE_16K-Tensix-BF16 (este) | ~23,8 M | Audio 16 kHz, BF16 | Tenstorrent Tensix | Apache-2.0 | Hugging Face |
+| alibabasglab/FRCRN_SE_16K (base) | ~23,8 M | Audio 16 kHz, pesos originales | CPU/GPU (PyTorch) | Apache-2.0 | Hugging Face |
+| DeepFilterNet | no disponible | Audio de banda completa | CPU/GPU | open source (verificar) | GitHub/HF |
+| RNNoise | ~0,1 M aprox. | Audio 48 kHz | CPU | BSD (verificar) | GitHub |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+Los datos de DeepFilterNet y RNNoise no se han verificado en la información proporcionada; se incluyen como referencia de categoría. No se dispone de comparativas de rendimiento publicadas entre estos modelos en la documentación disponible.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de despliegue, no un modelo nuevo: hereda las limitaciones del checkpoint original de alibabasglab.
-- No incluye el código de preprocesado, enmarcado, normalización, aplicación de máscara ni síntesis; el consumidor debe implementarlos.
-- Diseñado para audio a 16 kHz con FFT de 640 puntos y salto de 320; usarlo con otras frecuencias de muestreo o configuraciones requiere adaptación.
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta agentes ni tool calling.
-- Riesgo de artefactos y distorsión en señales con ruido no estacionario o con voz solapada; el SNR publicado no equivale a calidad perceptual (PESQ/STOI no disponibles).
-- Licencia Apache-2.0 permite uso comercial, pero debe conservarse el `NOTICE` con el repositorio, revisión y cambios originales.
-- La fecha de creación del repositorio (2026-11-12) y la actualización (2026-12-04) figuran en los metadatos; verificar la vigencia de los enlaces antes de desplegar.
-- Sin datos publicados sobre sesgos, idiomas o dominios de audio fuera de los de entrenamiento del modelo base.
+- No es un modelo de lenguaje: no genera texto, código ni responde a prompts; cualquier uso en ese sentido es inadecuado.
+- La model card no documenta sesgos, pero al ser un modelo de señal puede degradar ciertos tipos de voz o ruidos no vistos en entrenamiento.
+- Riesgo de artefactos de audio (distorsión, sobre-suprresión) en condiciones alejadas del dominio de entrenamiento; no se han publicado evaluaciones subjetivas (MOS).
+- El formato de entrada es fijo (`[1, 2, 321, 51]`, FFT 640, hop 320, 16 kHz); usar otras configuraciones requiere adaptar el pipeline.
+- La implementación consumidora debe aportar enmarcado, normalización, aplicación de máscara y síntesis; el repo solo contiene pesos.
+- Soporte limitado a hardware Tenstorrent Tensix en esta release; no se garantiza portabilidad a CUDA sin trabajo adicional.
+- Licencia Apache-2.0 permite uso comercial, pero debe conservarse el `NOTICE` con la atribución al repositorio original y los cambios realizados.
+- No se documentan idiomas soportados ni evaluación multilingüe.
+- Verificar la integridad y procedencia de los pesos antes de usarlos en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/FRCRN_SE_16K-Tensix-BF16
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/FRCRN_SE_16K-Tensix-BF16
 - Modelo base: https://huggingface.co/alibabasglab/FRCRN_SE_16K
-- Repositorio de conversión (referenciado en la model card): https://huggingface.co/Xylolabs/FRCRN_SE_16K-Tenstorrent-Tensix
+- Repositorio de conversión (Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq
 - Script de conversión: https://huggingface.co/Xylolabs/FRCRN_SE_16K-Tenstorrent-Tensix/blob/main/bf16/convert_frcrn.py
 - Documentación de Tenstorrent: https://docs.tenstorrent.com
-- Repositorio de herramientas Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia: https://huggingface.co/Xylolabs/FRCRN_SE_16K-Tenstorrent-Tensix/blob/main/LICENSE

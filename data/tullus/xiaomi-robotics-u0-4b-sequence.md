@@ -2,115 +2,105 @@
 
 ## Resumen
 
-Xiaomi-Robotics-U0-4B-Sequence es un punto de control de la familia Xiaomi-Robotics-U0, un conjunto de modelos autorregresivos multimodales desarrollados por Xiaomi Robotics para síntesis encarnada ("embodied synthesis") sobre modelos fundacionales de mundo. El modelo unifica texto, imágenes y observaciones robóticas en un único espacio de tokens discreto, con un tokenizador visual compartido y un objetivo de predicción de siguiente token, y está inicializado a partir de EMU3.5. Esta variante concreta, publicada en el repositorio TULLUS/Xiaomi-Robotics-U0-4B-Sequence, contiene 5.082.093.056 parámetros reales según sus pesos safetensors (etiquetada como "4B" por el autor) y ocupa 10,2 GB en el repositorio.
+Xiaomi-Robotics-U0 es un modelo fundacional de mundo (world foundation model) de tipo any-to-any desarrollado por Xiaomi Robotics, inicializado a partir de EMU3.5 y entrenado con un objetivo unico de prediccion del siguiente token sobre un espacio de tokens visuales discreto compartido. La familia completa incluye variantes de 34B y de 4B, ademas de checkpoints "Sequence" orientados a tareas secuenciales de robotica. Esta ficha cubre el checkpoint `TULLUS/Xiaomi-Robotics-U0-4B-Sequence`, un fine-tune publicado por el usuario TULLUS sobre `XiaomiRobotics/Xiaomi-Robotics-U0-4B-Sequence`, con 5.082.093.056 parametros reales en safetensors y licencia Apache 2.0.
 
-El interés de esta ficha radica en que la familia U0 cubre seis tareas públicas —T2I, X2I, Scene Gen, Transfer, interleave_subtask e interleave_video—, pero los puntos de control "Sequence" solo soportan las dos últimas y únicamente con el backend eager, sin la aceleración FlashAR. Por tanto, este checkpoint está orientado a generación intercalada de subtareas y a rollouts de vídeo encarnado, no a generación de imágenes de alta resolución acelerada.
+El modelo unifica generacion de imagen texto-a-imagen (T2I), edicion imagen-a-imagen (X2I), generacion de escenas embodied multi-vista, transferencia de observaciones y generacion intercalada de subtareas y video para robótica. Frente a pipelines especializados, emplea un unico transformer autorregresivo que procesa texto, imagenes y observaciones de robot en la misma secuencia de tokens, lo que simplifica el despliegue y permite reutilizar el mismo backend de inferencia.
 
-La model card oficial reporta una velocidad de 5,44 s/imagen a 1024x1024 en una GPU H20 con FlashAR sobre vLLM, 82,86 veces más rápido que AR eager y 3,04 veces más rápido que FlashAR eager. No se dispone de datos de benchmarks de calidad ni de resultados de terceros: la búsqueda web realizada no devolvió ninguna referencia relevante al modelo.
+Es relevante ahora porque Xiaomi ha liberado pesos, codigo de inferencia y codigo de entrenamiento FSDP, junto con un mecanismo de aceleracion propio (FlashAR) que decodifica tokens visuales en grupos anti-diagonales y alcanza 5,44 s/imagen a 1024x1024 en una sola GPU H20, 82,86 veces mas rapido que la ejecucion autorregresiva eager. La variante Sequence aqui descrita anade soporte para `interleave_subtask` e `interleave_video` con backend eager.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo multimodal de la familia Xiaomi-Robotics-U0, inicializado desde EMU3.5; tokenizador visual discreto compartido y objetivo unico de siguiente token sobre secuencias multimodales |
-| Parametros totales | 5.082.093.056 (~5,08 B), calculado a partir de los pesos safetensors; el autor lo etiqueta como "4B" |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer autorregresivo multimodal con tokenizador visual discreto compartido (inicializado desde EMU3.5) |
+| Parametros totales | 5.082.093.056 (5,08B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; los pesos publicados estan en safetensors, con un tamano de repositorio de 10,2 GB coherente con precision BF16 (~2 bytes por parametro) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, con codigo personalizado (tag custom_code, requiere trust_remote_code) |
-| Espacio de tokens | tokenizador visual discreto unificado (BAAI/Emu3.5-VisionTokenizer) |
-| Tareas soportadas por este checkpoint | interleave_subtask e interleave_video, con backend eager |
-| Backend de inferencia | eager (los checkpoints Sequence no soportan FlashAR segun la model card) |
+| Formato de pesos | safetensors, con `custom_code` |
 
 ## Arquitectura y entrenamiento
 
-La familia Xiaomi-Robotics-U0 se define en la model card como un modelo autorregresivo de 34B parámetros para texto, imágenes y observaciones encarnadas, inicializado desde EMU3.5 y con una arquitectura de espacio de tokens unificado: un tokenizador visual discreto compartido y un único objetivo de siguiente token aplicado sobre secuencias multimodales completas. Esta aproximación evita módulos de difusión separados y trata la generación de imagen, la edición, la generación de escenas multi-vista y el rollout de vídeo como una misma tarea de predicción de tokens. La familia incorpora además una variante FlashAR, que decodifica los tokens visuales en grupos anti-diagonales y admite batching con vLLM para inferencia a alta resolución.
+La arquitectura es un transformer autorregresivo que opera sobre un unico objetivo de prediccion del siguiente token aplicado a secuencias multimodales. Texto, imagenes y observaciones embodied se codifican en un espacio de tokens discreto compartido mediante un tokenizador visual (BAAI/Emu3.5-VisionTokenizer), de modo que todas las modalidades se modelan con la misma cabeza y la misma logica de decodificacion. El modelo se inicializa desde EMU3.5 y se especializa en sintesis embodied: generacion de escenas multi-vista, transferencia de observaciones y rollouts de video con subtareas intercaladas.
 
-Los detalles concretos de entrenamiento de este checkpoint (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. La model card sí indica que en septiembre de 2026 se publicaron los pesos de Xiaomi-Robotics-U0-4B, Xiaomi-Robotics-U0-Sequence y Xiaomi-Robotics-U0-4B-Sequence junto con el código de entrenamiento basado en FSDP, y que el informe técnico apareció en julio de 2026. La única cifra de rendimiento publicada es de velocidad, no de calidad: 5,44 s/imagen a 1024x1024 en una H20 con FlashAR sobre vLLM, 82,86x más rápido que AR eager y 3,04x más rápido que FlashAR eager.
+El checkpoint base `Xiaomi-Robotics-U0-4B-Sequence` corresponde a la variante de 4B orientada a tareas secuenciales (`interleave_subtask`, `interleave_video`) con backend eager. El fine-tune de TULLUS mantiene la misma arquitectura y anade la etiqueta any-to-any en el pipeline. Xiaomi publico codigo de entrenamiento FSDP en septiembre de 2026, aunque la composicion exacta del dataset, el numero de tokens de entrenamiento y el uso de RLHF o DPO no se detallan en la informacion disponible. La innovacion tecnica destacada es FlashAR, que decodifica tokens visuales en grupos anti-diagonales y admite batching con vLLM para inferencia de alta resolucion.
 
 ## Capacidades
 
-- Generacion de subtareas intercaladas (interleave_subtask): dado un conjunto de observaciones iniciales y una instrucción de tarea, produce texto de subtareas intercalado con observaciones.
-- Rollout de video encarnado (interleave_video): a partir de una observación inicial y contexto de tarea, genera una secuencia de vídeo de la ejecución.
-- Modelado de mundo visual: representación de escenas y dinámica de manipulación robótica dentro del mismo espacio de tokens que el texto.
-- Generacion y edicion de imagen en la familia: T2I y X2I están soportadas por los checkpoints U0, U0-4B y U0-FlashAR, no por los checkpoints Sequence según la model card.
-- Generacion de escenas multi-vista y transferencia: tareas Scene Gen y Transfer, igualmente asociadas a los checkpoints no-Sequence.
-- Procesamiento multimodal any-to-any: el pipeline declarado es any-to-any, con entradas y salidas que combinan texto e imagen.
-- Inferencia distribuida y batching: el repositorio de inferencia incluye ejecución eager y backend vLLM, con parches específicos para AR y FlashAR, además de una demo Gradio.
-- Tool calling, function calling y modo de razonamiento explícito: no disponible en la información proporcionada.
-- Capacidades de audio: no disponible.
-- Idiomas soportados: no disponible.
+- Generacion de imagen a partir de texto (T2I), incluyendo resoluciones de 1024x1024.
+- Edicion y generacion condicionada por imagen de referencia (X2I).
+- Generacion de escenas embodied multi-vista a partir de descripcion de escena y tarea.
+- Transferencia de observaciones embodied a escenas RGB multi-vista objetivo.
+- Generacion intercalada de subtareas y observaciones (`interleave_subtask`).
+- Generacion de rollouts de video embodied (`interleave_video`) con backend eager.
+- Procesamiento any-to-any: entrada y salida en texto, imagen y observaciones de robot dentro de una misma secuencia.
+- Aceleracion FlashAR con decodificacion en grupos anti-diagonales y soporte de batching en vLLM.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Planificación de subtareas en robótica de manipulación: se introducen las observaciones iniciales y una instrucción de alto nivel, y el modelo devuelve una secuencia intercalada de subtareas en texto y observaciones, utilizable como planificador de alto nivel para una política de bajo nivel. Es el caso de uso central de esta variante Sequence.
-- Generación de datos sintéticos para entrenamiento de políticas: los rollouts de vídeo encarnado permiten aumentar datasets de demostración escasos con trayectorias sintéticas etiquetadas, reduciendo el coste de teleoperación.
-- Evaluación offline de políticas en un modelo de mundo: simular el resultado esperado de una secuencia de acciones antes de ejecutarla en hardware real, como paso de verificación previo al despliegue.
-- Model-based RL y planificación a corto horizonte: usar el rollout de vídeo como aproximación del entorno para comparar candidatos de acción sin coste de simulación física.
-- Investigación en modelos fundacionales de mundo: al compartir espacio de tokens entre texto e imagen, permite estudiar transferencia entre generación visual y razonamiento encarnado con un único objetivo de entrenamiento.
-- Prototipado interactivo con Gradio: el repositorio incluye puntos de entrada Gradio para flujos de T2I, X2I, Scene Gen y Transfer de la familia, útiles para validar el pipeline antes de integrarlo en un sistema propio.
-- Reentrenamiento y ajuste con FSDP: el código de entrenamiento FSDP publicado en septiembre de 2026 permite adaptar el checkpoint a dominios robóticos específicos con recursos multi-GPU.
+- Planificacion de tareas de manipulacion robotica: el modelo recibe la observacion inicial y la instruccion de tarea y genera una secuencia intercalada de subtareas en texto y observaciones, util como planificador de alto nivel para un controlador de bajo nivel.
+- Simulacion y aumento de datos para entrenamiento de politicas: `Scene Gen` produce observaciones multi-vista sinteticas de escenas descritas, lo que permite ampliar datasets de robotica sin coste de captura real.
+- Transferencia de dominio entre camaras o entornos: la tarea `Transfer` convierte una observacion condicionada en una escena RGB multi-vista objetivo, util para adaptar datos entre montajes de sensores distintos.
+- Generacion de video de rollout para evaluacion offline: `interleave_video` permite previsualizar la evolucion de una tarea antes de ejecutarla en hardware, reduciendo riesgo en pruebas con robots reales.
+- Edicion de imagenes tecnicas y de producto: la tarea X2I admite una imagen de referencia mas una instruccion para generar variantes o correcciones, aprovechando el mismo backbone multimodal.
+- Generacion de imagenes de catalogo o documentacion: T2I a 1024x1024 con FlashAR y vLLM alcanza 5,44 s/imagen en una H20, adecuado para lotes moderados en produccion.
+- Prototipado de interfaces embodied en Gradio: el repositorio de inferencia incluye entry points Gradio y configuraciones componibles, lo que facilita demos rapidas de las seis tareas publicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K ni equivalentes multimodales) en la informacion disponible. El único dato cuantitativo reportado en la model card es de latencia, y corresponde a la variante FlashAR de la familia, no a este checkpoint:
+La informacion disponible solo incluye metricas de velocidad de inferencia para FlashAR, no resultados de benchmarks academicos estandar.
 
 | Metrica | Valor | Contexto |
 |---|---|---|
-| Latencia T2I 1024x1024 | 5,44 s/imagen | FlashAR sobre vLLM, una GPU H20 |
-| Aceleracion frente a AR eager | 82,86x | FlashAR vLLM vs AR eager |
-| Aceleracion frente a FlashAR eager | 3,04x | FlashAR vLLM vs FlashAR eager |
+| T2I 1024x1024, FlashAR + vLLM | 5,44 s/imagen | Una GPU H20 |
+| Aceleracion frente a AR eager | 82,86x | Misma resolucion y hardware |
+| Aceleracion frente a FlashAR eager | 3,04x | Misma resolucion y hardware |
 
-Advertencia: los checkpoints Sequence, incluido este, solo soportan el backend eager según la model card, por lo que las cifras de FlashAR no son aplicables directamente a este repositorio.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: en torno a 10,2 GB solo para pesos, mas cache KV y activaciones. Con contexto y resoluciones altas, el consumo efectivo es superior; no se dispone de cifras oficiales de VRAM maxima.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 5-6 GB de pesos, mas estados de inferencia (estimacion derivada del numero de parametros, no confirmada por el autor).
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 3 GB de pesos, mas estados de inferencia (estimacion derivada, no confirmada).
-- Cabe en GPU de consumo: sí, en BF16 debería caber en tarjetas de 24 GB como la RTX 4090 o la RTX 3090, siempre que la longitud de secuencia y la resolución se mantengan moderadas. No hay confirmación oficial de compatibilidad.
-- GPU de datacenter recomendadas: la model card cita una H20 para la medición de velocidad. Para el modelo de 34B de la familia se requieren configuraciones multi-GPU; para este checkpoint de ~5 B no se documentan requisitos oficiales.
-- Opciones de despliegue: ejecucion eager (soportada oficialmente por los checkpoints Sequence), backend vLLM con parches AR y FlashAR para el resto de la familia, y demo Gradio. No hay evidencia de soporte para llama.cpp, Ollama o TGI.
-- Latencia y throughput: la unica cifra publicada es la de FlashAR en H20 (5,44 s/imagen a 1024x1024); no hay datos de latencia ni throughput para esta variante Sequence.
-- Requisito adicional: el tokenizador visual procede de BAAI/Emu3.5-VisionTokenizer y debe descargarse por separado.
+- VRAM estimada para inferencia: con 5,08B parametros, en FP16 se requieren aproximadamente 10-11 GB solo para pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits unos 5-6 GB y en 4 bits unos 3-4 GB, aunque no se publican cuantizaciones oficiales.
+- GPU recomendadas: H20 (referencia de rendimiento publicada), A100 y H100 para despliegues de produccion; RTX 4090 (24 GB) es viable en FP16 para las tareas de imagen, con margen limitado para contextos largos.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas en FP16 y en tarjetas de 8-12 GB si se dispone de cuantizacion, que no esta publicada oficialmente.
+- Opciones de despliegue: vLLM con los patch sets AR / FlashAR incluidos en el repositorio de inferencia, ejecucion eager nativa, y entry points Gradio. No se menciona soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 5,44 s/imagen a 1024x1024 en una H20 con FlashAR + vLLM; el resto de combinaciones no dispone de cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tareas soportadas | Backend | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xiaomi-Robotics-U0-4B-Sequence (este) | ~5,08 B (safetensors) | interleave_subtask, interleave_video | eager | Apache 2.0 | Hugging Face (repo TULLUS) |
-| Xiaomi-Robotics-U0-Sequence | no disponible | interleave_subtask, interleave_video | eager | Apache 2.0 | Hugging Face (XiaomiRobotics) |
-| Xiaomi-Robotics-U0-4B | no disponible | T2I, X2I, Scene Gen, Transfer | AR y FlashAR | Apache 2.0 | Hugging Face (XiaomiRobotics) |
-| Xiaomi-Robotics-U0 | 34 B | T2I, X2I, Scene Gen, Transfer | AR y FlashAR | Apache 2.0 | Hugging Face y ModelScope |
-| Xiaomi-Robotics-U0-FlashAR | no disponible | T2I, X2I, Scene Gen, Transfer | FlashAR sobre vLLM | Apache 2.0 | Hugging Face y ModelScope |
-| EMU3.5 (BAAI) | no disponible | modelo base multimodal del que se inicializa la familia | no disponible | no disponible | Hugging Face (tokenizador visual) |
+| TULLUS/Xiaomi-Robotics-U0-4B-Sequence | 5,08B | no disponible | T2I, X2I, Scene Gen, Transfer, interleave_subtask, interleave_video | Apache 2.0 | Hugging Face |
+| XiaomiRobotics/Xiaomi-Robotics-U0 | 34B | no disponible | T2I, X2I, Scene Gen, Transfer | Apache 2.0 | Hugging Face, ModelScope |
+| XiaomiRobotics/Xiaomi-Robotics-U0-4B | no disponible | no disponible | T2I, X2I, Scene Gen, Transfer | Apache 2.0 | Hugging Face |
+| XiaomiRobotics/Xiaomi-Robotics-U0-FlashAR | no disponible | no disponible | T2I, X2I, Scene Gen, Transfer, con aceleracion FlashAR | Apache 2.0 | Hugging Face, ModelScope |
 
-No se dispone de datos de contexto, benchmarks ni rendimiento comparado para ninguno de estos modelos en la informacion proporcionada, por lo que la comparativa se limita a parametros declarados, tareas soportadas y disponibilidad.
+No se dispone de datos de benchmarks comparativos con modelos de otras familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Procedencia del repositorio: el punto de control analizado está publicado bajo la cuenta TULLUS, no bajo la cuenta oficial XiaomiRobotics. Debe verificarse si es una réplica de los pesos oficiales antes de usarlo en producción.
-- Sin validación comunitaria: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe evidencia de uso ni verificación independiente.
-- Backend limitado: los checkpoints Sequence solo admiten ejecución eager según la model card, lo que excluye la aceleración FlashAR y el batching de vLLM descritos para la familia. Las cifras de velocidad publicitadas no aplican a este checkpoint.
-- Código personalizado: el repositorio requiere trust_remote_code para cargar la implementación, lo que implica ejecutar código del autor.
-- Idiomas no declarados: la model card no especifica idiomas soportados, por lo que el comportamiento multilingüe es desconocido.
-- Longitud de contexto no declarada: no se puede dimensionar el número de turnos, observaciones o fotogramas que admite una secuencia sin pruebas empíricas.
-- Riesgo de alucinación visual: al ser un modelo generativo autorregresivo sobre tokens visuales, los rollouts de vídeo y las observaciones generadas pueden divergir de la dinámica física real; no deben usarse como sustituto de una simulación validada en lazos de control reales.
-- Uso previsto limitado: las tareas T2I, X2I, Scene Gen y Transfer no están soportadas por este checkpoint, solo por otras variantes de la familia.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia se declara en la model card y en un fichero LICENSE del repositorio de GitHub; conviene revisar también los términos del tokenizador visual de BAAI y de los pesos originales de Xiaomi Robotics.
-- Verificación bibliográfica: la búsqueda web realizada no devolvió resultados relevantes sobre esta familia de modelos, por lo que no ha sido posible contrastar la información de la model card con fuentes independientes.
+- El fine-tune de TULLUS no documenta datos de entrenamiento adicionales, hiperparametros ni evaluacion propia; su comportamiento puede diferir del checkpoint base de Xiaomi.
+- No se publican resultados de benchmarks, por lo que el rendimiento cualitativo frente al modelo base no esta verificado.
+- No hay informacion sobre sesgos, composicion del dataset ni filtrado de datos, lo que impide evaluar riesgos de sesgo de forma rigurosa.
+- Riesgo de alucinacion en la generacion de subtareas y observaciones: las predicciones de escenas o rollouts pueden ser fisicamente inconsistentes y no deben usarse como unica fuente para control de robot real.
+- La longitud de contexto no esta publicada, lo que limita la planificacion de cargas con secuencias largas.
+- Los idiomas soportados no estan documentados; el rendimiento fuera del ingles no puede asumirse.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo depende de `custom_code` y de un tokenizador visual externo (Emu3.5-VisionTokenizer), cuyas condiciones deben revisarse por separado.
+- Las variantes Sequence requieren backend eager para `interleave_subtask` e `interleave_video`, sin la aceleracion FlashAR, lo que implica mayor latencia.
+- El modelo esta orientado a investigacion en robotica; su uso en produccion requiere validacion adicional y salvaguardas en el bucle de control.
 
 ## Enlaces
 
-- Repositorio analizado: https://huggingface.co/TULLUS/Xiaomi-Robotics-U0-4B-Sequence
-- Punto de control oficial de la familia: https://huggingface.co/XiaomiRobotics/Xiaomi-Robotics-U0-4B-Sequence
-- Coleccion oficial en Hugging Face: https://huggingface.co/collections/XiaomiRobotics/xiaomi-robotics-u0
-- Informe tecnico (arXiv): https://arxiv.org/abs/2607.11643
-- Pagina de proyecto: https://robotics.xiaomi.com/xiaomi-robotics-u0.html
-- Repositorio de codigo: https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0
-- Instrucciones de inferencia: https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0/blob/main/inference/README.md
-- Licencia: https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0/blob/main/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/TULLUS/Xiaomi-Robotics-U0-4B-Sequence
+- Modelo base: https://huggingface.co/XiaomiRobotics/Xiaomi-Robotics-U0-4B-Sequence
+- Paper (arXiv 2607.11643): https://arxiv.org/abs/2607.11643
+- Pagina del proyecto: https://robotics.xiaomi.com/xiaomi-robotics-u0.html
+- Coleccion en Hugging Face: https://huggingface.co/collections/XiaomiRobotics/xiaomi-robotics-u0
 - Coleccion en ModelScope: https://modelscope.cn/collections/XiaomiRobotics/Xiaomi-Robotics-U0
-- Tokenizador visual (BAAI/Emu3.5-VisionTokenizer): https://huggingface.co/BAAI/Emu3.5-VisionTokenizer/
+- Repositorio de inferencia: https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0/blob/main/inference/README.md
+- Repositorio principal: https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0
+- Tokenizador visual: https://huggingface.co/BAAI/Emu3.5-VisionTokenizer/

@@ -5,7 +5,7 @@
   "author": "enver",
   "url": "https://huggingface.co/enver/rootformer-code-v25-khalilswe-27b-GGUF",
   "created_at": "2026-12-05T12:32:06.000Z",
-  "updated_at": "2026-12-07T00:03:46.000Z",
+  "updated_at": "2026-12-07T21:15:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 780,
+  "downloads_30d": 2127,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

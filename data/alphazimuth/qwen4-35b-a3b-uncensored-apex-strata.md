@@ -2,104 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-APEX-Strata es un paquete de inferencia precompilado publicado por alphaZimuth para el motor Strata Terminal, orientado a Windows con GPU NVIDIA CUDA. No se trata de un modelo entrenado desde cero, sino de una redistribucion cuantizada del checkpoint OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez deriva de la familia Qwen4 en su variante MoE de 35B parametros totales y 3B activos. El paquete incluye el tronco GGUF dividido, su tabla PLE (lookup table) correspondiente y un engine pack precompilado con tokenizer, todo listo para lanzarse con el launcher Start-Strata.cmd.
+Qwen4-35B-A3B-Uncensored-APEX-Strata es un paquete de cuantizaciones GGUF del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, preparado por el usuario alphaZimuth para su ejecución en Strata, un motor de inferencia local para Windows con CUDA. El modelo base es una variante sin censura de la familia Qwen4 con arquitectura Mixture of Experts (MoE), 35 mil millones de parámetros nominales y aproximadamente 3 mil millones activos por token, según indica el nombre. El paquete incluye tres niveles de cuantización (Nano, Balanced y Quality), un runtime MTP Q8_0 para decodificación asistida por draft y un codificador de imagen BF16 que habilita entrada multimodal.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso de distribucion de modelos pensada para ejecucion local en hardware de consumo, con tres niveles de calidad (Nano, Balanced, Quality) y metricas de prefill y decode medidas en una RTX 5090 D v2 de 24 GB. Por otro, ejemplifica una practica creciente: la publicacion de paquetes de inferencia "listos para usar" que encapsulan cuantizacion, motor y tokenizer, reduciendo la friccion de despliegue a costa de atarse a un runtime concreto.
+La relevancia de esta ficha reside en que empaqueta, en un único repositorio, todo lo necesario para ejecutar un modelo MoE multimodal de gran tamaño en una GPU de consumo: tronco GGUF, tabla PLE, tokenizador, encoder de visión y runtime de decodificación especulativa. El autor publica benchmarks de velocidad y una comparación de calidad frente a una cuantización oficial de Qwen (Unsloth UD-Q5_K_XL), lo que permite evaluar el compromiso entre tamaño, velocidad y fidelidad.
 
-El modelo subyacente es un transformer con mezcla de expertos (MoE), afinado por OpenUncensored para eliminar restricciones de alineamiento. La licencia declarada es Apache 2.0, lo que permite uso comercial, aunque el autor original del checkpoint base no ha publicado detalles de entrenamiento ni benchmarks en la informacion disponible. El repositorio ocupa 116,6 GB y acumula 0 descargas y 0 likes en el momento de la consulta.
+No obstante, conviene advertir que la información disponible es exclusivamente la model card del autor y los metadatos de Hugging Face; no hay papers, documentación del modelo base ni datos de entrenamiento publicados en esta ficha. Los parámetros totales reales declarados en safetensors son 20.480.458.752 (unos 20,5 mil millones), cifra que no coincide con el "35B" del nombre comercial, por lo que se recomienda tratar la nomenclatura con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun la nomenclatura A3B del modelo base |
-| Parametros totales | 20.480.458.752 (dato real de safetensors); la nomenclatura del nombre indica 35B, discrepancia no aclarada en la informacion disponible |
-| Parametros activos | 3B (indicado por el sufijo A3B del nombre) |
-| Longitud de contexto | 32K tokens (configurado por el launcher de Strata) |
-| Tipos de cuantizacion | GGUF en tres tiers: Nano (Q4_0 PLE, 24,71 GB), Balanced (Q8_0 PLE, 48,80 GB), Quality (Q6_K en expertos enrutados y Q5_0 PLE, 44,76 GB) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer Mixture of Experts (MoE) con soporte multimodal image-text-to-text; detalles internos no disponibles |
+| Parametros totales | 20.480.458.752 (según safetensors); el nombre comercial indica 35B |
+| Parametros activos | Aproximadamente 3B por token (según el sufijo A3B del nombre); no confirmado en la información disponible |
+| Longitud de contexto | 32K tokens (valor por defecto del launcher Strata); máximo nativo no disponible |
+| Tipos de cuantizacion | GGUF en tres tiers: Nano (Q4_0 en PLE), Balanced (Q8_0 en PLE), Quality (Q6_K en expertos enrutados); PLE y MTP en Q8_0; encoder de imagen en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF dividido (split GGUF trunk) mas tabla PLE y engine pack propietario de Strata |
+| Formato de pesos | GGUF (tronco, PLE, MTP runtime, mmproj BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos, tal como indica la nomenclatura Qwen4-35B-A3B: 35B parametros totales y 3B activos por token. El checkpoint del que deriva este paquete es OpenUncensored/Qwen4-35B-A3B-Uncensored, en revision e347b9c6954e6a2277e6805247cc8497488b2c2a, un afinamiento del Qwen4 original orientado a eliminar el alineamiento restrictivo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el checkpoint base.
+El modelo base es un transformer con mezcla de expertos (MoE) de la familia Qwen4, según la nomenclatura del repositorio. El sufijo "A3B" sugiere aproximadamente 3 mil millones de parámetros activos por token, aunque no se detalla el número total de expertos ni la estrategia de enrutamiento. La model card menciona un componente denominado PLE (tabla de embeddings o proyección asociada) y un runtime MTP (Multi-Token Prediction) que actúa como draft para decodificación especulativa, lo que indica que el modelo base incorpora cabezas de predicción multi-token.
 
-La innovacion tecnica de este paquete no reside en el modelo, sino en el formato de distribucion. Strata Terminal utiliza una tabla PLE (lookup table) separada del tronco GGUF, lo que permite cambiar la precision de esa tabla sin recompilar el modelo completo. El launcher sirve un contexto de 32K con KV cache en INT8 y soporta decodificacion especulativa mediante el flag --spec 2. Los tres tiers permiten al usuario elegir entre velocidad de decode (Nano, 248,7 tok/s), velocidad de prefill (Balanced, 6.062,6 tok/s) o calidad de cuantizacion (Quality, Q6_K en expertos enrutados).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o fine-tuning de seguridad. El autor indica que las cuantizaciones derivan del checkpoint BF16 de OpenUncensored en la revisión `e347b9c6954e6a2277e6805247cc8497488b2c2a`, pero no se documenta el proceso de entrenamiento del modelo original. La innovación técnica destacable del paquete es la integración de decodificación especulativa MTP con un runtime Q8_0 compartido, que según el autor mejora la velocidad de decodificación entre un 12,3 % y un 25,5 % según el tier.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles y, presumiblemente, multilingue, aunque los idiomas no estan declarados en la informacion disponible.
-- Razonamiento y generacion de codigo heredados del modelo base Qwen4, si bien no se documentan capacidades especificas en la model card del paquete.
-- Modo "uncensored": el checkpoint base ha sido afinado para reducir rechazos y restricciones de contenido.
-- Servidor compatible con la API de OpenAI en http://127.0.0.1:8080/v1, lo que facilita la integracion con clientes existentes.
-- Soporte de decodificacion especulativa (--spec 2) para acelerar la generacion.
-- Gestion de contexto largo de hasta 32K tokens con KV cache INT8.
-- No se documenta soporte de tool calling, function calling, vision, audio ni modo thinking en la informacion disponible.
+- Generación de texto y razonamiento general, incluyendo tareas aritméticas y de manipulación de cadenas (57 de las 100 tareas del benchmark interno son de este tipo).
+- Procesamiento de imágenes: pipeline image-text-to-text con encoder BF16, capaz de identificar imágenes de prueba (rojo y azul) según la verificación del autor.
+- Decodificación especulativa mediante MTP, con ganancia de velocidad medible en decodificación.
+- Cuantización multinivel para adaptar el modelo a distintos presupuestos de VRAM y almacenamiento.
+- Compatibilidad con API OpenAI en el servidor local de Strata (`http://127.0.0.1:8080/v1`).
+- Soporte de tool calling, agentes o multi-step reasoning: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; la model card está en inglés y chino simplificado, pero no se declaran idiomas soportados por el modelo.
+- Modo "uncensored": el modelo base está etiquetado como sin censura, lo que implica ausencia de filtros de seguridad en las respuestas.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo Windows con GPU NVIDIA: el paquete esta disenado para lanzarse con doble clic en Start-Strata.cmd, lo que reduce la barrera de entrada para investigadores que quieren probar un MoE de gran tamano sin configurar manualmente llama.cpp o vLLM.
-- Prototipado rapido de aplicaciones de texto: el servidor compatible con OpenAI permite apuntar cualquier cliente (LangChain, LlamaIndex, SDK oficial) a http://127.0.0.1:8080/v1 sin cambiar codigo.
-- Investigacion sobre alineamiento y censura: al ser un checkpoint "uncensored", resulta util para estudiar el comportamiento del modelo ante prompts que el Qwen4 original rechazaria, comparando respuestas entre el modelo base y este afinamiento.
-- Generacion de contenido creativo sin filtros: escritura de ficcion, guiones o material editorial donde las restricciones de contenido del modelo original serian un obstaculo, con la advertencia de que el usuario asume la responsabilidad legal del output.
-- Evaluacion comparativa de cuantizaciones: los tres tiers (Nano, Balanced, Quality) permiten medir el impacto de la precision en la calidad del output y en el throughput sobre el mismo hardware, algo util para calibrar pipelines de produccion.
-- Procesamiento de documentos largos: con 32K de contexto y KV cache INT8, el modelo puede resumir o extraer informacion de contratos, informes o articulos que no caben en modelos de contexto corto.
-- Fine-tuning posterior sobre dominio especifico: al estar bajo Apache 2.0 y distribuirse en GGUF, sirve como punto de partida para adaptaciones con LoRA, aunque el formato GGUF complica el reentrenamiento directo y requeriria volver al checkpoint BF16 original.
+- Inferencia local en GPU de consumo: el tier Nano (24,71 GB) está pensado para ejecutarse en una RTX 5090 de 24 GB con contexto de 32K e INT8 KV, lo que permite desplegar un MoE multimodal en un equipo de sobremesa sin infraestructura de servidor.
+- Asistente multimodal de escritorio: con el encoder BF16 activado, el modelo puede recibir imágenes y texto en un flujo image-text-to-text, útil para tareas de descripción, clasificación visual o respuesta a preguntas sobre capturas de pantalla.
+- Prototipado de agentes con API compatible OpenAI: el servidor Strata expone `/v1`, de modo que herramientas que ya consumen la API de OpenAI pueden apuntar a `http://127.0.0.1:8080/v1` y usar los alias `apex-nano`, `apex-balanced` o `apex-quality`.
+- Evaluación de cuantizaciones: el repositorio incluye tres tiers con benchmarks de velocidad y una comparación de calidad frente a UD-Q5_K_XL, lo que permite a un investigador medir el impacto de la cuantización en su propio conjunto de tareas antes de fijar una versión en producción.
+- Generación de texto sin restricciones de contenido: al tratarse de una variante "uncensored", puede emplearse en investigación sobre sesgos, red teaming o generación creativa donde los filtros estándar resultan limitativos, siempre con las salvaguardas adecuadas.
+- Despliegue en Windows con CUDA: el launcher `Start-Strata.cmd` y los scripts PowerShell facilitan la puesta en marcha en entornos Windows 11 con NVIDIA, reduciendo la fricción de configuración para equipos de desarrollo que no usan Linux.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son las metricas de throughput del propio paquete, medidas en una RTX 5090 D v2 de 24 GB con contexto de 32K, KV cache INT8 y --spec 2:
+El autor publica dos conjuntos de datos: velocidad de prefill y decodificación por tier, y una comparación de calidad en 100 tareas puntuadas automáticamente. Las mediciones se realizaron en una RTX 5090 D v2 de 24 GB, Windows 11, Strata `q4_lite` 0.1.74, contexto de 32K e INT8 KV.
 
-| Tier | Tamano de descarga | PLE | Prefill (tok/s) | Decode (tok/s) |
-|---|---:|---|---:|---:|
-| Nano | 24,71 GB | Q4_0 | 3.192,0 | 248,7 |
-| Balanced | 48,80 GB | Q8_0 | 6.062,6 | 195,4 |
-| Quality | 44,76 GB | Q5_0 | 6.000,8 | 171,9 |
+| Tier | Descarga base | PLE | Prefill (tok/s) | Decode (tok/s) | Decode con MTP (tok/s) | Ganancia |
+|---|---:|---|---:|---:|---:|---:|
+| Nano | 24,71 GB | Q4_0 | 3.233,0 | 249,4 | 280,0 | +12,3 % |
+| Balanced | 48,80 GB | Q8_0 | 6.060,3 | 190,7 | 227,0 | +19,0 % |
+| Quality | 44,76 GB | Q5_0 | 5.870,0 | 172,3 | 216,3 | +25,5 % |
 
-El autor indica que la mediana de throughput difirio menos de un 2% entre el paquete precompilado y la misma configuracion leyendo la PLE desde el GGUF original. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni para el modelo base ni para este paquete.
+Comparación de calidad (100 tareas, temperatura 0, tres ejecuciones):
+
+| Modelo | Puntuaciones | Media / 100 | Decode (tok/s) |
+|---|---|---:|---:|
+| APEX-I-Balanced | 84 / 85 / 82 | 83,7 | 253 |
+| APEX-I-Quality | 81 / 81 / 83 | 81,7 | 239 |
+| Unsloth UD-Q5_K_XL (base Qwen oficial) | 84 / 85 / 82 | 83,7 | 262 |
+
+El autor señala que la prueba de McNemar pareada para la diferencia de 2,0 puntos entre Balanced y Quality arroja p = 0,453, por lo que la evidencia de una diferencia real de capacidad es limitada. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el tier Nano (24,71 GB) requiere al menos 24 GB de VRAM para caber con contexto de 32K y KV cache INT8; el tier Balanced (48,80 GB) y el Quality (44,76 GB) exigen 48 GB o mas, por lo que no caben en GPU de consumo de 24 GB.
-- GPU recomendadas: RTX 5090 D v2 de 24 GB para el tier Nano (unica configuracion medida por el autor); para Balanced y Quality se necesitan GPUs de 48 GB o superiores, como A6000, A100 80GB o H100.
-- Cabe en GPU de consumo: solo el tier Nano en RTX 5090 o RTX 4090 (24 GB), con la advertencia de que el contexto util se vera reducido si se comparte VRAM con el sistema.
-- Opciones de despliegue: exclusivamente Strata Terminal (version 0.1.74.4 probada, engine 0.1.74) con el engine q4_lite NVIDIA CUDA. No se documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI en la informacion disponible.
-- Latencia y throughput: segun la tabla anterior, el tier Nano alcanza 248,7 tok/s de decode y 3.192,0 tok/s de prefill; el Balanced prioriza prefill (6.062,6 tok/s) a costa de decode (195,4 tok/s).
-- Sistema operativo: Windows con NVIDIA CUDA; no se menciona soporte de Linux o macOS.
+- VRAM estimada: el tier Nano requiere al menos 24,71 GB de descarga base más el runtime MTP (2,00 GB) y el encoder de imagen (0,90 GB) si se activan; el autor lo ejecuta en una RTX 5090 de 24 GB, lo que sugiere que el ajuste es muy justo y depende de la cuantización del KV cache (INT8).
+- GPU recomendadas: RTX 5090 (24 GB) es la plataforma de referencia del autor; para los tiers Balanced (48,80 GB) y Quality (44,76 GB) se necesita una GPU con más VRAM o descarga a RAM del sistema (el autor dispone de 61,6 GB de RAM en su equipo de prueba).
+- Cabe en GPU de consumo: sí, el tier Nano en una RTX 5090 de 24 GB; otros modelos de consumo con 24 GB o más podrían funcionar, pero no se han publicado pruebas.
+- Opciones de despliegue: Strata Terminal con el componente Qwen4 `q4_lite` para NVIDIA CUDA (versión probada 0.1.74.4, motor 0.1.74). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: prefill entre 3.233 y 6.060 tok/s y decodificación entre 172 y 280 tok/s según tier y uso de MTP, medidos en la RTX 5090 D v2 con contexto de 32K.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo base ni de este paquete, por lo que la comparativa se limita a caracteristicas estructurales. Se comparan con alternativas MoE de tamano y proposito similares:
+| Modelo | Parámetros | Contexto | Calidad (100 tareas) | Decode (tok/s) | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| APEX-I-Balanced (este repo) | ~20,5B totales / ~3B activos | 32K | 83,7 | 253 | Apache 2.0 | Hugging Face |
+| APEX-I-Quality (este repo) | ~20,5B totales / ~3B activos | 32K | 81,7 | 239 | Apache 2.0 | Hugging Face |
+| Unsloth UD-Q5_K_XL (base Qwen oficial) | No disponible | No disponible | 83,7 | 262 | No disponible | Hugging Face |
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato de despliegue |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-APEX-Strata | 20,48B reales (nominal 35B) / 3B | 32K | Apache 2.0 | GGUF + Strata (Windows/CUDA) |
-| Qwen4-35B-A3B (original) | 35B / 3B | no disponible | no disponible | safetensors, GGUF |
-| Mixtral 8x7B | 46,7B / 12,9B | 32K | Apache 2.0 | safetensors, GGUF |
-| DeepSeek-V2-Lite | 15,7B / 2,4B | 32K | no disponible | safetensors |
-
-La ventaja principal de este paquete es el throughput medido en hardware de consumo y la integracion con un launcher que abstrae la configuracion. La desventaja es la dependencia de un runtime propietario y la falta de benchmarks de calidad que permitan comparar su rendimiento real frente a Mixtral o DeepSeek-V2-Lite.
+No se dispone de datos de otros modelos comparables de la misma categoría (MoE multimodal de ~20-35B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parametros: el nombre indica 35B pero el dato real de safetensors es 20,48B. Esta inconsistencia no se aclara en la model card y debe verificarse antes de dimensionar hardware.
-- Dependencia de runtime: el paquete solo funciona con Strata Terminal en Windows con CUDA. No es portable a llama.cpp, Ollama, vLLM ni a entornos Linux, lo que limita su uso en produccion o en la nube.
-- Modelo "uncensored": el checkpoint base ha sido afinado para eliminar restricciones de contenido, lo que implica riesgo de generar material ofensivo, ilegal o danino. El usuario asume la responsabilidad legal y etica del output.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad, y los modelos afinados para eliminar rechazos suelen mostrar menor calibracion en la deteccion de incertidumbre.
-- Idiomas no declarados: no se especifica que lenguas soporta el modelo, por lo que el rendimiento en castellano es desconocido.
-- Sin benchmarks de calidad: no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones humanas, ni para el modelo base ni para el paquete, lo que impide comparar su calidad real frente a alternativas.
-- Licencia: Apache 2.0 permite uso comercial, pero el checkpoint base (OpenUncensored/Qwen4-35B-A3B-Uncensored) podria tener condiciones adicionales no reflejadas en este paquete; conviene revisar la licencia del modelo original.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validacion por parte de la comunidad.
-- Variabilidad en outputs largos: el autor reporta que las salidas largas de Balanced y Quality variaron entre reinicios con temperatura 0, lo que indica falta de determinismo incluso con decodificacion greedy.
+- El nombre comercial "35B-A3B" no coincide con los parámetros totales reales declarados en safetensors (20,48 mil millones); conviene verificar la arquitectura antes de dimensionar hardware.
+- La variante "uncensored" implica ausencia de filtros de seguridad; su uso en producción requiere salvaguardas externas y revisión legal según el contexto de aplicación.
+- El autor no documenta sesgos conocidos, datos de entrenamiento ni evaluación de alucinación; no hay información disponible sobre estos riesgos.
+- Los benchmarks de calidad se limitan a 100 tareas, con 57 de ellas aritméticas y de cadenas, y la diferencia entre tiers no es estadísticamente significativa (p = 0,453); no deben extrapolarse a capacidades generales.
+- El contexto por defecto es de 32K tokens; el máximo nativo no está documentado.
+- El despliegue está ligado a Strata Terminal en Windows con CUDA; no se documentan rutas alternativas (Linux, macOS, otros motores) en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus datos de entrenamiento no están documentados en esta ficha, por lo que se recomienda revisar la licencia del checkpoint original antes de un despliegue comercial.
+- El encoder de visión usa codificación en CPU, lo que puede añadir latencia en el procesamiento de imágenes.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/alphaZimuth/Qwen4-35B-A3B-Uncensored-APEX-Strata
-- Checkpoint base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Release GGUF original: https://huggingface.co/alphaZimuth/Qwen4-35B-A3B-Uncensored-APEX-GGUF
-- Releases de Strata Terminal: https://github.com/Niko1221/Strata/releases
+- Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Release GGUF original APEX-I: https://huggingface.co/alphaZimuth/Qwen4-35B-A3B-Uncensored-APEX-GGUF
+- Releases de Strata: https://github.com/Niko1221/Strata/releases
+- Guía de Hugging Face CLI: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Resultados MTP y visión: mtp-results.json (en el repositorio)
+- Resultados baseline: results.json (en el repositorio)
+- Checksums SHA-256: SHA256SUMS.txt (en el repositorio)
+- Licencia: LICENSE (en el repositorio)
 - Interfaz local de Strata: http://127.0.0.1:8080/
-- Guia de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
-- Resultados A/B: results.json (incluido en el repositorio)
-- Checksums: SHA256SUMS.txt (incluido en el repositorio)

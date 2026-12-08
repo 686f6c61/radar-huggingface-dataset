@@ -2,82 +2,85 @@
 
 ## Resumen
 
-IGGT4D causal geometry model v19r10 (step 5676) es un modelo de geometría 4D orientado a estimación de profundidad, rayos y pose de cámara a partir de flujos de vídeo RGB, desarrollado por el usuario cyun9286 y publicado en Hugging Face. No se trata de un modelo generativo de imágenes ni de un VAE: es un backbone de percepción geométrica que procesa fotogramas de forma causal (uno a uno) manteniendo una ventana de caché KV de 64 fotogramas que incluye un ancla del primer fotograma. El paquete corresponde al estado del modelo en el paso 5676 de un entrenamiento con pérdida unificada (v19r10).
+IGGT4D-causal-v19r10-step5676 es un modelo de geometría causal para vídeo desarrollado por el usuario cyun9286 y publicado en Hugging Face. No es un modelo generativo de texto ni de imagen: dado un flujo de fotogramas RGB, predice profundidad por píxel, rayos, parámetros de cámara (matrices intrínsecas y extrínsecas) y, opcionalmente, características de instancia. El modelo no reconstruye ni genera RGB; su salida es puramente geométrica.
 
-El modelo emplea características ViT-g extraídas de las capas 19, 27, 33 y 39, y expone cabezas separadas para profundidad/rayos, componentes de cámara y características de instancia. Con 1.359.504.347 parámetros y un repositorio de 5,4 GB en safetensors, está pensado para inferencia o inicialización de pesos, no para reanudar entrenamiento exacto (el estado de optimizador y scheduler no se incluye).
+La arquitectura es un transformer con atención causal sobre el eje temporal, con RoPE espacial, tokens de cámara aprendidos y cabezas específicas para profundidad, rayos, cámara e instancias. El checkpoint exportado contiene 1.359.504.347 parámetros (aproximadamente 1,36 mil millones) en safetensors, con un repositorio de 5,4 GB. La ventana de atención operativa es de 64 fotogramas, incluyendo el fotograma actual y un ancla persistente del fotograma cero; tras cada llamada se retienen como máximo 63 fotogramas de KV.
 
-Su relevancia es acotada pero específica: cubre el nicho de estimación geométrica causal en streaming, donde el modelo debe producir profundidad y pose de cámara fotograma a fotograma sin acceso al futuro del vídeo. La ausencia de descargas, likes y de una licencia declarada limita de momento su adopción en producción.
+Su relevancia radica en que ofrece una implementación de inferencia en streaming autocontenida, sin dependencia del repositorio de entrenamiento, del profesor DA3, de un VAE ni de pesos adicionales. Esto permite reconstrucción geométrica incremental de secuencias de vídeo con memoria acotada, algo útil para SLAM, odometría visual y pipelines de percepción en tiempo real. El modelo tiene 25 descargas y ningún "like" en el momento de la consulta, lo que indica un uso muy incipiente.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Backbone ViT-g con cabezas de profundidad/rayos, cámara y características de instancia; procesamiento causal en streaming |
+| Arquitectura | Transformer causal con atención sobre el eje temporal, RoPE espacial, tokens de cámara aprendidos y cabezas de profundidad, rayos, cámara e instancias |
 | Parámetros totales | 1.359.504.347 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana KV de 64 fotogramas (incluye ancla del primer fotograma) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible (modelo de visión, no lingüístico) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (model.safetensors) + iggt4d.yaml, config.json, export_metadata.json, SHA256SUMS |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | ventana de atención de 64 fotogramas (fotograma actual + ancla del fotograma cero; hasta 63 fotogramas de KV retenidos) |
+| Tipos de cuantización | no disponible (el checkpoint se distribuye en los dtypes originales) |
+| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
+| Licencia | no disponible en los metadatos; el repo incluye `LICENSE` y `THIRD_PARTY_NOTICES.md` |
+| Formato de pesos | safetensors (`model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un backbone ViT-g del que se extraen características en las capas 19, 27, 33 y 39, sobre las que se montan cabezas específicas: profundidad y rayos, componentes de cámara y características de instancia. El flujo de inferencia es causal y en streaming: se procesa un fotograma RGB cada vez (`rgb: [B, 1, 3, H, W]`, con H y W divisibles por 14) manteniendo una caché KV con ventana de 64 fotogramas que incluye el ancla del primer fotograma. La normalización de entrada tipo ImageNet se aplica internamente en `stream_step`.
+El modelo es un transformer causal que procesa un fotograma RGB por llamada a `stream_step`, usando únicamente el KV histórico. Conserva la arquitectura del backbone, el RoPE espacial, los tokens de cámara aprendidos y las cabezas de profundidad, rayos, cámara e instancias. El wrapper de streaming añade recorte acotado de KV y extracción estable de pose. Las cuatro capas de características están en los índices 19, 27, 33 y 39. La normalización ImageNet se aplica dentro de `stream_step`, por lo que no debe normalizarse dos veces.
 
-El checkpoint corresponde al paso 5676 de un entrenamiento con pérdida unificada (v19r10). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF/DPO. El export se verificó tensor a tensor contra el checkpoint original, comprobando claves y formas contra la arquitectura IGGT4D; se excluyeron optimizador y scheduler, por lo que sirve para inferencia o inicialización de pesos, pero no para reanudar el entrenamiento de forma exacta. La verificación se realizó en CPU sin ejecutar inferencia adicional en GPU.
+El checkpoint corresponde al paso 5676 de un entrenamiento cuyo repositorio no se distribuye. La model card menciona un profesor DA3 y métodos de entrenamiento causal completo en el árbol de código fuente, pero el wrapper de streaming no los invoca: usa la ruta evaluada de un solo fotograma con `use_cache=True`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El estado exportado incluye backbone, cabeza de profundidad/rayos, componentes de cámara y cabeza de instancias, pero excluye el estado del optimizador, por lo que reanudar el entrenamiento exacto requiere el checkpoint original.
 
 ## Capacidades
 
-- Estimación de profundidad por fotograma a partir de RGB en flujos de vídeo.
-- Predicción de rayos y codificación de cámara (pose de cámara) en modo causal.
-- Extracción de características de instancia.
-- Procesamiento en streaming con ventana KV de 64 fotogramas y ancla del primer fotograma.
-- Salidas múltiples: profundidad, rayos, codificación de cámara y características de instancia.
-- No es un modelo de generación de texto, código, matemáticas ni visión generativa.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documentan capacidades multilingües (el modelo opera sobre visión, no sobre lenguaje).
+- Estimación de profundidad por píxel a partir de RGB, con mapa de confianza asociado.
+- Predicción de rayos y extracción de matrices de cámara mediante un solver de rayos oficial con confianza y semilla fija por fotograma.
+- Predicción de pose de cámara mediante cabeza dedicada (`camera_encoding`), con salida en convención OpenCV cámara-a-mundo (c2w) de 4×4 e intrínsecos en unidades de píxel.
+- Extracción opcional de un mapa de características de instancia de ocho canales (no son IDs de instancia agrupados).
+- Inferencia en streaming causal: un fotograma por llamada, sin reescritura de predicciones anteriores.
+- Exportación opcional de nube de puntos RGB en PLY con memoria de host acotada.
+- Generación de vídeo de previsualización comparando entrada y profundidad.
+- Soporte de lotes en `stream_step` a bajo nivel; las utilidades de pose y la CLI están pensadas para tamaño de lote uno.
+- No soporta tool calling, function calling, agentes ni capacidades lingüísticas: es un modelo puramente visual-geométrico.
 
 ## Casos de uso
 
-- Reconstrucción 3D incremental en vídeo: procesar un flujo RGB fotograma a fotograma con `stream_step` para obtener profundidad y pose de cámara acumuladas, adecuado por su naturaleza causal y su ventana de 64 fotogramas.
-- Odometría visual para robótica: estimar el movimiento de cámara en tiempo real a partir de la codificación de cámara emitida por el modelo, útil en sistemas embarcados que no pueden esperar al futuro del vídeo.
-- SLAM denso en streaming: integrar las salidas de profundidad y rayos en un pipeline de mapeo y localización que se beneficie de la consistencia temporal de la caché KV.
-- Análisis de vídeo en dispositivos con memoria limitada: el procesamiento de un único fotograma por paso reduce el pico de memoria frente a enfoques multi-fotograma no causales.
-- Segmentación por instancia asistida por geometría: usar las características de instancia junto con la profundidad para tareas de separación de objetos en escenas dinámicas.
-- Inicialización de pesos para investigación: al incluir el estado completo del modelo sin optimizador, sirve como punto de partida para fine-tuning o para reproducir la arquitectura IGGT4D en nuevos experimentos.
-- Preprocesado para pipelines de novedad de vista o renderizado: las salidas de profundidad, rayos y cámara pueden alimentar etapas posteriores de reconstrucción o síntesis.
+- Reconstrucción 3D incremental de vídeo: procesar una secuencia fotograma a fotograma y acumular la nube de puntos PLY para obtener una reconstrucción densa con memoria acotada, adecuada para escenas largas sin cargar todo el vídeo en memoria.
+- Odometría visual y SLAM: usar las matrices c2w y los intrínsecos por fotograma como entrada de un sistema de seguimiento de cámara, aprovechando que las predicciones pasadas no se reescriben y el KV se recorta a 64 fotogramas.
+- Percepción para robótica móvil: estimar profundidad y pose en tiempo real desde una cámara monocular, con la ventaja de que el modelo no requiere pose de ground-truth ni lookahead de RGB futuro.
+- Preprocesado para pipelines de NeRF o Gaussian Splatting: generar poses de cámara y mapas de profundidad por fotograma como inicialización geométrica antes de un ajuste posterior.
+- Análisis de vídeo en streaming con memoria limitada: procesar directorios de imágenes o vídeos largos con `--max-frames`, `--start-frame` y `--stride` para controlar el muestreo y el coste computacional.
+- Segmentación geométrica asistida: usar el mapa de instancia de ocho canales como característica intermedia para tareas posteriores de agrupación o segmentación, teniendo en cuenta que no son IDs finales.
+- Evaluación de calidad geométrica: comparar la profundidad predicha con la entrada RGB mediante el vídeo de previsualización para detectar fallos en escenas con poca textura o movimiento rápido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card advierte explícitamente de que las evaluaciones reportadas para otros pasos del checkpoint no son mediciones de este export concreto, y que las escenas incluidas en el entrenamiento de revisión no deben describirse como validación held-out.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye un `validation_report.json` con comprobaciones reales en GPU sobre el archivo de pesos exportado, incluyendo coincidencia de salidas y caché con el wrapper de entrenamiento sobre 70 fotogramas, cruce del límite de evicción de 64 fotogramas y verificaciones del solver de rayos y del RNG por fotograma, pero no se proporcionan métricas numéricas de precisión (por ejemplo, error de profundidad o de pose) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 1.359.504.347 parámetros en safetensors, el peso en precisión original ocupa aproximadamente 5,4 GB, por lo que en FP16/BF16 se requiere un orden de magnitud similar solo para pesos, más la caché KV de 64 fotogramas y las activaciones del backbone ViT-g.
-- GPU recomendadas: no disponible en la documentación; por tamaño, una GPU con 16-24 GB de VRAM (RTX 4090, A100 40 GB, H100) es un punto de partida razonable, sin confirmación del autor.
-- ¿Cabe en GPU de consumo? Probable en GPUs de consumo con 16 GB o más en FP16, sujeto a la memoria de la caché KV y a las activaciones; no confirmado.
-- Opciones de despliegue: la model card indica usar la implementación IGGT4D correspondiente y el wrapper de streaming v19r10 (`load_iggt`, `stream_step`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el `summary.json` generado por la CLI registra el pico de memoria GPU asignada por PyTorch, lo que permite medirla en cada ejecución. Con 1,36 mil millones de parámetros en float32, los pesos ocupan aproximadamente 5,4 GB, a lo que hay que sumar activaciones y caché KV.
+- GPU recomendadas: la validación se realizó en una GPU H20 con PyTorch 2.6.0+cu124. El código de atención fusionada requiere CUDA.
+- Cabe en GPU de consumo: no confirmado en la información disponible; el requisito de CUDA y el tamaño del checkpoint sugieren que GPUs de consumo con suficiente VRAM podrían ejecutarlo, pero no hay datos que lo verifiquen.
+- Opciones de despliegue: el paquete incluye su propia CLI (`inference.py`) y API de Python (`load_iggt`, `stream_step`, `ray_geometry`, `camera_geometry`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. El `summary.json` registra el tiempo transcurrido por ejecución.
+- Multi-GPU: se recomienda un proceso por GPU.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de estimación de profundidad causal en streaming ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de estimación de profundidad y pose causal, ni datos de rendimiento que permitan establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no hay autorización explícita para uso comercial ni para redistribución; conviene contactar con el autor antes de cualquier despliegue en producción.
-- Modelo de geometría, no generativo: no produce RGB ni texto; cualquier expectativa de generación de imágenes o lenguaje es incorrecta.
-- Verificación solo en CPU: el export se comprobó tensor a tensor, pero no se ejecutó inferencia en GPU sobre este paquete exacto.
-- Evaluaciones no transferibles: los resultados de otros pasos del checkpoint no miden este export; no deben citarse como rendimiento de este modelo.
-- Riesgo de fuga de evaluación: las escenas incluidas en el entrenamiento de revisión no constituyen validación held-out.
-- Dependencia de implementación: requiere el wrapper causal de streaming; un forward multi-fotograma genérico puede no reproducir el mismo comportamiento.
-- Reset de caché entre escenas: no hacerlo introduce contaminación de contexto entre secuencias.
-- Restricción de entrada: H y W deben ser divisibles por 14.
-- Sin datos de sesgos, alucinación o cobertura idiomática: no aplica el análisis lingüístico habitual, pero tampoco hay evaluación de sesgos geométricos publicada.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la validación comunitaria.
+- No genera ni reconstruye RGB: solo predice geometría (profundidad, rayos, cámara e instancias).
+- La ventana de atención está limitada a 64 fotogramas; escenas que requieran memoria más allá de ese horizonte pueden degradarse.
+- No hay entrada de pose de ground-truth, ni lookahead de RGB futuro, ni ajuste de escala por vídeo, ni inferencia del profesor en la ruta de streaming.
+- La CLI no ejecuta el fusionador de IDs de instancia del proyecto original ni la reescritura opcional de máscaras históricas; el mapa de instancia son características crudas de ocho canales.
+- La nube de puntos usa la pose predicha y la escala cruda predicha, sin alineación con ground-truth; solo se eliminan puntos con profundidad inválida o no positiva.
+- El solver de rayos usa una semilla fija por fotograma de cero y estado RNG aislado; aplicaciones que dependan de otra aleatoriedad deben tenerlo en cuenta.
+- La normalización ImageNet ya se aplica dentro de `stream_step`; normalizar de nuevo introduce un error.
+- La licencia no está disponible en los metadatos; antes de uso comercial debe revisarse `LICENSE` y `THIRD_PARTY_NOTICES.md` del repositorio.
+- El modelo tiene un uso muy incipiente (25 descargas, 0 likes) y no se han publicado métricas de precisión en la información disponible, por lo que su robustez en producción no está validada de forma independiente.
+- Riesgo de alucinación geométrica en escenas con poca textura, movimiento rápido u oclusiones; no hay datos que cuantifiquen este riesgo.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cyun9286/IGGT4D-causal-v19r10-step5676
-- No se han encontrado en la información proporcionada papers, blogs, repositorios ni demos adicionales.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

@@ -2,110 +2,100 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-heretic-lora es un adaptador LoRA de tipo SFT (supervised fine-tuning) publicado por el usuario AlisherAmirbek sobre el modelo base llmfan46/Qwen3.6-35B-A3B-uncensored-heretic, que a su vez es una variante "uncensored-heretic" de un modelo de la familia Qwen3.6 con arquitectura Mixture-of-Experts (MoE) de 35B parametros totales y 3B activos, segun la nomenclatura del identificador. El adaptador no es un modelo generalista: es un ajuste especializado de "stage 2" orientado a una aplicacion concreta de un marketplace llamado HOT.com.
+Qwen3.6-35B-A3B-heretic-lora es un adaptador LoRA de tipo SFT (supervised fine-tuning) publicado por el usuario AlisherAmirbek sobre el modelo base llmfan46/Qwen3.6-35B-A3B-uncensored-heretic, que a su vez deriva de la familia Qwen3.6 con arquitectura MoE (35B parametros totales, 3B activos segun la nomenclatura del nombre). El adaptador no es un modelo generalista: es un componente especializado de enrutamiento y extraccion de senales para un asistente conversacional concreto (denominado "HOT LLM" en la model card), encargado de decidir rutas de herramientas, extraer filtros de busqueda, geolocalizacion y senales de perfil de usuario.
 
-El adaptador resuelve tres tareas muy delimitadas: seleccion exacta de herramienta raiz (incluyendo una nueva ruta `hotcom_lookup` para telefonos, nombres de modelos o direcciones), enrutado de preguntas de help-center hacia `internal_memory`, y extraccion de valores de perfil y filtros de busqueda (modelos, lugares, geolocalizacion). Se entrena desde cero sobre el modelo base, sin inicializar desde un adaptador de dialogo previo, con QLoRA de rango 16 sobre pesos cargados en 4 bits.
+La relevancia de esta ficha es acotada: se trata de un artefacto de investigacion interna de un pipeline propietario, no de un modelo listo para uso general. El adaptador se entrena desde cero sobre el modelo base (sin inicializar desde un adaptador de dialogo previo), con 22.091 muestras de entrenamiento y 5.010 de evaluacion, y se exporta ya convertido para vLLM como LoRA MoE 3D con 80 tensores de expertos y rango 16.
 
-Es relevante ahora porque demuestra un patron de ingenieria muy concreto: adaptadores LoRA pequenos y versionados para tareas de tool selection y extraccion de entidades en produccion, con evaluacion offline estricta (88,92% de coincidencia exacta sobre 4.930 muestras) y exportacion ya preparada para vLLM como LoRA MoE 3D. La ficha debe leerse teniendo en cuenta que casi toda la informacion disponible proviene de la model card del autor y que muchos datos generales del modelo base (licencia, idiomas, benchmarks publicos) no estan disponibles.
+El punto de interes tecnico esta en el formato de exportacion: pesos ya convertidos por `scripts/training/convert_unsloth_moe_lora_for_vllm.py`, con 256 expertos y checksums documentados en `vllm_conversion.json`. Esto lo convierte en un ejemplo practico de como servir un adaptador LoRA sobre un MoE en vLLM 0.26.0 sin reconversion adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre modelo base MoE; el adaptador es SFT QLoRA de rango 16 |
-| Parametros totales | no disponible (el identificador sugiere 35B en el modelo base; no confirmado en la model card) |
-| Parametros activos | no disponible (el identificador sugiere 3B en el modelo base; no confirmado en la model card) |
-| Longitud de contexto | 20.480 tokens de longitud maxima de secuencia en entrenamiento; contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | pesos base cargados en 4 bits durante el entrenamiento (QLoRA); cuantizaciones de inferencia no disponibles |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE (Mixture of Experts) sobre transformer; adaptador LoRA (QLoRA) sobre modelo base Qwen3.6-35B-A3B |
+| Parametros totales | 35B en el modelo base; el adaptador LoRA es de rango 16 (parametros del adaptador no disponibles) |
+| Parametros activos | 3B en el modelo base (segun nomenclatura A3B) |
+| Longitud de contexto | 20.480 tokens (longitud maxima de secuencia en entrenamiento) |
+| Tipos de cuantizacion | Base cargado en 4-bit para entrenamiento (QLoRA); pesos del adaptador en safetensors; cuantizaciones adicionales no disponibles |
+| Idiomas soportados | 6 idiomas en los datos de entrenamiento de la nueva ruta (no se especifican cuales); idiomas del modelo base no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA), con exportacion ya convertida para vLLM (`vllm_conversion.json`, LoRA MoE 3D) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA), exportado para vLLM como LoRA MoE 3D (`is_3d_lora_weight=true`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre un modelo base con arquitectura Mixture-of-Experts segun la propia model card, que menciona explicitamente "80 expert LoRA-B tensors, 256 experts, rank 16" y la necesidad de cargarlo como LoRA MoE 3D (`is_3d_lora_weight=true`). El ajuste es un QLoRA con rango 16, alpha 32, dropout 0, learning rate 1e-4 con schedule lineal, dos epocas, 1.366 pasos de optimizador y batch efectivo de 32 (8 x 4). Los pesos base se cargaron en 4 bits y la revision base usada fue `dbfd9eb0cdc7c33fc970b06429f6e043b6851190`.
+El adaptador se aplica sobre un modelo base MoE de la familia Qwen3.6 (35B totales, 3B activos), cargado en 4-bit durante el entrenamiento. El fine-tuning es QLoRA con rango 16, alpha 32, dropout 0 y longitud maxima de secuencia de 20.480 tokens. Se entrenaron dos epocas con 1.382 pasos de optimizador, batch efectivo de 32 (8 x 4) y una perdida de entrenamiento final de 0,0597. El adaptador se entrena desde cero, sin inicializar desde un adaptador de dialogo ni desde un adaptador especializado anterior.
 
-El conjunto de entrenamiento consta de 21.832 muestras y 4.930 muestras de evaluacion held-out, con una muestra mas larga de 15.384 tokens. La innovacion principal no es arquitectonica sino de ingenieria de datos: se anade la ruta raiz `hotcom_lookup` a todas las prompts raiz (el codigo de serving debe listarla en cada prompt raiz), se reetiquetan muestras de perfil a valores de tarjeta de busqueda (`latina` pasa a `hispanic/latin` en 79 filas, `arabian` a `middle eastern` en 29 filas) y se enrutan preguntas de plataforma a `internal_memory`. La perdida de entrenamiento final fue 0,0598. El tokenizer, la plantilla de chat y la configuracion del adaptador son identicos byte a byte a los de la release anterior `2bcd6978`.
+Los datos provienen del merge request 229 del proyecto hot-llm (commit `3443265e`, rama `HCPT-2093-hotcom-results`). El conjunto consta de 22.091 muestras de entrenamiento y 5.010 de evaluacion held-out. La innovacion tecnica destacable no esta en el entrenamiento sino en el empaquetado: el export ya esta convertido para vLLM con 80 tensores LoRA-B de expertos sobre 256 expertos, con checksums en `vllm_conversion.json`, y debe cargarse como LoRA MoE 3D. La model card advierte explicitamente de no reconvertir el export.
 
 ## Capacidades
 
-- Seleccion de herramienta raiz (root tool selection) con coincidencia estricta, incluyendo la ruta nueva `hotcom_lookup` para telefonos completos, nombres de modelo o local, y direcciones con ciudad.
-- Extraccion de filtros de busqueda: filtros de modelo (379/396 aciertos) y filtros de lugar (406/422).
-- Extraccion de geolocalizacion (891/911 aciertos) a partir de texto libre.
-- Extraccion de senales de perfil limitadas a los valores que llevan las tarjetas de busqueda (919/930).
-- Enrutado de preguntas de help-center de HOT.com (cuenta, eliminacion de perfil, anuncios, pagos, estadisticas, HOT Link, email, soporte) hacia `internal_memory`.
-- Formulacion de preguntas de aclaracion cuando la entrada es ambigua: fragmentos, varios numeros o direcciones sin numero de portal o ciudad.
-- Soporte de tool calling y function calling a nivel de seleccion de herramienta, segun el diseno de las tareas entrenadas.
-- Capacidades generales de generacion de texto y conversacion heredadas del modelo base (no evaluadas en esta release).
-- Capacidades multilingues: no disponibles.
+- Enrutamiento de herramientas (tool selection) a nivel de ruta raiz: decide entre rutas como `hotcom_results`, `hotcom_lookup`, `internal_memory`, `porn_search` o `none`.
+- Seleccion, comparacion y consulta sobre tarjetas de resultados de una busqueda previa almacenada en el contexto del agente (ruta `hotcom_results`).
+- Extraccion de filtros de busqueda: palabras de tipo en cualquier idioma y numeros de cinco digitos interpretados como numero de portal antes de un nombre de calle.
+- Extraccion de geolocalizacion: fragmentos de telefono, multiples numeros, calles sin numero de portal y expresiones del tipo "cerca de una calle".
+- Extraccion de senales de perfil de usuario con una unica escala de confianza; el campo `primary_intent` se elimina y `seeking` se emite desde el chat.
+- Diferenciacion entre reacciones, numeros de telefono y definiciones para no enrutar erroneamente a `hotcom_results`.
+- Capacidades generales de generacion de texto y conversacion heredadas del modelo base (no evaluadas en esta ficha).
 
 ## Casos de uso
 
-- Enrutado de intenciones en un marketplace: el adaptador clasifica cada mensaje de usuario hacia una de las rutas raiz (lookup, filtros, help-center, etc.) con una tasa de coincidencia estricta del 88,92%, lo que lo hace adecuado como primera capa de un pipeline de atencion al cliente.
-- Busqueda exacta de anuncios: dado un telefono completo, un nombre de modelo o una direccion con ciudad, el modelo emite la llamada `hotcom_lookup` con los parametros correctos, evitando busquedas ambiguas en el backend.
-- Extraccion de filtros de busqueda en lenguaje natural: convierte frases como las de los ejemplos de entrenamiento en filtros estructurados de modelo y lugar, con 379/396 y 406/422 de acierto respectivamente.
-- Normalizacion de geolocalizacion: transforma menciones de lugar en estructuras pais/estado/ciudad (891/911), util para personalizar resultados por region.
-- Enriquecimiento de perfil de usuario: extrae senales de perfil limitadas a valores de tarjeta de busqueda, con reetiquetado a taxonomias controladas (`hispanic/latin`, `middle eastern`).
-- Deflection de soporte: enruta preguntas de cuenta, pagos o privacidad hacia el corpus de ayuda (`internal_memory`) en lugar de intentar responderlas, reduciendo respuestas inventadas en produccion.
-- Desambiguacion conversacional: cuando el usuario da un fragmento de telefono, dos numeros o una direccion incompleta, el modelo genera una pregunta de aclaracion en lugar de adivinar (con la excepcion conocida de dos numeros, ver limitaciones).
+- Enrutamiento de intenciones en un asistente de busqueda: el adaptador decide si una consulta debe ir a busqueda, a consulta de resultados previos, a memoria interna o a ninguna accion, usando el contexto del agente para saber si existe un pool de resultados almacenado.
+- Extraccion estructurada de filtros: en un pipeline de busqueda, el adaptador normaliza lenguaje natural a campos `type` y numero de portal, lo que permite construir consultas indexadas sin postprocesado heuristico.
+- Geocodificacion asistida: a partir de fragmentos como "calle Mayor sin numero" o "cerca de Gran Via", el adaptador emite la senal de geolocalizacion para que el backend resuelva la coordenada.
+- Perfilado de usuario en conversacion: extraccion de senales de perfil con escala de confianza unica para personalizar respuestas o recomendaciones en un asistente conversacional.
+- Serving de un MoE con LoRA en produccion: el export ya convertido para vLLM 0.26.0 sirve como referencia para desplegar adaptadores LoRA sobre modelos MoE sin reconversion, cargandolo con `is_3d_lora_weight=true`.
+- Evaluacion de calidad de enrutamiento: el conjunto held-out de 5.010 muestras y las metricas por tarea permiten medir regresiones al cambiar prompts de sistema o el modelo de decision raiz.
+- Investigacion sobre desbloqueo de modelos ("uncensored"/"heretic"): el modelo base y este adaptador sirven para estudiar como el fine-tuning especializado afecta a la alineacion de seguridad, aunque con las cautelas de la seccion de limitaciones.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son la evaluacion offline propia del autor sobre 4.930 muestras held-out, con coincidencia estricta de objetivo, comparada con la release anterior `2bcd6978`:
+Resultados de evaluacion offline sobre 5.010 muestras held-out, con vLLM 0.26.0 y el tokenizer y chat template proporcionados. Coincidencia estricta de objetivo: 4.449 / 5.010 (88,80%).
 
-| Ambito | Esta release | `2bcd6978` | Ganadas / perdidas |
-|---|---|---|---|
-| Total | 4.384 / 4.930 (88,92%) | 4.300 / 4.930 (87,22%) | 155 / 71 |
-| Objetivos sin cambios | 4.259 / 4.801 | 4.259 / 4.801 | 70 / 70 |
-| Muestras nuevas held-out | 78 / 81 | 20 / 81 | 59 / 1 |
-| Muestras reetiquetadas | 47 / 48 | 21 / 48 | 26 / 0 |
+| Tarea | Resultado |
+|---|---|
+| Seleccion de herramienta raiz (estricta) | 1.834 / 2.332 |
+| Filtros de busqueda | 782 / 818 |
+| Geolocalizacion | 894 / 911 |
+| Senales de perfil | 939 / 949 |
+| `hotcom_results` (positivos held-out) | 39 / 39 |
+| `hotcom_results` (falsos positivos en otras muestras raiz) | 2 |
+| Objetivos `hotcom_lookup` | 53 / 62 |
 
-| Tarea | Esta release | `2bcd6978` | Ganadas / perdidas |
-|---|---|---|---|
-| Seleccion de herramienta raiz (estricta) | 1.789 / 2.271 | 1.723 / 2.271 | 115 / 49 |
-| Filtros de modelo | 379 / 396 | 369 / 396 | 18 / 8 |
-| Filtros de lugar | 406 / 422 | 405 / 422 | 3 / 2 |
-| Geolocalizacion | 891 / 911 | 895 / 911 | 3 / 7 |
-| Senales de perfil | 919 / 930 | 908 / 930 | 16 / 5 |
-
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor advierte que son resultados de benchmark offline y que el comportamiento en aplicacion en vivo no se ha evaluado para esta release.
+Comparacion con la release anterior `02eea8e5`: 4.384 / 4.930 (88,92%) sobre su propio conjunto held-out, que no es directamente comparable porque los conjuntos difieren (nuevas filas y prompt de perfilado reescrito). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El adaptador en si es pequeno (repo de 91,4 GB, dominado por los pesos del modelo base en safetensors); el requisito real lo marca el modelo base MoE de 35B.
-- El entrenamiento se realizo con los pesos base en 4 bits, lo que sugiere que la inferencia en 4 bits es viable en GPUs de gama alta de consumo, aunque no se especifican requisitos minimos.
-- GPU recomendadas: no disponibles en la model card. Por el tamano del base, cabria esperar A100/H100 para precision completa y GPUs consumer de gran VRAM para cuantizacion, pero es una inferencia no confirmada.
-- Despliegue: el autor proporciona exportacion ya convertida para vLLM 0.26.0 (LoRA MoE 3D, `is_3d_lora_weight=true`), con tokenizer y plantilla de chat incluidos. No se mencionan llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explicita. El modelo base es de 35B parametros totales con 3B activos; en 4-bit el base ronda los 18-20 GB, pero esta cifra es una estimacion, no un dato publicado.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano del base, un despliegue en 4-bit requeriria al menos una GPU de 24 GB para el base mas overhead del adaptador y cache KV; para contexto completo de 20.480 tokens se recomienda A100 40/80 GB o H100.
+- Cabe en GPU consumer: probablemente en RTX 3090/4090 (24 GB) con cuantizacion 4-bit y contexto reducido, pero no confirmado por el autor.
+- Opciones de despliegue: vLLM 0.26.0 es el unico soportado oficialmente segun la model card, cargando el adaptador como LoRA MoE 3D (`is_3d_lora_weight=true`). No se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-heretic-lora (esta ficha) | 35B/3B segun identificador (no confirmado) | 20.480 tokens en entrenamiento | 88,92% coincidencia estricta en tarea propia | no disponible | Hugging Face, 125 descargas |
-| Release anterior `2bcd6978` (mismo autor) | mismo base | 20.480 tokens | 87,22% en la misma evaluacion | no disponible | referenciada en la model card |
-| llmfan46/Qwen3.6-35B-A3B-uncensored-heretic (modelo base) | 35B/3B segun identificador | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen3.6-35B-A3B-heretic-lora (este) | 35B totales / 3B activos + LoRA r16 | 20.480 | no disponible | Hugging Face, 102 descargas | Adaptador especializado de enrutamiento |
+| llmfan46/Qwen3.6-35B-A3B-uncensored-heretic (base) | 35B totales / 3B activos | no disponible | no disponible | Hugging Face | Modelo base sin adaptador |
+| Release `02eea8e5` (mismo proyecto) | 35B totales / 3B activos + LoRA r16 | 20.480 | no disponible | interna | Version anterior, 88,92% en su held-out |
 
-No se dispone de datos para comparar con alternativas generalistas de la misma categoria (por ejemplo, otros modelos MoE de ~30-40B). La comparacion solo es posible contra la release anterior del mismo autor y el modelo base, y en ambos casos la informacion es parcial.
+No se dispone de datos de benchmarks estandar ni de modelos comparables de proposito general en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Regresion conocida en "Washington": una mencion aislada de "Washington" sin mas contexto se resuelve a Washington estado (`{"country":"us","state":"wa"}`) en 4 de 8 muestras held-out, en lugar de Washington D. C.; el autor lo atribuye a dos filas nuevas de entrenamiento ambientadas en Seattle.
-- Regresion conocida con dos numeros de telefono: ante dos numeros en un mismo mensaje, la release busca el primero en lugar de preguntar cual usar.
-- El adaptador esta entrenado para un dominio muy estrecho (HOT.com); fuera de ese dominio su comportamiento no esta caracterizado y no debe asumirse generalizacion.
-- El codigo de serving debe listar `hotcom_lookup` en cada prompt raiz; si no se hace, el formato de entrada difiere del de entrenamiento.
-- Los pesos ya estan convertidos para vLLM; el autor advierte explicitamente de no volver a convertirlos.
-- La evaluacion es offline; el comportamiento en aplicacion en vivo no se ha evaluado para esta release.
-- Licencia no disponible: no se puede confirmar si se permite uso comercial.
-- Idiomas soportados no disponibles; no hay evidencia de capacidades multilingues.
-- Riesgo de alucinacion: no evaluado en esta release; el modelo base es una variante "uncensored", lo que puede reducir las barreras de rechazo ante peticiones problematicas.
-- Sesgos: no documentados; el reetiquetado de categorias de perfil (`hispanic/latin`, `middle eastern`) implica una taxonomia concreta que puede no ser neutral.
-- El modelo base es una variante "heretic/uncensored" de terceros; la trazabilidad y los terminos de uso del base condicionan el uso del adaptador.
+- Nombres desnudos: un nombre de modelo o local enviado solo, sin verbo como "find" o "who is", se enruta a `porn_search` o a busqueda de locales en las 3 muestras held-out probadas.
+- Dependencia del enrutador raiz: el modelo de decision raiz que se use junto al adaptador no conoce la ruta `hotcom_results`, por lo que el codigo de serving debe alinearse con el merge request 229.
+- Evaluacion solo offline: el comportamiento en aplicacion en vivo no se ha evaluado para esta release.
+- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribucion; el modelo base es "uncensored"/"heretic", lo que anade riesgo legal y de reputacion en produccion.
+- Riesgo de alucinacion y sesgos: no documentados por el autor; al ser un adaptador de extraccion y enrutamiento, los errores se manifiestan como rutas incorrectas o campos mal extraidos, no como texto libre.
+- Idiomas: solo se indica que hay 6 idiomas en las nuevas filas de la ruta `hotcom_results`; el resto de cobertura linguistica no esta documentada.
+- Naturaleza del artefacto: es un adaptador LoRA, no un modelo autonomo; requiere el base y, para vLLM, el export ya convertido. No debe reconvertirse.
+- Sin garantias de mantenimiento: 0 likes y 102 descargas sugieren un artefacto de investigacion interna, no un proyecto con soporte comunitario.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AlisherAmirbek/Qwen3.6-35B-A3B-heretic-lora
+- Hugging Face: https://huggingface.co/AlisherAmirbek/Qwen3.6-35B-A3B-heretic-lora
 - Modelo base: https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic
-- Repositorio de codigo de entrenamiento (hot-llm, commit `fc3b3f13`): no disponible como URL en la informacion proporcionada
-- Script de conversion para vLLM (`scripts/training/convert_unsloth_moe_lora_for_vllm.py`): referenciado en la model card, sin URL publica
-- Paper, blog o demo: no disponibles
+- Repositorio del proyecto hot-llm (referenciado, URL no disponible)
+- Merge request 229 del proyecto hot-llm (referenciado, URL no disponible)
+- Script de conversion: `scripts/training/convert_unsloth_moe_lora_for_vllm.py` (ruta interna, URL no disponible)

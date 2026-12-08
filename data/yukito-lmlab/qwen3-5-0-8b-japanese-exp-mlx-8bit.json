@@ -33,12 +33,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 7,
   "trending_score": 0,
   "parameters": 852985920,
   "parameters_human": "853.0M",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 1013991169,
+  "storage_human": "1.0 GB",
   "context_length": null,
   "base_model": "Yukito-LMlab/Qwen3.5-0.8B-Japanese-Exp",
   "formats": [

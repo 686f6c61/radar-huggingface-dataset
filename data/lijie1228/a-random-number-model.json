@@ -5,7 +5,7 @@
   "author": "lijie1228",
   "url": "https://huggingface.co/lijie1228/a-random-number-model",
   "created_at": "2026-10-21T10:35:21.000Z",
-  "updated_at": "2026-11-10T12:04:45.000Z",
+  "updated_at": "2026-12-07T14:42:08.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -19,6 +19,7 @@
     "gguf",
     "ollama",
     "random-number",
+    "random-letter",
     "toy-model",
     "zero-training",
     "tiny",
@@ -35,8 +36,8 @@
   "trending_score": 0,
   "parameters": 592128,
   "parameters_human": "592128",
-  "storage_bytes": 9894997,
-  "storage_human": "10 MB",
+  "storage_bytes": 19393909,
+  "storage_human": "19 MB",
   "context_length": 8192,
   "base_model": null,
   "formats": [
@@ -48,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "lijie1228/a-random-token-one",
+  "renamed_at": "2026-12-08T09:40:48.313Z",
   "benchmarks": [],
   "sources": []
 }

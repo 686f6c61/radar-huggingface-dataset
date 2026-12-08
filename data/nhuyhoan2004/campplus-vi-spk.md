@@ -2,106 +2,101 @@
 
 ## Resumen
 
-CAM++ speaker embedding para vietnamita es un modelo de verificación de hablante (speaker verification) y generación de embeddings de voz, desarrollado por el usuario nhuyhoan2004 y publicado en Hugging Face. Se trata de un fine-tune del checkpoint `iic/speech_campplus_sv_zh-cn_16k-common` (ModelScope) sobre datos de voz en vietnamita, con el objetivo de mejorar la discriminación entre hablantes en ese idioma frente al modelo original entrenado en mandarín.
+CAM++ Vietnamese Speaker Embedding es un modelo de embeddings de locutor especializado en vietnamita, desarrollado por el usuario nhuyhoan2004 y publicado en Hugging Face. Se trata de un ajuste fino (fine-tuning) del checkpoint CAM++ de 3D-Speaker (`iic/speech_campplus_sv_zh-cn_16k-common`), originalmente entrenado para mandarín, adaptado ahora al dominio del vietnamita. El modelo transforma una locución mono a 16 kHz en un vector de 192 dimensiones cuya similitud coseno entre dos embeddings indica la probabilidad de que ambas locuciones provengan del mismo hablante.
 
-El modelo emplea la arquitectura CAM++ (Context-Aware Masking++) del proyecto 3D-Speaker, con 6,85 millones de parámetros y una salida de embedding de 192 dimensiones. Procesa audio mono a 16 kHz y genera un vector por enunciado que puede usarse para verificación (comparación de pares) y para diarización de hablantes (clustering de segmentos).
+El modelo resuelve tareas de verificación de locutor (speaker verification), identificación de locutor (speaker identification) y diarización de hablantes (speaker diarization) en vietnamita. Su principal atractivo es su reducido tamaño — 6,85 millones de parámetros y 28 MB — combinado con una mejora sustancial respecto al checkpoint original: el EER en VIVOS baja de 2,35 % a 1,61 % y en Vietnam-Celeb de 11,06 % a 9,66 %. Esto lo convierte en una opción ligera y práctica para integrar en pipelines de audio en producción, incluso en CPU.
 
-La relevancia actual radica en que la mayoría de modelos de speaker verification de código abierto están entrenados en chino o inglés, y el soporte para vietnamita es escaso. Este fine-tune reporta mejoras de EER del 31,5 % en VIVOS y del 12,7 % en Vietnam-Celeb respecto al checkpoint preentrenado, aunque con limitaciones importantes en audio ruidoso y con una licencia no declarada.
+La relevancia actual del modelo radica en que cubre un idioma con escasa representación en modelos de locutor de código abierto, ofreciendo además dos formatos de despliegue (PyTorch `state_dict` y ONNX opset 17) que facilitan su uso sin dependencia de PyTorch en inferencia. Su tamaño lo hace apto para entornos con recursos limitados, aunque su licencia no está declarada, lo que supone una limitación importante para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CAM++ (Context-Aware Masking++, DTDNN) de 3D-Speaker |
+| Arquitectura | CAM++ (DTDNN, red neuronal profunda con atención por canales) |
 | Parametros totales | 6,85 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa enunciados completos; en Vietnam-Celeb se truncan a 60 s) |
-| Tipos de cuantizacion | no disponible (pesos en punto flotante, `campplus_vi.bin`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de embeddings de audio; ventana de frames dinámica) |
+| Tipos de cuantizacion | no disponible (pesos en fp32; ONNX opset 17 fp32) |
 | Idiomas soportados | vietnamita (vi) |
 | Licencia | no disponible |
-| Formato de pesos | `.bin` (state_dict de PyTorch de `CAMPPlus`) |
-| Entrada de audio | 16 kHz mono, fbank Kaldi de 80 dimensiones |
-| Dimension del embedding | 192 |
-| Metrica de similitud | coseno entre embeddings, sin score-norm ni calibración |
-| Modelo base | iic/speech_campplus_sv_zh-cn_16k-common |
-| Libreria | pytorch |
+| Formato de pesos | PyTorch `state_dict` (`campplus_vi.bin`) y ONNX (`campplus_vi.onnx`) |
+| Dimension de entrada | features fbank de 80 bins, audio mono a 16 kHz |
+| Dimension de embedding | 192 |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en CAM++, una red neuronal profunda de tipo TDNN (Time-Delay Neural Network) con módulos de enmascaramiento contextual (Context-Aware Masking) diseñada específicamente para extraer embeddings de hablante. La entrada es un fbank Kaldi de 80 dimensiones calculado sobre audio mono a 16 kHz, con normalización por media de la frase y dither a 0. La salida es un vector de 192 dimensiones que se normaliza L2 y se compara mediante similitud coseno.
+El modelo emplea la arquitectura CAM++ (Context-Aware Masking++), una variante de red DTDNN (Deep Temporal Delayed Neural Network) implementada en la librería 3D-Speaker de ModelScope. La entrada consiste en features fbank de 80 bins extraídas de audio mono a 16 kHz, y la salida es un embedding de 192 dimensiones. La arquitectura CAM++ incorpora mecanismos de atención por canales que permiten capturar información de contexto temporal relevante para discriminar locutores.
 
-El fine-tune parte del checkpoint `iic/speech_campplus_sv_zh-cn_16k-common` y se entrena sobre un conjunto de 450 hablantes en vietnamita (según se indica en la model card, sin especificar el número de tokens ni horas). No se aplicaron aumentos de datos con ruido ni reverberación, lo que explica que la mejora sea mucho mayor en audio limpio (VIVOS, test interno) que en audio "in the wild" (Vietnam-Celeb). No se documenta el uso de RLHF ni DPO, algo esperable en un modelo discriminativo de embeddings. El checkpoint publicado corresponde a la época 20, elegida por su rendimiento en test interno y VIVOS aunque la época 5 era la mejor en validación interna.
+El entrenamiento parte del checkpoint `iic/speech_campplus_sv_zh-cn_16k-common`, originalmente entrenado en mandarín, y se ajusta finamente sobre datos en vietnamita. La model card indica que el checkpoint publicado corresponde a la época 20 de entrenamiento. No se especifica en la información disponible el número de tokens de audio, la composición exacta del dataset de ajuste fino ni si se emplearon técnicas de RLHF o DPO (no aplicables típicamente a modelos de embeddings). La exportación a ONNX presenta una diferencia máxima absoluta de 8,5e-6 respecto a PyTorch, con una similitud coseno entre embeddings mayor o igual a 0,9999999 para secuencias de 98 a 3.000 frames y batch de 1 a 4.
 
 ## Capacidades
 
-- Extracción de embeddings de hablante de 192 dimensiones a partir de audio de 16 kHz.
-- Verificación de hablante (speaker verification): comparación de pares de enunciados mediante similitud coseno.
-- Diarización de hablantes (speaker diarization): clustering de segmentos por similitud de embeddings.
-- Funciona con enunciados de duración variable; en Vietnam-Celeb se truncan a 60 s y la mediana de duración es de 6,0 s.
-- Especializado en vietnamita; no se documenta soporte multilingüe.
-- No soporta tool calling, function calling, agentes ni generación de texto: es un modelo puramente de representación de audio.
-- No dispone de modo thinking, visión ni audio generativo.
+- Generación de embeddings de locutor de 192 dimensiones a partir de audio mono a 16 kHz.
+- Verificación de locutor (speaker verification): comparación de dos locuciones mediante similitud coseno.
+- Identificación de locutor (speaker identification): asignación de una locución a un locutor registrado (enrollment).
+- Diarización de hablantes (speaker diarization): identificación de quién habla y cuándo en un audio multi-locutor.
+- Agrupamiento (clustering) de locutores desconocidos.
+- Inferencia en CPU con un factor de tiempo real (RTF) aproximado de 0,012 en un solo hilo (10 s de audio procesados en unos 0,12 s).
+- Soporte de batch y frames dinámicos en la exportación ONNX.
+- No soporta tool calling, agentes, generación de texto, visión ni audio más allá de la extracción de embeddings.
 
 ## Casos de uso
 
-- Verificación biométrica de voz en vietnamita: dado un par de grabaciones, comparar sus embeddings con similitud coseno y aplicar un umbral para aceptar o rechazar la identidad. Adecuado por su EER de 1,61 % en VIVOS, aunque debe calibrarse el umbral por dominio.
-- Diarización de reuniones y entrevistas: extraer embeddings por segmento y agruparlos con clustering (por ejemplo, spectral clustering) para separar hablantes. El modelo es ligero (6,85 M de parámetros) y permite procesar horas de audio en CPU.
-- Transcripción con etiquetado de hablante en pipelines ASR: combinar el modelo con un ASR vietnamita para atribuir cada turno a un hablante en actas de reuniones o subtitulado.
-- Anonimización y control de acceso en call centers: indexar embeddings de clientes para detectar reincidencias o verificar identidad en atención telefónica, con la cautela de la licencia no declarada.
-- Investigación en reconocimiento de hablante en vietnamita: servir como baseline reproducible con scripts de evaluación incluidos en `bench/` para comparar nuevos fine-tunes sobre VIVOS y Vietnam-Celeb.
-- Segmentación de contenido multimedia: separar intervenciones de presentadores e invitados en podcasts o programas de entrevistas en vietnamita para edición automática.
-- Detección de cambios de hablante en streaming: por su bajo coste computacional, puede ejecutarse en tiempo real sobre ventanas cortas y alimentar un motor de diarización online.
+- Verificación de locutor en autenticación biométrica: el modelo permite comparar la voz de un usuario con un embedding de referencia almacenado, usando un umbral de similitud coseno ajustable. Su EER de 1,61 % en VIVOS lo hace adecuado para sistemas de control de acceso por voz en vietnamita.
+- Identificación de locutor en centros de atención telefónica: permite enrutar llamadas al agente asociado a un cliente registrado comparando el embedding de la llamada entrante con una base de embeddings de clientes.
+- Diarización de reuniones y transcripciones: integrado en un pipeline de ASR, el modelo segmenta el audio y asigna cada segmento a un locutor, facilitando actas con atribución de intervenciones en vietnamita.
+- Anonimización y control de privacidad en datasets de audio: permite detectar y agrupar segmentos del mismo locutor para aplicar seudonimización o eliminar voces no consentidas en corpus de investigación.
+- Análisis forense de audio: comparación de muestras de voz para tareas de identificación en investigaciones, con la cautela de que el EER en Vietnam-Celeb (9,66 %) es elevado para escenarios de alta exigencia.
+- Indexación y búsqueda por locutor en archivos multimedia: extracción de embeddings de grandes volúmenes de audio para construir índices que permitan recuperar fragmentos por hablante.
+- Detección de locutores recurrentes en podcasts y medios: agrupamiento de segmentos para identificar colaboradores habituales sin necesidad de enrollment previo.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados). EER en % (menor es mejor); minDCF con C_miss = C_fa = 1.
+Datos declarados por el autor del modelo (no verificados de forma independiente):
 
-| Benchmark | Trials | Pretrained EER | Fine-tune EER | Mejora relativa |
-|---|---|---|---|---|
-| Vietnam-Celeb test, all-pairs | 8.551.180 | 11,06 | 9,66 | −12,7 % |
-| Vietnam-Celeb test, balanced | 15.652 | 9,23 | 8,84 | −4,2 % |
-| VIVOS, all | 19.500 | 2,35 | 1,61 | −31,5 % |
-| VIVOS, hard (mismo género) | 19.500 | 3,29 | 2,27 | −31,0 % |
-| Test interno (100 hablantes no vistos) | 38.188 | 6,82 | 1,45 | −78,7 % |
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Speaker verification | VIVOS (65 locutores) | EER (%) | 1,61 |
+| Speaker verification | Vietnam-Celeb (test, all-pairs) | EER (%) | 9,66 |
 
-Detalle de minDCF en Vietnam-Celeb (all-pairs): pretrained 0,4079 (p=0,01) y 0,3520 (p=0,05); fine-tune época 20: 0,3991 y 0,3391. En VIVOS (all): pretrained 0,1973 y 0,1358; fine-tune: 0,1939 y 0,1192. El autor señala que en el régimen de umbral estricto (p_target = 0,01) la mejora sobre el preentrenado es marginal en Vietnam-Celeb y VIVOS.
+La model card indica que el checkpoint original en mandarín obtenía un EER de 2,35 % en VIVOS y 11,06 % en Vietnam-Celeb, por lo que el ajuste fino supone una mejora de 0,74 y 1,40 puntos porcentuales respectivamente. No se han publicado en la información disponible resultados de benchmarks adicionales ni comparaciones con otros modelos de locutor en vietnamita.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el modelo tiene 6,85 M de parámetros y los pesos en `.bin` ocupan del orden de decenas de MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
-- Cabe holgadamente en GPU de consumo e incluso puede ejecutarse en CPU para lotes moderados.
-- Opciones de despliegue: PyTorch nativo con el código de `speakerlab.models.campplus.DTDNN` del repositorio 3D-Speaker; exportación a ONNX no documentada; no hay soporte declarado en vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB; el modelo (28 MB en fp32) cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU moderna (RTX 3060, RTX 4090, A100, H100) acelera la inferencia pero no es necesaria.
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU (CPU de portátil).
+- Opciones de despliegue: ONNX Runtime (`onnxruntime`), PyTorch con el código fuente de 3D-Speaker, o integración en pipelines propios mediante `infer_onnx.py`.
+- Latencia y throughput: RTF aproximado de 0,012 en un solo hilo de CPU (10 s de audio en unos 0,12 s) según medición del autor con onnxruntime en un portátil.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Embedding | Idioma | Licencia | EER declarado |
+| Modelo | Parametros | Idioma | EER (VIVOS) | Formato | Licencia |
 |---|---|---|---|---|---|
-| campplus-vi-spk (este) | 6,85 M | 192 | vi | no disponible | 1,61 % VIVOS; 9,66 % Vietnam-Celeb |
-| iic/speech_campplus_sv_zh-cn_16k-common | 6,85 M | 192 | zh | no disponible | 2,35 % VIVOS; 11,06 % Vietnam-Celeb (evaluado por el autor) |
-| Modelos de 3D-Speaker (familia CAM++, ERes2Net, etc.) | variable | 192 | zh/en principalmente | Apache 2.0 en el repositorio de código | no disponible para vietnamita |
+| campplus-vi-spk (este) | 6,85 M | vietnamita | 1,61 % | PyTorch, ONNX | no disponible |
+| iic/speech_campplus_sv_zh-cn_16k-common | no disponible | mandarín | 2,35 % (según autor) | PyTorch | no disponible |
+| Modelos de locutor de 3D-Speaker (otros idiomas) | variable | varios | no disponible | PyTorch | no disponible |
 
-El checkpoint preentrenado es el comparable más directo, ya que comparte arquitectura y solo difiere en el fine-tune. Para vietnamita no se han identificado en la información disponible otros modelos de speaker embedding específicos con los que comparar.
+No se dispone en la información proporcionada de datos comparativos con otros modelos de embeddings de locutor específicos para vietnamita (por ejemplo, variantes de ECAPA-TDNN o x-vector ajustadas a este idioma), por lo que la comparativa se limita al checkpoint base del que deriva.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica permiso de uso comercial; debe consultarse con el autor antes de integrarlo en producción.
-- El modelo se entrenó con solo 450 hablantes y sin aumentos de ruido ni reverberación, por lo que su rendimiento cae en audio "in the wild" (Vietnam-Celeb all-pairs EER 9,66 %).
-- En el régimen de umbral estricto (minDCF a p_target = 0,01) la mejora frente al preentrenado es marginal en VIVOS y Vietnam-Celeb.
-- No se comparan los resultados con las particiones oficiales Vietnam-Celeb-E/H del artículo original; los protocolos all-pairs y balanced son definidos por el autor y no son directamente comparables con la literatura.
-- Los benchmarks están declarados por el autor y marcados como no verificados (`verified: false`); no hay validación independiente.
-- Riesgo de sesgo por género y dominio: el propio autor reporta diferencias en el conjunto "hard" de mismo género (EER 2,27 % frente a 1,61 % en el conjunto general).
-- El modelo solo cubre vietnamita; no se documenta comportamiento en otros idiomas ni en code-switching.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción.
-- Los conjuntos de evaluación Vietnam-Celeb y VIVOS tienen licencias CC BY-NC 4.0 y CC BY-NC-SA 4.0 respectivamente, lo que restringe su uso a fines no comerciales.
+- El EER en Vietnam-Celeb (9,66 %) es relativamente alto, lo que limita su uso en escenarios de verificación de alta seguridad sin un umbral conservador y validación adicional.
+- El modelo está especializado exclusivamente en vietnamita; su rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
+- No se declara licencia, lo que impide determinar si el uso comercial está permitido; es imprescindible contactar con el autor antes de un despliegue en producción.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
+- Riesgo de degradación en audio con ruido, reverberación, canales telefónicos o locuciones muy cortas; no se documentan pruebas de robustez en estas condiciones.
+- Posibles sesgos derivados de los datasets de entrenamiento (VIVOS y Vietnam-Celeb), que pueden no representar la diversidad dialectal y demográfica del vietnamita.
+- El modelo requiere features fbank de 80 bins extraídas con `kaldi-native-fbank` o `torchaudio.compliance.kaldi`; un preprocesado incorrecto degrada gravemente los embeddings.
+- No es un modelo generativo: no produce texto ni respuestas, solo vectores de embedding; debe integrarse en pipelines externos para tareas de diarización o identificación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nhuyhoan2004/campplus-vi-spk
-- Modelo base: https://huggingface.co/iic/speech_campplus_sv_zh-cn_16k-common
-- Repositorio 3D-Speaker: https://github.com/modelscope/3D-Speaker
+- Repositorio 3D-Speaker (ModelScope): https://github.com/modelscope/3D-Speaker
+- Checkpoint base: https://huggingface.co/iic/speech_campplus_sv_zh-cn_16k-common
+- Paper de referencia (arXiv:2303.00332): https://arxiv.org/abs/2303.00332
+- Demo en Colab: https://colab.research.google.com/#fileId=https://huggingface.co/nhuyhoan2004/campplus-vi-spk/blob/main/demo_hf.ipynb
+- Tutorial de uso en Colab: https://colab.research.google.com/#fileId=https://huggingface.co/nhuyhoan2004/campplus-vi-spk/blob/main/usage_hf.ipynb
 - Dataset Vietnam-Celeb: https://huggingface.co/datasets/hustep-lab/Vietnam-Celeb
-- Dataset VIVOS: https://zenodo.org/records/7068130
-- Paper Vietnam-Celeb (Pham et al., Interspeech 2023): no disponible en la información proporcionada
-- Demo: no disponible

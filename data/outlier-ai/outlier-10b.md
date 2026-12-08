@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Outlier-10B es un checkpoint de investigación publicado por Outlier-Ai, construido como un adaptador sobre Qwen/Qwen2.5-7B-Instruct. A pesar del nombre "10B", el modelo base es un transformer denso de 7B parámetros al que se le superpone una capa de mezcla de expertos (MoE) con pesos ternarios cuantizados, lo que da lugar a una arquitectura híbrida de tipo "overlay" orientada a inferencia local, eficiencia energética y despliegue en dispositivos de borde (edge-ai), con especial atención a Apple Silicon.
+Outlier-10B es un checkpoint de investigación publicado por Outlier-Ai, un proyecto centrado en modelos eficientes para ejecución local en Apple Silicon. El modelo parte de Qwen/Qwen2.5-7B-Instruct y se presenta como un artefacto experimental que combina una arquitectura de mezcla de expertos (MoE) con cuantización ternaria y capas de tipo overlay, orientado a inferencia en dispositivo y bajo consumo energético. Su nombre comercial (10B) no coincide con el tamaño del modelo base (7B), lo que sugiere que el recuento hace referencia a los parámetros del artefacto combinado y no a un modelo denso de 10.000 millones de parámetros.
 
-El modelo resuelve el problema de obtener capacidades de razonamiento y generación de texto de un modelo de 7B con un coste computacional reducido gracias a la esparsidad del MoE y a la cuantización ternaria, manteniendo el soporte multilingüe del Qwen2.5 original (15 idiomas declarados). Su relevancia actual es limitada: la propia model card lo describe como un artefacto de investigación "superseded" (reemplazado) que precede a la línea Outlier v1.8, no se distribuye en la aplicación comercial y sus cifras proceden de experimentos internos, no de tests de release.
+La relevancia actual del modelo es limitada: la propia model card lo declara obsoleto ("superseded") y lo describe como un artefacto de una línea anterior de Outlier, preservado por reproducibilidad e interés histórico. No forma parte de la aplicación comercial de Outlier y sus cifras proceden de experimentos internos, no de las pruebas de lanzamiento. La línea vigente del proyecto incluye Outlier Nano 4B, Lite 9B, Core 27B y Vision 35B-A3B, todos en formato MLX de 4 bits.
 
-La información pública disponible es escasa y parcial: el repositorio ocupa 60,9 GB, acumula 575 descargas y 2 likes, y la model card no detalla la composición del dataset de entrenamiento ni el número de tokens utilizados. Cualquier evaluación de producción debe tomarse con cautela.
+Aun así, el repositorio conserva interés técnico por documentar una aproximación poco habitual: adaptar un transformer denso de Qwen2.5 a un esquema MoE ternario con sobreescritura parcial de pesos, con licencia Apache 2.0 y soporte declarado para 15 idiomas. Su ventana de contexto heredada de Qwen2.5, su compatibilidad con `transformers` y su tamaño de repositorio (60,9 GB) condicionan su uso práctico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2.5-7B-Instruct) con overlay de mezcla de expertos (MoE) y pesos ternarios cuantizados |
-| Parametros totales | No disponible (denominación comercial "10B"; el modelo base es de 7B) |
-| Parametros activos | No disponible (arquitectura MoE con esparsidad declarada, sin ratio especificado) |
-| Longitud de contexto | No disponible (heredada de Qwen2.5-7B-Instruct, no confirmada en la model card) |
-| Tipos de cuantizacion | Ternaria (declarada en tags); variantes MLX-4bit en la línea Outlier, no confirmadas para este checkpoint |
-| Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl |
+| Arquitectura | Mezcla de expertos (MoE) derivada de Qwen2.5-7B-Instruct, con cuantización ternaria y capas overlay |
+| Parametros totales | No disponible (el nombre comercial indica 10B; el modelo base tiene 7B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-7B-Instruct, no confirmada) |
+| Tipos de cuantizacion | Ternaria (declarada en tags); no se detallan otros formatos |
+| Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl (15 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers); repo de 60,9 GB |
+| Formato de pesos | No disponible de forma explícita; repositorio de 60,9 GB, librería `transformers` (no se confirma safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Outlier-10B parte de Qwen/Qwen2.5-7B-Instruct y añade un adaptador de tipo overlay con mezcla de expertos y pesos ternarios. La model card describe el resultado como "outlier_moe" con esparsidad, orientado a reducir el coste computacional y energético en inferencia local. No se especifica el número de expertos, el ratio de activación ni la topología exacta del MoE.
+El modelo se describe como una mezcla de expertos (MoE) construida sobre Qwen2.5-7B-Instruct mediante un esquema de "overlay" y cuantización ternaria. Los tags del repositorio (`mixture-of-experts`, `moe`, `ternary`, `quantized`, `sparse`, `overlay`) apuntan a una estrategia de sustitución o superposición de capas del modelo base por expertos dispersos con pesos de baja precisión, pensada para reducir el coste computacional y energético en inferencia local. No se especifican el número de expertos, la topología de enrutamiento ni el número de parámetros activos por token.
 
-No hay información pública sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o destilación. La model card advierte explícitamente que las afirmaciones técnicas de revisiones anteriores de la ficha deben considerarse provisionales y que el checkpoint puede contener adaptadores u overlays experimentales que no llegaron al producto comercial. No se documentan innovaciones como decodificación especulativa o atención lineal.
+No hay información sobre el volumen de datos de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones como decodificación especulativa o atención lineal. La model card califica el checkpoint como artefacto de investigación y advierte que puede contener adaptadores, overlays o variantes de cuantización experimentales que no llegaron al producto comercial. Cualquier afirmación técnica de revisiones anteriores de la tarjeta debe considerarse provisional.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-paso, con ejemplos en la model card de problemas aritméticos, lógica tipo grid y problemas de palabras.
-- Razonamiento matemático básico y resolución de acertijos lógicos (widgets, trenes, asignación de mascotas).
-- Capacidades multilingües en 15 idiomas, heredadas del Qwen2.5-7B-Instruct base.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado más allá de los ejemplos de razonamiento paso a paso.
+- Generación de texto conversacional, con ejemplos en la model card orientados a razonamiento matemático paso a paso, acertijos lógicos y problemas de palabras.
+- Razonamiento multi-paso en dominios acotados (aritmética, lógica proposicional, problemas de velocidad y distancia).
+- Capacidades multilingües declaradas para 15 idiomas, incluyendo español, inglés, chino, francés, portugués, alemán, italiano, ruso, japonés, coreano, árabe, vietnamita, tailandés, neerlandés y polaco.
+- Compatibilidad con la librería `transformers` y con endpoints compatibles (tag `endpoints_compatible`).
+- Soporte de tool calling y function calling: no confirmado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso autónomo: no confirmado.
 - Capacidades de visión o audio: no disponibles.
-- Modo "thinking" explícito: no documentado.
+- Modo de razonamiento explícito (thinking mode): no confirmado.
 
 ## Casos de uso
 
-- Prototipado de razonamiento local en Apple Silicon: el modelo está etiquetado para macOS y cuantización ternaria, lo que permite experimentar con inferencia en equipos de sobremesa sin GPU dedicada, aunque su estado de investigación lo hace apto solo para pruebas.
-- Investigación sobre MoE y cuantización ternaria: sirve como artefacto reproducible para estudiar overlays de expertos sobre un transformer denso de 7B y comparar el impacto en precisión frente al modelo base.
-- Evaluación comparativa de eficiencia energética: al estar orientado a edge-ai, puede usarse en experimentos que midan consumo y latencia frente a Qwen2.5-7B-Instruct sin overlay.
-- Generación de texto multilingüe de bajo coste: para prototipos en 15 idiomas donde el coste computacional sea crítico y no se requiera máxima calidad.
-- Resolución de problemas lógicos y matemáticos sencillos en entornos educativos o de demostración, gracias a los ejemplos de razonamiento paso a paso incluidos en la model card.
-- Reproducibilidad histórica: útil para replicar experimentos de la línea Outlier previa a v1.8 y documentar la evolución de la familia.
-- No recomendado para producción: la propia model card indica que está reemplazado y no se distribuye en la aplicación comercial.
+- Evaluación de técnicas de cuantización ternaria en investigación: el checkpoint permite reproducir experimentos sobre cómo un transformer denso de 7B se comporta al convertirse en MoE ternario, comparando la degradación de precisión frente al modelo base en tareas controladas.
+- Pruebas de inferencia en Apple Silicon: los tags `apple-silicon`, `mac` y `on-device` sugieren que el modelo puede emplearse para medir latencia y consumo energético en portátiles Mac dentro de un pipeline de evaluación interno.
+- Razonamiento matemático básico en entornos educativos experimentales: los ejemplos de la model card (problemas de máquinas y widgets, trenes que se cruzan) encajan en prototipos de tutores que resuelven problemas paso a paso, siempre con validación humana.
+- Investigación sobre eficiencia energética: al ser un artefacto ternario y disperso, sirve para comparar vatios por token frente a alternativas densas en el mismo hardware, como parte de estudios de sostenibilidad de IA.
+- Reproducibilidad de linajes de modelos: útil para reconstruir la evolución de la familia Outlier y documentar qué variantes no llegaron a producción, en el contexto de auditorías técnicas o publicaciones académicas.
+- Prototipado de asistentes conversacionales multilingües en local: los 15 idiomas declarados permiten experimentar con conversaciones en español, francés o japonés sin salir del dispositivo, aunque con la advertencia de que no es un modelo recomendado para producción.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Outlier-10B | Notas |
-|---|---|---|
-| MMLU 5-shot (accuracy) | 70,87 | Dato declarado por el autor; no verificado (`verified: false`) |
+Los únicos datos publicados por el autor son los siguientes, declarados como no verificados y procedentes de experimentos internos:
 
-No se han publicado otros resultados de benchmarks en la información disponible. La model card advierte que las cifras proceden de experimentos internos y no de los tests de release oficiales, por lo que deben interpretarse con cautela.
+| Benchmark | Métrica | Resultado | Verificado |
+|---|---|---|---|
+| MMLU | Accuracy 5-shot | 70,87 | No |
+
+No se han publicado resultados de HumanEval, GSM8K, MT-Bench ni otros benchmarks en la información disponible. No se dispone de comparaciones oficiales con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión. El repo ocupa 60,9 GB, lo que sugiere pesos en precisión alta o múltiples variantes; una cuantización ternaria o de 4 bits reduciría sustancialmente el requisito, pero no se documenta el tamaño efectivo.
-- GPU recomendadas: no especificadas. El etiquetado apunta a Apple Silicon (macOS) como plataforma objetivo, sin confirmar GPUs NVIDIA concretas.
-- Compatibilidad con GPU de consumo: probable en equipos Apple Silicon con memoria unificada suficiente, dado el enfoque on-device; no confirmado para RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: transformers (librería declarada); MLX es plausible por la línea Outlier, pero no confirmado para este checkpoint. vLLM, llama.cpp, Ollama y TGI no están documentados.
+- VRAM estimada: no disponible. El repositorio ocupa 60,9 GB, lo que sugiere pesos sin comprimir o múltiples variantes; la cuantización ternaria declarada reduciría el peso teórico, pero no se confirma el tamaño final en memoria.
+- GPU recomendadas: no disponibles. Los tags apuntan a Apple Silicon (Mac con chip M-series) como plataforma objetivo, sin que se detallen modelos concretos de GPU NVIDIA o AMD.
+- Compatibilidad con GPU de consumo: no confirmada. El tamaño del repositorio excede la VRAM de tarjetas como RTX 4090 (24 GB) si se cargan los pesos completos, aunque una variante ternaria podría caber; no hay datos para afirmarlo.
+- Opciones de despliegue: `transformers` (confirmado por la librería declarada). No se confirma soporte para vLLM, llama.cpp, Ollama, TGI ni MLX, aunque el ecosistema del proyecto usa MLX en sus modelos comerciales.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | MMLU | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Outlier-10B | No disponible (base 7B + overlay MoE) | No disponible | 70,87 (5-shot, no verificado) | Apache 2.0 | Checkpoint de investigación, reemplazado |
-| Qwen2.5-7B-Instruct | 7B | 32K (según ficha oficial de Qwen) | No disponible en esta información | Apache 2.0 | Producción, ampliamente adoptado |
-| Outlier Core 27B | No disponible | No disponible | No disponible | No disponible | Tier actual de Outlier v1.8 (MLX-4bit) |
-| Outlier Nano 4B | No disponible | No disponible | No disponible | No disponible | Tier de entrada actual (MLX-4bit) |
+| Outlier-10B | 10B declarados (base 7B) | No disponible | 70,87 (5-shot, no verificado) | Apache 2.0 | Hugging Face, artefacto de investigación |
+| Qwen2.5-7B-Instruct | 7B | 32.768 tokens (según documentación de Qwen) | No disponible en esta ficha | Apache 2.0 (con matices según versión) | Hugging Face, producción |
+| Outlier Core 27B | 27B | No disponible | No disponible | No disponible | Hugging Face, MLX 4-bit, tier comercial actual |
+| Outlier Nano 4B | 4B | No disponible | No disponible | No disponible | Hugging Face, MLX 4-bit, tier de entrada |
 
-La comparación con Qwen2.5-7B-Instruct es la más directa por ser su modelo base, pero no se dispone de cifras de MMLU del original en la información proporcionada para contrastar la ganancia o pérdida del overlay.
+La comparación con Qwen2.5-7B-Instruct es la más directa por herencia, pero no se dispone de cifras de MMLU del modelo base en la información proporcionada para contrastar la posible degradación por la cuantización ternaria.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigación reemplazado: la model card indica explícitamente que no es la descarga recomendada y que precede a la línea v1.8.
-- Cifras no verificadas: el resultado de MMLU (70,87) está marcado como `verified: false` y procede de experimentos internos, no de tests de release.
-- Falta de documentación técnica: no se especifican número de expertos, ratio de activación, tokens de entrenamiento ni composición del dataset.
-- Riesgo de alucinación: inherente a los modelos de 7B; no se documentan mitigaciones específicas.
-- Sesgos: no documentados; se heredan los del modelo base Qwen2.5-7B-Instruct.
-- Limitaciones de contexto e idioma: la longitud de contexto no está confirmada y el rendimiento en los 15 idiomas declarados no está evaluado.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un artefacto de investigación sin garantías, su uso en producción no está respaldado por el autor.
-- Posible contenido experimental: la model card advierte que puede incluir adaptadores u overlays que no llegaron al producto.
+- Modelo declarado obsoleto por el propio autor: la model card indica explícitamente que está superado y que no es la descarga recomendada.
+- Artefacto de investigación: no se distribuye en la aplicación comercial de Outlier y sus cifras proceden de experimentos internos, no de pruebas de lanzamiento.
+- Benchmark no verificado: el 70,87 de MMLU figura con `verified: false` en el model-index.
+- Riesgo de alucinación: no cuantificado; al ser un modelo derivado de Qwen2.5-7B-Instruct, hereda los sesgos y limitaciones del modelo base, no documentados en esta ficha.
+- Sesgos conocidos: no documentados en la información disponible.
+- Limitaciones de contexto e idioma: la longitud de contexto no se confirma; los 15 idiomas declarados no implican calidad homogénea, y no hay evaluaciones por idioma.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado de investigación y la falta de garantías desaconsejan su uso en producción.
+- Caveat de producción: el nombre "10B" no se corresponde con un modelo denso de ese tamaño; conviene verificar la arquitectura real antes de integrarlo en pipelines.
+- Tamaño del repositorio (60,9 GB) que puede dificultar la descarga y el despliegue en entornos con almacenamiento limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Outlier-Ai/Outlier-10B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Sitio oficial de Outlier: https://outlier.host/
-- Outlier Nano 4B: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
+- Outlier Nano 4B (tier actual de entrada): https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
 - Outlier Lite 9B: https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
 - Outlier Quick 26B: https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
-- Outlier Core 27B: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- Outlier Vision 35B-A3B: https://huggingface.co/Outlier-Ai/Outlier-Vision-35B-A3B-MLX-4bit
-- DeepSeek-R1-Distill-Qwen-7B (Outlier): https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
-- Qwen3-Coder-30B-A3B (Outlier): https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
-- Plataforma Outlier AI: https://outlier.ai/
+- Outlier Core 27B (tier actual por defecto): https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+- Outlier Vision 35B-A3B (tier multimodal): https://huggingface.co/Outlier-Ai/Outlier-Vision-35B-A3B-MLX-4bit
+- DeepSeek-R1-Distill-Qwen-7B (MLX 4-bit): https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
+- Qwen3-Coder-30B-A3B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
+- Sitio del proyecto: https://outlier.host/

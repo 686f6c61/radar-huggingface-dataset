@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Qwen4-35B-A3B-heretic-GGUF",
   "created_at": "2026-12-07T01:56:15.000Z",
-  "updated_at": "2026-12-07T05:04:47.000Z",
+  "updated_at": "2026-12-08T01:54:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 2356,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

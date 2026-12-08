@@ -2,97 +2,105 @@
 
 ## Resumen
 
-BalOCR es un adaptador LoRA experimental para reconocimiento óptico de caracteres (OCR) en lengua balochi, desarrollado por el usuario shah-bakhsh. Se construye sobre el modelo base PaddlePaddle/PaddleOCR-VL-1.6, un modelo multimodal de tipo image-text-to-text de PaddlePaddle, y se distribuye a través de la librería PEFT con pesos en formato safetensors. El adaptador añade 626.688 parámetros entrenables y está pensado para transcribir texto en escritura árabe y latina empleada por el balochi.
+BalOCR v3 es un adaptador LoRA de 626.688 parámetros construido sobre el modelo base PaddlePaddle/PaddleOCR-VL-1.6, un modelo de visión-lenguaje especializado en reconocimiento óptico de caracteres. Lo desarrolla el usuario shah-bakhsh y su objetivo es extender las capacidades de OCR del modelo base al balochi escrito en alfabeto latino, un idioma de bajos recursos con escasa representación en los corpus de entrenamiento habituales. El proyecto es explícitamente experimental y se publica bajo licencia Apache 2.0.
 
-El modelo se encuentra en una fase piloto muy temprana: se entrenó durante solo 40 pasos de optimización sobre 80 ejemplos únicos (41 pares reales en escritura árabe y 39 pares sintéticos en escritura latina). Los diagnósticos preliminares muestran un empeoramiento del error de carácter en árabe (del 32,3 % al 45,2 %) y una mejora en latín sintético (del 7,4 % al 5,3 %), por lo que no debe considerarse un modelo listo para producción.
+La relevancia del modelo reside en su enfoque: en lugar de entrenar un OCR desde cero, reutiliza un modelo base ya preentrenado y le aplica un ajuste fino ligero mediante LoRA sobre un conjunto de 24.608 pares imagen/texto. De estos, 10.205 son pares reales en escritura árabe y 14.403 son pares sintéticos generados a partir de un CSV de texto latino, renderizados con dos familias tipográficas. El adaptador añade 13.565 imágenes sintéticas latinas nuevas respecto a la versión v2, sobre la que continúa el entrenamiento.
 
-Su relevancia es fundamentalmente de investigación: cubre un idioma de bajos recursos (balochi, código `bal`) con muy poca representación en herramientas OCR, y sirve como prueba de concepto de adaptación PEFT sobre un backbone OCR multimodal. La licencia Apache 2.0 facilita su reutilización y experimentación.
+El modelo se distribuye como adaptador PEFT en formato safetensors y requiere el SDK BalOCR para su uso, con una revisión fija del modelo base. No es un modelo autónomo: necesita descargar PaddleOCR-VL-1.6 y cargar el adaptador encima. Su ámbito de aplicación es la transcripción de texto impreso balochi en latín, sin traducción ni transliteración.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre PaddleOCR-VL-1.6 (modelo multimodal image-text-to-text) |
-| Parámetros totales | 626.688 parámetros del adaptador (el modelo base no se especifica) |
+| Arquitectura | LoRA (PEFT) sobre PaddleOCR-VL-1.6 (modelo visión-lenguaje) |
+| Parámetros totales | 626.688 (adaptador LoRA) |
 | Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (el modelo base fija un límite de generación de 4.096 tokens) |
 | Tipos de cuantización | no disponible |
-| Idiomas soportados | balochi (`bal`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Idiomas soportados | bal (balochi), en alfabeto latino y árabe |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors, adapter_config.json) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador sigue el paradigma LoRA (Low-Rank Adaptation) sobre el modelo PaddleOCR-VL-1.6, fijado a la revisión `132c45f52c0a26ed5a6b2f6bd8e3985794cc27dd`. No se modifican los pesos del backbone; únicamente se entrenan las matrices de bajo rango, lo que resulta en 626.688 parámetros adaptados. El pipeline declarado es `image-text-to-text`, coherente con un OCR multimodal que recibe una imagen y genera texto.
+BalOCR v3 no es un transformer entrenado desde cero, sino un adaptador LoRA de bajo rango acoplado al modelo base PaddleOCR-VL-1.6, que combina un codificador visual con un decodificador de lenguaje para tareas de image-text-to-text. El adaptador añade 626.688 parámetros entrenables sobre el modelo congelado, lo que permite ajustar el comportamiento de transcripción sin reentrenar el modelo completo y mantiene un coste de almacenamiento y despliegue muy reducido.
 
-El entrenamiento consistió en 40 pasos de optimización sobre el dataset shah-bakhsh/BalDataset, con 80 ejemplos únicos: 41 pares reales en escritura árabe y 39 pares sintéticos en escritura latina. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación. La evaluación temprana se realizó sobre 12 imágenes árabes y 12 imágenes latinas sintéticas, y posteriormente se detectó solapamiento entre las referencias recortadas y los párrafos largos de entrenamiento, lo que invalidó parcialmente esa partición. No se dispone de información sobre la composición completa del dataset ni sobre el número de tokens de entrenamiento.
+El entrenamiento continuó el adaptador v2 durante una pasada sobre 24.608 pares imagen/texto, con 6.152 actualizaciones del optimizador. El conjunto combina 10.205 pares reales en escritura árabe y 14.403 pares sintéticos en latín, de los cuales 13.565 son imágenes nuevas renderizadas a partir de un CSV de 55.229 registros; se cuarentenaron siete bloques con símbolos no soportados. Se preservaron 40 registros de validación y 40 de test originales. El entrenamiento se ejecutó en cuatro hilos de CPU durante aproximadamente 135,8 horas, y el proceso completo con evaluación alcanzó 139,7 horas. El manifiesto congelado, el checksum de origen, el linaje del modelo y los hiperparámetros se documentan en training_summary.json. No se menciona RLHF ni DPO; el ajuste es supervisado sobre pares imagen-texto.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de texto en balochi.
-- Transcripción de escritura árabe (variante usada por el balochi).
-- Transcripción de escritura latina sintética.
-- Generación de salida estructurada en JSON mediante la CLI del SDK (`--output result.json`).
-- Ejecución en CPU mediante el flag `--device cpu`.
-- Integración como adaptador PEFT cargable sobre PaddleOCR-VL-1.6.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking.
+- Reconocimiento óptico de caracteres (OCR) de texto impreso balochi en alfabeto latino, con transcripción directa de la imagen.
+- OCR de texto balochi en escritura árabe, aunque con fiabilidad limitada y regresiones documentadas en la tasa de error a nivel de palabra.
+- Procesamiento de imágenes en formato RGB mediante el pipeline image-text-to-text del modelo base.
+- Salida de texto transcrito en formato estructurado (campo `text` del resultado de predicción).
+- No realiza traducción ni transliteración: solo transcribe el script visible.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- No se documentan capacidades de audio ni de agente.
+- El modelo base incorpora un límite de generación de 4.096 tokens, relevante en páginas largas.
 
 ## Casos de uso
 
-- Investigación en OCR de lenguas de bajos recursos: el adaptador sirve como punto de partida reproducible para estudiar cómo se comporta LoRA sobre un backbone OCR multimodal en balochi, con un coste de entrenamiento mínimo (40 pasos).
-- Digitalización experimental de textos balochi en escritura árabe: permite probar pipelines de extracción de texto de páginas escaneadas, aunque los resultados actuales en árabe empeoran la línea base y requieren validación adicional.
-- Procesamiento de documentos sintéticos en escritura latina: dado el descenso del CER del 7,4 % al 5,3 % en el conjunto sintético, puede emplearse en prototipos controlados de generación de texto latino balochi.
-- Evaluación comparativa de adaptadores PEFT: útil como caso de estudio para medir la degradación o mejora de un adaptador pequeño frente al modelo base en tareas OCR específicas de dominio.
-- Pruebas de integración del SDK BalOCR: el repositorio fuente y la CLI permiten validar el flujo de carga del adaptador, la fijación de revisión del modelo base y la inferencia en CPU en entornos sin GPU.
-- Docencia y experimentación con datasets pequeños: ilustra el impacto del sobreajuste y del solapamiento de datos en particiones de evaluación reducidas (12 imágenes por script).
+- Digitalización de libros y documentos impresos en balochi latino: el adaptador transcribe recortes claros de texto impreso, adecuado para proyectos de preservación lingüística que necesiten convertir páginas escaneadas en texto editable.
+- Construcción de corpus para investigación lingüística: al transcribir texto balochi latino, permite generar datasets textuales a partir de material impreso para estudios de la lengua, siempre con revisión humana dado el carácter experimental.
+- Prototipos de OCR para lenguas de bajos recursos: sirve como base para experimentar con ajuste fino LoRA sobre modelos visión-lenguaje en idiomas con pocos datos, replicando el procedimiento documentado en continue_latin_cpu.py y prepare_latin_csv.py.
+- Evaluación comparativa de adaptadores: las métricas CER/WER por conjunto (validación latina, test latino, latín anterior y árabe real) permiten comparar el comportamiento de las versiones v2 y v3 en un mismo conjunto de 128 recortes reservados.
+- Despliegue en CPU para pruebas: el Space de demostración sirve una versión fijada en CPU, lo que facilita validar el modelo en entornos sin GPU antes de integrarlo en un pipeline mayor.
+- Extracción de texto en flujos de preprocesado documental: integrado mediante el SDK BalOCR, el adaptador puede insertarse en un pipeline que reciba imágenes de páginas y produzca transcripciones para posteriores etapas de indexación o búsqueda.
+- Investigación sobre sesgos y errores en OCR multiescritura: la documentación de la regresión en árabe (WER de 76,48% a 107,74%) ofrece un caso de estudio sobre cómo el ajuste en un script puede degradar el rendimiento en otro.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados corresponden a un diagnóstico temprano sobre 12 imágenes árabes y 12 imágenes latinas sintéticas, comparando el modelo base con el adaptador:
+Los resultados publicados comparan v2 y v3 sobre los mismos 128 recortes de diagnóstico reservados. CER y WER más bajos son mejores; el CER bruto cuenta puntos de código Unicode exactos, incluyendo acentos y espacios.
 
-| Script | CER base | CER con adaptador | Observaciones |
-|---|---|---|---|
-| Árabe (12 imágenes) | 32,3 % | 45,2 % | Una salida adaptada alcanzó el límite de tokens |
-| Latín sintético (12 imágenes) | 7,4 % | 5,3 % | Mejora modesta en datos sintéticos |
+| Conjunto de diagnóstico | CER bruto v2 | CER bruto v3 | WER v2 | WER v3 |
+|---|---:|---:|---:|---:|
+| Validación latina nueva, 40 recortes sintéticos | 0,2356% | 0,0353% | 1,31% | 0,19% |
+| Test latino nuevo, 40 recortes sintéticos | 0,2231% | 0,0335% | 1,22% | 0,12% |
+| Latín anterior, 24 recortes sintéticos | 3,4578% | 2,6326% | 12,46% | 10,44% |
+| Árabe, 24 recortes reales | 160,3852% | 109,8003% | 76,48% | 107,74% |
 
-El autor indica que esta partición quedó invalidada tras detectar solapamiento entre referencias recortadas y párrafos de entrenamiento más largos, y que la precisión en libros árabes no vistos y en escaneos latinos reales no está verificada. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible.
+El CER de test latino nuevo de aproximadamente 0,0335% corresponde a 40 recortes sintéticos renderizados con las mismas dos familias tipográficas que el entrenamiento; no constituye una medida de precisión sobre escaneos reales ni una certificación de hablantes nativos. En árabe, el CER bajó de 72,10% a 70,53% con normalización NFC y de espacios, pero el WER empeoró. Cinco salidas árabes de v3 alcanzaron el límite de generación de 4.096 tokens, frente a ocho en v2; la repetición y el texto insertado pueden producir tasas de error superiores al 100%.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el modelo base; el adaptador añade solo 626.688 parámetros, un coste despreciable frente al backbone.
-- GPU recomendadas: no disponible. El autor documenta ejecución en CPU (`--device cpu`), lo que sugiere que el flujo piloto se validó sin GPU.
-- Compatibilidad con GPU de consumo: no verificada en la información proporcionada.
-- Opciones de despliegue: SDK propio del repositorio BalOCR (`python -m balocr.model`), que carga la revisión fijada de PaddleOCR-VL-1.6 y aplica los pesos del adaptador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA ocupa un espacio mínimo (repositorio de 0,0 GB); el coste real lo determina el modelo base PaddleOCR-VL-1.6.
+- El entrenamiento documentado se ejecutó en cuatro hilos de CPU durante unas 135,8 horas, lo que indica que el ajuste es viable sin GPU aunque lento.
+- El Space de demostración sirve una versión fijada en CPU, por lo que la inferencia en CPU es funcional para pruebas.
+- VRAM estimada para inferencia: no disponible en la información proporcionada.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Opciones de despliegue: SDK BalOCR (load_model y predict) con la revisión fija del modelo base `132c45f52c0a26ed5a6b2f6bd8e3985794cc27dd`; el adaptador se descarga con snapshot_download indicando los patrones adapter_config.json y adapter_model.safetensors.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Idiomas | Licencia | Estado |
-|---|---|---|---|---|---|---|
-| BalOCR | LoRA sobre PaddleOCR-VL-1.6 | 626.688 (adaptador) | no disponible | bal | Apache 2.0 | Piloto experimental, 40 pasos |
-| PaddleOCR-VL-1.6 | OCR multimodal base | no disponible | no disponible | no disponible | no disponible | Modelo base de referencia |
-| Alternativas OCR específicas para balochi | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BalOCR v3 | 626.688 (adaptador LoRA) | no disponible | OCR balochi latino y árabe sobre PaddleOCR-VL-1.6 | apache-2.0 | Hugging Face, revisión v3-latin-complete |
+| BalOCR v2 | no disponible | no disponible | Adaptador previo del mismo proyecto | apache-2.0 | Hugging Face, revisión v2-complete |
+| PaddleOCR-VL-1.6 | no disponible | no disponible | Modelo base visión-lenguaje para OCR | no disponible | PaddlePaddle |
 
-No se dispone de información sobre otros adaptadores OCR para balochi ni sobre comparaciones con modelos OCR multilingües de referencia en la documentación proporcionada.
+No se dispone de datos de benchmarks de modelos comparables de terceros en la información proporcionada; la comparación se limita a las versiones del mismo proyecto y a su modelo base.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento extremadamente limitado: 40 pasos de optimización y 80 ejemplos únicos, insuficiente para generalizar a libros árabes no vistos o escaneos latinos reales.
-- Degradación en escritura árabe: el CER empeora del 32,3 % al 45,2 % en el diagnóstico temprano, con una salida que alcanzó el límite de tokens.
-- Partición de evaluación invalidada: se detectó solapamiento entre referencias recortadas y párrafos de entrenamiento, por lo que las cifras publicadas no son fiables como medida de generalización.
-- Sesgos conocidos: no documentados; el dataset mezcla pares reales y sintéticos, lo que puede introducir sesgo hacia el estilo de los datos sintéticos.
-- Riesgo de alucinación: no evaluado; los modelos image-text-to-text pueden generar texto plausible no presente en la imagen.
-- Cobertura lingüística restringida a balochi (`bal`); no se documenta soporte para otras lenguas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado experimental y la falta de validación desaconsejan su uso en producción.
-- Dependencia de una revisión concreta del modelo base (`132c45f5...`); cambios en PaddleOCR-VL-1.6 pueden romper la compatibilidad del adaptador.
-- El Space público asociado sirve el modelo base original, no el adaptador, por lo que las pruebas en línea no reflejan el comportamiento del LoRA.
+- El modelo es explícitamente experimental y no ha sido validado para uso en producción.
+- El CER de aproximadamente 0,0335% en test latino se obtuvo sobre 40 recortes sintéticos renderizados con las mismas dos familias tipográficas que el entrenamiento; no es una medida de precisión sobre escaneos reales.
+- La independencia respecto a los libros originales no está verificada.
+- No hay revisiones de hablantes nativos (cero) ni benchmark sobre escaneos reales en latín.
+- No se han validado la escritura manuscrita, las páginas dañadas ni el uso en producción.
+- El OCR en árabe sigue siendo poco fiable, especialmente en entradas largas; el WER empeoró de 76,48% a 107,74% en v3.
+- Las predicciones pueden alcanzar el límite de 4.096 tokens y producir repeticiones o texto insertado, generando tasas de error superiores al 100%.
+- El modelo solo transcribe; no traduce ni translitera, y requiere comprobar la salida contra la imagen.
+- El CSV de origen y las imágenes derivadas permanecen privados por no disponerse de términos de redistribución; la reproducción del experimento requiere rutas y datos privados.
+- La licencia del adaptador es apache-2.0, pero el uso comercial debe evaluarse junto con la licencia del modelo base PaddleOCR-VL-1.6, no disponible en la información proporcionada.
+- Riesgo de alucinación y de sesgos: no documentado específicamente, aunque la naturaleza generativa del modelo base y los errores de repetición observados son indicios relevantes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shah-bakhsh/BalOCR
-- Modelo base PaddleOCR-VL-1.6: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6/tree/132c45f52c0a26ed5a6b2f6bd8e3985794cc27dd
-- Repositorio fuente BalOCR: https://github.com/shah-bakhsh/BalOCR
-- Dataset BalDataset: https://huggingface.co/datasets/shah-bakhsh/BalDataset/tree/main/ocr/canonical
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/shah-bakhsh/balcorpus-balochi-demo
-- Resumen de entrenamiento: https://huggingface.co/shah-bakhsh/BalOCR/blob/main/training_summary.json
-- Créditos de fuentes: https://huggingface.co/shah-bakhsh/BalOCR/blob/main/SOURCE_CREDITS.md
+- Revisión v2: https://huggingface.co/shah-bakhsh/BalOCR/tree/v2-complete
+- Revisión piloto: https://huggingface.co/shah-bakhsh/BalOCR/tree/pilot-40-steps
+- SDK BalOCR: https://github.com/shah-bakhsh/BalOCR
+- Space de demostración: https://huggingface.co/spaces/shah-bakhsh/balcorpus-balochi-demo
+- Dataset: https://huggingface.co/datasets/shah-bakhsh/BalDataset
+- Modelo base: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6

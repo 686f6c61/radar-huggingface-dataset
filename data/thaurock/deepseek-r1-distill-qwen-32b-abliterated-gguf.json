@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2422,
+  "downloads_30d": 2387,
   "trending_score": 0,
   "parameters": 32763876352,
   "parameters_human": "32.76B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Thaurock-z/DeepSeek-R1-Distill-Qwen-32B-abliterated-GGUF",
+  "renamed_at": "2026-12-08T05:51:54.724Z",
   "benchmarks": [],
   "sources": []
 }

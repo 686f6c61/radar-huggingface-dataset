@@ -2,47 +2,49 @@
 
 ## Resumen
 
-Este repositorio contiene cuantizaciones estáticas en formato GGUF del modelo Qwen3.5-2B-Uncensored-Heretic-Peymandc, un ajuste fino no oficial del modelo Qwen3.5-2B. El trabajo de cuantización lo realiza mradermacher, un autor habitual en la publicación de versiones GGUF de modelos de la comunidad, mientras que el ajuste fino original proviene del usuario Peymandc. El objetivo declarado es ofrecer una variante "uncensored" (sin los filtros de rechazo habituales) del modelo base, empaquetada en múltiples niveles de cuantización para facilitar su ejecución en hardware de consumo.
+Qwen3.5-2B-Uncensored-Heretic-Peymandc-GGUF es la distribucion en formato GGUF, realizada por mradermacher, del modelo Peymandc/Qwen3.5-2B-Uncensored-Heretic-Peymandc. Se trata de una variante "abliterated" o "decensored" del modelo Qwen3.5 de 2B parametros (1.881.825.088 parametros reales segun safetensors), en la que se han eliminado total o parcialmente los mecanismos de rechazo y alineacion de seguridad del modelo original. El autor del modelo base es Peymandc, y esta version GGUF esta pensada para ejecucion local con llama.cpp y derivados.
 
-La relevancia de este repositorio es fundamentalmente práctica: permite desplegar un modelo de la familia Qwen3.5 en local mediante llama.cpp u Ollama sin necesidad de GPU de gama alta. No obstante, conviene subrayar que se trata de un derivado de la comunidad, sin respaldo del desarrollador original de Qwen, y del que no se publican detalles sobre el proceso de ajuste fino, los datos empleados ni las evaluaciones de calidad.
+El modelo se presenta como vision-language-model en las etiquetas del repositorio, e incluye ficheros mmproj (multi-modal supplement) en cuantizaciones Q8_0 y f16, lo que sugiere soporte de entrada de imagenes. La arquitectura subyacente es la de Qwen3.5, de tipo transformer, aunque no se detalla en la informacion disponible ni el contexto maximo ni la composicion del entrenamiento.
 
-El dato de parámetros que acompaña al repositorio (331.416.576) resulta llamativo y entra en contradicción con el nombre del modelo, que indica "2B". Esta discrepancia no se resuelve en la información disponible y debe tenerse en cuenta antes de asumir cualquier cifra de tamaño.
+La relevancia de esta ficha es practica: ofrece un paquete de cuantizaciones estaticas (de Q2_K a f16, mas IQ4_XS) listas para descargar y usar en entornos con recursos limitados, con licencia Apache 2.0. Es importante advertir que el caracter "uncensored/abliterated" implica la ausencia de filtros de seguridad, lo que condiciona fuertemente su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del modelo base Qwen3.5-2B, no confirmada en la informacion) |
-| Parametros totales | 331.416.576 segun safetensors del repo; el nombre indica "2B" (discrepancia no resuelta) |
+| Arquitectura | Transformer (familia Qwen3.5); no se detalla variante exacta en la informacion disponible |
+| Parametros totales | 1.881.825.088 (aprox. 1,88 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); repo de 1.0 GB |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base ni sobre el proceso de ajuste fino realizado por Peymandc. El repositorio es exclusivamente una conversión a GGUF de un modelo ya existente, por lo que la arquitectura corresponde a la del checkpoint original de Qwen3.5-2B, del cual no se aportan detalles técnicos en la información disponible.
+El modelo base es Qwen3.5-2B, un transformer de la familia Qwen3.5 con aproximadamente 1,88 mil millones de parametros. Sobre el se ha aplicado un proceso de "abliteration" o "decensoring" (etiquetas heretic, uncensored, decensored, abliterated) que, en la practica habitual de estas tecnicas, consiste en identificar y neutralizar las direcciones de activacion asociadas al rechazo de peticiones, de modo que el modelo deja de negarse a responder a ciertos contenidos. No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento, el numero de tokens utilizados, ni si hubo fases de RLHF o DPO adicionales.
 
-Respecto al entrenamiento, no se documentan el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. El término "Heretic" en el nombre sugiere, por convención en la comunidad, un ajuste orientado a eliminar comportamientos de rechazo, pero no se proporciona ninguna descripción metodológica al respecto. Tampoco se detalla el procedimiento de cuantización más allá de las etiquetas internas del repositorio (quantize_version 2, output_tensor_quantised 1, convert_type hf).
+La innovacion tecnica destacable de este repositorio no esta en el modelo en si, sino en el trabajo de cuantizacion de mradermacher: se ofrecen cuantizaciones estaticas (sin imatrix) y se remite a un repositorio separado con cuantizaciones ponderadas/imatrix (Qwen3.5-2B-Uncensored-Heretic-Peymandc-i1-GGUF). La presencia de ficheros mmproj confirma que el modelo base incorpora un componente de vision, aunque no se detalla su arquitectura interna ni el codificador visual empleado.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base Qwen3.5-2B (no verificada en esta ficha).
-- Comportamiento "uncensored": el ajuste pretende reducir los rechazos ante peticiones que el modelo base declinaría; no se documenta el alcance real de este efecto.
-- Ejecución local en CPU y GPU mediante el formato GGUF.
-- Capacidades de razonamiento, código, matemáticas, tool calling, agentes o multimodalidad: no disponibles en la información proporcionada.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto conversacional en ingles, orientada a dialogos multi-turno.
+- Capacidades de vision: el repositorio incluye ficheros mmproj (multi-modal supplement) en Q8_0 y f16, lo que permite procesar imagenes junto con texto en llama.cpp.
+- Comportamiento "uncensored": el modelo no aplica los filtros de rechazo del modelo original, respondiendo a peticiones que el Qwen3.5 base rechazaria.
+- Ejecucion local en CPU y GPU mediante llama.cpp y ecosistema GGUF.
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, modo thinking ni capacidades de audio en la informacion proporcionada.
+- Capacidades multilingues limitadas segun la model card (solo se declara "en").
 
 ## Casos de uso
 
-- Experimentación local en hardware modesto: las cuantizaciones Q4_K_M e IQ4_XS permiten cargar el modelo en equipos con poca VRAM o incluso en CPU, lo que facilita pruebas de concepto sin infraestructura dedicada.
-- Investigación sobre alineación y censura: el ajuste "uncensored" permite estudiar cómo varía el comportamiento de rechazo respecto al modelo base, comparando respuestas entre ambos checkpoints.
-- Generación de texto creativo sin restricciones temáticas: útil en entornos controlados de escritura de ficción donde los filtros del modelo base resultan limitativos.
-- Prototipado de asistentes conversacionales offline: al ser GGUF, puede integrarse en aplicaciones de escritorio con llama.cpp sin dependencia de servicios en la nube.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece doce variantes (desde Q2_K hasta f16), lo que permite medir el impacto de la cuantización en la calidad de salida sobre un mismo checkpoint.
-- Docencia y demostraciones de despliegue: sirve para ilustrar el flujo completo de conversión a GGUF y ejecución local en cursos de IA aplicada.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un modelo abliterated frente al original, comparando tasas de rechazo y calidad de respuesta en tareas controladas.
+- Experimentacion con modelos de vision locales: gracias a los ficheros mmproj, se puede desplegar un pipeline de descripcion de imagenes o VQA en local con llama.cpp, sin dependencia de APIs externas.
+- Prototipado de asistentes conversacionales en ingles: con cuantizaciones Q4_K_M o Q5_K_M (1,4-1,5 GB) se puede montar un chatbot local en un portatil para pruebas de concepto.
+- Generacion creativa sin restricciones de contenido: escritura de ficcion, guiones o dialogos que aborden tematicas que los modelos alineados rechazan, siempre en entornos controlados y con revision humana.
+- Evaluacion de cuantizaciones: el repositorio ofrece doce variantes de cuantizacion, lo que permite medir el impacto de la cuantizacion en perplejidad y calidad para tareas especificas.
+- Despliegue en hardware de bajos recursos: con Q2_K (1,1 GB) o Q3_K_S (1,1 GB) cabe en dispositivos con 2-3 GB de RAM, util para demos en Raspberry Pi o moviles.
+- Analisis de sesgos y contenido danino: al carecer de filtros, es util como caso de estudio de los riesgos de distribuir modelos sin alineacion.
 
 ## Benchmarks y rendimiento
 
@@ -50,34 +52,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión debido a la discrepancia en el número de parámetros. Como referencia orientativa para un modelo de ~2B en GGUF: Q4_K_M en torno a 1,5-2 GB, Q8_0 en torno a 2,5-3 GB y f16 en torno a 4-5 GB. Estas cifras son estimaciones genéricas y no proceden de la información del repositorio.
-- GPU recomendadas: no disponibles. Para un modelo de este tamaño bastaría una GPU de consumo con 6-8 GB de VRAM en cuantizaciones bajas.
-- Cabe en GPU de consumo: previsiblemente sí (GTX 1660, RTX 3060, RTX 4060 y superiores), aunque no confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. vLLM y TGI no son compatibles de forma nativa con GGUF en todos los casos.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada para inferencia (solo pesos, sin contar KV cache): Q2_K ~1,1 GB; Q3_K_S ~1,1 GB; Q4_K_M ~1,4 GB; Q5_K_M ~1,5 GB; Q6_K ~1,7 GB; Q8_0 ~2,1 GB; f16 ~3,9 GB. Para vision, anadir el mmproj (0,5 GB en Q8_0 o 0,8 GB en f16).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090) puede ejecutar las cuantizaciones Q4-Q8 con comodidad. En A100/H100 el modelo es sobredimensionado para su tamano; se usarian solo en escenarios de muchas peticiones concurrentes.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas con 4 GB o mas, e incluso en CPU pura.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, y servidores compatibles con la API de OpenAI via llama-server. vLLM y TGI no soportan GGUF de forma nativa para este modelo sin conversion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen fuertemente del hardware y la cuantizacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-Uncensored-Heretic-Peymandc (GGUF) | 331M segun safetensors / "2B" por nombre | no disponible | no disponible | GGUF | Ajuste comunitario sin evaluaciones publicadas |
-| Qwen3.5-2B (base oficial) | ~2B (segun nombre) | no disponible | no disponible | safetensors | Modelo original de Qwen, con alineación estándar |
-| Otras variantes GGUF de Qwen de ~2B | ~2B | variable | generalmente Apache 2.0 en la familia Qwen | GGUF | Alternativas con documentación más completa |
+| Qwen3.5-2B-Uncensored-Heretic-Peymandc-GGUF (este) | ~1,88 B | no disponible | si (mmproj) | Apache 2.0 | GGUF en HF |
+| Qwen3.5-2B (base original) | ~1,88 B | no disponible | si | Apache 2.0 | safetensors en HF |
+| Gemma 2 2B | ~2,6 B | 8k | no | Gemma license | safetensors/GGUF |
+| Llama 3.2 1B | ~1,2 B | 128k | no | Llama license | safetensors/GGUF |
 
-La comparación cuantitativa no es posible con los datos disponibles. Se recomienda consultar la model card del modelo base para obtener cifras verificables de parámetros, contexto y licencia.
+La comparativa se limita a datos de parametros y licencia; no se dispone de resultados de benchmarks del modelo en la informacion proporcionada, por lo que no es posible comparar rendimiento numerico.
 
 ## Limitaciones y advertencias
 
-- Discrepancia crítica en el número de parámetros: el safetensors indica 331 millones, mientras que el nombre del modelo indica 2B. Esto puede deberse a un error de metadatos o a un checkpoint parcial; conviene verificar antes de usarlo en producción.
-- Ausencia total de licencia declarada: no se puede asumir uso comercial permitido. Es imprescindible consultar la licencia del modelo base Qwen3.5-2B y del ajuste original de Peymandc.
-- El ajuste "uncensored" implica un mayor riesgo de generar contenido inapropiado, sesgado o dañino; no es adecuado para aplicaciones orientadas al público sin capas adicionales de moderación.
-- No hay información sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo elevado de alucinación, como en cualquier modelo de tamaño reducido, agravado por la falta de benchmarks publicados.
-- Sin datos sobre idiomas soportados; el rendimiento en castellano es desconocido.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validación por parte de la comunidad.
-- El modelo se publicó y actualizó el mismo día (5 de diciembre de 2026), lo que sugiere una conversión automatizada sin revisión posterior.
+- Ausencia de filtros de seguridad: al ser un modelo abliterated, puede generar contenido danino, ilegal, ofensivo o sexualmente explicito. No es apto para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo elevado de alucinacion: los modelos de 2B parametros tienen menor fiabilidad factual que modelos mayores; las respuestas pueden ser plausibles pero incorrectas.
+- Idioma: la model card solo declara ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Contexto: no se especifica la longitud de contexto; no se debe asumir una ventana larga sin verificacion empirica.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad legal y etica sobre el contenido generado sin filtros.
+- Calidad de cuantizaciones bajas: Q2_K y Q3_K_S degradan notablemente la calidad; se recomienda Q4_K_M o superior para uso real.
+- Modelo base de terceros: la trazabilidad del proceso de abliteration no esta documentada en la informacion disponible, lo que dificulta auditar que comportamientos se han modificado.
+- No hay datos de benchmarks: no se puede garantizar un nivel de rendimiento concreto en tareas especificas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3.5-2B-Uncensored-Heretic-Peymandc-GGUF
-- Modelo original ajustado: https://huggingface.co/Peymandc/Qwen3.5-2B-Uncensored-Heretic-Peymandc
+- Modelo base: https://huggingface.co/Peymandc/Qwen3.5-2B-Uncensored-Heretic-Peymandc
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Qwen3.5-2B-Uncensored-Heretic-Peymandc-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen3.5-2B-Uncensored-Heretic-Peymandc-GGUF
+- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png

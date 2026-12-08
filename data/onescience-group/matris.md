@@ -2,77 +2,90 @@
 
 ## Resumen
 
-MatRIS (Materials Representation and Interaction Simulation) es un modelo fundacional para ciencia de materiales desarrollado por el grupo OneScience. Su objetivo es predecir propiedades físicas de estructuras cristalinas —energía total, fuerzas atómicas, tensor de tensión y momentos magnéticos— y realizar relajación estructural, una tarea esencial en el diseño y descubrimiento de nuevos materiales. El modelo se basa en una red neuronal de grafos (GNN) entrenada sobre los datasets OMat24 y MPTrj, dos referencias en el ámbito de la simulación de materiales.
+MatRIS (Materials Representation and Interaction Simulation) es un modelo fundacional de representacion de materiales y simulacion de interacciones desarrollado por OneScience-Group. Su funcion principal es predecir la energia, las fuerzas, la tension (stress) y los momentos magneticos de estructuras cristalinas, ademas de soportar la relajacion estructural de las mismas. Se trata, por tanto, de un modelo de potencial interatomico aprendido (machine-learned interatomic potential, MLIP) orientado a simulacion de materiales, no de un modelo de lenguaje.
 
-La relevancia actual de MatRIS radica en que ofrece una alternativa unificada a los cálculos de primeros principios (DFT) para la predicción rápida de propiedades y la optimización de geometrías, con soporte nativo para objetos de ASE y pymatgen. El repositorio incluye tres variantes de pesos (matris_10m_omat, matris_10m_oam y matris_10m_mp) que cubren distintos regímenes de entrenamiento, y se distribuye bajo licencia BSD-3-Clause. Aunque el modelo es pequeño (del orden de 10 millones de parámetros, según el sufijo "10m"), su diseño orientado a grafos atómicos lo hace adecuado para simular celdas cristalinas con cientos de átomos en hardware moderado.
+Tecnicamente, MatRIS emplea una arquitectura de red neuronal de grafos (graph neural network, GNN) entrenada sobre datasets de materiales como OMat24 y MPTrj. Se distribuye en tres variantes de pesos de 10 millones de parametros (`matris_10m_omat`, `matris_10m_oam` y `matris_10m_mp`), cada una entrenada o ajustada sobre una combinacion distinta de datos. La integracion se realiza a traves de la libreria `onescience`, con compatibilidad directa con objetos `ase.Atoms` y `pymatgen.Structure`.
+
+Su relevancia actual radica en que permite sustituir calculos de primeros principios (DFT) por inferencias rapidas manteniendo un coste computacional muy inferior, lo que habilita tareas de cribado de materiales, relajacion estructural a gran escala y preprocesamiento para simulaciones de dinamica molecular. El modelo se publica bajo licencia BSD 3-Clause, lo que facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Red neuronal de grafos (graph neural network) |
-| Parametros totales | No disponible (el sufijo "10m" sugiere ~10 millones, no confirmado) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de estructura cristalina, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (metadata), aunque el modelo opera sobre estructuras atomicas |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | No disponible (probablemente binarios de PyTorch o safetensors, no especificado) |
+| Parametros totales | 10 millones (variantes `matris_10m_*`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: modelo sobre estructuras cristalinas) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (interfaz y documentacion) |
+| Licencia | BSD 3-Clause |
+| Formato de pesos | no disponible (pesos incluidos en el directorio `weight/` del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-MatRIS emplea una arquitectura de red neuronal de grafos, una familia de modelos que representa cada estructura cristalina como un grafo donde los nodos son atomos y las aristas representan enlaces o interacciones de corto alcance. Esta representacion permite capturar la simetria traslacional y las dependencias locales entre atomos, lo que resulta adecuado para predecir propiedades extensivas (energia) e intensivas (fuerzas, tensiones) de forma eficiente y transferible entre distintos compuestos.
+MatRIS se basa en una red neuronal de grafos que representa la estructura cristalina como un grafo atomico, donde los nodos corresponden a atomos y las aristas a interacciones locales. A partir de esta representacion predice propiedades fisicas del sistema: energia total (eV), fuerzas (eV/A), tension (eV/A³) y momentos magneticos (µB). El modelo opera sobre objetos `ase.Atoms` o `pymatgen.Structure` y expone una tarea combinada denominada `efsm` (energia, fuerzas, stress y momentos magneticos).
 
-El entrenamiento se realiza sobre los datasets OMat24 y MPTrj, que contienen miles de estructuras cristalinas con sus correspondientes energias, fuerzas y tensiones calculadas mediante metodos de primeros principios. El repositorio ofrece tres conjuntos de pesos: `matris_10m_omat` (entrenado exclusivamente en OMat24), `matris_10m_oam` (entrenado en OMat24 y afinado con sAlex+MPtrj) y `matris_10m_mp` (entrenado en MPTrj). No se especifican detalles sobre el numero total de tokens (en este contexto, estructuras), la composicion exacta del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO, ya que no es un modelo de lenguaje. La implementacion esta basada en PyTorch y se integra con el ecosistema OneScience (OneCode, MatChem).
+El entrenamiento se realiza sobre datasets de materiales de referencia: OMat24 y MPTrj. Se publican tres variantes de pesos segun la composicion de datos: `matris_10m_omat` (entrenada en OMat24), `matris_10m_oam` (entrenada en OMat24 y ajustada fina sobre sAlex+MPtrj) y `matris_10m_mp` (entrenada en MPTrj). No se especifican en la informacion disponible el numero exacto de tokens o estructuras de entrenamiento, la composicion detallada del dataset ni si se emplearon tecnicas de RLHF/DPO (no aplicables a este tipo de modelo). Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal, que no corresponden a esta familia de modelos.
 
 ## Capacidades
 
-- Prediccion de energia total de estructuras cristalinas a partir de archivos CIF, objetos pymatgen Structure o ASE Atoms.
-- Estimacion de fuerzas atomicas (eV/Å) y tensor de tension (eV/Å³), necesarios para simulaciones de dinamica molecular y relajacion estructural.
-- Prediccion de momentos magneticos dependientes de la estructura, mediante la tarea `efsm` (energy, forces, stress, magnetic moments).
-- Relajacion estructural completa: optimizacion de posiciones atomicas y de la celda unitaria mediante el modulo `StructOptimizer`.
-- Compatibilidad con el ecosistema ASE y pymatgen, permitiendo integrar el modelo como calculadora en flujos de trabajo existentes.
-- Soporte para ejecucion en GPU, DCU (procesadores de aceleracion de origen chino) y CPU (esta ultima solo para pruebas y forward passes pequenos).
+- Prediccion de energia total de estructuras cristalinas a partir de ficheros CIF, objetos `pymatgen.Structure` o `ase.Atoms`.
+- Prediccion de fuerzas atomicas (eV/A) para relajacion estructural y dinamica molecular.
+- Prediccion de tension (stress, eV/A³) del sistema.
+- Prediccion de momentos magneticos (µB) dependientes de la estructura mediante la tarea `efsm`.
+- Relajacion estructural (optimizacion de posiciones atomicas y celda unidad) mediante `StructOptimizer`.
+- Integracion con el ecosistema ASE y pymatgen para pipelines de simulacion.
+- Verificacion de conectividad del entorno OneScience MatChem mediante un modelo ligero y `cif_file/demo.cif`.
+- No soporta generacion de texto, codigo, vision ni tool calling: es un modelo numerico de simulacion de materiales.
 
 ## Casos de uso
 
-- Screening de candidatos a materiales: dado un conjunto de estructuras cristalinas generadas por metodos heuristicos o de busqueda, MatRIS puede predecir su energia y estabilidad relativa sin necesidad de calculos DFT costosos, acelerando la preseleccion de compuestos prometedores.
-- Relajacion estructural previa a simulaciones de dinamica molecular: el modelo optimiza posiciones atomicas y parametros de red de forma rapida, proporcionando geometrias de partida equilibradas para simulaciones posteriores con metodos mas precisos.
-- Prediccion de propiedades magneticas: la capacidad de estimar momentos magneticos permite explorar materiales para aplicaciones de espintronica o almacenamiento magnetico, donde la configuracion magnetica es critica.
-- Optimizacion de catalizadores: al predecir fuerzas y energias, MatRIS puede evaluar la adsorcion de moleculas en superficies cristalinas y ayudar en el diseno de catalizadores heterogeneos.
-- Integracion en pipelines de descubrimiento automatizado: mediante la API de calculadora de ASE, el modelo puede conectarse a frameworks de optimizacion bayesiana o aprendizaje activo para cerrar el ciclo de diseno-experimento.
-- Verificacion de entornos de computacion cientifica: el repositorio incluye un script de prueba que utiliza un modelo ligero para comprobar que el entorno OneScience MatChem esta correctamente configurado, util en despliegues en cluster.
+- Cribado de materiales a gran escala: predecir energia y estabilidad de miles de estructuras candidatas desde ficheros CIF para priorizar cuales pasan a calculos DFT, reduciendo el coste computacional en ordenes de magnitud.
+- Relajacion estructural previa a simulacion: usar `StructOptimizer` para optimizar posiciones atomicas y celdas unidad de cristales candidatos antes de lanzar dinamica molecular o calculos de propiedades electronicas.
+- Dinamica molecular acelerada: emplear las fuerzas predichas como potencial interatomico en simulaciones de dinamica molecular, sustituyendo evaluaciones DFT costosas por inferencia de red neuronal.
+- Estimacion de tension en materiales bajo deformacion: predecir el tensor de stress para estudiar respuesta mecanica de estructuras cristalinas en estudios de elasticidad.
+- Analisis de propiedades magneticas: predecir momentos magneticos por atomo en materiales magneticos para estudios preliminares de ordenamiento magnetico y fases.
+- Preprocesamiento en pipelines de descubrimiento de materiales: integrar `MatRISCalculator` como paso intermedio en flujos automatizados que combinan ASE/pymatgen con calculos de mas alto nivel.
+- Verificacion de entorno de desarrollo: usar el modelo ligero y `demo.cif` para comprobar que la instalacion de OneScience MatChem (GPU o DCU) funciona correctamente antes de lanzar trabajos en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas comparativas con otros modelos de simulacion de materiales (como MACE, Orb, o modelos basados en GNoME) ni metricas cuantitativas de error en energia, fuerzas o tensiones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU para inferencia y relajacion estructural; la CPU solo es viable para pruebas de modularidad y forward passes de pequeno tamano.
-- No se especifican requisitos minimos de VRAM. Dado el tamano del repositorio (0.1 GB) y el sufijo "10m", el modelo es ligero y probablemente cabe en GPUs de consumo como una RTX 3060 o superior, aunque no hay confirmacion oficial.
-- Para entornos DCU, se requiere DTK 25.04.2 o posterior, o la version recomendada por OneScience para el cluster.
-- Opciones de despliegue: el modelo se usa a traves del paquete `onescience[matchem-gpu]` o `onescience[matchem-dcu]`, con la clase `MatRISCalculator` que actua como calculadora de ASE. No se menciona compatibilidad con vLLM, llama.cpp u otros servidores de inferencia, ya que no es un modelo de lenguaje.
-- No se proporcionan datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible; al tratarse de un modelo de 10 millones de parametros, el consumo de memoria es muy reducido y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: se recomienda GPU o DCU; el modelo puede ejecutarse en CPU para comprobaciones de modulo y forward-pass pequenos, aunque la relajacion estructural en CPU es lenta y no se recomienda para inferencia por lotes en produccion.
+- Cabe en GPU consumer: si, dado el tamano reducido del modelo (10M de parametros); no se especifican modelos concretos.
+- Opciones de despliegue: paquete `onescience` con extras `onescience[matchem-gpu]` o `onescience[matchem-dcu]`; para DCU se requiere DTK 25.04.2 o superior. Compatible con ASE y pymatgen. No se mencionan vLLM, llama.cpp ni Ollama (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no menciona modelos comparables en el ambito de la simulacion de materiales (por ejemplo, MACE, Orb, CHGNet, o el propio OMat24 como baseline). Tampoco se ofrecen comparaciones de rendimiento o precision frente a alternativas.
+No se dispone en la informacion proporcionada de datos de rendimiento ni especificaciones detalladas de modelos comparables (por ejemplo, otros MLIP como MACE, CHGNet o M3GNet). Se indica "no disponible" para una comparativa cuantitativa.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MatRIS | 10M | no aplica | BSD 3-Clause | Hugging Face (OneScience-Group/MatRIS) |
+| Alternativas MLIP | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos especificos, pero al entrenarse en datasets como OMat24 y MPTrj, el modelo puede tener menor precision en clases de materiales poco representadas en esos conjuntos (por ejemplo, compuestos con elementos raros o quimica exotica).
-- Riesgo de alucinacion: aunque no es un modelo generativo de texto, las predicciones de energia o fuerzas pueden ser inexactas para estructuras fuera del dominio de entrenamiento; se recomienda validar con metodos de primeros principios en casos criticos.
-- La relajacion estructural en CPU es lenta y no se recomienda para produccion; el uso de GPU o DCU es practicamente obligatorio para cargas de trabajo reales.
-- La licencia BSD-3-Clause permite uso comercial, pero se debe conservar la atribucion de la fuente original y citar los proyectos OneScience y los datasets utilizados en publicaciones.
-- El ecosistema de instalacion depende de repositorios propios de OneScience (mirrors.onescience.ai), lo que puede complicar el despliegue fuera de su infraestructura.
-- No se especifica el formato de los pesos (si son safetensors, binarios de PyTorch, etc.), lo que puede afectar a la portabilidad a otros frameworks.
+- Modelo especializado en materiales cristalinos: no es un modelo de lenguaje y no genera texto, codigo ni responde a instrucciones en lenguaje natural.
+- La calidad de las predicciones depende del dominio de entrenamiento (OMat24, MPTrj, sAlex+MPtrj); estructuras fuera de esa distribucion pueden producir predicciones poco fiables.
+- Riesgo de error en propiedades fisicas: al ser un potencial aprendido, las predicciones de energia, fuerzas, stress y momentos magneticos son aproximaciones y deben validarse contra DFT cuando la precision sea critica.
+- La relajacion estructural en CPU es lenta y no se recomienda para lotes grandes en produccion; se recomienda GPU o DCU.
+- Usuarios de DCU deben instalar DTK 25.04.2 o superior; versiones anteriores pueden no ser compatibles.
+- Idioma de la interfaz y documentacion: ingles.
+- Licencia BSD 3-Clause: permite uso comercial con atribucion; se debe citar el proyecto original MatRIS y los proyectos OneScience, asi como los datasets y herramientas utilizados.
+- No se detallan sesgos en el sentido de modelos de lenguaje; el sesgo relevante es el sesgo de dominio de los datos de entrenamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OneScience-Group/MatRIS
-- Repositorio principal de OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio de skills de OneScience en GitHub: https://github.com/onescience-ai/oneskills
-- Repositorio principal de OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- Repositorio de skills de OneScience en Gitee: https://gitee.com/onescience-ai/oneskills
-- Entorno OneCode (acceso en linea): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Hugging Face: https://huggingface.co/OneScience-Group/MatRIS
+- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Entorno online OneCode (AI4S): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Dataset PBE: https://huggingface.co/datasets/OneScience-Group/pbe

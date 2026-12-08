@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FlagRelease/Qwen3.8-27B-BF16-nvidia-FlagOS · Hugging Face",
-      "url": "https://huggingface.co/FlagRelease/Qwen3.8-27B-BF16-nvidia-FlagOS",
-      "snippet": "Qwen3.8-2.4T-A95B has completed multi-chip adaptation, precision alignment, and deployment verification based on the FlagOS unified open-source technology stack on 10 AI chips including Alibaba T-Head, NVIDIA, Moore Threads, Huawei Ascend, Metax, Kunlunxin, Hygon, Tianshu Zhixin, Tsingmicro, and Enflame."
-    },
-    {
-      "title": "FlagRelease/Qwen3.8-27B-BF16-kunlunxin-FlagOS · Hugging Face",
-      "url": "https://huggingface.co/FlagRelease/Qwen3.8-27B-BF16-kunlunxin-FlagOS",
-      "snippet": "FlagOS is a fully open-source system software stack designed to unify the \"model-system-chip\" layers and foster an open, collaborative ecosystem. It enables a \"develop once, run anywhere\" workflow across diverse AI accelerators, unlocking hardware performance, eliminating fragmentation among vendor-specific software stacks, and ..."
-    },
-    {
-      "title": "GitHub - flagos-ai/FlagRelease",
-      "url": "https://github.com/flagos-ai/FlagRelease",
-      "snippet": "Contribute to flagos-ai/FlagRelease development by creating an account on GitHub."
-    },
-    {
-      "title": "Qwen3.8 | OpenLM.ai",
-      "url": "https://openlm.ai/qwen3.8/",
-      "snippet": "We are officially releasing Qwen 3.8-Max, the most capable model in the Qwen family to date. This also marks the first time we will open-source the weights of a Qwen-Max-class model. Built upon the architectural foundation of Qwen 3.5, Qwen 3.8-Max scales to 2.4 trillion parameters, delivering comprehensive improvements across coding, work, research, and long-horizon tasks."
-    },
-    {
-      "title": "Model releases - QwenCloud",
-      "url": "https://docs.qwencloud.com/changelog/models",
-      "snippet": "The Qwen3.8 native vision-language Max series model is Qwen&#x27;s most capable flagship model to date, featuring 2.4 trillion parameters with a Mixture-of-Experts architecture."
-    }
-  ]
+  "sources": []
 }

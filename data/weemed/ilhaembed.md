@@ -2,129 +2,128 @@
 
 ## Resumen
 
-IlhaEmbed es una familia de modelos de embeddings semánticos clínicos de código abierto desarrollada por weemed para notas clínicas en chino tradicional taiwanés, abreviaturas médicas, registros de enfermería y categorización de admisión. El objetivo es resolver un problema muy concreto: los modelos de embeddings generalistas no capturan la jerga clínica local (por ejemplo, que «皮蛇» sea equivalente a «帶狀皰疹») ni el enrutado semántico hacia recursos FHIR. Se distribuye en dos variantes: una «flagship» de 311 M de parámetros y 768 dimensiones, y una variante ligera orientada a edge, construida sobre `ibm-granite/granite-embedding-97m-multilingual-r2` (arquitectura Granite ModernBERT) con 384 dimensiones.
+IlhaEmbed es una familia de modelos de embeddings semanticos orientados al dominio clinico, desarrollada por weemed, que cubre especificamente el chino tradicional taiwanes en notas clinicas, abreviaturas, registros de enfermeria y categorizacion de admision. El modelo se distribuye en dos variantes: una version insignia de 311M parametros con arquitectura ModernBERT y embeddings de 768 dimensiones, y una version ultraligera de 97M parametros basada en Granite ModernBERT con embeddings de 384 dimensiones. La ficha que sigue se centra en la variante publicada en el repositorio, IlhaEmbed-97M, que es la que corresponde al checkpoint de Hugging Face con 38,1 millones de parametros en safetensors.
 
-El repositorio `weemed/IlhaEmbed` corresponde a la variante ligera: los pesos safetensors declaran 38.123.136 parámetros y una huella INT8 en ONNX de 37,28 MB, pensada para presupuestos de hardware embebido por debajo de 40 MB. La model card describe además una variante de 311 M con enrutado zero-shot a 16 categorías de recursos FHIR y una precisión de recuperación de abreviaturas clínicas del 98,15 % en Top-1.
+El problema que resuelve es la brecha de representacion en el ambito sanitario taiwanes: los sistemas de recuperacion genericos no capturan jerga coloquial, expresiones en taigi, abreviaturas de prescripcion ni aposiciones bilingues que aparecen en la practica clinica real. IlhaEmbed se presenta como una solucion de recuperacion semantica para pipelines RAG clinicos, con un footprint INT8 ONNX de 36,78 MB que lo hace viable en hardware embebido y en estaciones de salud comunitarias.
 
-Su relevancia actual es doble: por un lado, demuestra que es posible mantener precisión clínica en un encoder de menos de 40 MB que corre en CPU en menos de 4 ms por texto; por otro, expone con transparencia sus límites frente a modelos generalistas en benchmarks MTEB estándar, lo que lo hace útil para arquitecturas RAG híbridas con reranking y validación posterior.
+La relevancia actual radica en su enfoque de eficiencia: un modelo de 97M parametros cuantizado a INT8 que mantiene el 96,25% de la capacidad de recuperacion clinica de la version FP32, con latencias de 1,06 ms en CPU de 4 hilos y 0,61 ms en GPU RTX 4080. Se deriva del modelo base ibm-granite/granite-embedding-97m-multilingual-r2 mediante destilacion con datos clinicos taiwaneses.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder bidireccional ModernBERT (variante Granite ModernBERT ligera) |
-| Parametros totales | 38.123.136 en safetensors; la model card declara 97 M para la variante ligera y 311 M para la flagship |
+| Arquitectura | ModernBERT (Granite ModernBERT Lightweight) |
+| Parametros totales | 38.123.136 (checkpoint publicado); la model card declara 97M para la variante edge |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 en ONNX (huella de 37,28 MB en la variante ligera y ~85,4 MB en la flagship); safetensors sin cuantizar; no se documentan otros formatos |
-| Idiomas soportados | chino tradicional (Taiwán) e inglés; incluye evaluación de semántica médica en taigi (hokkien taiwanés) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y ONNX (INT8); compatible con sentence-transformers y text-embeddings-inference |
+| Tipos de cuantizacion | INT8 dinamica per-channel (ONNX); FP32 |
+| Idiomas soportados | zh (chino tradicional taiwanes), en |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX |
+| Dimension del embedding | 384 |
+| Modelo base | ibm-granite/granite-embedding-97m-multilingual-r2 |
+| Tamano del repo | 2,6 GB |
+| Footprint INT8 ONNX | 36,78 MB |
+| Pipeline | sentence-similarity |
 
 ## Arquitectura y entrenamiento
 
-IlhaEmbed es un bi-encoder de similitud semántica, no un modelo generativo. La variante ligera parte de `ibm-granite/granite-embedding-97m-multilingual-r2` y produce vectores de 384 dimensiones; la variante flagship usa una base ModernBERT de 311 M de parámetros y 768 dimensiones. El ajuste se orienta a dominio clínico taiwanés: se menciona como anclaje un conjunto de intenciones basado en 16 categorías de recursos FHIR, sobre las que el modelo logra enrutado zero-shot.
+IlhaEmbed-97M emplea una arquitectura ModernBERT ligera derivada de Granite, con 384 dimensiones de embedding y un diseno encoder bi-direccional propio de los modelos de similitud de frases. La model card indica que la variante insignia de 311M usa ModernBERT Base con 768 dimensiones, mientras que la variante edge aqui documentada utiliza la arquitectura Granite ModernBERT Lightweight. El modelo se distribuye con pesos en safetensors y una version ONNX cuantizada a INT8 mediante cuantizacion dinamica per-channel, que reduce el footprint un 75% respecto a FP32.
 
-La model card no detalla el número de tokens de entrenamiento ni la composición exacta del corpus, y al tratarse de un modelo de embeddings no se describen fases de RLHF o DPO. Sí se documenta un diseño «fail-closed»: cuando la confianza en coseno cae por debajo de un umbral calibrado, el sistema debe rechazar la sugerencia en lugar de emitir un mapeo dudoso. La evaluación incluye 20 notas clínicas reales, sucias y multi-cláusula (triaje de urgencias, quejas en taigi, resúmenes de alta de enfermería y notas de UCI), con un 95,0 % de acierto en intención dominante Top-1 y un 100 % en Top-3.
+El entrenamiento se basa en destilacion desde el modelo base multilingue de IBM Granite, con ajuste sobre datos clinicos taiwaneses. La model card menciona cuatro registros clinicos de evaluacion (taigi, jerga coloquial, abreviaturas de prescripcion y aposiciones bilingues) y anclas de intencion de recursos FHIR de 16 categorias para el enrutamiento zero-shot. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; al tratarse de un modelo de embeddings, el ajuste previsible es por pares de similitud y objetivos contrastivos, pero este detalle no se confirma en la documentacion.
+
+Como innovacion destacable, el modelo incorpora compatibilidad con text-embeddings-inference y ONNX Runtime Web para despliegue en navegador mediante WebAssembly, ademas de un presupuesto estricto de tamano (inferior a 40 MB) para hardware embebido.
 
 ## Capacidades
 
-- Generación de embeddings densos de frases y pasajes: 384 dimensiones en la variante ligera y 768 en la flagship.
-- Similitud semántica y recuperación densa (pipeline `sentence-similarity`).
-- Enrutado zero-shot hacia 16 categorías de recursos FHIR con un 100,0 % (44/44) de acierto declarado, tanto en la variante de 311 M como en la de 97 M.
-- Recuperación de abreviaturas clínicas: Top-1 del 98,15 % (106/108) en la flagship y 92,56 % (112/121) en la ligera; Top-5 del 100,0 % y 97,52 % respectivamente.
-- Manejo de lenguaje coloquial y jerga clínica: 95,2 % (59/62) en ambas variantes.
-- Semántica médica en taigi: 96,5 % (136/141) en la flagship y 94,3 % (133/141) en la ligera.
-- Correspondencias bilingües chino-inglés: 93,8 % (348/371) y 87,3 % (324/371).
-- Reranking de candidatos médicos: MRR@10 de 0,4428 en `CMedQAv1-reranking` con la variante ligera.
-- Rechazo administrativo del 100 % en dominios fuera de alcance, según la model card.
-- No ofrece generación de texto, tool calling, razonamiento multi-paso, agentes, visión ni audio: es exclusivamente un encoder de embeddings.
-- Compatibilidad declarada con text-embeddings-inference y con endpoints alojados.
+- Generacion de embeddings de frases y similitud semantica para recuperacion densa.
+- Recuperacion semantica en chino tradicional taiwanes con soporte de jerga coloquial, taigi y abreviaturas clinicas.
+- Enrutamiento zero-shot de intenciones sobre 16 categorias de recursos FHIR (100% en la evaluacion declarada, 44/44).
+- Re-ranking de candidatos en pipelines de recuperacion clinica.
+- Procesamiento bilingue chino-ingles para aposiciones y terminos clinicos mixtos.
+- Compatibilidad con text-embeddings-inference para servir embeddings via API.
+- Ejecucion en navegador mediante ONNX Runtime Web y en gateways edge sin conexion.
+- No soporta tool calling, function calling, agentes multi-paso ni modos de razonamiento extendido: es un modelo de embeddings, no un modelo generativo.
 
 ## Casos de uso
 
-- Enrutado de admisión clínica: clasificar una nota libre de admisión en una de las 16 categorías de intención FHIR antes de persistirla en el sistema, usando el enrutado zero-shot del modelo como primer filtro y dejando la validación final a un operador.
-- RAG sobre historiales electrónicos (EMR/EHR): indexar notas de enfermería y resúmenes de alta en una base vectorial de 384 dimensiones y recuperar pasajes relevantes para un asistente documental, con reranking posterior.
-- Normalización de abreviaturas y jerga médica: mapear términos coloquiales como «皮蛇» al término formal «帶狀皰疹» o expandir siglas administrativas, aprovechando el 92-98 % de Top-1 en abreviaturas clínicas.
-- Kioscos de salud comunitaria en edge: desplegar el ONNX INT8 de 37,28 MB en un puesto de autoservicio con latencia de 3,97 ms por texto en CPU, sin conexión a Internet.
-- Triaje offline en navegador: ejecutar el modelo con ONNX Runtime Web mediante WebAssembly para que un formulario web sugiera la categoría de la queja antes de enviarla al servidor.
-- Reranking de resultados en un buscador clínico: usar las puntuaciones de similitud del modelo para reordenar los 100 primeros candidatos devueltos por un motor léxico, mejorando el orden sin reemplazar el índice principal.
-- Deduplicación y agrupación de notas: agrupar registros redundantes de enfermería por similitud de coseno para reducir ruido en auditorías y paneles de seguimiento.
-- Puerta de rechazo administrativo: descartar automáticamente consultas no clínicas antes de que consuman recursos de un pipeline de IA más costoso, apoyándose en el umbral calibrado de confianza.
+- Recuperacion aumentada en historiales clinicos: indexar notas de enfermeria y registros de admision en una base vectorial y recuperar fragmentos relevantes ante consultas en chino tradicional, aprovechando la capacidad del modelo para resolver abreviaturas y jerga local.
+- Enrutamiento de admision en servicios de salud: clasificar la intencion de un paciente en una de las 16 categorias FHIR mediante similitud con anclas predefinidas, con el 100% de acierto declarado en la evaluacion zero-shot.
+- Estaciones de salud comunitarias: desplegar el modelo INT8 ONNX de 36,78 MB en kioscos con hardware limitado para busquedas semanticas offline, gracias a su latencia de 1,06 ms en CPU de 4 hilos.
+- Deduplicacion y normalizacion de terminos clinicos: agrupar variantes de un mismo concepto (por ejemplo, nombre coloquial y nombre formal de una enfermedad) mediante similitud de embeddings.
+- Busqueda en navegador para profesionales sanitarios: ejecutar el modelo via ONNX Runtime Web en una aplicacion web sin enviar datos clinicos a un servidor, reduciendo la exposicion de informacion sensible.
+- Re-ranking en pipelines RAG medicos: usar el modelo como segunda etapa de ordenacion sobre candidatos recuperados por un retriever mas rapido, mejorando la precision en preguntas biomedicales.
+- Soporte a la codificacion clinica: sugerir codigos o categorias FHIR a partir de texto libre de admision, usando la similitud con descripciones canonicas de recursos.
 
 ## Benchmarks y rendimiento
 
-Métricas internas declaradas por el autor del modelo:
+Resultados declarados en la model card para la variante de 97M (INT8 ONNX y FP32 GPU) sobre conjuntos clinicos retenidos:
 
-| Metrica | IlhaEmbed-311M (flagship) | IlhaEmbed-97M (ligera) | Umbral de referencia |
+| Metrica | IlhaEmbed-97M INT8 | IlhaEmbed-97M FP32 | Umbral de release |
 |---|---:|---:|---:|
-| Arquitectura base | ModernBERT Base | Granite ModernBERT ligera | - |
-| Parámetros | 311 M | 97 M | - |
-| Dimensión del vector | 768 | 384 | - |
-| Huella INT8 ONNX | ~85,4 MB | 37,28 MB | ≤ 40 MB (edge) |
-| Latencia CPU (single / batch-16) | 12,5 ms / 3,4 ms | 3,97 ms / 1,7 ms | ≤ 15 ms single |
-| Enrutado zero-shot FHIR (16 categorías) | 100,0 % (44/44) | 100,0 % (44/44) | ≥ 95,0 % |
-| Top-1 abreviaturas clínicas | 98,15 % (106/108) | 92,56 % (112/121) | ≥ 90,0 % |
-| Top-5 abreviaturas clínicas | 100,0 % (108/108) | 97,52 % (118/121) | ≥ 95,0 % |
-| Recuperación coloquial / jerga | 95,2 % (59/62) | 95,2 % (59/62) | ≥ 85,0 % |
-| Aposiciones bilingües | 93,8 % (348/371) | 87,3 % (324/371) | ≥ 80,0 % |
-| Semántica médica en taigi | 96,5 % (136/141) | 94,3 % (133/141) | ≥ 90,0 % |
+| Enrutamiento zero-shot FHIR (16 categorias) | 100,0% (44/44) | 100,0% (44/44) | >= 95,0% |
+| Semantica medica taigi (n=141) | 98,58% (139/141) | 100,0% (141/141) | >= 90,0% |
+| Recuperacion de jerga coloquial (n=62) | 91,94% (57/62) | 98,39% (61/62) | >= 85,0% |
+| Abreviaturas de prescripcion (n=399) | 93,23% (372/399) | 98,50% (393/399) | >= 90,0% |
+| Aposiciones bilingues (n=371) | 95,42% (354/371) | 97,04% (360/371) | >= 80,0% |
+| Media macro clinica | 94,79% | 98,48% | >= 88,0% |
 
-Evaluación oficial con MTEB v2.21.0 en tareas chinas, comparada con BAAI/bge-small-zh sobre una RTX 4080:
+Comparativa MTEB v2.21.0 en tareas biomedicas chinas frente a BAAI/bge-small-zh-v1.5:
 
-| Tarea | Métrica | IlhaEmbed (97M / 37MB) | BAAI/bge-small-zh |
+| Tarea | Metrica | IlhaEmbed-97M | BAAI/bge-small-zh |
 |---|---|---:|---:|
-| `MedicalRetrieval` (recuperación biomédica) | MAP@10 | 0,0872 | 0,4727 |
-| `MedicalRetrieval` | NDCG@10 | 0,0974 | 0,4996 |
-| `MedicalRetrieval` | Recall@10 | 13,00 % | 58,50 % |
-| `CMedQAv1-reranking` (reranking de QA médica) | MRR@10 | 0,4428 | 0,8051 |
-| `CMedQAv1-reranking` | Hit Rate@10 | 68,10 % | 95,80 % |
-| `CMedQAv1-reranking` | MAP@100 | 0,3792 | 0,7742 |
-| `PAWSX` (paráfrasis adversarial) | Cosine Spearman | 0,1115 | 0,0973 |
+| MedicalRetrieval | MAP@10 | 0,4498 | 0,4475 |
+| MedicalRetrieval | NDCG@10 | 0,5187 | 0,5284 |
+| MedicalRetrieval | Recall@10 | 69,74% | 72,91% |
+| CMedQAv1-reranking | MRR@10 | 0,4719 | 0,5255 |
+| CMedQAv1-reranking | Hit Rate@10 | 70,70% | 76,70% |
+| CMedQAv1-reranking | MAP@100 | 0,4089 | 0,4578 |
+| PAWSX | Cosine Spearman | 0,1139 | 0,0973 |
 
-Prueba adicional sobre 20 notas clínicas arbitrarias, multi-cláusula y sin estructura, con la variante evaluada: 95,0 % (19/20) de acierto en intención dominante Top-1 y 100,0 % (20/20) en cobertura Top-3. El caso límite documentado es «114年成健已做», con 0,703 para `checkup_intent` frente a 0,692 para `care_event`, un margen de 0,011 puntos.
+Rendimiento de inferencia declarado:
+
+| Plataforma | Latencia single | Latencia batch-16 / QPS |
+|---|---:|---:|
+| CPU 4 hilos (INT8) | 1,06 ms | 0,82 ms |
+| GPU RTX 4080 (FP32) | 0,61 ms | 1.627,2 QPS |
 
 ## Requisitos de hardware
 
-- VRAM estimada para la variante de 38,1 M de parámetros (cálculo a partir del recuento real de safetensors): unos 0,15 GB en FP32, 0,08 GB en FP16 y 0,04 GB en INT8.
-- VRAM estimada si se despliega la variante declarada de 311 M: aproximadamente 1,2 GB en FP32, 0,6 GB en FP16 y 0,3 GB en INT8.
-- No requiere GPU: el modelo está diseñado para inferencia en CPU, con latencias declaradas de 3,97 ms por texto y 1,7 ms en lote de 16 para la variante ligera.
-- Cabe sobradamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) y en hardware embebido con un presupuesto de almacenamiento inferior a 40 MB en INT8.
-- Los benchmarks MTEB reportados se ejecutaron sobre una RTX 4080 en condiciones idénticas para todos los modelos comparados.
-- Opciones de despliegue: ONNX Runtime, ONNX Runtime Web (WebAssembly), sentence-transformers y text-embeddings-inference. No se documenta soporte de GGUF ni de llama.cpp.
-- Throughput en peticiones por segundo: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para el checkpoint de 38M parametros; el modelo completo de 97M en FP32 ocupa aproximadamente 388 MB de pesos.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; la model card reporta mediciones en RTX 4080 con 0,61 ms de latencia.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, e incluso en CPU.
+- Despliegue en CPU: 1,06 ms por texto en un procesador de 4 hilos con INT8, lo que permite despliegue en hardware embebido y kioscos.
+- Opciones de despliegue: sentence-transformers, text-embeddings-inference, ONNX Runtime (incluido ONNX Runtime Web para navegador), llama.cpp no aplica al no ser un modelo generativo.
+- Throughput: 1.627,2 QPS en RTX 4080 segun la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Dimensión de embedding | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Dimension | Contexto | Licencia | Enfoque |
 |---|---:|---:|---|---|---|
-| IlhaEmbed (repositorio `weemed/IlhaEmbed`) | 38,1 M en safetensors (97 M declarados) | 384 | zh, en | Apache-2.0 | Hugging Face, ONNX, safetensors |
-| IlhaEmbed-311M (misma familia, flagship) | 311 M | 768 | zh, en | Apache-2.0 | Distribución descrita en la model card |
-| `ibm-granite/granite-embedding-97m-multilingual-r2` (modelo base) | 97 M | 384 | multilingüe | Apache-2.0 | Hugging Face |
-| BAAI/bge-small-zh | no disponible | no disponible | zh | no disponible | Hugging Face |
+| IlhaEmbed-97M | 97M (38M en checkpoint) | 384 | no disponible | Apache 2.0 | Clinico zh/en, edge |
+| IlhaEmbed-311M | 311M | 768 | no disponible | Apache 2.0 | Clinico zh/en, insignia |
+| BAAI/bge-small-zh-v1.5 | no disponible en la informacion | no disponible | no disponible | no disponible | Chino general |
+| ibm-granite/granite-embedding-97m-multilingual-r2 | 97M | no disponible | no disponible | no disponible | Multilingue general |
 
-En las tareas MTEB estándar de recuperación biomédica y reranking de QA médica, BAAI/bge-small-zh supera a IlhaEmbed de forma clara (MAP@10 de 0,4727 frente a 0,0872). En cambio, en `PAWSX` de paráfrasis adversarial, IlhaEmbed obtiene 0,1115 frente a 0,0973. La model card no publica comparativas directas contra otros modelos en las tareas de jerga clínica taiwanesa o enrutado FHIR, por lo que la ventaja declarada en ese dominio concreto no está contrastada con alternativas.
+En MTEB chino, IlhaEmbed-97M supera ligeramente a bge-small-zh en MAP@10 de recuperacion biomedica (0,4498 frente a 0,4475) pero queda por debajo en NDCG@10, Recall@10 y en las metricas de re-ranking de CMedQAv1. La ventaja principal de IlhaEmbed es su tamano reducido y su especializacion en registros clinicos taiwaneses, no un rendimiento global superior.
 
 ## Limitaciones y advertencias
 
-- Existe una discrepancia no explicada entre el recuento real de parámetros del repositorio (38.123.136) y los 97 M declarados en la model card para la variante ligera; además, la huella INT8 de 37,28 MB resulta coherente con ~38 M de parámetros a un byte por peso, no con 97 M. Conviene verificar los artefactos antes de desplegar.
-- La misma inconsistencia afecta a la variante flagship: una huella INT8 de ~85,4 MB no cuadra con 311 M de parámetros, que en INT8 ocuparían del orden de 300 MB.
-- En los benchmarks MTEB estándar el modelo queda muy por detrás de BAAI/bge-small-zh: Recall@10 del 13,00 % frente al 58,50 % en `MedicalRetrieval` y MRR@10 de 0,4428 frente a 0,8051 en `CMedQAv1-reranking`. No es un sustituto directo de un retriever biomédico generalista.
-- El rendimiento en `PAWSX` es muy bajo (0,1115 de correlación de Spearman), un comportamiento esperable en bi-encoders ante permutaciones del orden de palabras, pero que limita su uso en tareas de paráfrasis fina.
-- No es un producto sanitario (SaMD): según la model card, no diagnostica, no trata ni formula decisiones clínicas de forma autónoma, y toda sugerencia debe pasar por verificación humana cualificada antes de persistirse en el historial clínico.
-- El caso límite documentado («114年成健已做») se resuelve con un margen de solo 0,011 puntos entre dos intenciones, lo que evidencia que los embeddings puros deben combinarse con reglas de validación temporal.
-- Cobertura de idiomas limitada a chino tradicional e inglés, con evaluación parcial en taigi. No hay soporte declarado de español ni de otros idiomas.
-- No es un modelo generativo: no puede redactar respuestas, invocar herramientas ni razonar en varios pasos. Cualquier caso de uso conversacional requiere un modelo generativo adicional.
-- La licencia Apache-2.0 permite uso comercial sin restricciones adicionales, pero la validación regulatoria del sistema completo sigue siendo responsabilidad del integrador.
-- La adopción comunitaria es todavía muy baja (382 descargas y 1 «like» en el momento de la consulta), por lo que no existe validación independiente de las métricas declaradas.
-- La longitud máxima de contexto no se publica, lo que impide planificar con precisión la fragmentación de documentos clínicos largos.
+- El checkpoint publicado en Hugging Face declara 38,1 millones de parametros en safetensors, mientras que la model card describe la variante edge como de 97M; esta discrepancia debe verificarse antes de dimensionar el despliegue.
+- El modelo esta especializado en chino tradicional taiwanes y en el dominio clinico; su rendimiento fuera de ese ambito o en chino simplificado no esta documentado.
+- Los benchmarks declarados proceden del propio autor y se basan en conjuntos de evaluacion propios, sin validacion independiente.
+- El rendimiento en PAWSX es bajo (Spearman 0,1139), lo que indica limitaciones en tareas de parafrasis adversarial y permutacion de orden de palabras.
+- En re-ranking medico (CMedQAv1) queda por debajo de bge-small-zh en todas las metricas reportadas.
+- Riesgo de alucinacion no aplica directamente al ser un modelo de embeddings, pero los resultados de recuperacion pueden ser erroneos ante terminologia fuera de distribucion.
+- La licencia Apache 2.0 permite uso comercial, pero el tratamiento de datos clinicos exige cumplimiento normativo adicional (proteccion de datos de salud) que la licencia no cubre.
+- No se especifican sesgos demograficos ni linguisticos evaluados; la cobertura de variantes dialectales del taiwanes puede ser limitada.
+- La longitud maxima de contexto no esta publicada, lo que impide garantizar el comportamiento en documentos clinicos largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/weemed/IlhaEmbed
 - Modelo base: https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2
-- Logotipo del proyecto: https://huggingface.co/weemed/IlhaEmbed/resolve/main/assets/ilha_formosa_logo.svg
-- Paper o informe técnico: no disponible
-- Blog o anuncio de publicación: no disponible
-- Repositorio de código: no disponible
-- Demo interactiva: no disponible
-- Enlace a la suite MTEB v2.21.0: no disponible en la información proporcionada
+- Modelo de comparacion: https://huggingface.co/BAAI/bge-small-zh-v1.5
+- Repositorio MTEB: https://github.com/embeddings-benchmark/mteb
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/

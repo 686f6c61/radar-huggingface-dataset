@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "amd/FoleyWorld",
+  "renamed_at": "2026-12-08T06:41:27.393Z",
   "benchmarks": [],
   "sources": []
 }

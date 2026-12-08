@@ -2,49 +2,52 @@
 
 ## Resumen
 
-SatellaCortex-35B-A3B-v0.1-i1-GGUF es una reedición en formato GGUF del modelo SatellaCortex-35B-A3B-v0.1, publicado originalmente por el usuario EphAsad en Hugging Face. Esta versión la distribuye mradermacher, conocido por producir cuantizaciones de alta calidad con matrices de importancia (imatrix) para la comunidad de llama.cpp. El modelo se presenta como un MoE (Mixture of Experts) de aproximadamente 35.000 millones de parámetros totales, con unos 3.000 millones de parámetros activos por token, según indica su denominación "35B-A3B".
+SatellaCortex-35B-A3B-v0.1-i1-GGUF es la versión cuantizada en formato GGUF del modelo EphAsad/SatellaCortex-35B-A3B-v0.1, un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) desarrollado por EphAsad y etiquetado internamente como qwen4, lo que sugiere una base derivada de la familia Qwen. El autor de esta conversión es mradermacher, especialista en publicar cuantizaciones GGUF de modelos open source. El modelo está orientado a razonamiento, uso agéntico, tool calling, autoverificación y grounding, y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de gran tamaño en hardware de consumo mediante cuantización agresiva, manteniendo un perfil de activación reducido. No obstante, la información pública disponible es muy limitada: no hay model card descriptiva, no se especifican licencia, idiomas ni datos de entrenamiento, y el repositorio no registra descargas ni interacciones en el momento de la consulta.
+La relevancia de esta ficha reside en que permite ejecutar un modelo MoE de gran tamaño en hardware de consumo mediante cuantizaciones que van desde 20,8 GB (IQ1_S) hasta 52,0 GB (Q6_K), empleando cuantización con imatrix para preservar calidad en tasas de bits bajas. El repositorio incluye además un aviso de que el modelo base es multimodal (visión), con archivos mmproj alojados en el repositorio estático.
 
-El repositorio tiene un tamaño de 89,3 GB e incluye múltiples variantes de cuantización (desde IQ1_S hasta Q6_K), lo que sugiere que está pensado para un rango amplio de presupuestos de VRAM. El dato de parámetros totales en safetensors (56.376.690.560) no coincide con la denominación "35B", lo que conviene tener en cuenta al planificar el despliegue.
+Los parámetros totales declarados en safetensors ascienden a 56.376.690.560 (unos 56,4 mil millones), aunque el nombre del modelo indica 35B-A3B, lo que apunta a una discrepancia entre el nombre comercial y el recuento real del checkpoint, probablemente por incluir capas adicionales o el adaptador LoRA fusionado. La información disponible sobre contexto, idiomas y benchmarks es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), según denominación del modelo; detalles no disponibles |
-| Parametros totales | 56.376.690.560 (según safetensors); la denominación comercial indica 35B |
-| Parametros activos | Aproximadamente 3B (según "A3B" en el nombre); no confirmado |
+| Arquitectura | Mixture-of-Experts (MoE), etiquetada como qwen4 |
+| Parametros totales | 56.376.690.560 (según safetensors); el nombre indica 35B-A3B |
+| Parametros activos | no disponible (el nombre sugiere ~3B activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado), con origen en safetensors HF |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_M, i1-Q3_K_S, i1-IQ3_S, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (con imatrix) |
+| Idiomas soportados | inglés (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizado); el modelo base en bf16/safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de la indicación "MoE" implícita en el nombre (35B-A3B). No se especifican el número de expertos, la estrategia de enrutamiento, el tipo de atención ni si incorpora innovaciones como atención lineal o decodificación especulativa. Tampoco se documentan los datos de entrenamiento: número de tokens, composición del corpus, fases de RLHF o DPO, ni el proceso de alineación.
+El modelo base es una arquitectura Mixture-of-Experts con etiqueta qwen4, lo que indica una base derivada de la familia Qwen. El nombre 35B-A3B sugiere aproximadamente 35 mil millones de parámetros totales con unos 3 mil millones activos por token, aunque el recuento real en safetensors es de 56,4 mil millones, posiblemente por la fusión de un adaptador LoRA sobre el modelo base. La model card menciona explícitamente el uso de LoRA y bf16 en el proceso de construcción.
 
-Lo único verificable es el proceso de cuantización: mradermacher ha generado las variantes GGUF a partir del modelo original de EphAsad, utilizando cuantización con matrices de importancia (imatrix) ponderadas, lo que típicamente mejora la calidad de las cuantizaciones de baja precisión (IQ1, IQ2, IQ3) en comparación con las cuantizaciones estándar. El README no incluye información sobre el tokenizador, la longitud de contexto nativa ni los idiomas de entrenamiento.
+Los datasets de entrenamiento declarados incluyen argilla/apigen-function-calling (tool calling), HuggingFaceH4/ultrachat_200k (conversación), nvidia/OpenMathReasoning y nvidia/OpenMathInstruct-2 (razonamiento matemático). Las etiquetas indican capacidades de razonamiento, autoverificación y grounding, aunque no se detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO. Esta versión concreta es una cuantización GGUF con imatrix realizada por mradermacher, no un reentrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta "conversational" del repositorio sugiere un ajuste orientado a diálogo, aunque no se detalla el formato de prompt.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que puede servirse mediante infraestructura compatible con la API de Hugging Face.
-- Razonamiento y código: no confirmado por falta de documentación.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto conversacional multi-turno.
+- Razonamiento y resolución de problemas matemáticos, respaldado por los datasets OpenMathReasoning y OpenMathInstruct-2.
+- Tool calling y function calling, con dataset específico argilla/apigen-function-calling.
+- Uso agéntico y razonamiento multi-paso (etiqueta agentic).
+- Autoverificación de respuestas (self-verification).
+- Grounding, es decir, anclaje de respuestas a fuentes o contexto.
+- Capacidad multimodal de visión según el aviso de la model card (archivos mmproj en el repositorio estático).
+- Soporte de etiquetas think para modo de razonamiento (según etiquetas del modelo).
+- Idioma principal: inglés.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: gracias a las cuantizaciones IQ2/IQ3 y Q4, el modelo puede ejecutarse en GPU con 12-24 GB de VRAM mediante llama.cpp u Ollama, lo que permite probar un MoE de gran tamaño en estaciones de trabajo locales.
-- Prototipado de asistentes conversacionales: la orientación conversacional del modelo permite construir chatbots de prueba en entornos de desarrollo antes de migrar a infraestructura de producción.
-- Evaluación comparativa de cuantizaciones: al ofrecer 24 variantes de cuantización, el repositorio es útil para estudiar el impacto de la precisión en la calidad de salida de un mismo modelo base.
-- Inferencia en CPU: las variantes IQ1_S e IQ2 permiten ejecutar el modelo en servidores sin GPU, con throughput reducido pero funcional para tareas por lotes.
-- Experimentación académica: permite reproducir experimentos con modelos MoE de gran tamaño en entornos con presupuesto limitado de hardware.
-- Servicio de endpoints: al ser compatible con endpoints, puede integrarse en plataformas de inferencia gestionada para pruebas de concepto.
+- Automatización de tool calling en pipelines: el modelo puede invocar funciones externas y APIs gracias a su entrenamiento con argilla/apigen-function-calling, integrándose en flujos de CI/CD o backends de agentes.
+- Asistentes de razonamiento matemático: útil para resolver problemas paso a paso en entornos educativos o de análisis, apoyado en los datasets OpenMath.
+- Agentes autónomos multi-paso: su etiqueta agentic y su capacidad de autoverificación permiten construir agentes que planifican, ejecutan y revisan tareas.
+- Verificación de respuestas en producción: la capacidad de self-verification y grounding ayuda a reducir alucinaciones en sistemas de preguntas y respuestas sobre documentación.
+- Despliegue local en hardware de consumo: las cuantizaciones i1-Q4_K_M (37 GB) o i1-IQ4_XS (32 GB) permiten ejecutar el modelo en estaciones de trabajo con GPU de 24-48 GB o en configuraciones con RAM del sistema.
+- Prototipado rápido con llama.cpp u Ollama: el formato GGUF y la disponibilidad de múltiples cuantizaciones facilitan pruebas en portátiles y equipos sin GPU dedicada de gran capacidad.
+- Análisis de documentos con visión: si se descargan los archivos mmproj, el modelo puede procesar imágenes junto con texto para tareas de extracción o descripción.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +55,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantización. Las variantes IQ1_S e IQ2 rondarían los 10-15 GB; Q4_K_M en torno a 20-25 GB; Q6_K superaría los 30 GB. Estas cifras son estimaciones a partir del tamaño del repo (89,3 GB para el conjunto de todas las variantes) y deben verificarse con el tamaño real de cada archivo.
-- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4; A100/H100 para Q6_K o precisión mayor; RTX 3060/4060 Ti (12-16 GB) para IQ2/IQ3.
-- Cabe en GPU de consumo: sí, en variantes IQ2, IQ3 y Q4, siempre que el contexto utilizado no sea muy largo.
-- Opciones de despliegue: llama.cpp, Ollama, text-generation-webui y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles; dependerán del hardware y de la cuantización elegida.
+- VRAM estimada para inferencia: entre 21 GB (i1-IQ1_M) y 52 GB (i1-Q6_K), según la cuantización elegida.
+- Cuantizaciones recomendadas: i1-Q4_K_M (37 GB) por equilibrio velocidad/calidad; i1-Q4_K_S (35,3 GB) como alternativa óptima en tamaño.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o RTX 4090 24 GB para cuantizaciones bajas (IQ2/IQ3) con offloading parcial.
+- En GPU de consumo: las cuantizaciones IQ2 (22-25 GB) e IQ3 (27-32 GB) pueden caber en RTX 4090 24 GB solo con offloading a RAM; las Q4 en adelante requieren 32-48 GB de VRAM o CPU+RAM.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el modelo base usa transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| SatellaCortex-35B-A3B-v0.1 (este) | ~35B totales / ~3B activos (según nombre) | no disponible | no disponible | GGUF |
-| Mixtral 8x7B | 46,7B totales / 12,9B activos | 32K | Apache 2.0 | safetensors, GGUF |
-| Qwen1.5-MoE-A2.7B | 14,3B totales / 2,7B activos | 32K | Apache 2.0 | safetensors, GGUF |
-| DeepSeek-V2-Lite | 15,7B totales / 2,4B activos | 32K | MIT | safetensors, GGUF |
-
-La comparativa es orientativa: no hay datos públicos de rendimiento de SatellaCortex que permitan una comparación cuantitativa con estos modelos.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| SatellaCortex-35B-A3B-v0.1-i1-GGUF | 56,4B (MoE, ~3B activos) | no disponible | apache-2.0 | GGUF | Orientado a razonamiento, tool calling y agentes |
+| Modelo base EphAsad/SatellaCortex-35B-A3B-v0.1 | 56,4B (MoE) | no disponible | apache-2.0 | safetensors/bf16 | Requiere más VRAM, sin cuantizar |
+| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card: no se documentan sesgos, datos de entrenamiento ni proceso de alineación, lo que impide evaluar riesgos de sesgo o toxicidad.
-- Riesgo de alucinación: no cuantificado; al no haber benchmarks ni evaluación de seguridad, debe tratarse con cautela en producción.
-- Licencia desconocida: no se especifica licencia, por lo que el uso comercial no está garantizado y requiere contactar con el autor original.
-- Idiomas no confirmados: no se puede asegurar un rendimiento adecuado en castellano ni en otros idiomas distintos del inglés.
-- Discrepancia de parámetros: el dato de safetensors (56,4B) no coincide con la denominación "35B", lo que puede afectar a la planificación de memoria.
-- Contexto desconocido: sin longitud de contexto documentada, no se recomienda su uso en tareas que requieran ventanas largas.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta; no hay evidencia de validación por parte de la comunidad.
-- Cuantizaciones muy agresivas (IQ1, IQ2): pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso serio.
+- El modelo solo declara inglés como idioma; el rendimiento en castellano no está garantizado.
+- Riesgo de alucinación inherente a modelos de lenguaje, mitigado parcialmente por self-verification y grounding, pero no eliminado.
+- La longitud de contexto no está documentada, lo que impide planificar cargas de contexto largo.
+- Discrepancia entre el nombre (35B) y los parámetros reales (56,4B), lo que puede afectar a estimaciones de VRAM y rendimiento.
+- Las cuantizaciones IQ1 e IQ2 degradan la calidad de forma notable; la propia model card advierte "for the desperate" en IQ1_S.
+- El aviso de modelo de visión requiere descargar archivos mmproj del repositorio estático, que no están incluidos en este repositorio.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base y de los datasets empleados.
+- El repositorio ocupa 697,8 GB, por lo que conviene descargar solo la cuantización necesaria.
+- No hay benchmarks publicados que permitan validar el rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/SatellaCortex-35B-A3B-v0.1-i1-GGUF
-- Modelo original: https://huggingface.co/EphAsad/SatellaCortex-35B-A3B-v0.1
-- Perfil del cuantizador: https://huggingface.co/mradermacher
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/SatellaCortex-35B-A3B-v0.1-i1-GGUF
+- Modelo base: https://huggingface.co/EphAsad/SatellaCortex-35B-A3B-v0.1
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/SatellaCortex-35B-A3B-v0.1-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#SatellaCortex-35B-A3B-v0.1-i1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Dataset argilla/apigen-function-calling: https://huggingface.co/datasets/argilla/apigen-function-calling
+- Dataset HuggingFaceH4/ultrachat_200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset nvidia/OpenMathReasoning: https://huggingface.co/datasets/nvidia/OpenMathReasoning
+- Dataset nvidia/OpenMathInstruct-2: https://huggingface.co/datasets/nvidia/OpenMathInstruct-2

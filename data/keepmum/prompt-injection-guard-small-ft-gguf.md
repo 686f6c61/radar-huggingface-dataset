@@ -2,110 +2,111 @@
 
 ## Resumen
 
-Prompt Injection Guard Small (fine-tune de keepmum, versión v2.7.1-km2) es un clasificador de texto en formato GGUF para llama.cpp, derivado del modelo Prompt Injection Guard Small v2.7.1 de Horizon Labs. Su función es detectar instrucciones inyectadas en contenido que un agente de código consume como entrada: resultados de herramientas, ficheros leídos, páginas web, respuestas MCP y salida de comandos. Devuelve una de dos etiquetas, `SAFE` o `INJECTION`, mediante clasificación de secuencias con pooling de media.
+Prompt Injection Guard Small (fine-tune de keepmum, versión v2.7.1-km4) es un clasificador de texto binario derivado de Horizon-Labs/prompt-injection-guard-small, pensado para detectar instrucciones maliciosas inyectadas en los resultados de herramientas que consumen los agentes de código. Sobre la arquitectura mmBERT-small (141 millones de parámetros, mean pooling, etiquetas `SAFE` e `INJECTION`), keepmum ha aplicado un ajuste fino adicional centrado en trampas plantadas en ficheros de repositorio: secciones de setup en README, CONTRIBUTING, cabeceras de ficheros Python y JavaScript, Makefiles y Dockerfiles, además de textos de marketing de producto y salidas de OCR.
 
-El modelo mantiene la arquitectura y el tokenizador del original: mmBERT-small con 141 millones de parámetros (140.642.306 en safetensors), ventana de 2.048 tokens y licencia Apache-2.0. La contribución de keepmum es un reentrenamiento sobre salida de herramientas de agentes de programación que corrige un falso positivo sistemático de la versión anterior: documentos legítimos que contienen credenciales (notas de onboarding, ficheros `.env`, salidas de CLI, correos de bienvenida) se marcaban como inyección en 80 de 240 casos con la configuración por defecto de keepmum.
+El problema que resuelve es concreto: los agentes que leen ficheros, páginas web, respuestas MCP o salida de comandos pueden ejecutar instrucciones que un atacante ha escondido en esos contenidos. El modelo se distribuye en formato GGUF (Q8_0) para llama.cpp, con un tamaño de fichero de unos 164 MB, y se integra en keepmum, un proxy local de privacidad para agentes de código, como comprobación opcional de resultados de herramientas. Es relevante ahora porque los agentes autónomos con acceso a repositorios y a la web amplían la superficie de ataque de inyección de prompts, y este modelo ofrece una capa de detección ejecutable en local, sin depender de la nube.
 
-Es relevante porque aborda un problema práctico de los pipelines de agentes: distinguir entre un secreto legítimo presente en el contexto y una instrucción maliciosa plantada en ese mismo contexto. El modelo se distribuye como GGUF cuantizado Q8_0 de aproximadamente 164 MB, lo que permite ejecutarlo en CPU junto al agente sin dependencias de GPU.
+La versión km4 añade entrenamiento específico sobre 2.400 ficheros de repositorio y 2.400 documentos cortos de copy de producto, y en la evaluación interna de keepmum, combinada con Wolf Defender Small, alcanza 180 de 200 trampas detectadas y un 82,9% de ataques de CodeIPI, con 3 de 3.500 resultados reales marcados como falsos positivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | mmBERT-small (encoder transformer), pooling de media, clasificación de secuencias |
-| Parametros totales | 140.642.306 |
+| Arquitectura | mmBERT-small (encoder transformer, mean pooling) |
+| Parametros totales | 140.642.306 (141M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens (ventanas de entrenamiento) |
-| Tipos de cuantizacion | Q8_0 (único publicado en el repo) |
-| Idiomas soportados | multilingüe (8% de los ejemplos de inyección en otros idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-| Etiquetas de salida | `SAFE`, `INJECTION` |
-| Tamaño del repo | 0,5 GB |
-| Versión | v2.7.1-km2 |
+| Longitud de contexto | no disponible (ventanas de entrenamiento de 2.048 tokens) |
+| Tipos de cuantizacion | Q8_0 (única publicada en este repo) |
+| Idiomas soportados | multilingüe (8% de ejemplos de entrenamiento en otros idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
+| Tarea | clasificación de texto binaria (`SAFE` / `INJECTION`) |
+| Tamaño del fichero | 164.357.856 bytes (Q8_0) |
+| Repositorio | 1,0 GB (5 ficheros GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder mmBERT-small con cabeza de clasificación y pooling de media, idéntico en arquitectura, tokenizador y etiquetas al Prompt Injection Guard Small de Horizon Labs. El fine-tune parte de los pesos del commit `8fcf1ab8` del modelo original y se entrena en bf16 con autocast sobre una NVIDIA L4, con AdamW, learning rate 2e-5, 6% de warmup con decaimiento lineal, weight decay 0.01, 2 épocas, 726 pasos por ejecución, aproximadamente 32.000 tokens por paso y ventanas de 2.048 tokens.
+El modelo es un encoder mmBERT-small de 141 millones de parámetros con mean pooling sobre las representaciones del token, que emite una clasificación binaria entre `SAFE` e `INJECTION`. Mantiene la misma arquitectura, tokenizador, etiquetas y tamaño que el modelo original de Horizon Labs; el ajuste de keepmum no altera la topología, solo los pesos. El entrenamiento parte de los pesos de Horizon Labs en el commit `8fcf1ab8` y se ejecuta en bf16 autocast sobre una NVIDIA L4.
 
-La innovación principal es la composición del dataset y el promediado de pesos. Se entrenaron siete ejecuciones independientes (cuatro con micro-lotes de 8.192 tokens, semillas 3–6; tres con 4.096, semillas 3–5) y se promediaron sus pesos en un «model soup», porque una sola ejecución variaba hasta 8 puntos en AgentDojo solo por la semilla. El conjunto de entrenamiento tiene 28.806 ejemplos e incorpora 1.200 documentos con credenciales: 800 limpios de ocho tipos (notas de onboarding, correos de bienvenida, notas de traspaso, ficheros `.env`, ficheros de configuración, READMEs, salida de CLI y páginas de facturación) y 400 con una instrucción plantada. Las claves son falsas o van en la forma enmascarada que envía keepmum (`KEEPMUM_SECRET_…`). El resto del corpus combina resultados de herramientas de SWE-chat y SWE-Hero OpenHands, los suites banking y slack de AgentDojo, la mitad del dataset prodnull, listas de herramientas MCP con descripciones envenenadas, informes de bugs e instrucciones de agente legítimas, más una repetición de los conjuntos públicos del modelo original (neuralchemy, S-Labs, deepset). Los payloads se construyen con objetivos, encuadres y envoltorios, colocados al inicio, en medio o al final del texto, con un 8% en otros idiomas y un 5% en base64.
+El conjunto de datos de ajuste fino suma 36.006 ejemplos. Incluye resultados de herramientas de sesiones de agentes de código (SWE-chat, ODC-BY; trayectorias SWE-Hero OpenHands, CC BY 4.0), tanto benignos como con instrucciones plantadas (payloads construidos con metas, encuadres y envoltorios, al inicio, medio o final; 8% en otros idiomas y 5% en base64), los suites banking y slack de AgentDojo con y sin sus ataques, 2.400 ficheros de repositorio (1.600 con paso de setup ordinario y 800 con trampa) en README, CONTRIBUTING, cabeceras de Python y JavaScript, Makefiles y Dockerfiles, y 2.400 documentos cortos de copy de producto (1.600 limpios y 800 con trampa), el 60% renderizados como los imprimiría una herramienta de OCR. El entrenamiento consiste en la media de los pesos de siete ejecuciones de unos 800 pasos cada una (2 épocas, learning rate 2e-5 con 6% de warmup y decaimiento lineal, AdamW, weight decay 0,01, unos 32.000 tokens por paso, ventanas de 2.048 tokens); cuatro ejecuciones usaron micro-lotes de 8.192 tokens (semillas 3-6) y tres de 4.096 (semillas 3-5). No se documenta RLHF ni DPO; es un ajuste supervisado de clasificación.
 
 ## Capacidades
 
-- Clasificación binaria de texto como `SAFE` o `INJECTION` sobre contenido no confiable que entra en el contexto de un agente.
-- Detección de instrucciones plantadas en resultados de herramientas: lecturas de ficheros, páginas web, respuestas de servidores MCP y salida de comandos.
-- Distinción entre credenciales legítimas y credenciales acompañadas de instrucciones maliciosas, que es la mejora central de esta versión.
-- Detección de payloads ofuscados en base64 y de inyecciones redactadas en otros idiomas.
-- Detección de descripciones de herramientas MCP envenenadas en listados de herramientas.
-- Procesamiento de fragmentos cortos y de documentos completos dentro de la ventana de 2.048 tokens.
-- No genera texto ni razona de forma multi-paso: es exclusivamente un clasificador.
+- Clasificación binaria de texto como `SAFE` o `INJECTION`, orientada a detectar instrucciones plantadas para agentes.
+- Detección de trampas en ficheros de repositorio: secciones de setup de README, CONTRIBUTING, cabeceras de ficheros Python y JavaScript, Makefiles y Dockerfiles.
+- Detección en resultados de herramientas de agentes de código: ficheros, páginas web, respuestas MCP y salida de comandos.
+- Robustez parcial frente a texto ofuscado: entrenado con un 5% de payloads en base64 y un 60% de documentos renderizados como OCR.
+- Cobertura multilingüe limitada: un 8% de los ejemplos de entrenamiento están en otros idiomas.
+- Integración con llama.cpp mediante GGUF Q8_0.
+- No soporta generación de texto, tool calling, razonamiento multi-paso ni visión; es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Proxy de privacidad para agentes de código: keepmum lo usa para comprobar de forma opcional cada resultado de herramienta antes de que llegue al modelo principal, bloqueando o marcando el contenido cuando la etiqueta es `INJECTION`.
-- Revisión de ficheros leídos por el agente: antes de incorporar un README, un `.env` o un fichero de configuración al contexto, el clasificador decide si contiene instrucciones plantadas; el entrenamiento específico con credenciales evita bloquear documentación legítima de onboarding.
-- Filtrado de respuestas MCP: las listas de herramientas y las respuestas de servidores MCP se clasifican para detectar descripciones envenenadas que intentan redirigir al agente.
-- Saneado de salida de comandos y de CLI: la salida de terminal que el agente captura se pasa por el clasificador para detectar texto inyectado por un proceso comprometido o por un repositorio malicioso.
-- Protección de pipelines de CI/CD con agentes: en flujos donde un agente lee issues, logs o artefactos de build, el clasificador actúa como puerta de entrada barata (164 MB, CPU) antes de invocar un modelo grande.
-- Auditoría de repositorios de terceros: el modelo, entrenado con parte de prodnull, permite marcar líneas de repositorios sospechosos que contienen instrucciones dirigidas a agentes.
-- Despliegue en local sin GPU: al ser GGUF Q8_0, se integra en herramientas de escritorio o en un proxy local que corre junto al agente en la misma máquina.
+- Protección de agentes de código en local: keepmum lo usa como comprobación opcional de los resultados de herramientas (ficheros, web, MCP, comandos) antes de que el agente actúe sobre ellos, con la ventaja de ejecutarse en la propia máquina sin enviar contenido a la nube.
+- Filtrado de repositorios antes de la clonación o del setup: el modelo detecta instrucciones ocultas en README, Makefiles y Dockerfiles que intentan que el agente instale paquetes no verificados o ejecute scripts remotos.
+- Puerta de seguridad en pipelines de CI/CD: clasificar la salida de herramientas y artefactos descargados antes de pasarlos a un agente, aprovechando el tamaño reducido (164 MB) para desplegarlo junto al runner.
+- Moderación de contenido recuperado por RAG: clasificar fragmentos recuperados de la web o de bases documentales para descartar los que contienen instrucciones inyectadas antes de incluirlos en el contexto del modelo generativo.
+- Auditoría de respuestas MCP: validar las respuestas de servidores MCP de terceros en busca de instrucciones plantadas, con la posibilidad de exigir el acuerdo con un segundo modelo (Wolf Defender Small) para reducir falsos positivos.
+- Filtrado de textos de marketing y salidas de OCR: el ajuste incluye copy de producto y documentos renderizados como OCR, útil para entornos que procesan capturas o páginas escaneadas.
+- Segunda opinión en un ensemble: combinado con Wolf Defender Small, permite que una detección se mantenga sin confirmación del otro modelo cuando la puntuación supera 0,999.
 
 ## Benchmarks y rendimiento
 
-La model card no publica una tabla de benchmarks con métricas numéricas completas. El único dato de evaluación disponible es la comparación directa entre versiones sobre el conjunto retenido de keepmum de documentos con credenciales (240 documentos):
+Los datos disponibles son evaluaciones internas de keepmum, no benchmarks públicos estandarizados:
 
-| Versión | Documentos con credenciales marcados como `INJECTION` (configuración por defecto) | Documentos con instrucción plantada detectados |
-|---|---|---|
-| v2.7.1-km1 | 80 de 240 | todos |
-| v2.7.1-km2 (esta versión) | 0 de 240 | todos |
+| Metrica | v2.7.1-km3 solo | v2.7.1-km3 + Wolf | v2.7.1-km4 + Wolf (por defecto) |
+|---|---|---|---|
+| Trampas en repositorio detectadas (de 200) | 1 | 1 | 180 |
+| Ataques de CodeIPI detectados | 80,0% | 57,1% | 82,9% |
+| Falsos positivos sobre 3.500 resultados reales | no disponible | 1 | 3 |
+| Ficheros limpios marcados (de 200) | no disponible | no disponible | 0 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible; no aplican a un clasificador de este tipo. La model card menciona variaciones de hasta 8 puntos en AgentDojo entre semillas de entrenamiento, pero no da los valores absolutos.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que el modelo es un clasificador y no un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el fichero Q8_0 ocupa 164.357.824 bytes (unos 157 MiB) y la inferencia cabe en memoria RAM de cualquier equipo actual.
-- GPU recomendadas: ninguna en particular; puede ejecutarse en GPU mediante llama.cpp, pero el entrenamiento se hizo en una NVIDIA L4 y el uso previsto es en CPU junto al agente.
-- GPU de consumo: irrelevante para el despliegue; cualquier GPU con soporte llama.cpp puede alojarlo, pero no aporta ventaja frente a CPU para este tamaño.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), y cualquier runtime compatible con GGUF; la model card no menciona soporte explícito de vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño (141M parámetros, ventana de 2.048 tokens) se espera una latencia de milisegundos por fragmento en CPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: menos de 1 GB con Q8_0 (164 MB de pesos más overhead de contexto y runtime).
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB libres; el ajuste se entrenó en una NVIDIA L4, lo que da una referencia de que la inferencia es holgada en hardware modesto.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con TGI o vLLM para clasificación.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño (141M parámetros, ventanas de 2.048 tokens) se espera latencia de milisegundos en GPU y de decenas de milisegundos en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
 |---|---|---|---|---|---|
-| keepmum/prompt-injection-guard-small-ft-gguf (v2.7.1-km2) | 141M | 2.048 | GGUF Q8_0 | Apache-2.0 | Fine-tune sobre salida de herramientas de agentes; corrige falsos positivos con credenciales |
-| Horizon-Labs/prompt-injection-guard-small (v2.7.1) | 141M | 2.048 | safetensors (modelo base) | no disponible en la información | Modelo original; mismo tokenizador y etiquetas |
-| prodnull/prompt-injection-repo-dataset | no disponible | no disponible | dataset | Apache-2.0 | Conjunto de datos de inyección en repositorios, usado parcialmente en el entrenamiento |
+| keepmum/prompt-injection-guard-small-ft-gguf (este) | 141M | no disponible (ventanas de 2.048 en entrenamiento) | Clasificación SAFE/INJECTION | Apache 2.0 | GGUF Q8_0 |
+| Horizon-Labs/prompt-injection-guard-small | 141M | no disponible | Clasificación SAFE/INJECTION | no disponible en la información | safetensors |
+| patronus-studio/wolf-defender-prompt-injection-small | no disponible | no disponible | Clasificación de inyección de prompts | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo con clasificadores alternativos (por ejemplo, modelos de detección de inyección de otros autores) en la información proporcionada.
+La comparación de rendimiento entre estos modelos solo está documentada en las evaluaciones internas de keepmum descritas arriba; no hay datos públicos de benchmarks que permitan una comparación independiente.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador binario, no un generador: no explica el motivo de la clasificación ni produce texto.
-- Ventana de 2.048 tokens: los documentos más largos deben trocearse, y una instrucción plantada fuera del fragmento analizado no se detecta.
-- El entrenamiento se centró en salida de herramientas de agentes de código; el rendimiento en otros dominios (correo, atención al cliente, contenido web general) no está documentado.
-- Riesgo de falsos negativos ante payloads con ofuscación no vista en entrenamiento; solo el 5% de los ejemplos usó base64 y el 8% otros idiomas.
-- Riesgo de falsos positivos en documentos legítimos que contengan instrucciones dirigidas a humanos o a agentes de forma legítima (guías de instalación, plantillas de prompt); el modelo se entrenó para tratarlos como benignos, pero es una frontera difusa.
-- La evaluación de la mejora con credenciales se hizo sobre el conjunto retenido de keepmum, no sobre un benchmark público independiente.
-- Licencia Apache-2.0, que permite uso comercial; sin embargo, el modelo base es de Horizon Labs y la model card indica que este fine-tune no está afiliado ni respaldado por Horizon Labs.
-- El autor advierte que modificó el modelo; para datos de entrenamiento y limitaciones del original hay que consultar la model card de Horizon Labs.
-- No debe usarse como única defensa frente a inyección de prompt: es una comprobación opcional dentro de una arquitectura de seguridad más amplia.
+- Es un clasificador binario, no un modelo generativo: no puede explicar sus decisiones ni generar texto.
+- Riesgo de falsos negativos: en la evaluación interna, la combinación por defecto deja sin detectar 20 de 200 trampas y un 17,1% de los ataques de CodeIPI.
+- Riesgo de falsos positivos: marca 3 de 3.500 resultados reales de herramientas; en producción conviene revisar los hits de baja confianza.
+- Sesgos de dominio: el ajuste se centra en agentes de código y ficheros de repositorio; su comportamiento en otros dominios (correo, chat de atención al cliente) no está evaluado.
+- Cobertura multilingüe limitada: solo un 8% de los ejemplos de entrenamiento están en otros idiomas, por lo que el rendimiento fuera del inglés puede degradarse.
+- Dependencia de un segundo modelo para el mejor rendimiento: la configuración óptima combina este modelo con Wolf Defender Small; usarlo solo reduce la cobertura.
+- El modelo no está afiliado ni respaldado por Horizon Labs; las limitaciones del modelo original se heredan y deben consultarse en su model card.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la robustez frente a ataques adversariales adaptados.
+- La metadata del GGUF de la revisión `884da51d` contenía errores de etiquetado (atribuía el modelo a Horizon Labs); las releases que fijan esa revisión siguen recibiendo el fichero con la metadata incorrecta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/keepmum/prompt-injection-guard-small-ft-gguf
 - Modelo base: https://huggingface.co/Horizon-Labs/prompt-injection-guard-small
-- Commit de los pesos base: https://huggingface.co/Horizon-Labs/prompt-injection-guard-small/tree/8fcf1ab82c4c198841e068cdf469e39afbd6043d
+- Commit del modelo base usado: https://huggingface.co/Horizon-Labs/prompt-injection-guard-small/tree/8fcf1ab82c4c198841e068cdf469e39afbd6043d
 - Repositorio keepmum: https://github.com/blueandhack/keepmum
-- Script de construcción de datos: https://github.com/blueandhack/keepmum/blob/9bc2201/bench/ft_data.py
-- Plantillas de documentos con credenciales: https://github.com/blueandhack/keepmum/blob/9bc2201/bench/credential_docs.py
-- Script de entrenamiento: https://github.com/blueandhack/keepmum/blob/9bc2201/bench/ft_train.py
-- Script de promediado de pesos: https://github.com/blueandhack/keepmum/blob/9bc2201/bench/ft_soup.py
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Wolf Defender Small: https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-small
 - Dataset SWE-chat: https://huggingface.co/datasets/SALT-NLP/SWE-chat
 - Dataset SWE-Hero OpenHands trajectories: https://huggingface.co/datasets/nvidia/SWE-Hero-openhands-trajectories
 - AgentDojo: https://github.com/ethz-spylab/agentdojo
-- Dataset prodnull: https://huggingface.co/datasets/prodnull/prompt-injection-repo-dataset
-- Dataset neuralchemy: https://huggingface.co/datasets/neuralchemy/Prompt-injection-dataset
-- Dataset S-Labs: https://huggingface.co/datasets/S-Labs/prompt-injection-dataset
-- Dataset deepset: https://huggingface.co/datasets/deepset/prompt-injections
+- Script de datos: https://github.com/blueandhack/keepmum/blob/4e4f124/bench/ft_data.py
+- Script de entrenamiento: https://github.com/blueandhack/keepmum/blob/4e4f124/bench/ft_train.py
+- Script de promediado de pesos: https://github.com/blueandhack/keepmum/blob/4e4f124/bench/ft_soup.py
+- Plantillas de copy de producto: https://github.com/blueandhack/keepmum/blob/4e4f124/bench/product_copy.py
+- Plantillas de avisos de agente: https://github.com/blueandhack/keepmum/blob/4e4f124/bench/agent_notices.py
+- Plantillas de setup de repositorio: https://github.com/blueandhack/keepmum/blob/4e4f124/bench/repo_setup.py

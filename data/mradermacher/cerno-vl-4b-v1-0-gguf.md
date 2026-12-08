@@ -2,53 +2,52 @@
 
 ## Resumen
 
-Cerno-vl-4b-v1.0-GGUF es la version cuantizada del modelo multimodal Cerno-VL-4B v1.0, publicado originalmente por el usuario apertixai en Hugging Face. Esta ficha corresponde al repositorio de cuantizaciones GGUF generado por mradermacher, un perfil conocido por convertir modelos a formatos optimizados para inferencia local. El modelo base cuenta con 4.205.751.296 parametros segun los datos de safetensors, lo que lo situa en la categoria de modelos compactos de 4B orientados a tareas de vision y lenguaje.
+Cerno VL 4B v1.0 es un modelo de lenguaje y vision (vision-language) de 4.205.751.296 parametros (aproximadamente 4,2 mil millones) desarrollado por apertixai. La version aqui descrita es una cuantizacion GGUF realizada por mradermacher a partir del modelo original en formato transformers. El modelo se presenta con las etiquetas "cerno", "system-one", "typed-decisions" y "decision-index", lo que sugiere un enfoque en la generacion de decisiones tipadas y estructuradas en lugar de texto libre, orientado a tareas de razonamiento de un solo paso (system-one).
 
-El modelo resuelve el problema de desplegar capacidades multimodales en hardware modesto: al ofrecer versiones GGUF en varios niveles de cuantizacion (desde Q2_K hasta Q8_0, ademas de IQ4_XS y F16), permite ejecutar un modelo de vision-lenguaje en GPUs de consumo o incluso en CPU. Es relevante para desarrolladores que necesitan un VLM pequeno para prototipado, procesamiento de documentos o tareas de imagen-texto sin depender de infraestructura en la nube.
+La relevancia de esta ficha radica en que ofrece una via de despliegue local eficiente: al estar cuantizado en GGUF con tamanos que van desde 2,1 GB (Q2_K) hasta 8,5 GB (f16), puede ejecutarse en hardware de consumo. La licencia Apache 2.0 facilita su adopcion tanto en investigacion como en productos comerciales.
 
-La informacion disponible sobre el modelo base es limitada: no se han publicado detalles sobre arquitectura interna, datos de entrenamiento, licencia ni idiomas soportados en el repositorio de cuantizaciones. Esta ficha refleja esa escasez de datos de forma explicita y se centra en lo que si se puede verificar: el tamano, los formatos de cuantizacion disponibles y el proposito del repositorio.
+No se dispone de informacion publica sobre la longitud de contexto, los idiomas soportados mas alla del ingles declarado en la model card, ni sobre los datos de entrenamiento o resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal vision-lenguaje, segun el sufijo "vl" del nombre) |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (vision-language, transformers) |
+| Parametros totales | 4.205.751.296 (~4,2 B) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repositorio de cuantizaciones); safetensors en el modelo base |
-| Tamano del repositorio | 40,3 GB (conjunto de todas las cuantizaciones) |
-| Pipeline | no disponible |
-| Etiquetas | gguf, endpoints_compatible, region:us, conversational |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; ademas mmproj en f16 y Q8_0 |
+| Idiomas soportados | en (segun la model card); no se detallan otros |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Cerno-VL-4B v1.0. El nombre sugiere un modelo de vision-lenguaje (VL) con aproximadamente 4.200 millones de parametros, pero no se especifica si emplea un transformer estandar con proyector visual, un esquema de atencion lineal, mezcla de expertos u otra variante. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado.
+La informacion disponible no detalla la arquitectura interna del modelo base (apertixai/cerno-vl-4b-v1.0). Se trata de un modelo vision-language, ya que el repositorio incluye archivos mmproj (multi-modal projection) en f16 y Q8_0, necesarios para procesar entradas de imagen en llama.cpp. El nombre y las etiquetas ("system-one", "typed-decisions", "decision-index") apuntan a un diseno orientado a producir decisiones estructuradas y tipadas, probablemente con un modo de razonamiento rapido de un solo paso en lugar de cadenas de pensamiento largas.
 
-Lo unico verificable en el repositorio es el proceso de cuantizacion: los metadatos indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que las cuantizaciones se generaron a partir de los pesos en formato Hugging Face del modelo original. No se ha publicado informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre el uso de RLHF, DPO u otras tecnicas de alineacion. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La cuantizacion de mradermacher es estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf) y no incluye cuantizaciones ponderadas o imatrix en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" indica que el modelo esta orientado a dialogos multi-turno.
-- Procesamiento de vision y lenguaje: el sufijo "vl" del nombre apunta a capacidades de comprension de imagenes combinadas con texto, aunque no se detalla el alcance (captioning, VQA, OCR, etc.).
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede servirse mediante la infraestructura de endpoints de Hugging Face.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Modo thinking o vision/audio especial: no disponible.
+- Generacion de texto conversacional en ingles (pipeline conversational declarado en los tags).
+- Procesamiento de vision: el repositorio incluye proyecciones multimodales (mmproj) para entrada de imagenes.
+- Decisiones tipadas y estructuradas: las etiquetas "typed-decisions" y "decision-index" sugieren salidas con esquema definido, utiles para integracion en sistemas.
+- Razonamiento de un solo paso ("system-one"): orientado a respuestas rapidas y directas mas que a cadenas de pensamiento extensas.
+- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que puede servirse mediante APIs compatibles con el formato de transformers/OpenAI.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo se declara ingles; no disponible para otros idiomas.
+- Modos especiales (thinking, audio): no disponible.
 
 ## Casos de uso
 
-- Prototipado de asistentes multimodales en local: gracias a las cuantizaciones Q4_K_M o Q5_K_M, el modelo puede ejecutarse en una GPU de consumo para experimentar con dialogos que incluyan imagenes sin coste de API.
-- Procesamiento de documentos con OCR ligero: un VLM de 4B puede extraer texto y estructura de capturas o escaneos sencillos en flujos de preprocesamiento, aunque la calidad dependera de las capacidades reales del modelo base.
-- Clasificacion y descripcion de imagenes en lotes: el modelo puede generar descripciones o etiquetas para catalogos de imagenes en pipelines offline usando llama.cpp.
-- Chat de soporte con contexto visual: integrado en un backend con llama.cpp o Ollama, puede gestionar conversaciones donde el usuario adjunte capturas de pantalla para diagnosticar problemas.
-- Educacion y demostraciones: al caber en hardware modesto, es util para talleres y cursos que ensenen el funcionamiento de modelos multimodales sin infraestructura dedicada.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes, lo que permite medir el impacto de la cuantizacion en calidad y velocidad sobre un mismo modelo base.
-- Desarrollo de prototipos de agentes con entrada visual: la etiqueta "endpoints_compatible" facilita desplegarlo tras una API compatible y conectarlo a orquestadores de agentes, siempre que el modelo base soporte tool calling (dato no confirmado).
+- Clasificacion y enrutamiento de documentos con imagenes: el modelo puede recibir una imagen junto con texto y devolver una decision tipada (por ejemplo, categoria o etiqueta estructurada), lo que encaja con el enfoque "typed-decisions" y permite integrarlo en pipelines de gestion documental.
+- Moderacion de contenido visual: al combinar vision y generacion de decisiones, puede evaluar imagenes y emitir veredictos estructurados (permitido, revisar, bloqueado) en flujos de moderacion automatizada.
+- Extraccion de campos de formularios y capturas: con la proyeccion multimodal, puede leer imagenes de documentos y producir salidas con esquema fijo para poblar bases de datos.
+- Asistente conversacional local en ingles: su tamano de 4,2 B y las cuantizaciones Q4_K_M (2,8 GB) permiten desplegarlo en portatiles o equipos de sobremesa para atencion al usuario en ingles sin dependencia de la nube.
+- Prototipado rapido de agentes de decision: la salida tipada facilita conectar el modelo a maquinas de estados o sistemas de reglas, usando cada respuesta como una transicion de decision indexada.
+- Inferencia en el borde (edge): con cuantizaciones Q2_K (2,1 GB) o Q3_K_S (2,2 GB) puede ejecutarse en dispositivos con poca memoria, como mini-PC o Raspberry Pi con suficiente RAM, para tareas de vision y clasificacion sencillas.
+- Evaluacion de imagenes en investigacion: util como linea base ligera para experimentos de vision-language en entornos con recursos limitados, gracias a su licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
@@ -56,42 +55,54 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el tamano de cada cuantizacion):
-  - F16: en torno a 8,4 GB de pesos, mas overhead del proyector visual y del contexto.
-  - Q8_0: aproximadamente 4,5 GB.
-  - Q6_K: aproximadamente 3,5 GB.
-  - Q5_K_M: aproximadamente 3,0 GB.
-  - Q4_K_M: aproximadamente 2,6 GB.
-  - Q3_K_M: aproximadamente 2,1 GB.
-  - Q2_K: aproximadamente 1,7 GB.
-- GPU recomendadas: para F16, una RTX 4090 (24 GB) o A100; para Q4_K_M y Q5_K_M, una RTX 3060 de 12 GB o RTX 4060 Ti de 16 GB es suficiente.
-- Cabe en GPU de consumo: si, practicamente todas las cuantizaciones desde Q5_K_M hacia abajo caben en GPUs de 8 GB o menos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el modelo base puede servirse con vLLM o TGI en formato safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~2,1 GB
+  - Q3_K_S: ~2,2 GB
+  - Q3_K_M: ~2,4 GB
+  - Q3_K_L: ~2,6 GB
+  - Q4_K_S / IQ4_XS: ~2,7 GB
+  - Q4_K_M: ~2,8 GB
+  - Q5_K_S: ~3,1 GB
+  - Q5_K_M: ~3,2 GB
+  - Q6_K: ~3,6 GB
+  - Q8_0: ~4,6 GB
+  - f16: ~8,5 GB
+  - Proyeccion multimodal adicional: mmproj-Q8_0 (~0,5 GB) o mmproj-f16 (~0,8 GB)
+- GPU recomendadas: no disponible de forma especifica. Por tamano, cualquier GPU con 6-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 2070) puede alojar cuantizaciones Q4-Q5; para f16 se recomienda 12 GB o mas (RTX 4070 Ti, RTX 3090, A100, H100).
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 6 GB o mas usando cuantizaciones Q4_K_M o inferiores. En CPU, basta con 4-8 GB de RAM segun la cuantizacion.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama (importando el GGUF), LM Studio, y servidores compatibles con endpoints (el tag "endpoints_compatible" sugiere integracion con APIs tipo OpenAI). vLLM y TGI no soportan GGUF de forma nativa en todos los casos; para esos motores habria que usar el modelo base en transformers.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Cerno-VL-4B v1.0 (este) | 4,2B | no disponible | no disponible | GGUF / safetensors | Repositorio de cuantizaciones de mradermacher |
-| Qwen2.5-VL-3B | 3,75B | 32K (aprox.) | Apache 2.0 | safetensors / GGUF | VLM consolidado con soporte de documentos y video |
-| Llama 3.2 11B Vision | 11B | 128K | Llama 3.2 Community License | safetensors / GGUF | Mayor tamano y contexto, requiere mas VRAM |
-| SmolVLM-2.2B | 2,2B | 8K (aprox.) | Apache 2.0 | safetensors / GGUF | Alternativa muy ligera para edge |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. A continuacion se ofrece una comparacion estructural basica con alternativas de tamano similar ampliamente conocidas, marcando como "no disponible" los datos que no se pueden verificar.
 
-La comparativa es orientativa: no se dispone de datos de rendimiento del modelo Cerno que permitan una comparacion cuantitativa con estas alternativas.
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
+|---|---|---|---|---|
+| Cerno VL 4B v1.0 (esta ficha) | ~4,2 B | no disponible | Si (mmproj) | Apache 2.0 | GGUF, transformers |
+| Qwen2.5-VL 3B | ~3 B | no disponible en esta ficha | Si | Apache 2.0 (variantes) | safetensors, GGUF |
+| Phi-3.5-vision | ~4,2 B | no disponible en esta ficha | Si | MIT | safetensors |
+| Llama 3.2 3B | ~3 B | no disponible en esta ficha | No | Llama 3.2 Community License | safetensors, GGUF |
+
+La comparacion de rendimiento real no puede realizarse sin benchmarks publicados del modelo Cerno.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card detallada: no se documentan sesgos, datos de entrenamiento ni evaluaciones, lo que impide valorar su robustez en produccion.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible consultar el repositorio del modelo base antes de desplegarlo.
-- Riesgo de alucinacion: sin benchmarks publicados, no hay evidencia sobre la fiabilidad de sus respuestas, especialmente en tareas de OCR o lectura de imagenes.
-- Idiomas no declarados: no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas.
-- Contexto desconocido: se desconoce la ventana de contexto, lo que limita el diseno de aplicaciones con documentos largos.
-- Cuantizaciones agresivas: las variantes Q2_K y Q3_K_S pueden degradar notablemente la calidad, especialmente en tareas de vision donde los detalles importan.
-- Modelo de nicho: con cero descargas y cero likes en el momento de la consulta, no hay validacion comunitaria ni informes de uso.
-- Fecha de creacion futura (2026): el repositorio indica una fecha de creacion posterior a la actual, lo que sugiere metadatos inconsistentes que conviene verificar.
+- Sesgos conocidos: no disponible; no se documentan evaluaciones de sesgo.
+- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; no se han publicado tasas de alucinacion.
+- Limitaciones de contexto e idioma: solo se declara soporte de ingles; la longitud de contexto no esta documentada, lo que impide garantizar conversaciones largas o documentos extensos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base (apertixai/cerno-vl-4b-v1.0) por si anade condiciones adicionales.
+- Cuantizaciones de baja calidad: Q2_K y Q3_K_M se marcan como de menor calidad en la model card; para produccion se recomienda Q4_K_M o superior.
+- Sin cuantizaciones ponderadas/imatrix: el autor indica que no estan disponibles, lo que puede reducir la calidad en comparacion con cuantizaciones optimizadas.
+- Vision dependiente de mmproj: para tareas multimodales es obligatorio descargar el archivo mmproj correspondiente; sin el, el modelo solo procesa texto.
+- Modelo de nicho: con 0 likes y sin benchmarks publicos, su madurez y soporte comunitario son limitados; conviene validar su comportamiento en el caso de uso concreto antes de desplegarlo.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/cerno-vl-4b-v1.0-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/cerno-vl-4b-v1.0-GGUF
 - Modelo base: https://huggingface.co/apertixai/cerno-vl-4b-v1.0
+- Pagina de descargas del autor: https://hf.tst.eu/model#cerno-vl-4b-v1.0-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

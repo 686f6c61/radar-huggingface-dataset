@@ -5,7 +5,7 @@
   "author": "jhlyu",
   "url": "https://huggingface.co/jhlyu/aiwa_r8_int4",
   "created_at": "2026-12-07T19:13:32.000Z",
-  "updated_at": "2026-12-07T19:14:13.000Z",
+  "updated_at": "2026-12-07T19:38:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

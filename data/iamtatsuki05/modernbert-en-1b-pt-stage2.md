@@ -2,105 +2,103 @@
 
 ## Resumen
 
-ModernBERT-EN-1B-PT-stage2 es un modelo de lenguaje tipo encoder basado en la arquitectura ModernBERT, desarrollado por el usuario iamtatsuki05 dentro del proyecto MIREI. Se trata de un checkpoint de preentrenamiento en dos fases (esta es la segunda) orientado a tareas de comprensión del lenguaje en inglés, con cabecera de masked language modeling (fill-mask). Con 1.487.924.736 parámetros reales y una ventana de contexto de 8.192 tokens, está pensado como columna vertebral (backbone) para fine-tuning posterior en clasificación, extracción de características o reranking.
+ModernBERT-EN-1B-PT-stage2 es un modelo de lenguaje enmascarado (masked language model) de tipo encoder, desarrollado por el autor independiente iamtatsuki05 dentro del proyecto MIREI. Continúa el preentrenamiento del checkpoint stage1 y se ha entrenado sobre el corpus google/wiki40b, observando aproximadamente 2.400 millones de tokens con ventanas de contexto de 8.192 tokens. Su función principal es servir como backbone de comprensión del lenguaje en inglés: representaciones contextuales, fill-mask y, tras el correspondiente fine-tuning, tareas de clasificación, NER o similitud semántica.
 
-El modelo continúa el entrenamiento desde iamtatsuki05/ModernBERT-EN-1B-PT-stage1 sobre el corpus google/wiki40b, observando aproximadamente 2.400 millones de tokens con ventanas de 8.192 tokens. Emplea embeddings de dimensión 1792, codificación posicional RoPE y un tokenizador SentencePiece con vocabulario de 102.400 entradas. Su relevancia radica en ser un encoder de escala 1B con contexto largo, una combinación poco frecuente en la familia BERT clásica, y en formar parte de un estudio comparativo encoder/decoder bajo condiciones de entrenamiento idénticas (publicado en NLP2026).
+El modelo emplea la arquitectura ModernBERT, una evolución del transformer encoder clásico que incorpora codificación posicional rotatoria (RoPE), atención con FlashAttention-2 y una dimensión de embedding de 1.792 con tokenizador SentencePiece de 102.400 entradas. Con 1.487.924.736 parámetros totales, se sitúa en la gama del billón de parámetros para encoders, un tamaño poco habitual fuera de los modelos de recuperación densa.
 
-La licencia MIT y el formato safetensors facilitan su integración en pipelines de producción. No obstante, el modelo es exclusivamente inglés, no está instruido ni alineado con preferencias humanas, y su uso previsto es como base de preentrenamiento, no como asistente conversacional directo.
+Es relevante ahora porque el proyecto MIREI publica comparativas controladas entre arquitecturas encoder (ModernBERT) y decoder (Llama) bajo recetas de entrenamiento idénticas, lo que permite analizar qué aporta cada familia a las representaciones de frases. La licencia MIT y el formato safetensors facilitan su integración en pipelines de producción sin restricciones comerciales adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer con RoPE y atención local/global alternada) |
+| Arquitectura | ModernBERT (transformer encoder, bidireccional) |
 | Parametros totales | 1.487.924.736 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | no disponible (el autor no documenta cuantizaciones oficiales; al ser safetensors bf16 es convertible a GGUF/8-bit mediante herramientas externas) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizacion a 8/4 bits posible via herramientas externas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 3,0 GB) |
-| Dimensión de embedding | 1792 |
+| Formato de pesos | safetensors |
+| Dimension de embedding | 1.792 |
 | Tokenizador | SentencePiece, vocabulario de 102.400 |
-| Codificación posicional | RoPE |
-| Tarea de pipeline | fill-mask (masked LM) |
-| Dataset de entrenamiento | google/wiki40b |
-| Tokens observados | ~2,4 mil millones |
+| Codificacion posicional | RoPE |
+| Tamano del repositorio | 3,0 GB |
 | Modelo base | iamtatsuki05/ModernBERT-EN-1B-PT-stage1 |
-| Requisitos de librería | transformers>=4.51.0, accelerate>=1.6.0, sentencepiece>=0.2.0, flash-attn>=2.7.3 |
+| Dataset de entrenamiento | google/wiki40b |
+| Tokens observados | ~2.400 millones |
+| Pipeline | fill-mask |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ModernBERT, una revisión moderna del transformer encoder que incorpora RoPE en lugar de embeddings posicionales absolutos, alternancia de capas con atención local y global para extender el contexto de forma eficiente, y kernels optimizados para FlashAttention 2. La dimensión de embedding es 1792 y la longitud máxima de secuencia es 8.192 tokens, lo que lo sitúa muy por encima de los 512 tokens típicos de BERT-base. La cabeza de salida es de masked language modeling, con tokenizador SentencePiece de 102.400 entradas.
+El modelo es un encoder transformer de tipo ModernBERT, es decir, una variante modernizada de BERT que sustituye la codificacion posicional absoluta por RoPE, emplea atencion con FlashAttention-2 y soporta secuencias largas de hasta 8.192 tokens. La dimensión oculta es de 1.792 y el tokenizador SentencePiece cubre un vocabulario de 102.400 entradas, lo que reduce la fragmentacion en textos tecnicos y de dominio. Al ser un encoder bidireccional, el objetivo de entrenamiento es masked language modeling: se enmascaran tokens y el modelo predice el token original usando contexto a izquierda y derecha.
 
-El entrenamiento se realizó en dos etapas: esta segunda fase parte del checkpoint stage1 y continúa el preentrenamiento sobre google/wiki40b, acumulando aproximadamente 2,4 mil millones de tokens vistos con ventanas de 8.192 tokens. No se documenta en la información disponible el uso de RLHF, DPO ni instrucción supervisada; se trata de un preentrenamiento puro de tipo masked LM. El proyecto MIREI compara esta receta con un modelo decoder (Llama-EN-1B-PT-stage2) bajo condiciones idénticas, lo que sugiere que el objetivo del autor es el análisis comparativo de arquitecturas para representaciones de frases.
+El entrenamiento se realiza en dos etapas. La stage2 parte del checkpoint stage1 y continua el preentrenamiento sobre google/wiki40b, un corpus de articulos de Wikipedia en ingles, acumulando aproximadamente 2.400 millones de tokens vistos con contexto de 8.192. La model card no detalla la composicion exacta del dataset, el numero total de pasos, la tasa de aprendizaje ni si hubo fases de ajuste con datos adicionales; esos datos figuran como no disponibles. Tampoco se documenta el uso de RLHF o DPO, algo esperable en un encoder de preentrenamiento puro. El proyecto MIREI compara esta receta con un modelo Llama de tamano equivalente entrenado en las mismas condiciones, lo que constituye el principal interes metodologico del checkpoint.
 
 ## Capacidades
 
-- Relleno de máscaras (fill-mask) y modelado de lenguaje enmascarado en inglés.
-- Generación de representaciones contextuales de tokens y secuencias, aprovechables para extracción de embeddings.
-- Comprensión de contexto largo: hasta 8.192 tokens por secuencia.
-- Base para fine-tuning en clasificación de texto, NER, question answering extractivo y reranking.
-- Soporte nativo de FlashAttention 2 y carga en bfloat16 con device_map automático.
-- Capacidades multilingües: no disponibles; el modelo está entrenado únicamente en inglés.
-- Tool calling / function calling: no disponible (no es un modelo generativo instruido).
-- Razonamiento multi-paso y agentes: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Relleno de mascaras (fill-mask): predice tokens enmascarados a partir del contexto bidireccional, tarea para la que esta etiquetado el pipeline.
+- Generacion de representaciones contextuales de tokens y secuencias, base para embeddings de frases tras fine-tuning o pooling.
+- Comprension de lenguaje natural en ingles: clasificacion de texto, analisis de sentimiento, NER y extraccion de relaciones tras ajuste supervisado.
+- Similitud semantica y recuperacion de informacion, aprovechando la ventana de 8.192 tokens para documentos largos.
+- Respuesta a preguntas extractiva sobre pasajes extensos.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No dispone de tool calling, function calling, modo de razonamiento explicito ni capacidades de vision o audio.
+- No es un modelo generativo autoregresivo: no produce texto libre ni mantiene conversaciones multi-turno.
 
 ## Casos de uso
 
-- Clasificación de documentos largos: con 8.192 tokens de contexto se pueden clasificar contratos, artículos o informes completos sin truncar, añadiendo una cabeza de clasificación y fine-tuning sobre datos propios.
-- Reranking en sistemas RAG: el encoder puede puntuar pares consulta-pasaje para reordenar resultados de recuperación, aprovechando su contexto largo para pasajes extensos y su naturaleza bidireccional.
-- Extracción de entidades y relaciones (NER/RE): fine-tuning sobre datasets anotados en inglés para pipelines de procesamiento documental, con la ventaja de capturar dependencias a larga distancia.
-- Question answering extractivo: localización de respuestas dentro de contextos extensos (por ejemplo, documentación técnica o expedientes), usando la ventana de 8.192 tokens para incluir múltiples pasajes.
-- Embeddings para búsqueda semántica: uso del estado oculto o pooling sobre las salidas del encoder para indexar y recuperar documentos en un motor vectorial.
-- Detección de similitud y deduplicación de textos: comparación de documentos largos completos sin fragmentación, útil en curación de corpus y control de calidad de datos.
-- Análisis de sentimiento a nivel de documento: clasificación de reseñas o tickets extensos en inglés con contexto completo.
-- Base de investigación para estudios encoder vs. decoder: reproduce o extiende el análisis del proyecto MIREI sobre representaciones de frases.
+- Clasificacion de documentos largos: con 8.192 tokens de contexto, el modelo puede procesar contratos, articulos o informes completos en una sola pasada tras anadir una cabeza de clasificacion, evitando el truncado que exigen encoders de 512 tokens.
+- Busqueda semantica y RAG: fine-tuning con pares pregunta-respuesta o con tecnicas contrastivas para generar embeddings de fragmentos y consultas, alimentando un indice vectorial en un sistema de recuperacion aumentada.
+- Extraccion de entidades y relaciones: ajuste con datos etiquetados para pipelines de NER en dominios como legal, financiero o cientifico, aprovechando el vocabulario amplio del tokenizador para terminos especializados.
+- Moderacion de contenido y filtrado: clasificacion de textos de entrada en categorias de riesgo; el tamano de 1B ofrece mayor capacidad de representacion que encoders de 100-300M manteniendo un coste de inferencia contenido.
+- Analisis de resenas y voz del cliente: sentimiento y clasificacion tematica sobre resenas largas o hilos de comentarios, con la ventaja de procesar el documento completo sin segmentacion.
+- Deteccion de similitud y deduplicacion: calculo de embeddings de pares de documentos para detectar duplicados o plagio en corpus extensos, usando la ventana larga para comparar fragmentos completos.
+- Preentrenamiento base para dominio especifico: punto de partida para continuar el preentrenamiento con masked LM sobre corpus propios (medicina, derecho, codigo) antes de tareas downstream.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de GLUE, SuperGLUE, MMLU, SQuAD ni evaluaciones de similitud semantica para este checkpoint, y el articulo citado (arXiv 2611.41554) se orienta al analisis comparativo de arquitecturas encoder frente a decoder en embeddings de frases, no a la publicacion de una tabla de resultados por checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 3,0 GB solo para pesos (1,49B parámetros × 2 bytes), más activaciones que dependen de la longitud de secuencia; con 8.192 tokens las activaciones pueden añadir varios GB.
-- VRAM estimada en 8-bit: alrededor de 1,5 GB de pesos; en 4-bit, alrededor de 0,8 GB, aunque estas cuantizaciones no están documentadas oficialmente por el autor.
-- GPU recomendadas: A100 40/80 GB o H100 para entrenamiento y fine-tuning con secuencias largas; L40S o RTX 6000 Ada para inferencia de alta concurrencia.
-- GPU de consumo: cabe en RTX 4090 (24 GB) e incluso en GPUs de 8-12 GB para inferencia con secuencias cortas y bf16/fp16; con 8.192 tokens conviene disponer de al menos 16 GB.
-- Opciones de despliegue: transformers con accelerate y flash-attn 2 (soporte oficial); vLLM y TGI no están documentados para esta tarea fill-mask; llama.cpp/Ollama requerirían conversión a GGUF no oficial.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada en bf16: en torno a 3 GB solo para pesos (1,49B parametros x 2 bytes), mas activaciones y cache de atencion; con lotes pequenos y contexto corto, un total de 4-6 GB es realista.
+- VRAM estimada en fp32: aproximadamente 6 GB para pesos, mas overhead de activaciones.
+- GPU consumer: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090; tambien en GPUs de 8 GB con cuantizacion a 8 bits o bf16 y lotes pequenos.
+- GPU de datacenter: A100 40/80 GB, H100 y L40S para entrenamiento y fine-tuning con lotes grandes y contexto de 8.192 tokens.
+- Despliegue: compatible con transformers (>=4.51.0), accelerate (>=1.6.0), sentencepiece (>=0.2.0) y flash-attn (>=2.7.3). Para servir en produccion, opciones como Text Embeddings Inference (TEI), vLLM (soporte de encoders segun version) o un servidor FastAPI con transformers; llama.cpp y Ollama no son la via natural para un encoder de fill-mask.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia estructural, un encoder de 1,5B con FlashAttention-2 y contexto corto suele procesar lotes con throughput alto en A100/H100, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Idiomas |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ModernBERT-EN-1B-PT-stage2 | 1,49B | 8.192 | ModernBERT (encoder) | MIT | inglés |
-| iamtatsuki05/Llama-EN-1B-PT-stage2 | no disponible en la información | 8.192 (misma receta) | Llama (decoder) | no disponible | inglés |
-| iamtatsuki05/ModernBERT-EN-1B-PT-stage1 | 1,49B (misma serie) | 8.192 | ModernBERT (encoder) | MIT | inglés |
-| ModernBERT-base (referencia pública) | ~0,15B | 8.192 | ModernBERT (encoder) | Apache 2.0 | inglés/multilingüe según variante |
+| ModernBERT-EN-1B-PT-stage2 (este) | 1,49B | 8.192 | ModernBERT encoder | MIT | Hugging Face |
+| iamtatsuki05/Llama-EN-1B-PT-stage2 | ~1B (no detallado) | 8.192 (misma receta) | Llama decoder | no disponible en la informacion | Hugging Face |
+| ModernBERT-base (referencia de la familia) | ~149M | 8.192 | ModernBERT encoder | Apache 2.0 | Hugging Face |
+| BERT-large | ~340M | 512 | BERT encoder | Apache 2.0 | Hugging Face |
 
-La comparación directa con modelos de terceros no está disponible en la información proporcionada; los únicos puntos de referencia documentados son los checkpoints de la misma serie MIREI.
+La comparativa directa mas relevante es con el checkpoint Llama-EN-1B-PT-stage2 del mismo autor, entrenado con la misma receta sobre wiki40b y el mismo contexto, lo que permite aislar el efecto de la arquitectura encoder frente a decoder en tareas de representacion. Frente a ModernBERT-base y BERT-large, este modelo multiplica por 4-10 el numero de parametros, a costa de mayor VRAM y latencia. No se dispone de datos de rendimiento comparado para cuantificar la diferencia.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente en inglés: no soporta castellano ni otros idiomas de forma fiable.
-- No es un modelo generativo instruido: no debe usarse como chatbot ni para seguir instrucciones; su salida es relleno de máscaras o representaciones.
-- Riesgo de alucinación y predicciones plausibles pero incorrectas en fill-mask, especialmente con contextos ambiguos.
-- Sesgos heredados de google/wiki40b, incluyendo sesgos de representación y sesgo de género en textos enciclopédicos.
-- Solo ha visto aproximadamente 2,4B tokens, un volumen bajo para un modelo de 1,5B parámetros; el rendimiento en tareas downstream puede ser inferior al de encoders más entrenados.
-- No hay benchmarks publicados que permitan estimar su calidad frente a alternativas consolidadas.
-- Las cuantizaciones no están documentadas oficialmente; cualquier conversión a GGUF o 4/8-bit es responsabilidad del usuario y puede degradar la precisión.
-- Aunque la licencia MIT permite uso comercial, la ausencia de evaluación y de garantías hace recomendable validar el modelo en el dominio concreto antes de producción.
-- Requiere transformers>=4.51.0 y flash-attn>=2.7.3 para el flujo documentado; versiones anteriores pueden no cargar la arquitectura correctamente.
+- Solo ingles: no se ha entrenado ni evaluado en castellano ni en otros idiomas.
+- Es un modelo de preentrenamiento (masked LM), no un asistente instruido: no sigue instrucciones ni mantiene dialogos sin fine-tuning adicional.
+- Riesgo de alucinacion en tareas generativas si se fuerza su uso fuera de su diseno; como encoder, el riesgo se traslada a predicciones de fill-mask incorrectas con alta confianza.
+- Sesgos inheridos de Wikipedia en ingles: sesgo de cobertura geografica y cultural, infrarrepresentacion de variedades no estandar y posibles sesgos de genero o etnicos en las representaciones.
+- Entrenamiento limitado: ~2,4B tokens es un volumen modesto para un modelo de 1,5B parametros, por lo que las representaciones pueden ser menos robustas que las de encoders entrenados con cientos de miles de millones de tokens.
+- Sin datos publicados de evaluacion: no es posible verificar su calidad frente a alternativas establecidas antes de desplegarlo.
+- Licencia MIT: permite uso comercial y modificacion sin restricciones adicionales, pero el autor no ofrece garantias ni soporte.
+- Sin cuantizaciones oficiales publicadas (GGUF, GPTQ, AWQ); habria que generarlas con herramientas externas.
+- La fecha de creacion del repositorio (2026) y el numero de descargas (51) indican un modelo muy reciente y con poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iamtatsuki05/ModernBERT-EN-1B-PT-stage2
-- Modelo base (stage1): https://huggingface.co/iamtatsuki05/ModernBERT-EN-1B-PT-stage1
-- Checkpoint decoder de la serie: https://huggingface.co/iamtatsuki05/Llama-EN-1B-PT-stage2
-- Colección MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
+- Checkpoint base stage1: https://huggingface.co/iamtatsuki05/ModernBERT-EN-1B-PT-stage1
+- Checkpoint hermano Llama: https://huggingface.co/iamtatsuki05/Llama-EN-1B-PT-stage2
+- Coleccion MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
 - Repositorio GitHub: https://github.com/iamtatsuki05/MIREI
-- Dataset de entrenamiento: https://huggingface.co/datasets/google/wiki40b
+- Dataset google/wiki40b: https://huggingface.co/datasets/google/wiki40b
+- Articulo arXiv: https://arxiv.org/abs/2611.41554
 - Licencia MIT: https://opensource.org/license/mit/
-- Cita (NLP2026): https://huggingface.co/iamtatsuki05/ModernBERT-EN-1B-PT-stage2 (sección How to Cite de la model card)

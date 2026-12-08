@@ -2,90 +2,89 @@
 
 ## Resumen
 
-SixanAI-Fast-1-CODE es un modelo de lenguaje especializado en generación de código, desarrollado por SixanAI y distribuido en formato GGUF por mradermacher. Se trata de un ajuste fino (fine-tuning) del modelo base SixanAI-Fast-1-CODE, que a su vez parte de la familia Gemma 4, según indica la etiqueta `gemma4` de la model card. El modelo cuenta con aproximadamente 4.630 millones de parámetros totales (4.628.569.635 según los pesos en safetensors) y está orientado a tareas de programación y generación de código multilingüe.
+SixanAI-Fast-1-CODE es un modelo de lenguaje especializado en generacion de codigo, desarrollado por SixanAI. Esta ficha cubre la version cuantizada en formato GGUF publicada por mradermacher, un conocido distribuidor de cuantizaciones para el ecosistema llama.cpp. El modelo base es un fine-tuning (via PEFT/TRL) orientado a tareas de programacion y generacion de codigo, con capacidades multilingues y un enfoque conversacional.
 
-La relevancia de esta ficha radica en que el repositorio original de SixanAI se distribuye con pesos completos, mientras que esta versión GGUF de mradermacher facilita el despliegue en hardware de consumo mediante cuantizaciones que van desde Q2_K (3,1 GB) hasta f16 (9,4 GB). El modelo está publicado bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y declara soporte multilingüe.
+Con aproximadamente 4.630 millones de parametros totales, se situa en la categoria de modelos compactos de rango 4B, lo que lo hace apto para despliegue en hardware de consumo. La model card del modelo base lo etiqueta con el tag "gemma4", lo que sugiere que deriva de la familia Gemma, si bien no se detalla la arquitectura exacta ni el contexto maximo en la informacion disponible.
 
-La información técnica disponible es limitada: la model card del repositorio GGUF es una plantilla estándar de mradermacher centrada en las cuantizaciones, sin datos sobre arquitectura interna, composición del dataset de entrenamiento ni resultados de benchmarks. Esta ficha refleja únicamente lo que puede verificarse a partir de los metadatos y del contenido publicado.
+La relevancia de esta publicacion radica en que ofrece multiples niveles de cuantizacion (desde Q2_K hasta f16) bajo licencia Apache 2.0, facilitando su uso comercial y su ejecucion en GPUs de consumo. Es una opcion practica para desarrolladores que necesitan un modelo de codigo ligero y desplegable localmente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Gemma 4, según etiqueta `gemma4`); detalles internos no disponibles |
-| Parámetros totales | 4.628.569.635 (~4,63 mil millones) |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | Multilingüe (sin lista detallada) |
+| Arquitectura | Transformer (derivado de familia Gemma, tag "gemma4"); detalles no disponibles |
+| Parametros totales | 4.628.569.635 (~4,63B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (cuantizado); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SixanAI-Fast-1-CODE se etiqueta con `gemma4`, lo que sugiere que deriva de la arquitectura Gemma 4 de Google, un transformer decoder-only. Los tags del repositorio incluyen `peft` y `trl`, lo que indica que el ajuste fino se realizó mediante técnicas de Parameter-Efficient Fine-Tuning (PEFT, probablemente LoRA) utilizando la librería TRL de Hugging Face. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla del tag "gemma4" y la referencia a un fine-tuning mediante PEFT y TRL. El recuento de parametros (4,63B) es consistente con un modelo denso de rango 4B. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovación principal de este repositorio no reside en el modelo en sí, sino en la distribución: mradermacher ha generado cuantizaciones estáticas (no ponderadas por imatrix) en doce formatos distintos, cubriendo desde 3,1 GB hasta 9,4 GB. La model card indica explícitamente que las cuantizaciones ponderadas por imatrix no estaban disponibles en el momento de la publicación. No se documentan técnicas como decodificación especulativa o atención lineal.
+El proceso documentado corresponde a la cuantizacion estatica realizada por mradermacher sobre el modelo base SixanAI/SixanAI-Fast-1-CODE, con version de cuantizacion 2 y conversion desde pesos HF. Se ofrece tambien una variante con cuantizacion ponderada/imatrix en un repositorio separado. No hay informacion sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de código en múltiples lenguajes de programación (el modelo está etiquetado como `coding` y `code-generation`).
-- Generación de texto conversacional (etiqueta `conversational`).
-- Soporte multilingüe declarado, aunque sin lista concreta de idiomas.
-- Compatible con endpoints de text-generation-inference (etiqueta `endpoints_compatible`).
-- No se documenta soporte de tool calling, function calling ni capacidades de agente.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
+- Generacion de codigo y tareas de programacion (tags "coding" y "code-generation").
+- Generacion de texto conversacional (tag "conversational").
+- Capacidades multilingues segun la model card.
+- Compatibilidad con text-generation-inference y endpoints compatibles.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Autocompletado de código en editores: el modelo, con ~4,6 mil millones de parámetros, puede ejecutarse en local mediante llama.cpp u Ollama y ofrecer sugerencias de código en tiempo real sin depender de la nube.
-- Generación de tests unitarios: dado un fragmento de código, el modelo puede producir casos de prueba, aprovechando su especialización en código y su naturaleza conversacional.
-- Documentación automática de funciones: integrable en pipelines de CI para generar docstrings y comentarios a partir del código fuente.
-- Asistente de refactorización en entornos con requisitos de privacidad: al ejecutarse en hardware propio (a partir de 3,1 GB en Q2_K), permite procesar código propietario sin enviarlo a servicios externos.
-- Traducción de código entre lenguajes: el soporte multilingüe y la especialización en código permiten tareas de conversión entre lenguajes de programación, aunque sin benchmarks que lo respalden.
-- Prototipado rápido en entornos de investigación: la licencia Apache 2.0 y el tamaño reducido facilitan experimentos académicos con ajuste fino adicional sobre el modelo.
-- Chat técnico de soporte: el formato conversacional permite desplegar un asistente para resolver dudas de programación en documentación interna.
+- Asistente de autocompletado de codigo en IDE: el modelo, al ser ligero (~4,6B) y estar cuantizado, puede ejecutarse localmente en un portatil con GPU de consumo para sugerir lineas y funciones en tiempo real.
+- Generacion de fragmentos de codigo en pipelines de CI/CD: su licencia Apache 2.0 permite integrarlo en herramientas internas de generacion de tests o scaffolding sin restricciones comerciales.
+- Chatbot de soporte tecnico para desarrolladores: su naturaleza conversacional y multilingue permite gestionar consultas sobre APIs y errores de codigo.
+- Documentacion automatizada: puede generar comentarios y docstrings a partir de fragmentos de codigo fuente.
+- Prototipado rapido en entornos sin conexion: al distribuirse en GGUF, se ejecuta con llama.cpp u Ollama en maquinas sin acceso a la nube.
+- Educacion y ensenanza de programacion: puede explicar fragmentos de codigo y proponer ejercicios en multiples idiomas.
+- Traduccion de codigo entre lenguajes: su perfil multilingue y de codigo lo hace util para conversiones sencillas entre lenguajes de programacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,1 GB (Q2_K) hasta 9,4 GB (f16), más overhead de contexto KV cache.
-- Cuantizaciones recomendadas por el autor: Q4_K_S y Q4_K_M (3,5 GB, marcadas como "fast, recommended") y Q8_0 (5,0 GB, "fast, best quality").
-- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM puede ejecutar las cuantizaciones Q4; una RTX 3060 de 12 GB o superior permite Q8_0 con contexto amplio. Para f16 se recomienda una GPU con al menos 12-16 GB (RTX 4080, RTX 4090, A100).
-- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 6 GB o más usando cuantizaciones Q4.
-- Opciones de despliegue: llama.cpp, Ollama, text-generation-inference (el modelo está etiquetado como compatible con endpoints), y transformers con el modelo base en safetensors.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~3,1 GB; Q4_K_M ~3,5 GB; Q5_K_M ~3,7 GB; Q6_K ~3,9 GB; Q8_0 ~5,0 GB; f16 ~9,4 GB.
+- GPU recomendadas: cualquier GPU de consumo con al menos 4-6 GB de VRAM para cuantizaciones Q4/Q5 (por ejemplo, RTX 3060, RTX 4060, RTX 4090); para f16 se recomienda 10 GB o mas (RTX 3080/4080/4090, A100, H100).
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas modernas con 6 GB o mas usando cuantizaciones Q4/Q5.
+- Opciones de despliegue: llama.cpp, Ollama, text-generation-inference (para el modelo base), y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| SixanAI-Fast-1-CODE (este) | ~4,63 B | No disponible | Apache 2.0 | GGUF, safetensors | Especializado en código, multilingüe |
-| Qwen2.5-Coder-7B | ~7,6 B | 32K (típico) | Apache 2.0 | GGUF, safetensors | Referencia en código; datos de benchmarks públicos |
-| CodeGemma-7B | ~7 B | 8K (típico) | Gemma license | GGUF, safetensors | De Google, orientado a código |
-| DeepSeek-Coder-6.7B | ~6,7 B | 16K (típico) | DeepSeek license | GGUF, safetensors | Especializado en código |
+No se dispone de datos de rendimiento del modelo en la informacion proporcionada, por lo que la comparativa se limita a caracteristicas estructurales.
 
-Nota: los datos de los modelos comparativos corresponden a conocimiento general de la familia y no se han verificado contra la información proporcionada en esta búsqueda; se incluyen como referencia orientativa. No hay benchmarks del modelo SixanAI que permitan una comparación cuantitativa real.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| SixanAI-Fast-1-CODE (esta ficha) | ~4,63B | no disponible | Apache 2.0 | GGUF / safetensors |
+| Alternativas de rango 4B (p. ej. Qwen2.5-Coder-3B, CodeGemma-2B) | 2-3B | variable | variable | GGUF / safetensors |
+
+No se dispone de datos suficientes para una comparativa de rendimiento fiable; se indica "no disponible" para los benchmarks comparativos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no es posible evaluar su calidad frente a alternativas establecidas como Qwen2.5-Coder o CodeGemma.
-- La model card del repositorio GGUF es una plantilla genérica de mradermacher; no hay documentación del autor original sobre el dataset de entrenamiento, lo que dificulta evaluar sesgos.
-- Riesgo de alucinación inherente a los modelos de ~4,6 B, especialmente en tareas de razonamiento complejo o código de gran extensión.
-- El contexto máximo no está documentado; asumir ventanas largas sin verificación puede provocar degradación.
-- El soporte multilingüe se declara pero no se detalla; el rendimiento en castellano no está verificado.
-- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), conviene verificar que el modelo base Gemma 4 no imponga restricciones adicionales heredadas, ya que la etiqueta `gemma4` sugiere una dependencia de la familia Gemma, cuyos términos pueden diferir de Apache 2.0.
-- Las cuantizaciones Q2_K y Q3 pueden degradar notablemente la calidad en tareas de código, donde la precisión es crítica.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- No se han publicado datos de benchmarks, por lo que el rendimiento real en tareas de codigo no esta verificado de forma independiente.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; en generacion de codigo puede producir APIs inexistentes o codigo no funcional.
+- Longitud de contexto no documentada; no se puede garantizar el manejo de repositorios o archivos extensos.
+- El alcance multilingue se declara de forma generica; no se detalla el nivel de soporte por idioma.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base original antes de un uso comercial a gran escala.
+- Es una cuantizacion de terceros (mradermacher); la calidad puede degradarse en las cuantizaciones mas agresivas (Q2_K, Q3_K_S).
+- No se documentan capacidades de tool calling ni de agentes, por lo que no debe asumirse su disponibilidad en produccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/SixanAI-Fast-1-CODE-GGUF
 - Modelo base: https://huggingface.co/SixanAI/SixanAI-Fast-1-CODE
-- Página de descargas del cuantizador: https://hf.tst.eu/model#SixanAI-Fast-1-CODE-GGUF
-- FAQ y solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/SixanAI-Fast-1-CODE-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#SixanAI-Fast-1-CODE-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

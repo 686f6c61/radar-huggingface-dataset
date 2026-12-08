@@ -2,83 +2,77 @@
 
 ## Resumen
 
-AURORAL Nostalgia (极光旧梦) es un LoRA de estilo para el modelo de generación de imágenes Krea 2, desarrollado por el usuario wangyunf. No es un modelo base autónomo, sino un adaptador de bajo rango que se carga sobre Krea 2 Turbo para modificar exclusivamente la iluminación y el tratamiento tonal de la imagen generada: añade luz direccional cálida, rim light dorado, bloom suave, medios tonos más ricos y un grano analógico fino. No altera el sujeto ni la composición.
+AURORAL Nostalgia (极光旧梦) es un LoRA de estilo para el modelo de generación de imágenes Krea 2, desarrollado por el usuario wangyunf. No es un modelo de lenguaje ni un pipeline completo de difusión, sino un adaptador de bajo rango (LoRA) que se aplica sobre el modelo base Krea 2 Turbo para superponer una estética cinematográfica concreta: luz direccional cálida, rim light dorado, bloom suave, medios tonos enriquecidos y un grano analógico fino. Su función es modificar la iluminación y el grading de color de la imagen generada sin alterar el sujeto ni la composición.
 
-El adaptador es de doble estilo: la etiqueta `cel shading` inclina el resultado hacia la estética anime y `photograph` hacia el fotorrealismo. Se distribuye en cuatro rangos (rank128, rank64, rank32 y rank16) para ajustar el equilibrio entre fidelidad y tamaño de fichero, y en dos versiones (v1.0 y v1.1). El repo ocupa 3,4 GB e incluye los ocho ficheros safetensors.
+El adaptador es de doble estilo: la etiqueta `cel shading` inclina el resultado hacia un acabado anime, mientras que `photograph` lo aproxima a un look realista. Se distribuye en cuatro rangos (rank128, rank64, rank32 y rank16), donde rank128 es el peso completo y los rangos menores son reducciones SVD del mismo. El repositorio ocupa 3,4 GB e incluye las versiones v1.0 y v1.1 gratuitas; la v1.2 es de pago.
 
-Es relevante para quienes trabajan con Krea 2 y necesitan un acabado cinematográfico consistente sin reentrenar el modelo base ni encadenar múltiples LoRAs. El autor publica documentación bilingüe en GitHub y una página en Civitai, con instrucciones de inferencia muy concretas (10 pasos, CFG 1.0, sampler euler/simple).
+Es relevante para flujos de trabajo de generación de imágenes con ComfyUI que busquen un acabado visual coherente y reproducible sin reentrenar el modelo base. Conviene subrayar que, pese a la etiqueta `library_name: diffusers`, no es un pipeline de diffusers y no puede cargarse con `DiffusionPipeline`; la etiqueta existe solo para que Hugging Face contabilice las descargas de los archivos `.safetensors`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Krea 2 |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantización | no disponible; se distribuye en ranks 16, 32, 64 y 128 (SVD para los reducidos) |
-| Idiomas soportados | en (inglés) |
-| Licencia | other, licencia personalizada `auroral-nostalgia` |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion Krea 2 Turbo |
+| Parametros totales | no disponible (pesos LoRA; rank128 = 872 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo text-to-image) |
+| Tipos de cuantizacion | no disponible (se distribuye en ranks 128, 64, 32 y 16 via SVD) |
+| Idiomas soportados | en (prompts en ingles) |
+| Licencia | auroral-nostalgia (other; ver LICENSE.md del repositorio GitHub) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base Krea 2 mediante `LoraLoaderModelOnly`. El rank máximo publicado es 128 (872 MB); las variantes rank64, rank32 y rank16 se obtienen por descomposición SVD del adaptador completo y pesan 436 MB, 218 MB y 109 MB respectivamente. El autor no documenta el número de pasos de entrenamiento, el dataset utilizado ni si hubo regularización o data augmentation.
+Se trata de un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base Krea 2 Turbo para adaptar su comportamiento sin modificar los pesos originales. El adaptador se aplica mediante el nodo `LoraLoaderModelOnly` de ComfyUI con `strength_model = 1.0` por defecto (1.3–1.5 para un efecto de luz más intenso; las imágenes de muestra oficiales usan 1.5). El pipeline de referencia emplea el sampler euler con scheduler simple, 10 pasos, CFG 1.0, resolución de lado corto 1024 y prompt negativo vacío.
 
-La cadena de inferencia recomendada es: modelo base Krea 2 Turbo `krea2_turbo_nvfp4`, codificador de texto `qwen3vl_4b_fp8_scaled` (con `type=krea2`) y VAE `qwen_image_vae`. El autor indica sampler euler con scheduler simple, 10 pasos, CFG 1.0, lado corto de 1024 píxeles y prompt negativo vacío. La fuerza del LoRA recomendada es 1.0, aunque para un efecto de luz más intenso sugiere 1.3–1.5 (las imágenes oficiales se generaron a 1.5). El prompt se estructura en seis bloques: sujeto, cámara, luz, fondo, tono y estilo, cerrando con una frase de relleno facial.
+El repositorio ofrece cuatro rangos por versión: rank128 es el peso completo y los ranks 64, 32 y 16 son reducciones SVD del mismo, con tamaños de 872 MB, 436 MB, 218 MB y 109 MB respectivamente. No se han publicado en la información disponible detalles sobre el dataset de entrenamiento, el número de pasos, la composición de las imágenes ni si se emplearon técnicas como RLHF o DPO (no aplicables a un LoRA de estilo). El modelo base declarado es `krea2`, y el flujo recomendado usa el checkpoint `krea2_turbo_nvfp4`, el codificador de texto `qwen3vl_4b_fp8_scaled` (con `type=krea2`) y el VAE `qwen_image_vae`.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con estética cinematográfica y grano de película analógico.
-- Doble perfil estilístico: `cel shading` (anime) y `photograph` (realista).
-- Control de iluminación: luz direccional cálida, rim light dorado, bloom suave y medios tonos enriquecidos.
-- Preservación del sujeto y la composición originales del prompt; el adaptador solo modifica el tratamiento de luz y color.
-- Compatible con fusión de LoRAs y con ajuste de fuerza en inferencia.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de texto: es exclusivamente un adaptador de imagen.
-- Capacidad multilingüe limitada al inglés en los prompts, según la model card.
+- Generación de imágenes text-to-image con estética cinematográfica y grading de película analógica.
+- Superposición de luz direccional cálida, rim light dorado, bloom suave y grano fino sobre la imagen base.
+- Doble estilo conmutable: `cel shading` (anime) y `photograph` (realista).
+- Preservación del sujeto y la composición originales; el adaptador actúa sobre la iluminación y el color.
+- Compatibilidad con ComfyUI mediante `LoraLoaderModelOnly`.
+- Soporte de prompts estructurados en seis segmentos: sujeto, cámara, luz, fondo, tono y estilo, con una frase final de relleno de luz facial.
+- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o vídeo.
 
 ## Casos de uso
 
-- Ilustración editorial y portadas: aplicar el LoRA con fuerza 1.0–1.3 sobre Krea 2 para obtener una imagen con luz cálida y grano que encaje en maquetación de revista sin retoque posterior de color.
-- Fotografía de producto estilizada: usar el perfil `photograph` para dotar a bodegones de rim light dorado y medios tonos ricos, útil en catálogos de moda o cosmética.
-- Previsualización de iluminación en cine y animación: generar frames de referencia con luz direccional cálida para discutir el look con el equipo de fotografía antes del rodaje.
-- Contenido para redes con estética retro: producir imágenes con grano analógico y bloom para publicaciones que buscan un acabado de película de los años 70-80.
-- Ilustración anime con acabado cinematográfico: combinar el perfil `cel shading` con el LoRA para obtener personajes anime bañados en luz cálida y rim light, útil en fan art y webcomics.
-- Prototipado de dirección de arte: generar variantes rápidas (10 pasos, CFG 1.0) con distintos niveles de fuerza del LoRA para comparar tratamientos de luz antes de fijar el estilo de una campaña.
-- Fusión con otros LoRAs de personaje o composición: al ser un adaptador de bajo rango, puede combinarse con otros LoRAs de Krea 2 para añadir el grade de película sin reentrenar.
+- Ilustración editorial y de revista: aplicar el LoRA sobre retratos o escenas generadas con Krea 2 para obtener un acabado de película analógica coherente en toda una serie, manteniendo el sujeto intacto y variando solo la luz.
+- Concept art para cine y videojuegos: generar variantes de una misma escena con luz cálida direccional y rim light dorado para explorar direcciones de fotografía sin rehacer la composición.
+- Retrato fotográfico estilizado: usar la variante `photograph` con strength 1.3–1.5 para conseguir medios tonos ricos y grano fino en encargos de retrato, aprovechando la frase de relleno de luz facial del prompt.
+- Estilización de personajes anime: emplear la variante `cel shading` para dar a ilustraciones de personajes un acabado de animación con bloom y luz cinematográfica.
+- Producción de contenido para redes y portadas: generar imágenes de portada con un look nostálgico y consistente aplicando el mismo LoRA y los mismos parámetros (euler/simple, 10 pasos, CFG 1.0, lado corto 1024) en lotes.
+- Integración en pipelines de ComfyUI: encadenar el LoRA dentro de un grafo de generación por lotes para mantener un estilo de marca uniforme en catálogos o campañas, ajustando el rank (16 a 128) según el equilibrio entre fidelidad y peso del archivo.
+- Prototipado rápido en consumer GPU: usar los ranks 16 o 32 (109–218 MB) para iterar estilos en hardware modesto antes de pasar al rank128 completo para las imágenes finales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; depende del modelo base Krea 2 Turbo en `nvfp4` y del codificador `qwen3vl_4b_fp8_scaled`, no solo del LoRA (109–872 MB).
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el uso de `nvfp4` sugiere orientación a GPUs con soporte de precisión reducida (serie RTX 40/50 o superior), pero el autor no lo especifica.
-- Despliegue: el autor documenta el uso mediante `LoraLoaderModelOnly` en un entorno de nodos compatible con Krea 2 (ComfyUI u otro), con sampler euler/simple y 10 pasos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; depende del modelo base Krea 2 Turbo y del VAE, no del LoRA, cuyo peso adicional va de 109 MB (rank16) a 872 MB (rank128).
+- GPU recomendadas: no disponible. El flujo de referencia usa el checkpoint `krea2_turbo_nvfp4` (formato NVFP4), lo que sugiere orientación a GPUs con soporte de cuantización de baja precisión.
+- ¿Cabe en consumer GPU?: no disponible. El tamaño reducido de los ranks 16 y 32 (109–218 MB) facilita su carga en memoria, pero el requisito dominante es el del modelo base.
+- Opciones de despliegue: ComfyUI (flujo recomendado, nodo `LoraLoaderModelOnly`); no es compatible con `DiffusionPipeline` de diffusers pese a la etiqueta.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Tamaño | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AURORAL Nostalgia | LoRA de estilo | Krea 2 | 109–872 MB según rank | other (auroral-nostalgia) | Hugging Face, GitHub, Civitai |
-| LoRAs de estilo para Krea 2 (genéricos) | LoRA de estilo | Krea 2 | no disponible | variable | Civitai, Hugging Face |
-| LoRAs de film grade para Flux/SDXL | LoRA de estilo | Flux / SDXL | no disponible | variable | Civitai, Hugging Face |
-
-No se dispone de datos de benchmarks ni de comparativas cuantitativas con alternativas concretas en la información proporcionada.
+No disponible. La información proporcionada no incluye otros LoRA de estilo comparables ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con el modelo base Krea 2; no es utilizable con otras arquitecturas (Flux, SDXL, etc.).
-- El idioma de los prompts está limitado al inglés según la model card.
-- No se documentan sesgos del dataset de entrenamiento ni evaluación de sesgos.
-- Riesgo de alucinación visual: como todo modelo generativo de imagen, puede producir detalles anatómicos o de texto incorrectos; el LoRA no corrige esto, solo el estilo.
-- La licencia `auroral-nostalgia` permite uso comercial de las imágenes, remezcla, fusión y encargos, pero prohíbe la reventa o redistribución no autorizada de los ficheros del modelo. Conviene revisar el texto completo en el enlace del LICENSE.md antes de integrarlo en un producto.
-- Los canales oficiales son únicamente Civitai, GitHub y el repo de Hugging Face; descargas desde otros sitios no están verificadas.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del rendimiento real.
-- La fecha de creación (2026-12-05) y la versión v1.1 conviven con v1.0; hay que seleccionar explícitamente el fichero y el rank deseados y cargar solo uno.
+- No es un modelo de lenguaje ni un pipeline de diffusers: no puede cargarse con `DiffusionPipeline`; la etiqueta `library_name: diffusers` es solo para el recuento de descargas.
+- Requiere el modelo base Krea 2 Turbo y un entorno ComfyUI configurado con el codificador de texto `qwen3vl_4b_fp8_scaled` y el VAE `qwen_image_vae`.
+- Solo admite prompts en inglés según la model card.
+- El adaptador modifica luz y color; puede alterar sutilmente el resultado esperado si se usa con strength alto (1.3–1.5) o con prompts que ya incluyan indicaciones de iluminación contradictorias.
+- Licencia `auroral-nostalgia`: permite uso comercial de las imágenes, creación derivada, fusión y encargos, pero prohíbe la reventa o redistribución no autorizada de los archivos del modelo. Los canales oficiales son únicamente Civitai, GitHub y este repositorio de Hugging Face.
+- La versión v1.2 es de pago y no está incluida en este repositorio; solo v1.0 y v1.1 son gratuitas.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; al ser un LoRA de estilo, el riesgo relevante es la desviación estética respecto a la imagen base, no la generación de contenido factual.
+- Los archivos del repositorio incluyen caracteres chinos en el nombre; en GitHub Release aparecen con nombre ASCII pero con el mismo SHA-256.
 
 ## Enlaces
 
@@ -86,4 +80,7 @@ No se dispone de datos de benchmarks ni de comparativas cuantitativas con altern
 - GitHub (documentación, código y verificación): https://github.com/AURORAL793/AURORAL-Nostalgia
 - Licencia: https://github.com/AURORAL793/AURORAL-Nostalgia/blob/main/LICENSE.md
 - Civitai: https://civitai.com/models/3001800
+- Tienda del autor: https://auroral.wsells.com/
+- Taobao: https://item.taobao.com/item.htm?ft=t&id=1107022692561
+- Tutorial en vídeo (Bilibili): https://www.bilibili.com/video/BV15zk9zeEpU/
 - Espejo de descarga: https://hf-mirror.com/wangyunf/AURORAL-Nostalgia

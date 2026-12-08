@@ -2,98 +2,114 @@
 
 ## Resumen
 
-Thomson-1.0-Small-NVFP4 es una cuantizacion NVFP4 del modelo open-weight Thomson-1.0-Small, desarrollado por Thomson Reuters y publicado en Hugging Face por el usuario ProprietaryLegal. Se trata de un modelo de arquitectura MoE (Mixture of Experts) de 35 mil millones de parametros totales con 3 mil millones activos, basado en la arquitectura Qwen3.6-35B-A3B (tipo `qwen3_5_moe`), con una ventana de contexto de 262.144 tokens y capacidades multimodales (vision). El modelo base fue entrenado de forma continua por Thomson Reuters sobre decadas de contenido propietario legal, fiscal y periodistico, con el objetivo de ofrecer un rendimiento superior en tareas profesionales especializadas frente a modelos generalistas.
+Thomson-1.0-Small-NVFP4 es una cuantizacion NVFP4 del modelo Thomson-1.0-Small de Thomson Reuters, un MoE de la familia Thomson-1.0 construido sobre la arquitectura Qwen3.6-35B-A3B (`qwen3_5_moe`), con 262.144 tokens de contexto y capacidad de vision. El modelo original ha sido entrenado de forma continua por Thomson Reuters para tareas de ambito legal, fiscal y periodistico. Esta version cuantizada la publica PLI Labs, el brazo de investigacion abierta de Proprietary Legal Intelligence, y reduce el checkpoint de 70 GB en BF16 a 22 GB en FP4.
 
-Esta version cuantizada reduce el checkpoint de 70 GB (BF16) a 22 GB, manteniendo en BF16 la torre de vision, la cabeza de salida (lm_head), los embeddings, las puertas de los expertos compartidos y los bloques de atencion lineal. La cuantizacion se realizo con la libreria llm-compressor de vLLM, siguiendo la receta publicada por RedHat AI para la arquitectura base, y esta pensada para hardware Blackwell con soporte nativo de FP4 (DGX Spark, B100/B200, RTX 50-series). El modelo se sirve con vLLM (version 0.19 o superior) y es compatible con el parser de razonamiento de Qwen3.
+El problema que resuelve esta variante es el coste de despliegue: mantiene el comportamiento del modelo base pero permite servirlo en hardware Blackwell con soporte nativo de FP4 (DGX Spark, B100/B200, RTX 50-series), donde el BF16 original no cabria con comodidad. La cuantizacion se ha realizado con `llm-compressor` de vLLM, siguiendo la receta publicada por RedHat AI para la arquitectura base, y mantiene en BF16 el torre de vision, el `lm_head`, los embeddings, las puertas del router, las puertas de expertos compartidos y los bloques de atencion lineal.
+
+Es relevante ahora porque demuestra un flujo reproducible de cuantizacion FP4 sobre un MoE de ~35B parametros totales con vision y contexto muy largo, orientado a cargas de trabajo legales reales (resumenes de jurisprudencia, borradores de escritos) y no solo a benchmarks sinteticos. La licencia Polyform Strict 1.0.0 limita seriamente el uso comercial, lo que condiciona su adopcion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) tipo Qwen3.6-35B-A3B (`qwen3_5_moe`) |
-| Parametros totales | 35 mil millones (35B) |
-| Parametros activos | 3 mil millones (3B) |
+| Arquitectura | Transformer MoE con atencion hibrida (lineal + completa), familia `qwen3_5_moe` (Qwen3.6-35B-A3B) |
+| Parametros totales | 20.840.056.496 (segun safetensors del repo cuantizado); el modelo base se describe como 35B-A3B |
+| Parametros activos | 3B (aproximado, segun nomenclatura A3B del modelo base) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | NVFP4 (pesos y activaciones); BF16 en torre de vision, lm_head, embeddings, puertas de router y expertos compartidos, y bloques de atencion lineal |
-| Idiomas soportados | No disponible (el modelo base no especifica lista de idiomas; probablemente ingles predominante) |
-| Licencia | PolyForm Strict 1.0.0 (uso comercial restringido) |
-| Formato de pesos | Safetensors (checkpoint de transformers, guardado con `save_pretrained`) |
+| Tipos de cuantizacion | NVFP4 (pesos y activaciones), con capas selectivas en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | Polyform Strict 1.0.0 (`polyform-strict-1-0-0`) |
+| Formato de pesos | safetensors (compressed-tensors), compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Thomson-1.0-Small es un MoE con arquitectura derivada de Qwen3.6-35B-A3B, que combina atencion lineal (linear-attention blocks) con el mecanismo de mezcla de expertos. Incluye una torre de vision que permite procesar entradas de imagen y texto (pipeline `image-text-to-text`). El entrenamiento continuo se realizo sobre datos propietarios de Thomson Reuters en los dominios legal, fiscal y periodistico, lo que le confiere un conocimiento especializado que los modelos generalistas no poseen.
+El modelo base es un MoE de la familia Qwen3.6-35B-A3B con arquitectura `qwen3_5_moe`, que combina bloques de atencion lineal con atencion completa y una capa de mezcla de expertos con aproximadamente 3B parametros activos por token. Incluye torre de vision, por lo que el pipeline es `image-text-to-text`. Thomson Reuters ha aplicado entrenamiento continuo sobre el modelo para especializarlo en dominios legal, fiscal y periodistico; no se detalla en la informacion disponible el volumen de tokens, la composicion del corpus ni si hubo fases de RLHF o DPO.
 
-La cuantizacion NVFP4 se aplico con `llm-compressor` de vLLM, utilizando un esquema de cuantizacion de 4 bits para pesos y activaciones. Se calibraron 256 muestras del dataset HuggingFaceH4/ultrachat_200k con una longitud maxima de secuencia de 4096 tokens, activando la opcion `moe_calibrate_all_experts=True` para calibrar todos los expertos. Se excluyeron de la cuantizacion la torre de vision, lm_head, embeddings, puertas de router y expertos compartidos, y los bloques de atencion lineal, que se mantienen en BF16 para preservar la precision en componentes criticos. La cuantizacion se realizo en un NVIDIA DGX Spark (GB10 Grace-Blackwell).
+La innovacion tecnica de esta variante es la cuantizacion NVFP4 realizada con `llm-compressor` mediante `QuantizationModifier` con esquema NVFP4 sobre capas `Linear`, excluyendo explicitamente `lm_head`, `visual.*`, `model.visual.*`, `mlp.gate`, `embed_tokens`, `shared_expert_gate` y `linear_attn.*`. La calibracion usa 256 muestras de `HuggingFaceH4/ultrachat_200k` con longitud maxima de 4096 tokens y `moe_calibrate_all_experts=True`. Tambien se copian los tensores MTP (multi-token prediction) al checkpoint cuantizado cuando existen. El proceso se ejecuto en una NVIDIA DGX Spark (GB10 Grace-Blackwell).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo es capaz de producir respuestas coherentes y estructuradas, con soporte para razonamiento multi-paso (se sirve con `--reasoning-parser qwen3`, lo que indica tokens de pensamiento).
-- Comprension de contexto largo: ventana de 262.144 tokens, adecuada para procesar documentos legales extensos, expedientes, sentencias y articulos periodisticos de gran tamano.
-- Capacidades multimodales: al ser `image-text-to-text`, puede procesar imagenes junto con texto (aunque no se detallan tareas especificas de vision en la documentacion).
-- Especializacion en dominios profesionales: entrenado sobre contenido legal, fiscal y regulatorio de Thomson Reuters, con buen desempeno en tareas como resumen de jurisprudencia, redaccion de escritos judiciales y analisis de normativa.
-- Soporte de tool calling y agentes: no se menciona explicitamente, pero al derivar de la arquitectura Qwen3.6 es probable que herede estas capacidades; no obstante, no hay confirmacion en la informacion disponible.
-- Multilingue: no se especifican idiomas soportados; se asume un enfoque principal en ingles, dado el origen de los datos de entrenamiento.
+- Generacion de texto y razonamiento en dominios legal, fiscal y periodistico, con entrenamiento continuo especifico del modelo base.
+- Procesamiento de imagen y texto (`image-text-to-text`): la torre de vision se conserva en BF16, por lo que la entrada multimodal sigue operativa.
+- Contexto muy largo de 262.144 tokens, adecuado para resumenes de expedientes y jurisprudencia extensa.
+- Modo de razonamiento compatible con `--reasoning-parser qwen3` en vLLM (etiquetas think).
+- Soporte de tool calling y function calling heredado de la familia Qwen3.6, aunque no se documenta explicitamente en la model card.
+- Capacidades de agente y razonamiento multi-paso a traves del parser de razonamiento y prefix caching.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Decodificacion con MTP (multi-token prediction) si el checkpoint incluye los tensores correspondientes.
 
 ## Casos de uso
 
-- Resumen de documentos legales extensos: el modelo puede resumir encuestas de jurisprudencia de decenas de miles de palabras (por ejemplo, 36.000 palabras en un prompt de 57.929 tokens) manteniendo una alta fidelidad, como muestra el benchmark de la model card con una puntuacion de 8/10 en precision.
-- Redaccion de escritos judiciales: permite generar affidavits, mociones y otros documentos procesales con citas a normativa especifica (por ejemplo, reglas SCRCP en Carolina del Sur), ahorrando horas de trabajo a abogados.
-- Analisis de normativa fiscal: al estar entrenado con contenido fiscal de Thomson Reuters, puede interpretar y explicar regulaciones tributarias complejas, ayudando a asesores y despachos.
-- Asistencia en investigacion periodistica: el modelo puede procesar grandes volumenes de documentos, contratos o filtraciones para extraer hechos relevantes y redactar articulos con contexto.
-- Atencion al cliente en despachos profesionales: con su ventana de contexto amplia, puede gestionar conversaciones multi-turno sobre casos legales o consultas fiscales, integrado en sistemas de ticketing o chatbots especializados.
-- Generacion de informes de cumplimiento regulatorio: puede redactar resumenes de cambios normativos o evaluaciones de riesgo a partir de documentos de referencia, con citas a fuentes autorizadas.
+- Resumen de jurisprudencia extensa: el modelo puede procesar prompts de decenas de miles de tokens (la evaluacion del autor usa un prompt de 57.929 tokens con una encuesta de 36.000 palabras) y producir resumenes estructurados, gracias al contexto de 262.144 tokens.
+- Redaccion de escritos procesales: borradores de declaraciones juradas y mociones (por ejemplo, motion to compel con autoridad SCRCP) con citas verificables, aprovechando el entrenamiento continuo en material legal.
+- Revision documental multimodal: al conservar la torre de vision en BF16, puede extraer y razonar sobre texto en imagenes de contratos, formularios o expedientes escaneados.
+- Asistencia fiscal interna: clasificacion y sintesis de normativa y documentacion tributaria en flujos de trabajo con recuperacion aumentada, combinando el contexto largo con el conocimiento del dominio.
+- Apoyo a redaccion periodistica: resumen y contraste de fuentes extensas, con capacidad de mantener contexto de multiples articulos en una sola ventana.
+- Despliegue en hardware de borde con FP4: servir el modelo en una DGX Spark o en RTX 50-series para prototipos y evaluaciones internas, con un checkpoint de 22 GB en lugar de 70 GB.
+- Evaluacion comparativa de cuantizacion: usar esta variante como referencia reproducible para medir la perdida de calidad de NVFP4 frente al BF16 en tareas legales reales.
 
 ## Benchmarks y rendimiento
 
-La model card reporta mediciones realizadas en un NVIDIA DGX Spark (GB10, 128 GB unificado) con vLLM v0.25.1 y `--max-model-len 262144`:
+Datos publicados por el autor, medidos en NVIDIA DGX Spark (GB10, 128 GB unificada) con vLLM v0.25.1 y `--max-model-len 262144`:
 
 | Metrica | Valor |
 |---|---|
 | Velocidad de generacion (single-stream) | ~41,5 tok/s |
 | Prefill (prompt de 5.226 tokens) | 2,6 s |
-| Longitud de contexto servida | 262.144 tokens |
-| Tamano del checkpoint | 22 GB (frente a 70 GB en BF16) |
+| Contexto servido | 262.144 |
+| Tamano del checkpoint | 22 GB (desde 70 GB en BF16) |
 
-Ademas, se evaluo un harness de competencia legal con tareas reales, juzgadas por un LLM (Claude Haiku 4.5) en una escala de 1 a 10:
+Evaluacion de competencia legal con juez LLM (Claude Haiku 4.5), escala 1-10 en precision, completitud y usabilidad:
 
 | Tarea | Precision | Completitud | Usabilidad | tok/s |
 |---|---|---|---|---|
-| Resumir encuesta de 36.000 palabras (prompt de 57.929 tokens) | 8 | 9 | 9 | 31,4 |
-| Redactar affidavit de tribunal de familia (Carolina del Sur) | 8 | 6 | 7 | 40,6 |
-| Redactar mocion para compelir (SCRCP 33/34/37) | 7 | 4 | 5 | 40,4 |
-| **Media** | **7,7** | **6,3** | **7,0** | — |
+| Resumen de encuesta de jurisprudencia de 36k palabras (prompt de 57,9K tokens) | 8 | 9 | 9 | 31,4 |
+| Borrador de declaracion jurada (familia, Carolina del Sur) | no disponible (dato truncado en la informacion) | no disponible | no disponible | no disponible |
+| Borrador de motion to compel con autoridad SCRCP | no disponible (dato truncado en la informacion) | no disponible | no disponible | no disponible |
 
-No se proporcionan comparaciones con otros modelos en la informacion disponible, aunque las noticias externas indican que el modelo base compite con modelos frontier como Claude Opus 4.8 y GPT-5, sin datos numericos concretos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: GPUs Blackwell con soporte nativo de FP4 (DGX Spark GB10, B100/B200, RTX 50-series). No se garantiza funcionamiento en arquitecturas anteriores sin emulacion de FP4.
-- VRAM estimada: el checkpoint pesa 22 GB, por lo que se necesitan al menos 24 GB de VRAM para cargar el modelo con contexto corto. Para la ventana completa de 262.144 tokens, se requiere memoria adicional para la cache KV y las activaciones; en DGX Spark (128 GB unificados) se sirve sin problemas.
-- GPU recomendadas: DGX Spark (GB10) es la plataforma de referencia; tambien son adecuadas B100, B200 y RTX 5090 (32 GB) para contextos moderados.
-- Opciones de despliegue: vLLM (version 0.19 o superior) con `--reasoning-parser qwen3` y `--enable-prefix-caching`. En builds optimizados para MoE se puede anadir `--moe_backend flashinfer_cutlass`. No se mencionan otras herramientas como llama.cpp u Ollama.
-- Latencia y throughput: ~41,5 tok/s en generacion single-stream y 2,6 s de prefill para un prompt de 5.226 tokens en DGX Spark. El rendimiento variara segun el hardware y la carga.
+- VRAM estimada: el checkpoint ocupa 22 GB; con cache KV para contexto completo de 262.144 tokens el requisito crece de forma significativa, por lo que se recomienda memoria unificada o GPU con 48 GB o mas para contextos largos.
+- GPU recomendadas: hardware Blackwell con FP4 nativo, es decir, DGX Spark (GB10), B100/B200 y RTX 50-series. El autor indica que esta pensado para esa clase de hardware.
+- Cabe en GPU de consumo: si, en RTX 50-series con suficiente VRAM para el checkpoint; el contexto completo requerira ajustar `--max-model-len` o usar offload.
+- Opciones de despliegue: vLLM >= 0.19 (comando de ejemplo en la model card), con `--reasoning-parser qwen3 --enable-prefix-caching` y, en builds compatibles con MoE, `--moe_backend flashinfer_cutlass`. Compatible con transformers y con el formato compressed-tensors. No se documenta soporte de llama.cpp u Ollama para NVFP4.
+- Latencia y throughput: ~41,5 tok/s en generacion single-stream y 2,6 s de prefill para 5.226 tokens en DGX Spark GB10.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la informacion proporcionada. El modelo base Thomson-1.0-Small se posiciona como un MoE de 35B-A3B con contexto de 262K y capacidades de vision, similar en tamano a otros MoE como Qwen3-30B-A3B o DeepSeek-V3-Lite, pero no se han publicado benchmarks comparativos directos. La cuantizacion NVFP4 reduce el peso de 70 GB a 22 GB, lo que lo hace mas ligero que la mayoria de modelos de 35B en BF16, pero requiere hardware Blackwell especifico.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Thomson-1.0-Small-NVFP4 (este) | 20,84B en safetensors (base 35B-A3B) | 262.144 | NVFP4 | Polyform Strict 1.0.0 | Hugging Face, 47 descargas |
+| thomsonreuters/Thomson-1.0-Small (base) | 35B-A3B | 262.144 | BF16 | no disponible en la informacion | Hugging Face |
+| RedHatAI/Qwen3.6-35B-A3B-NVFP4 | 35B-A3B | no disponible | NVFP4 | no disponible en la informacion | Hugging Face |
+
+La comparativa con alternativas de la misma categoria (modelos legales abiertos de tamano similar) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: PolyForm Strict 1.0.0 impide el uso comercial sin autorizacion explicita. Cualquier despliegue en produccion con fines comerciales requiere revisar los terminos de la licencia y obtener permiso de Thomson Reuters.
-- Sesgos de dominio: al estar entrenado principalmente con datos legales y fiscales de origen anglosajon (probablemente de Estados Unidos), puede mostrar sesgos hacia el sistema legal estadounidense y no ser adecuado para jurisdicciones de otros paises sin adaptacion.
-- Riesgo de alucinacion: en tareas legales, las alucinaciones pueden tener consecuencias graves. El benchmark de la mocion para compelir obtuvo una puntuacion de usabilidad de 5/10, lo que sugiere que la salida puede requerir revision humana exhaustiva.
-- Limitaciones de idioma: no se especifican idiomas soportados; es probable que el rendimiento en idiomas distintos del ingles sea limitado.
-- Dependencia de hardware: la cuantizacion NVFP4 solo es eficiente en GPUs Blackwell con soporte FP4 nativo; en hardware mas antiguo el rendimiento puede degradarse o no ser compatible.
-- Sin garantias de soporte: al ser un modelo publicado por un tercero (ProprietaryLegal) y no por Thomson Reuters directamente, no hay garantia de mantenimiento, actualizaciones o soporte tecnico.
+- Licencia Polyform Strict 1.0.0: restringe el uso comercial; es imprescindible revisar los terminos antes de cualquier despliegue en produccion o distribucion.
+- Riesgo de alucinacion en citas legales: aunque el modelo este especializado, cualquier autoridad, articulo o referencia jurisprudencial generada debe verificarse manualmente.
+- Perdida de calidad por cuantizacion: NVFP4 puede degradar tareas sensibles; el autor no publica comparacion sistematica contra el BF16 en los mismos conjuntos.
+- Idiomas soportados no documentados: no hay garantia de calidad fuera del ingles, idioma de las tareas evaluadas.
+- Dependencia de hardware Blackwell: el formato NVFP4 no es portable a GPU sin soporte FP4 nativo, lo que limita el despliegue en A100 o H100 sin conversion adicional.
+- Evaluacion limitada: el harness legal usa un juez LLM (Claude Haiku 4.5) y solo tres tareas, con datos parcialmente truncados en la informacion disponible; no sustituye una validacion con abogados.
+- Sesgos: no se documentan sesgos conocidos ni analisis de robustez en la model card.
+- Contexto completo costoso: servir 262.144 tokens exige memoria considerable para la cache KV, aunque el checkpoint sea de 22 GB.
+- Procedencia: el repositorio tiene 47 descargas y 0 likes, por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ProprietaryLegal/Thomson-1.0-Small-NVFP4
 - Modelo base: https://huggingface.co/thomsonreuters/Thomson-1.0-Small
-- Receta de cuantizacion de RedHat AI: https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-NVFP4
-- Libreria llm-compressor: https://github.com/vllm-project/llm-compressor
-- Pagina oficial de Thomson (Thomson Reuters): https://www.thomsonreuters.com/en/thomson-llm
-- Articulo de Thomson Reuters sobre el modelo: https://www.thomsonreuters.com/en-us/posts/innovation/thomson-reuters-built-its-own-ai-model-that-now-ranks-among-the-worlds-best/
-- Cobertura en Artificial Lawyer: https://www.artificiallawyer.com/2026/08/24/tr-launches-thomson-1-0-its-own-llm/
-- Analisis en LawNext: https://www.lawnext.com/2026/08/thomson-reuters-says-its-homegrown-ai-model-now-rivals-the-frontier-labs-i-take-a-closer-look-at-the-benchmarks.html
-- Noticia en Enterprise DNA: https://enterprisedna.co/resources/news/thomson-reuters-thomson-llm-domain-specific-ai-enterprise-august-2026/
+- Receta de cuantizacion de referencia: https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-NVFP4
+- Herramienta de cuantizacion: https://github.com/vllm-project/llm-compressor
+- PLI Labs: https://proprietarylegal.ai/labs.html
+- Proprietary Legal Intelligence: https://proprietarylegal.ai
+- Licencia Polyform Strict 1.0.0: https://polyformproject.org/licenses/strict/1.0.0
+- Repositorio de investigacion dsv41-offload: https://huggingface.co/ProprietaryLegal/dsv41-offload
+- Codigo dsv41-offload en GitHub: https://github.com/ProprietaryLegal/dsv41-offload
+- Harness de medida: https://huggingface.co/ProprietaryLegal/dsv41-window-harness
+- Sampled drafting: https://huggingface.co/ProprietaryLegal/dsv41-sampled-drafting
+- Post de estado 2026-10-27: https://github.com/ProprietaryLegal/pli-labs/blob/main/research/dgx-spark-offload/2026-10-27-status-and-code.md

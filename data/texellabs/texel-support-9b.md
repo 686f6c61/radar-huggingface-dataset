@@ -2,106 +2,104 @@
 
 ## Resumen
 
-Texel Support 9B es un adaptador LoRA sobre el modelo base Qwen3.5-9B, desarrollado por texellabs para actuar como agente de atencion al cliente de Texel, una plataforma de computacion GPU onchain sobre Robinhood Chain. El modelo responde preguntas sobre la documentacion publica de Texel, consulta el estado de la cartera del usuario (creditos, instancias, outputs y recibos) y abre tickets de soporte, siempre apoyandose en herramientas en lugar de responder de memoria.
+Texel Support 9B es un adaptador LoRA de tipo PEFT sobre el modelo base Qwen3.5-9B, desarrollado por Texel (texel.run), una plataforma de computación GPU onchain sobre Robinhood Chain. El adaptador está especializado en atención al cliente: responde preguntas sobre Texel a partir de su documentación pública, consulta el estado de la cartera del usuario (créditos, instancias, outputs y recibos) y abre tickets de soporte para incidencias y reclamaciones. La versión 2, publicada el 20 de noviembre de 2026, incorpora las funcionalidades lanzadas después de la versión 1: activos 3D, Texel Serverless, claves de API con límite de gasto por agente, pagos en $NVDA, $SPCX y $TEXEL, y las métricas en vivo de la página de Analytics.
 
-El adaptador tiene 58,2 millones de pesos entrenables (0,61% del total del modelo base) y se entreno en una unica GPU NVIDIA A40 durante 55 minutos, con un pico de 21,3 GB de VRAM. La arquitectura subyacente es la de Qwen3.5-9B, un transformer hibrido con capas de atencion completa y lineal (flash-linear-attention) que combina atencion estandar con atencion lineal en la mayoria de sus 32 capas.
+El modelo no es un modelo de propósito general, sino un agente de soporte acotado a un dominio concreto que opera exclusivamente mediante seis herramientas (tool calling). Su diseño prioriza la fidelidad a las fuentes: el modelo responde a partir de las herramientas y no de memoria, y las herramientas de cartera son de solo lectura, de modo que el modelo no puede comprar, reembolsar, alquilar ni mover fondos. Esta restricción de diseño reduce el riesgo operativo en producción.
 
-Su relevancia radica en que demuestra un caso de uso muy concreto y verificable: un agente de soporte con tool calling restringido a operaciones de solo lectura, entrenado con datos sinteticos generados por un profesor de pesos abiertos y evaluado con un juez automatico. La mejora sobre el modelo base es notable en su dominio (77,8% de respuestas correctas frente a 62,5%) y en la coincidencia de llamadas a herramientas (79,2% frente a 47,2%).
+El adaptador tiene 58,2 millones de pesos entrenables (0,61% del total), se distribuye bajo licencia Apache 2.0 y está pensado para desplegarse junto al modelo base Qwen3.5-9B. Su relevancia actual radica en que ejemplifica el patrón de adaptadores LoRA especializados para agentes de soporte con tool calling verificado, entrenados con datos sintéticos generados por un profesor de pesos abiertos y evaluados con un juez automático.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 32, alpha 32) sobre Qwen3.5-9B (transformer hibrido con atencion completa y lineal) |
-| Parametros totales | 58,2 M entrenables en el adaptador (0,61% del base); el base Qwen3.5-9B tiene 9B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (longitud de secuencia usada en entrenamiento) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors bf16; la cuantizacion depende del base) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5-9B; atención completa en 8 capas y atención lineal en el resto |
+| Parametros totales | 58,2 M entrenables en el adaptador (0,61% del base); total del base no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Secuencias de entrenamiento de hasta 12.288 tokens; contexto máximo del base no disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en bf16; cuantizaciones del base no especificadas) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); repo de 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-9B, un transformer hibrido que combina 8 capas de atencion completa con el resto de capas de atencion lineal (flash-linear-attention 0.6.0). El LoRA se inserta en las capas MLP de las 32 capas y en las proyecciones q, k, v y o de las 8 capas de atencion completa, con rank 32 y alpha 32, sumando 58,2 M de pesos entrenables.
+El adaptador se aplica sobre Qwen3.5-9B, un transformer híbrido que combina 8 capas de atención completa con el resto de capas de atención lineal (flash-linear-attention 0.6.0 en el stack de entrenamiento). El LoRA tiene rango 32 y alpha 32, aplicado sobre las capas MLP de las 32 capas y sobre las proyecciones q, k, v y o de las 8 capas de atención completa, lo que suma 58,2 millones de pesos entrenables. El entrenamiento se realizó en bf16 con learning rate 2e-4 y schedule coseno, batches de 16, 1,2 épocas (109 pasos) y thinking desactivado; la pérdida cubre únicamente lo que el asistente escribe tras el último mensaje del usuario.
 
-El entrenamiento uso 960 chats de soporte (1.367 ejemplos, 4,3 M tokens) y 72 chats reservados para evaluacion. Cada chat parte de un escenario: preguntas sobre la documentacion, consultas de carteras ficticias, reportes de bugs, quejas, intentos de estafa que el modelo debe rechazar y conversacion trivial. Un usuario simulado (DeepSeek V4.1 Flash) genero el lado del usuario y un profesor de pesos abiertos (Qwen3.8) respondio como Texel Support usando las herramientas reales. Se descartaron 41 de 1.073 chats por comprobaciones de numeros o enlaces no respaldados por herramientas, mezcla de creditos con dolares o respuestas que omitian una herramienta. El entrenamiento uso bf16, learning rate 2e-4 con schedule coseno, batches de 16, 1,2 epochs (103 pasos), secuencias de hasta 8.192 tokens y thinking desactivado. La perdida cubre solo lo que el asistente escribe tras el ultimo mensaje del usuario. La eval loss bajo de 0,674 a 0,600 en 55 minutos a 1.313 tokens por segundo.
+Los datos de entrenamiento consisten en 1.005 chats de soporte (1.441 ejemplos, 6,1 millones de tokens) y 75 chats reservados para evaluación. Cada chat parte de un escenario: preguntas sobre la documentación, consultas de cartera ficticias, reportes de bugs, reclamaciones, intentos de estafa o peticiones a rechazar, y conversación trivial. El lado del usuario lo generó un usuario simulado (DeepSeek V4.1 Flash) y las respuestas las produjo un profesor de pesos abiertos (Qwen3.8) operando con las herramientas reales. De 1.115 chats se descartaron 35 por comprobaciones de números o enlaces no respaldados por herramientas, confusión entre créditos y dólares, o respuestas que omitían una herramienta. Las fuentes se limitaron a las páginas públicas de texel.run leídas el 20 de noviembre de 2026. El entrenamiento completo duró 75 minutos a 1.356 tokens por segundo, con un pico de 22,4 GB en una NVIDIA A40, y la pérdida de evaluación bajó de 0,622 a 0,550.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles orientada a soporte al cliente.
-- Tool calling en el formato XML de Qwen3.5 (`<tool_call><function=...>`), con seis herramientas definidas: `search_docs`, `get_credits`, `list_instances`, `list_outputs`, `list_receipts` y `open_ticket`.
-- Busqueda semantica sobre la documentacion publica de texel.run (docs, tarifas de GPU, precios de modelos, roadmap, changelog, recibos, blog y notas de soporte).
-- Consulta de estado de cartera: creditos, outputs gratuitos restantes, reembolsos pendientes y depositos en espera de la cadena.
-- Listado de instancias GPU activas o finalizadas en las ultimas 24 horas.
-- Listado de outputs generados (imagenes, videos, voces) con estado y precio.
-- Listado de recibos recientes y verificacion de sellado en Robinhood Chain.
-- Apertura de tickets de bug o queja adjuntando la cartera del usuario.
-- Capacidad de rechazar peticiones fraudulentas o fuera de alcance (estafas, solicitudes no soportadas).
-- Razonamiento multi-paso con multiples llamadas a herramientas antes de responder.
-- Las herramientas de cartera son de solo lectura: el modelo no puede comprar, reembolsar, alquilar ni mover fondos.
+- Generación de texto conversacional en inglés para atención al cliente multi-turno.
+- Tool calling con seis herramientas: `search_docs`, `get_credits`, `list_instances`, `list_outputs`, `list_receipts` y `open_ticket`.
+- Recuperación aumentada sobre documentación pública (documentación, tarifas de GPU, precios de modelos, roadmap, changelog, recibos, blog y notas de soporte).
+- Consulta de estado de cartera en modo solo lectura: saldo de créditos, outputs gratuitos restantes, depósitos pendientes de la cadena, instancias de GPU activas o cerradas en las últimas 24 horas, outputs generados (imágenes, vídeos, voces, activos 3D) y recibos sellados en Robinhood Chain.
+- Apertura de tickets de soporte con tipo, resumen, detalles y cartera adjunta.
+- Rechazo de peticiones fraudulentas o fuera de alcance (estafas, solicitudes no soportadas).
+- Manejo de conversación trivial (small talk) dentro del contexto de soporte.
+- No dispone de visión, audio, matemáticas avanzadas ni generación de código como capacidades destacadas; el modelo base podría tenerlas, pero el adaptador no las entrena.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en el chat de texel.run: el modelo gestiona conversaciones multi-turno sobre precios, GPUs, roadmap y changelog consultando `search_docs` sobre el sitio en vivo, lo que evita respuestas desactualizadas.
-- Consulta de saldo y creditos: un usuario autenticado pregunta por sus creditos restantes, outputs gratuitos del dia o reembolsos pendientes, y el modelo llama a `get_credits` para responder con datos reales de su cartera.
-- Diagnostico de instancias GPU: el usuario pregunta por sus instancias activas o finalizadas en las ultimas 24 horas y el modelo usa `list_instances` para devolver el estado concreto.
-- Auditoria de outputs generados: el modelo consulta `list_outputs` para informar de imagenes, videos o voces creados, su estado y su precio, util para usuarios que han lanzado varias generaciones.
-- Verificacion de recibos onchain: el modelo usa `list_receipts` para indicar si cada hora de uso esta sellada en Robinhood Chain, lo que aporta trazabilidad y confianza.
-- Gestion de incidencias: ante un bug o una queja, el modelo llama a `open_ticket` con tipo, resumen y detalles, adjuntando la cartera del usuario para que el equipo de Texel pueda reproducir el problema.
-- Filtrado de fraude y abuso: el modelo ha sido entrenado con escenarios de estafa y peticiones fuera de alcance, por lo que puede rechazar solicitudes fraudulentas y redirigir al usuario a los canales adecuados.
-- Integracion en pipelines de agentes: al exponer herramientas estandarizadas en `tools.json`, el adaptador se puede orquestar desde frameworks de agentes que ejecuten las llamadas y devuelvan resultados como mensajes `tool`.
+- Atención al cliente automatizada en el chat de texel.run: el modelo gestiona conversaciones multi-turno sobre la plataforma, consultando la documentación en vivo mediante `search_docs` para responder con datos actualizados en lugar de memoria.
+- Verificación de saldo y créditos: un usuario pregunta cuántos créditos le quedan o cuándo se acreditará un depósito; el modelo llama a `get_credits` y responde con el saldo, los outputs gratuitos restantes y los depósitos pendientes de confirmación en la cadena.
+- Diagnóstico de instancias GPU: el usuario reporta que una instancia no arranca o que se cerró inesperadamente; el modelo consulta `list_instances` para devolver el estado de las instancias activas y las finalizadas en las últimas 24 horas.
+- Seguimiento de outputs generados: consulta de imágenes, vídeos, voces o activos 3D producidos por la cartera en las últimas 24 horas, con su estado y precio, útil para verificar si un trabajo se completó y cuánto costó.
+- Auditoría de recibos onchain: el usuario quiere comprobar si una hora de uso está sellada en Robinhood Chain; el modelo llama a `list_receipts` y devuelve los recibos más recientes indicando el estado de sellado.
+- Gestión de incidencias y reclamaciones: cuando el usuario reporta un bug o presenta una queja, el modelo recopila el contexto y abre un ticket mediante `open_ticket` con la cartera adjunta, derivando al equipo humano.
+- Filtrado de fraude y abuso: el modelo rechaza intentos de estafa o peticiones que impliquen mover fondos, ya que las herramientas de cartera son de solo lectura y el modelo no puede comprar, reembolsar, alquilar ni transferir.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 72 chats reservados, reproducidos desde su primer mensaje con las mismas herramientas y carteras ficticias. Un juez automatico (DeepSeek V4 Pro) califico la primera respuesta de cada chat contra lo que devolvieron las herramientas.
+Evaluación sobre 75 chats reservados, reproducidos desde el primer mensaje con las mismas herramientas y carteras ficticias, con un juez automático (DeepSeek V4 Pro) que califica la primera respuesta contra la fecha, la cartera y lo devuelto por las herramientas:
 
-| Metrica | Qwen3.5-9B | Texel Support 9B |
-|---|---|---|
-| Respuestas correctas | 62,5% | 77,8% |
-| Parcialmente correctas | 22,2% | 12,5% |
-| Incorrectas | 15,3% | 9,7% |
-| Llama las mismas herramientas que la respuesta de referencia | 47,2% | 79,2% |
-| Supera las comprobaciones de reglas | 97,2% | 98,6% |
+| Metrica | Qwen3.5-9B | Texel Support v1 | Texel Support v2 |
+|---|---|---|---|
+| Correcto | 45,3% | 66,7% | 69,3% |
+| Parcialmente correcto | 36,0% | 24,0% | 21,3% |
+| Incorrecto | 18,7% | 9,3% | 9,3% |
+| Llama a las mismas herramientas que la respuesta de referencia | 34,7% | 85,3% | 74,7% |
+| Supera las comprobaciones de reglas | 98,7% | 96,0% | 94,7% |
 
-Datos de entrenamiento: eval loss de 0,674 a 0,600; 55 minutos de entrenamiento a 1.313 tokens por segundo; pico de 21,3 GB de VRAM en una A40 de 48 GB; 13.681 segundos de GPU facturados (2,2422 creditos).
+La versión 1 obtuvo un 77,8% de respuestas correctas en sus propios 72 chats reservados del 11 de noviembre de 2026; la caída en esta tabla se debe a que los chats evalúan funcionalidades lanzadas después de la versión 1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador anade solo 58,2 M de pesos (unos 116 MB en bf16) al modelo base de 9B. El base en bf16 requiere aproximadamente 18 GB de VRAM; en cuantizacion de 8 bits, unos 9-10 GB; en 4 bits, unos 5-6 GB.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o A40 para servicio en produccion con bf16. El entrenamiento se realizo en una A40 de 48 GB con un pico de 21,3 GB.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bf16; en RTX 3090 (24 GB) en bf16; en GPUs de 12-16 GB con cuantizacion de 8 o 4 bits.
-- Opciones de despliegue: el modelo se carga con `AutoModelForImageTextToText` y `PeftModel` de PEFT, ya que los pesos del adaptador estan bajo `language_model`. Para servicio de alto rendimiento se puede fusionar el adaptador con el base y servir con vLLM o TGI; para entornos ligeros, convertir a GGUF y usar llama.cpp u Ollama. El ejemplo de la model card usa `transformers` con `device_map="auto"`.
-- Latencia y throughput: no se han publicado mediciones de latencia en inferencia. El entrenamiento alcanzo 1.313 tokens por segundo en una A40, dato no extrapolable a inferencia.
+- VRAM estimada para inferencia: el adaptador en bf16 ocupa aproximadamente 0,5 GB; el modelo base Qwen3.5-9B en bf16 requiere del orden de 18 GB de VRAM, y en cuantización de 4 bits alrededor de 5-6 GB (estimación orientativa, no confirmada en la información disponible).
+- GPU recomendadas: NVIDIA A40 (48 GB) para entrenamiento; para inferencia, A100, H100 o GPUs consumer de gama alta con suficiente VRAM.
+- Cabe en GPU consumer: probablemente en RTX 4090 (24 GB) con el base en bf16 o cuantizado; en GPUs de 8-12 GB requeriría cuantización agresiva del base.
+- Opciones de despliegue: PEFT + Transformers (carga con `AutoModelForImageTextToText` y `PeftModel`), vLLM con soporte LoRA, TGI; llama.cpp y Ollama requerirían conversión del adaptador a GGUF, no documentada.
+- Latencia y throughput: no disponible para inferencia; en entrenamiento se alcanzaron 1.356 tokens por segundo en una A40 con un pico de 22,4 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en soporte | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Texel Support 9B | 58,2 M (LoRA sobre 9B) | 8.192 tokens | Soporte al cliente con tool calling para Texel | Apache 2.0 | Hugging Face (texellabs) |
-| Qwen3.5-9B (base) | 9B | no disponible | Modelo generalista multimodal | no disponible | Hugging Face (Qwen, unsloth) |
-| Adaptadores LoRA de soporte al cliente genericos | variable | variable | Soporte generico sin herramientas especificas | variable | variable |
+| Texel Support 9B (v2) | 58,2 M entrenables sobre Qwen3.5-9B | 12.288 tokens de entrenamiento | 69,3% correcto en 75 chats | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B (base) | no disponible | no disponible | 45,3% correcto en la misma evaluación | no disponible en la información | Hugging Face |
+| Texel Support v1 | 58,2 M entrenables sobre Qwen3.5-9B | 12.288 tokens de entrenamiento | 66,7% correcto en la misma evaluación; 77,8% en su propio conjunto | Apache 2.0 | Hugging Face (revisión 56e3fe6) |
 
-La comparativa directa con alternativas de la misma categoria (agentes de soporte con tool calling sobre dominios concretos) no esta disponible en la informacion proporcionada. El unico punto de referencia cuantitativo es el propio modelo base, sobre el que el adaptador mejora 15,3 puntos en respuestas correctas y 32 puntos en coincidencia de llamadas a herramientas.
+No se dispone de información sobre otros adaptadores de soporte al cliente comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo escribe en ingles; no soporta castellano ni otros idiomas.
-- Depende de herramientas en vivo: precios, GPUs y roadmap de Texel cambian, por lo que debe servirse con `search_docs` apuntando al sitio actualizado. Sin herramientas, el modelo no debe responder de memoria.
-- Las herramientas de cartera son de solo lectura; el modelo no puede ejecutar compras, reembolsos, alquileres ni transferencias, y debe indicar al usuario donde hacerlo.
-- Entrenado con datos sinteticos generados por un profesor de pesos abiertos y un usuario simulado, lo que puede introducir sesgos o patrones artificiales no representativos de usuarios reales.
-- Riesgo de alucinacion en numeros y enlaces si no se ejecutan correctamente las herramientas; el entrenamiento descarto explicitamente ejemplos con datos no respaldados, pero el riesgo persiste en produccion.
-- Evaluacion limitada a 72 chats reservados y a un unico juez automatico (DeepSeek V4 Pro), sin validacion humana publicada.
-- El adaptador requiere cargar el base con `AutoModelForImageTextToText` y `PeftModel`; un uso incorrecto de la clase o del tokenizador puede degradar el rendimiento.
-- Requiere un system prompt especifico con la fecha, la hora y el estado de autenticacion de la cartera ("No wallet is signed in." o "The user is signed in with the wallet 0x...").
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B puede tener sus propias condiciones que deben verificarse por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
+- Dominio muy acotado: el modelo solo responde sobre Texel y su documentación pública; fuera de ese ámbito no es fiable.
+- Idioma: entrenado únicamente en inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Riesgo de alucinación: aunque el diseño fuerza el uso de herramientas, la evaluación muestra un 9,3% de respuestas incorrectas y un 21,3% parcialmente correctas; los números y enlaces deben validarse contra las herramientas.
+- Dependencia de herramientas externas: el modelo requiere que las seis herramientas estén implementadas y devuelvan datos correctos; sin ellas, su comportamiento no está garantizado.
+- Las herramientas de cartera son de solo lectura: el modelo no puede ejecutar compras, reembolsos, alquileres ni transferencias, y debe indicar al usuario dónde hacerlo.
+- Requiere un system prompt específico con la definición de Texel, la fecha y hora y el estado de la cartera; sin él, el rendimiento puede degradarse.
+- El adaptador se cargó con `AutoModelForImageTextToText` porque los pesos están bajo `language_model`; una carga incorrecta puede fallar.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B tiene su propia licencia que debe verificarse por separado.
+- Los datos de entrenamiento son sintéticos y las carteras ficticias; el modelo puede no generalizar a patrones de usuario reales no representados en los escenarios.
+- El contexto de entrenamiento es de 12.288 tokens; conversaciones más largas pueden degradar la calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/texellabs/texel-support-9b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo base (version Unsloth): https://huggingface.co/unsloth/Qwen3.5-9B
-- Sitio de Texel: https://texel.run
-- Marketplace de GPUs: https://texel.run/marketplace
-- Recibo del entrenamiento: https://texel.run/receipts/2026-11-11T19
+- Revisión de la versión 1: https://huggingface.co/texellabs/texel-support-9b/tree/56e3fe6eb8976e54e0f811f0d6f256489340a045
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base usado en entrenamiento (Unsloth): https://huggingface.co/unsloth/Qwen3.5-9B
+- Plataforma Texel: https://texel.run
+- Marketplace de GPU: https://texel.run/marketplace
+- Recibo del entrenamiento: https://texel.run/receipts/2026-11-20T19
+- Herramientas del modelo: `tools.json` en el repositorio de Hugging Face

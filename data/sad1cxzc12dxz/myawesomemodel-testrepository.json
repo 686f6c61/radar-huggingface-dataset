@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.com/",
-      "snippet": "Find local businesses, view maps and get driving directions in Google Maps."
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.nl/maps?authuser=0",
-      "snippet": "Wij willen hier een beschrijving geven, maar de site die u nu bekijkt staat dit niet toe."
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://www.google.com/maps/search/?hl=nl",
-      "snippet": "Live verkeersinformatie Snel Langzaam Kaartgegevens © 2026 Google Voorwaarden 20 km ... Route Rijden Lopen"
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.com/maps/search/",
-      "snippet": "Train Nearby places Restaurants Gas stations ATMs Shopping Map details Satellite Transit lines Traffic"
-    },
-    {
-      "title": "Directions, Traffic & Transit - Google Maps",
-      "url": "https://maps.google.com/maps/dir/",
-      "snippet": "Find local businesses, view maps and get driving directions in Google Maps."
-    }
-  ]
+  "sources": []
 }

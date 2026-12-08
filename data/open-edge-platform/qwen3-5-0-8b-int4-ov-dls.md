@@ -2,98 +2,89 @@
 
 ## Resumen
 
-Qwen3.5-0.8B INT4 (OpenVINO) es una distribución optimizada del modelo vision-lenguaje Qwen3.5-0.8B de Alibaba, publicada por open-edge-platform (Intel) en formato OpenVINO Intermediate Representation con pesos cuantizados a INT4 mediante NNCF. El modelo está pensado para entender y describir contenido visual (imágenes y fotogramas de vídeo) a partir de un prompt en lenguaje natural, y su caso de uso de referencia es la descripción automática de escenas de tráfico urbano en entornos de ciudad inteligente.
+Qwen3.5-0.8B INT4 (OpenVINO) es una distribucion optimizada del modelo vision-lenguaje Qwen3.5-0.8B de Alibaba, publicada por open-edge-platform (Intel) como artefacto OpenVINO de precision INT4. El modelo combina comprension de imagen y video con generacion de texto en lenguaje natural, y esta empaquetado especificamente para inferencia en CPU y GPU mediante OpenVINO GenAI, sin necesidad de exportacion ni cuantizacion local adicional. Su caso de uso de referencia es la descripcion automatica de escenas de trafico en entornos de ciudad inteligente.
 
-La propuesta de valor es el despliegue en el edge: con 0,8 mil millones de parámetros y un footprint de pesos de aproximadamente 878 MB, el modelo ofrece arranques en frío rápidos y consumo bajo, ejecutándose sobre CPU y GPU de Intel a través de OpenVINO GenAI y DLStreamer. El modelo base es un VLM de la familia Qwen3.5, y esta variante elimina los pasos de exportación y cuantización local: los pesos ya vienen comprimidos y listos para cargar directamente en el runtime.
+Con 0,8 mil millones de parametros y un peso de aproximadamente 878 MB tras la compresion INT4 con NNCF, el modelo esta disenado para arranques en frio rapidos y dispositivos de borde de baja potencia. La distribucion se acompana de ejemplos funcionales para OpenVINO GenAI y para Intel DLStreamer, que procesan un video de prueba de 10 segundos y superponen leyendas descriptivas sobre los fotogramas.
 
-Es relevante ahora porque traslada capacidades de descripción visual multimodal a hardware de borde sin GPU de datacenter, habilitando casos como vigilancia urbana, triaje de incidentes y análisis de flujo de tráfico con anotación en lenguaje natural sobre el propio flujo de vídeo. La información disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada en la model card publicada.
+Es relevante para desarrolladores que necesitan capacidades de vision-lenguaje en hardware modesto, con un pipeline listo para produccion y sin dependencia de GPU de datacenter. La licencia MIT y el formato IR de OpenVINO facilitan su integracion en despliegues de vigilancia urbana, triaje de incidentes y analisis de trafico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model (transformer multimodal); detalles internos no disponibles |
-| Parámetros totales | 0,8 mil millones (modelo base Qwen3.5-0.8B) |
-| Parámetros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | INT4 (compresión de pesos con NNCF); solo se distribuye INT4 |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Vision-lenguaje basada en Qwen3.5-0.8B (detalle interno no disponible) |
+| Parametros totales | 0,8 mil millones (0.8B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT4 (compresion de pesos con NNCF) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | OpenVINO IR (INT4), con tokenizer/detokenizer OpenVINO |
-| Motor de inferencia | OpenVINO GenAI |
-| Hardware soportado | CPU y GPU (NPU no soportado) |
-| Tamaño de pesos | ~878 MB |
-| Tarea (pipeline) | image-text-to-text |
-| Librería | openvino |
+| Formato de pesos | OpenVINO IR (INT4), tokenizer y detokenizer OpenVINO |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo base Qwen3.5-0.8B más allá de su naturaleza vision-lenguaje: procesa imágenes junto con un prompt de texto y genera descripciones en lenguaje natural. Esta distribución concreta es una conversión del checkpoint original en PyTorch (Transformers) a OpenVINO IR, con los pesos comprimidos a INT4 mediante NNCF (Neural Network Compression Framework). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO.
+La model card identifica el modelo base como Qwen3.5-0.8B de Alibaba, un modelo vision-lenguaje, y el artefacto distribuido es la build pre-cuantizada OpenVINO/Qwen3.5-0.8B-int4-ov. La cuantizacion a INT4 se realiza mediante NNCF (Neural Network Compression Framework) y se distribuye como Intermediate Representation de OpenVINO, de modo que el usuario descarga y ejecuta directamente con OpenVINO GenAI sin pasos de exportacion ni cuantizacion local.
 
-El componente técnico diferencial de esta publicación no es el entrenamiento sino el pipeline de despliegue: el modelo se sirve con OpenVINO GenAI a través de `VLMPipeline`, y se integra también con Intel DLStreamer para procesar flujos de vídeo y superponer subtítulos generados sobre los fotogramas. El script de descarga re-convierte el tokenizer y detokenizer OpenVINO si la versión empaquetada es más reciente que el runtime activo, un detalle necesario para evitar fallos al cargar el tokenizer en el elemento `gvagenai`. No se describen innovaciones de decodificación (especulativa, atención lineal, etc.) en la documentación proporcionada.
+No se proporcionan en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. Tampoco se especifica la arquitectura interna (tipo de transformer, atencion, mecanismos multimodales) mas alla de su caracter vision-lenguaje. La innovacion tecnica destacable es el empaquetado: pesos INT4 de aproximadamente 878 MB, soporte de inferencia en CPU y GPU (NPU no soportado) y una ruta de conversion del tokenizer cuando este es mas reciente que el runtime activo de OpenVINO, con los ficheros originales preservados en `original_tokenizer/`.
 
 ## Capacidades
 
-- Descripción de imágenes y fotogramas de vídeo en texto libre a partir de un prompt en lenguaje natural.
-- Generación de subtítulos continuos sobre flujos de vídeo (captioning en tiempo de ejecución).
-- Comprensión de escenas urbanas: vehículos, peatones, flujo de tráfico e intersecciones.
-- Respuesta a preguntas visuales (visual question answering) sobre fotogramas de cámara.
-- Procesamiento multimodal imagen + texto con generación de hasta un número configurable de tokens nuevos (en el ejemplo, `max_new_tokens = 40`).
-- Ejecución en CPU y GPU de Intel mediante OpenVINO GenAI; integración con DLStreamer para pipelines de vídeo.
-- Soporte de idioma limitado al inglés.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, audio ni modo de razonamiento explícito.
+- Generacion de texto descriptivo a partir de imagenes y video (pipeline image-text-to-text).
+- Descripcion libre de contenido de video mediante prompt en lenguaje natural.
+- Comprension de escenas urbanas: vehiculos, peatones, flujo de trafico y actividad en intersecciones.
+- Respuesta a preguntas visuales conversacionales sobre fotogramas de camaras en directo (operador asistido).
+- Procesamiento de secuencias de video con muestreo de fotogramas (el ejemplo usa un stride de 15 fotogramas).
+- Generacion de leyendas superpuestas sobre los fotogramas para visualizacion en tiempo real.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas a ingles segun la model card.
+- Capacidades especiales (modo thinking, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Vigilancia de ciudad inteligente: el modelo recibe fotogramas de cámaras de tráfico y genera descripciones en lenguaje natural de vehículos, peatones e intersecciones, con un footprint inferior a 1 GB que permite desplegarlo en nodos de borde junto a la cámara.
-- Triaje y monitorización de incidentes: descripción automática de escenas anómalas en la vía pública, generando texto legible por operadores o por sistemas de alerta sin necesidad de un modelo grande en el datacenter.
-- Análisis de tráfico: registro multimodal de densidad de vehículos, flujo de peatones y actividad en pasos de cebra, procesando el vídeo con DLStreamer y anotando cada fotograma con un subtítulo generado.
-- Asistencia a operadores: preguntas y respuestas visuales conversacionales sobre una señal de cámara en directo, donde el operador formula una pregunta en inglés y el modelo describe lo que aparece en el fotograma.
-- Anotación y etiquetado de vídeo a escala: generación automática de descripciones para conjuntos de clips urbanos, útil para construir datasets de captioning o para indexar grabaciones por contenido.
-- Prototipado y demos en hardware de borde: gracias a los arranques en frío rápidos y a la distribución INT4 lista para usar, sirve para validar pipelines de VLM en equipos Intel sin GPU dedicada antes de escalar a modelos mayores.
-- Procesamiento en CPU en entornos sin acelerador: al soportar CPU además de GPU, puede desplegarse en estaciones o servidores sin acelerador gráfico para tareas de descripción por lotes.
+- Vigilancia de ciudad inteligente: el modelo recibe fotogramas de camaras de trafico y genera descripciones en lenguaje natural de vehiculos, peatones y flujo circulatorio, adecuado por su tamano reducido para despliegue en nodos de borde.
+- Triaje y monitorizacion de incidentes: descripcion automatica de eventos anormales en la via publica, con generacion de texto continuo que puede enviarse a un sistema de alertas.
+- Analisis de trafico multimodal: registro textual de densidad de vehiculos, flujo de peatones y actividad en pasos de cebra, procesando el video con muestreo de fotogramas para reducir carga computacional.
+- Asistencia a operadores: preguntas y respuestas visuales sobre feeds de camara en directo, usando el pipeline VLM con prompts naturales y limite de tokens de salida configurable (40 en el ejemplo).
+- Integracion en pipelines de video con DLStreamer: el elemento `gvagenai` permite encadenar el modelo en flujos GStreamer de Intel para procesamiento de video en tiempo real en CPU o GPU.
+- Prototipado rapido en hardware de consumo: con 878 MB de pesos INT4 y soporte de CPU, permite validar casos de vision-lenguaje en equipos sin GPU dedicada antes de escalar a modelos mayores.
+- Demostraciones y pruebas de concepto de accesibilidad: generacion de subtitulos descriptivos de escenas para aplicaciones de asistencia visual, dado el bajo coste de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos del modelo: ~878 MB en INT4, lo que permite almacenarlo y cargarlo en dispositivos con poca memoria.
-- VRAM/RAM estimada para inferencia: no disponible de forma explícita; el footprint de pesos de 878 MB más las activaciones y el contexto de imagen sugiere un consumo moderado, pero no se publica una cifra oficial.
-- GPU recomendadas: no se especifican modelos concretos; la documentación indica soporte de GPU Intel a través de OpenVINO (el ejemplo usa `DEVICE = "GPU"` con caché en disco mediante `CACHE_DIR`).
-- CPU: soportada explícitamente como dispositivo de ejecución alternativo (`DEVICE = "CPU"`).
-- NPU: no soportada.
-- Cabe en GPU de consumo: no se confirma en la información disponible; el soporte declarado es CPU y GPU Intel vía OpenVINO, no CUDA.
-- Opciones de despliegue: OpenVINO GenAI (`VLMPipeline`), Intel DLStreamer (elemento `gvagenai`), y los scripts de descarga/exportación incluidos (`export_and_quantize.sh`).
-- Latencia y throughput: no disponibles. El ejemplo usa `FRAME_STRIDE = 15` y `max_new_tokens = 40`, lo que indica un procesamiento por muestreo de fotogramas más que por fotograma completo.
+- VRAM estimada: no disponible de forma explicita; los pesos INT4 ocupan aproximadamente 878 MB, por lo que la huella de memoria del modelo es inferior a 1 GB sin contar activaciones ni cache.
+- Dispositivos soportados: CPU y GPU. NPU no esta soportado segun la model card.
+- GPU recomendadas: no se especifican modelos concretos; el ejemplo usa `DEVICE = "GPU"` con cache en disco (`CACHE_DIR = "vlm_cache"`).
+- GPU de consumo: no se confirma compatibilidad con modelos concretos (RTX 4090, etc.), aunque el tamano reducido sugiere viabilidad en GPUs integradas o de gama baja; no disponible como dato verificado.
+- Opciones de despliegue: OpenVINO GenAI (`VLMPipeline`), Intel DLStreamer (elemento `gvagenai`). Otros runtimes (vLLM, llama.cpp, Ollama, TGI) no se mencionan y el formato IR no es directamente compatible con ellos.
+- Latencia y throughput: no disponibles. Se destaca optimizacion para arranques en frio rapidos y baja potencia, sin cifras concretas.
+- Requisitos de entorno: Python 3.11+, FFmpeg para transcodificar el video de muestra, y runtime OpenVINO con soporte de tokenizers.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / runtime | Licencia | Notas |
-|---|---|---|---|---|---|
-| open-edge-platform/qwen3.5-0.8B-int4-ov-dls (este) | 0,8B | No disponible | OpenVINO IR INT4 | MIT | Optimizado para edge Intel, CPU/GPU, caso de uso de vídeo urbano |
-| OpenVINO/Qwen3.5-0.8B-int4-ov | 0,8B | No disponible | OpenVINO IR INT4 | No disponible en la información | Build INT4 de referencia del mismo modelo base, sin el empaquetado de caso de uso DLStreamer |
-| Qwen/Qwen3.5-0.8B | 0,8B | No disponible | PyTorch / Transformers | No disponible en la información | Modelo base original de Alibaba en precisión completa |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de estos modelos entre sí.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos verificables de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo está etiquetado únicamente para inglés; las descripciones y prompts en castellano no están soportados oficialmente.
-- Contexto: no se publica la longitud de contexto, lo que impide planificar conversaciones multi-turno largas o prompts extensos con garantías.
-- Alucinación: al ser un modelo de 0,8B parámetros para descripción visual, existe riesgo de descripciones imprecisas o inventadas de objetos y actividades; en vigilancia o triaje de incidentes requiere validación humana.
-- Precisión: la cuantización INT4 puede degradar la calidad de las descripciones frente al modelo base en precisión completa; no se publican métricas de dicha degradación.
-- Hardware: no hay soporte de NPU ni de CUDA; el despliegue está atado al stack OpenVINO en CPU/GPU Intel.
-- Tokenizer: si la versión empaquetada es más reciente que el runtime OpenVINO activo, es necesario re-convertir el tokenizer o el elemento `gvagenai` falla al cargar; la model card documenta este paso.
-- Madurez: el repositorio tiene 0 descargas y 0 likes, y la validación se realizó con un stack de desarrollo RC1, lo que indica un estado temprano y no probado en producción a gran escala.
-- Licencia: MIT, lo que permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.5-0.8B, que no se detalla en la información disponible.
-- Tamaño de repo: la información indica 0.0 GB, aunque el script descarga 878 MB de pesos; conviene verificar el contenido real del repositorio antes de integrarlo.
+- El modelo solo declara soporte de ingles; las descripciones en otros idiomas pueden degradarse.
+- Es un modelo de 0,8B parametros: la profundidad de razonamiento y la precision en escenas complejas seran limitadas en comparacion con modelos mayores.
+- Riesgo de alucinacion en descripciones visuales: puede generar detalles no presentes en el fotograma, especialmente con video de baja calidad o escenas ambiguas.
+- La cuantizacion INT4 introduce perdida de precision respecto al modelo base en PyTorch; no se documenta la magnitud de esa degradacion.
+- NPU no soportado; el despliegue queda restringido a CPU y GPU.
+- El tokenizer incluido puede ser mas reciente que el runtime OpenVINO activo y requerir reconversion; sin ese paso, el elemento `gvagenai` falla al cargar el tokenizer.
+- La validacion previa se realizo con el stack de desarrollo RC1, no con una version estable final.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen3.5-0.8B de Alibaba, ya que la model card no detalla posibles restricciones adicionales heredadas.
+- No hay informacion sobre sesgos conocidos ni sobre el dataset de entrenamiento, lo que dificulta evaluar riesgos de equidad en entornos de vigilancia.
+- El caso de uso declarado (vigilancia urbana) implica consideraciones legales y eticas sobre privacidad y tratamiento de imagenes de personas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/open-edge-platform/qwen3.5-0.8B-int4-ov-dls
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Build INT4 de referencia: https://huggingface.co/OpenVINO/Qwen3.5-0.8B-int4-ov
-- Documentación de OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
+- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Build INT4 OpenVINO de referencia: https://huggingface.co/OpenVINO/Qwen3.5-0.8B-int4-ov
+- Documentacion de OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
 - FFmpeg: https://ffmpeg.org/

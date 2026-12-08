@@ -2,97 +2,98 @@
 
 ## Resumen
 
-ESMC-6B es un modelo de lenguaje de proteinas (protein language model) de la familia ESM, desarrollado por Biohub. Aprende las regularidades de la biologia de proteinas a partir de miles de millones de secuencias evolutivas y produce representaciones (embeddings) utiles para ingenieria de proteinas terapeuticas, prediccion de efectos de variantes y analisis funcional. Es el modelo de mayor escala de la familia, con 6.352.005.184 parametros reales, 80 capas y 2,37e23 FLOPs de entrenamiento.
+ESMC-6B es un modelo de lenguaje de proteinas (protein language model) desarrollado por Biohub (Chan Zuckerberg Initiative). Se trata de un transformer encoder de 6.352 millones de parametros, 80 capas y 2,37e23 FLOPs de entrenamiento, entrenado sobre miles de millones de secuencias proteicas procedentes de UniRef, MGnify y el Joint Genome Institute. Su objetivo es aprender las "reglas" de la biologia de proteinas para generar representaciones (embeddings) utiles en ingenieria de proteinas terapeuticas, prediccion de efectos de variantes y analisis funcional.
 
-Se trata de un transformer encoder con Pre-LN, rotary embeddings y activaciones SwiGLU, entrenado con modelado de lenguaje enmascarado (masked language modeling) sobre secuencias de proteinas. El modelo resuelve el problema de obtener representaciones generales y transferibles de proteinas sin necesidad de etiquetas: sirve como base congelada para tareas posteriores, como demuestra ESMFold2, un predictor de estructura entrenado sobre ESMC-6B congelado.
+El modelo se distribuye como un masked language model (fill-mask) especializado en secuencias de aminoacidos, no como un modelo generativo de texto general. Es la pieza central del ecosistema ESM de Biohub: sobre ESMC-6B congelado se entrena ESMFold2.1 para prediccion de estructura proteica, y existe un autoencoder disperso (SAE) asociado para interpretabilidad de caracteristicas. Biohub libera ademas variantes mas pequenas (300M y 600M) para inferencia local y fine-tuning.
 
-Su relevancia actual radica en que combina escala (6B parametros) con una licencia permisiva (MIT, con avisos adicionales de terceros) y variantes ligeras sobrentrenadas (300M y 600M) para inferencia local y fine-tuning, ademas de un autoencoder disperso (SAE) para interpretabilidad de caracteristicas. El contexto de entrenamiento alcanza 2048 tokens en la segunda fase.
+La relevancia actual radica en que ESMC-6B es uno de los mayores modelos de proteinas publicamente disponibles, con licencia MIT, y sirve como base (frozen backbone) para tareas downstream de estructura y diseno. Su contexto de entrenamiento alcanza 2048 tokens (residuos), suficiente para la mayoria de proteinas de interes terapeutico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (Pre-LN, rotary embeddings, SwiGLU, sin biases en capas lineales ni layer norms) |
-| Parametros totales | 6.352.005.184 (6B); 80 capas |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens (fase 2 de entrenamiento; fase 1 con 512) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | Ingles (etiqueta de idioma del modelo); la entrada son secuencias de proteinas |
-| Licencia | MIT, con aviso adicional de terceros (license: other) |
-| Formato de pesos | safetensors (libreria transformers; repo de 50,8 GB) |
+| Arquitectura | Transformer encoder (Pre-LN, rotary embeddings, SwiGLU, sin biases en lineales ni layer norms) |
+| Parametros totales | 6.352.005.184 (6B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens (residuos) en la fase final de entrenamiento; 512 en la fase inicial |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/bf16; no se documentan GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | en (etiqueta de la model card); en la practica opera sobre secuencias de aminoacidos, no sobre lenguaje natural |
+| Licencia | MIT (con aviso adicional en THIRD_PARTY_NOTICE.md, etiqueta license: other) |
+| Formato de pesos | safetensors |
+| Capas | 80 |
+| FLOPs de entrenamiento | 2,37e23 |
+| Tamano del repo | 50,8 GB |
 
 ## Arquitectura y entrenamiento
 
-ESMC es un transformer encoder con Pre-LN, rotary embeddings y activaciones SwiGLU, sin biases en capas lineales ni en layer norms. El modelo de 6B tiene 80 capas y 2,37e23 FLOPs de entrenamiento; la familia incluye tambien variantes sobrentrenadas de 300M (30 capas, 1,26e22 FLOPs) y 600M (36 capas, 2,17e22 FLOPs). El entrenamiento se realizo en dos fases: durante el primer millon de pasos con contexto de 512 tokens y un 64% de datos metagenomicos; en los ultimos 500.000 pasos el contexto se amplio a 2048 tokens y la proporcion de metagenomica se redujo al 37,5%.
+ESMC-6B es un transformer encoder con Pre-LN, rotary embeddings y activaciones SwiGLU, sin biases en capas lineales ni en layer normalization. El modelo se entreno en dos etapas: los primeros 1.000.000 de pasos con contexto de 512 y un 64% de datos metagenomicos; los ultimos 500.000 pasos con contexto ampliado a 2048 y reduccion del metagenoma al 37,5%. Los datos provienen de UniRef, MGnify y JGI, agrupados al 70% de identidad de secuencia, con 83M, 372M y 2B clusters respectivamente.
 
-Los datos de entrenamiento provienen de UniRef, MGnify y el Joint Genome Institute (JGI), agrupados al 70% de identidad de secuencia, con 83M, 372M y 2B clusters respectivamente. No se detalla en la informacion disponible si se aplicaron etapas de RLHF o DPO; el objetivo de entrenamiento es modelado de lenguaje enmascarado (fill-mask). Como innovacion destacable, el modelo sirve como base congelada para ESMFold2 (prediccion de estructura) y tiene un autoencoder disperso asociado (`ESMC-6B-sae-layer60-k64-codebook16384`) que produce descripciones de caracteristicas interpretables generadas por agentes.
+La innovacion principal es el escalado a 6B parametros sobre datos proteicos masivos, lo que permite usar el modelo como backbone congelado para ESMFold2.1 (prediccion de estructura) y como sustrato para un autoencoder disperso (SAE) que produce descripciones de caracteristicas interpretables por agentes. No se documenta en la informacion disponible el uso de RLHF o DPO; el paradigma es masked language modeling con transfer learning.
 
 ## Capacidades
 
-- Generacion de representaciones de proteinas (embeddings) por secuencia y por residuo, con opcion de devolver hidden states de todas las capas (`output_hidden_states=True`).
-- Modelado de lenguaje enmascarado sobre secuencias de proteinas (prediccion de residuos enmascarados).
-- Transfer learning: uso como encoder congelado o ajustable para tareas downstream.
-- Prediccion de efectos de variantes (variant-effect prediction).
-- Ingenieria de proteinas: diseno y optimizacion de proteinas terapeuticas.
-- Base para prediccion de estructura via ESMFold2 (modelo separado entrenado sobre ESMC-6B congelado).
-- Interpretabilidad de caracteristicas internas mediante el SAE asociado en la capa 60.
-- Soporte de Flash Attention como alternativa a scaled dot product attention (seccion de uso de la model card truncada en la informacion disponible).
-- No se documenta soporte de tool calling, agentes, vision, audio ni modos de razonamiento multi-paso; el modelo no es un LLM de texto general.
+- Generacion de embeddings de proteinas (representaciones por residuo y por secuencia).
+- Masked language modeling sobre secuencias de aminoacidos (prediccion de residuos enmascarados).
+- Extraccion de hidden states de las 80 capas mediante `output_hidden_states=True`.
+- Base congelada para prediccion de estructura via ESMFold2.1.
+- Soporte de variant effect prediction (etiqueta de la model card).
+- Ingenieria de proteinas y diseno terapeutico (etiqueta de la model card).
+- Interpretabilidad mediante SAE (`ESMC-6B-sae-layer60-k64-codebook16384`).
+- No soporta tool calling, function calling, agentes conversacionales ni vision/audio.
+- Capacidades multilingues de lenguaje natural: no aplica; opera sobre el alfabeto de aminoacidos.
 
 ## Casos de uso
 
-- Prediccion de efectos de variantes: dado un gen o proteina con mutaciones conocidas, se extraen embeddings de la secuencia wild-type y de las variantes y se entrena un cabezal ligero para estimar el impacto funcional; el modelo es adecuado por su escala y por las representaciones sobrentrenadas.
-- Ingenieria de proteinas terapeuticas: se usan los embeddings para guiar busquedas de diseno (screening de variantes, optimizacion de estabilidad o afinidad) mediante modelos surrogate entrenados sobre las representaciones de ESMC-6B.
-- Prediccion de estructura de proteinas: se integra ESMC-6B congelado como encoder en ESMFold2 para obtener estructuras con un equilibrio velocidad/precision adecuado a pipelines de alto rendimiento.
-- Anotacion funcional de proteinas desconocidas: se calculan embeddings de secuencias metagenomicas y se agrupan o clasifican para inferir familia y funcion probable, aprovechando el entrenamiento con datos de MGnify y JGI.
-- Busqueda y agrupamiento de secuencias a gran escala: los embeddings sirven para deduplicacion, clustering y recuperacion de secuencias similares en bases de datos de proteinas.
-- Fine-tuning para tareas de laboratorio: con las variantes de 300M y 600M se ajustan modelos en GPU locales para tareas especificas (por ejemplo, prediccion de solubilidad o termoestabilidad) y se valida la aproximacion antes de escalar a 6B.
-- Interpretabilidad mecanistica: se usa el SAE de la capa 60 para identificar caracteristicas humanamente interpretables y analizar que representaciones internas se activan ante motivos estructurales o funcionales.
+- Prediccion de estructura proteica: usar ESMC-6B como backbone congelado junto a ESMFold2.1 para obtener estructuras 3D de proteinas con alta precision y velocidad, adecuado por el entrenamiento conjunto documentado.
+- Prediccion de efectos de variantes: generar embeddings de secuencias wild-type y mutantes y comparar representaciones para priorizar variantes en estudios geneticos, aprovechando la capacidad de masked language modeling.
+- Ingenieria de proteinas terapeuticas: fine-tuning o probing sobre las representaciones de ESMC-6B para optimizar estabilidad, afinidad o expresabilidad de candidatos terapeuticos.
+- Anotacion funcional de metagenomas: procesar secuencias de MGnify o JGI para obtener embeddings y agrupar proteinas por funcion, dado el entrenamiento sobre 2B clusters de JGI.
+- Interpretabilidad de caracteristicas: usar el SAE asociado en la capa 60 para obtener descripciones legibles por humanos de las representaciones internas y auditar sesgos o artefactos.
+- Busqueda y clustering de proteinas a escala: emplear los embeddings como espacio latente para deduplicacion, agrupamiento o recuperacion de homologos remotos.
+- Destilacion a variantes pequenas: usar ESMC-6B como profesor para entrenar o validar las variantes 300M/600M en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la publicacion de bioRxiv para las metricas de rendimiento de ESMC y ESMFold2, sin incluir tablas numericas en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a los resultados del paper de ESMC y ESMFold2 (bioRxiv) sin incluirlos en la ficha.
 
 ## Requisitos de hardware
 
-- Entorno: GPU con PyTorch; se recomienda soporte CUDA y las librerias opcionales `transformer_engine` y `xformers`.
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada; el repo de pesos en safetensors ocupa 50,8 GB, lo que orienta el orden de magnitud para precision completa.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por el tamano del modelo, se requiere hardware de clase datacenter (A100/H100) para precision completa, aunque esto no se afirma en la model card.
-- GPU de consumo: no se confirma compatibilidad con GPUs de consumo para el modelo de 6B; las variantes de 300M y 600M estan pensadas para inferencia local y fine-tuning.
-- Opciones de despliegue: `transformers` (AutoModelForMaskedLM, device_map="auto"), paquete `esm` de PyPI y la API de la plataforma Biohub; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp32: aproximadamente 25-26 GB solo para pesos; en bf16, aproximadamente 13 GB.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB para inferencia comoda en bf16 con secuencias de 2048; A10G o L4 para secuencias cortas.
+- Cabe en GPU consumer: si, en bf16 en RTX 4090 (24 GB) para secuencias moderadas; en fp32 no cabe en consumer.
+- Opciones de despliegue: `transformers` con `device_map="auto"`, `esm` de PyPI, `transformer_engine` y `xformers` como librerias opcionales recomendadas; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| ESMC-6B | 6.352.005.184 | 2048 | MIT + aviso de terceros | Hugging Face, plataforma Biohub |
-| ESMC-600M | 600M | No disponible | MIT + aviso de terceros | Hugging Face |
-| ESMC-300M | 300M | No disponible | MIT + aviso de terceros | Hugging Face |
+| ESMC-6B | 6B | 2048 | MIT | Hugging Face |
+| ESMC-600M | 600M | no disponible | MIT | Hugging Face |
+| ESMC-300M | 300M | no disponible | MIT | Hugging Face |
+| ESMFold2.1 | no disponible | no disponible | no disponible | Hugging Face (backbone ESMC-6B) |
 
-No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones de modelos comparables de otras familias (por ejemplo, ESM-2 u otros protein language models), por lo que la comparacion cuantitativa no esta disponible.
+No se dispone en la informacion proporcionada de datos de benchmarks ni de modelos competidores externos (por ejemplo, ESM-2) para una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado sobre secuencias de proteinas; no es un LLM de texto general y no debe emplearse para generacion de lenguaje natural.
-- La etiqueta de idioma es "en" y los datos son secuencias biologicas; no hay capacidades multilingues documentadas.
-- Riesgo de alucinacion en el sentido de predicciones de residuos o representaciones poco fiables para proteinas muy alejadas de la distribucion de entrenamiento (por ejemplo, secuencias artificiales o con modificaciones no naturales); no se documenta una evaluacion especifica de calibracion.
-- Sesgos derivados del dataset: UniRef, MGnify y JGI estan agrupados al 70% de identidad y la fase 1 usa un 64% de metagenomica, lo que puede infrarepresentar familias de proteinas poco presentes en las bases de datos.
-- La licencia es MIT con un aviso adicional de terceros (`THIRD_PARTY_NOTICE.md`); conviene revisar ese aviso antes de uso comercial, ya que la model card lo marca como "license: other" junto a MIT.
-- El contexto de entrenamiento es de 2048 tokens; secuencias mas largas pueden degradar las representaciones.
-- El uso de Flash Attention requiere librerias y configuracion adicionales; la seccion de uso correspondiente esta truncada en la informacion disponible.
-- Para produccion, el modelo de 6B exige hardware de clase datacenter y el repo de pesos ocupa 50,8 GB; las variantes 300M y 600M son la opcion practica para entornos con recursos limitados.
+- Modelo especializado en proteinas: no es un LLM de texto general y no debe usarse para tareas de lenguaje natural.
+- Riesgo de alucinacion en el sentido de predicciones de residuos o variantes no validadas experimentalmente; requiere validacion wet-lab.
+- Sesgos derivados del dataset (UniRef, MGnify, JGI): posible infrarrepresentacion de familias proteicas raras o de organismos poco secuenciados.
+- Contexto maximo de 2048 residuos: proteinas mas largas requieren truncado o segmentacion.
+- Licencia MIT pero con aviso adicional en THIRD_PARTY_NOTICE.md; revisar antes de uso comercial.
+- Requiere GPU y entorno PyTorch con soporte CUDA; no hay versiones cuantizadas oficiales documentadas.
+- El modelo devuelve solo la ultima capa por defecto; para todas las capas hay que activar `output_hidden_states=True`, lo que incrementa el uso de memoria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/biohub/ESMC-6B
-- Variante 300M: https://huggingface.co/biohub/ESMC-300M
+- Modelo en Hugging Face: https://huggingface.co/biohub/ESMC-6B
 - Variante 600M: https://huggingface.co/biohub/ESMC-600M
-- ESMFold2: https://huggingface.co/biohub/ESMFold2
+- Variante 300M: https://huggingface.co/biohub/ESMC-300M
+- ESMFold2.1: https://huggingface.co/biohub/ESMFold2.1
 - SAE de ESMC-6B: https://huggingface.co/biohub/ESMC-6B-sae-layer60-k64-codebook16384
-- Vision general de SAE de ESMC: https://huggingface.co/biohub/ESMC-SAE-Overview
+- Overview de SAEs: https://huggingface.co/biohub/ESMC-SAE-Overview
 - Paper (bioRxiv): https://www.biorxiv.org/content/10.64898/2026.06.03.729735
+- Repositorio ESM en GitHub: https://github.com/Biohub/esm
 - Aviso de terceros: https://github.com/Biohub/esm/blob/main/THIRD_PARTY_NOTICE.md
-- Plataforma Biohub: https://biohub.ai/
-- Pagina del modelo en Biohub: https://www.biohub.ai/models/esmc
-- Documentacion Biohub: https://docs.biohub.ai/models/esmc
+- Biohub Platform: https://biohub.ai/

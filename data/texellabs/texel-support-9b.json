@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Help Center",
+      "url": "https://help.instagram.com/1068717813216421",
+      "snippet": "Find answers to your questions and get support for using Instagram in the Help Center."
+    }
+  ]
 }

@@ -5,7 +5,7 @@
   "author": "chwar102145",
   "url": "https://huggingface.co/chwar102145/Qwen4-35B-A3B-W4A16-G128-AutoRound-FP8PLE",
   "created_at": "2026-12-04T15:52:59.000Z",
-  "updated_at": "2026-12-06T17:02:29.000Z",
+  "updated_at": "2026-12-07T14:36:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

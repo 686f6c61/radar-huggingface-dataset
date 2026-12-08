@@ -2,98 +2,102 @@
 
 ## Resumen
 
-kd-depth-students es una familia de tres redes neuronales pequenas (3,15 millones de parametros) para estimacion de profundidad monocular metrica en escenas de interior. Las desarrolla oguzkagangocmez en el marco de un proyecto de la asignatura CS466 Deep Learning de la Universidad Ozyegin (otoño de 2026). El problema que abordan es el coste de las etiquetas de profundidad reales: en lugar de entrenar con el conjunto completo de NYU Depth V2, cada variante aprende con solo el 1 %, el 5 % o el 25 % de las etiquetas reales, apoyandose en destilacion de conocimiento desde Depth Anything V2 Small como profesor sobre las imagenes sin etiquetar.
+kd-depth-students es una colección de seis redes de estimación de profundidad monocular métrica para escenas de interior, desarrolladas por oguzkagangocmez como proyecto de la asignatura CS466 Deep Learning en la Universidad de Özyeğin (otoño de 2026). El objetivo es obtener modelos de profundidad precisos y muy ligeros mediante destilación de conocimiento desde Depth Anything V2 Small (24,8M de parámetros) hacia estudiantes de tipo FastDepth, aprovechando que solo se dispone de un pequeño porcentaje de etiquetas de profundidad reales sobre NYU Depth V2.
 
-El interes practico esta en la relacion entre precision y coste: con un 5 % de etiquetas (2.312 imagenes) se alcanza un AbsRel de 0,155 en test, frente a 0,150 del mismo estudiante entrenado con todas las etiquetas. El modelo es un encoder-decoder tipo FastDepth con backbone MobileNetV3-Large, 0,74 GFLOPs a 256x192 y 8,5 ms por imagen en una GPU Apple M4 Pro, lo que lo hace apto para despliegue en dispositivos con recursos limitados.
+La propuesta combina aprendizaje semi-supervisado y destilación: el profesor genera objetivos de profundidad inversa sobre todas las imágenes y los estudiantes se entrenan con pérdidas de escala invariable (SILog) en las imágenes etiquetadas y pérdidas L1 invariantes a escala y desplazamiento frente al profesor en el resto. Los estudiantes pequeños (3,15M de parámetros) alcanzan un AbsRel de 0,151 en test con solo un 25% de etiquetas, mientras que el estudiante EfficientNetV2-S (20,70M) logra 0,142 en validación con un 5% de etiquetas.
 
-La licencia es MIT para pesos y codigo, aunque hereda terminos de Depth Anything V2 Small (Apache-2.0), del dataset NYU Depth V2 (uso de investigacion) y de los pesos ImageNet de torchvision. No se usaron los profesores Base ni Large de Depth Anything V2, que tienen licencia CC-BY-NC-4.0.
+El interés práctico reside en el reducido coste computacional: 0,74 GFLOPs y 8,5 ms de latencia para la variante pequeña a 256×192, lo que permite desplegar estimación de profundidad métrica en tiempo real sobre hardware modesto. El repositorio incluye código de carga, pesos en safetensors y métricas de validación por variante, con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder tipo FastDepth; encoder MobileNetV3-Large preentrenado en ImageNet, decoder con concatenacion de skips en strides 16, 8, 4 y 2 y convoluciones depthwise-separables; salida sigmoide escalada a 0,001-10 m |
-| Parametros totales | 3,15 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 3x192x256) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizaciones) |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
-| Licencia | MIT (pesos y codigo); terminos heredados: profesor Depth Anything V2 Small Apache-2.0, dataset NYU Depth V2 de investigacion, backbone ImageNet de torchvision |
-| Formato de pesos | safetensors, cargados via `modeling.py` con `huggingface_hub` |
+| Arquitectura | Encoder-decoder estilo FastDepth; encoder ImageNet (MobileNetV3-Large, EfficientNet-B3 o EfficientNetV2-S) y decoder con skips en strides 16, 8, 4 y 2 |
+| Parametros totales | 3,15M (`small-*`), 11,28M (`b3-*`), 20,70M (`v2s-*`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión; entrada fija 256×192 RGB) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponible (no procesa texto) |
+| Licencia | MIT |
+| Formato de pesos | safetensors, con `modeling.py` y `config.json` en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El estudiante sigue el diseno FastDepth: un encoder MobileNetV3-Large inicializado con pesos ImageNet y un decoder ligero que combina caracteristicas a cuatro escalas (strides 16, 8, 4 y 2) mediante concatenacion y convoluciones depthwise-separables. La cabeza de salida aplica una sigmoide reescalada al rango metrico 0,001-10 m. El coste computacional es de 0,74 GFLOPs a 256x192, ocho veces menor que el del profesor.
+Cada estudiante sigue un esquema encoder-decoder tipo FastDepth. El encoder es un backbone preentrenado en ImageNet: MobileNetV3-Large para las variantes `small-*`, EfficientNet-B3 para `b3-*` y EfficientNetV2-S para `v2s-*`. El decoder, de 32 canales en las variantes pequeñas y 64 en las demás, concatena conexiones residuales en strides 16, 8, 4 y 2, cada una seguida de una convolución depthwise-separable. La salida es una sigmoide escalada al rango 0,001–10 m, lo que produce profundidad métrica directa sin escalado por imagen.
 
-El entrenamiento combina tres perdidas: SILog sobre las imagenes etiquetadas, L1 invariante a escala y desplazamiento respecto a la profundidad inversa del profesor en todas las imagenes, y una perdida de bordes multi-escala por coincidencia de gradientes. Se entrenan 24.000 pasos con batch 8 y AdamW con schedule one-cycle. En las variantes de 5 % y 25 %, el peso del profesor decae a cero durante la segunda mitad del entrenamiento y se desactiva sobre las imagenes etiquetadas. Los tres modelos publicados son la semilla 0, seleccionada en validacion (1.000 imagenes de 25 habitaciones reservadas) antes de una unica ejecucion de test.
+El entrenamiento usa tres pérdidas: SILog sobre las imágenes etiquetadas, L1 invariante a escala y desplazamiento frente a la profundidad inversa del profesor sobre todas las imágenes, y una pérdida de coincidencia de gradientes multi-escala en los bordes. Se emplean 24k pasos con batch 8 y AdamW con schedule one-cycle. En las recetas con etiquetas parciales, el peso del profesor decae a cero durante la segunda mitad del entrenamiento y se desactiva sobre las imágenes etiquetadas. La variante `b3-5pct` añade perturbaciones fuertes (cambios de color y desenfoque) a la entrada del estudiante en las imágenes no etiquetadas, mientras el objetivo del profesor se calcula sobre la imagen limpia. El conjunto de datos es NYU Depth V2: 46.248 imágenes en total, con subconjuntos etiquetados del 1% (462), 5% (2.312) y 25% (11.562).
 
 ## Capacidades
 
-- Estimacion de profundidad monocular metrica en escenas de interior, con salida en metros en el rango 0,001-10 m.
-- Prediccion a resolucion nativa de 256x192, con reescalado a 640x480 en la evaluacion.
-- Inferencia por lotes: `model(x)` acepta tensores `(B, 3, 192, 256)` en [0, 1] y devuelve `(B, 192, 256)`.
-- Aprendizaje con pocas etiquetas: las tres variantes permiten elegir el compromiso entre coste de anotacion y precision.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual de regresion densa.
-- No dispone de modo thinking, vision general, audio ni generacion de texto.
+- Estimación de profundidad monocular métrica en interiores, con salida en metros (0,001–10 m) a resolución 256×192, reescalable a la resolución original.
+- Inferencia ligera: 0,74 GFLOPs y 8,5 ms por imagen en las variantes `small-*`; 2,95 GFLOPs y 16,7 ms en `b3-*`; 6,66 GFLOPs y 20,7 ms en `v2s-*` (Apple M4 Pro, batch 1).
+- Interfaz uniforme para las seis variantes mediante `load_student` y `predict`, que acepta una imagen PIL y devuelve un array numpy HxW en metros.
+- Aprendizaje semi-supervisado: las variantes con etiquetas parciales mantienen una precisión cercana a la supervisión completa con una fracción mínima de anotaciones.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual de regresión densa.
 
 ## Casos de uso
 
-- Robotica de interior con presupuesto de computo ajustado: el modelo proporciona mapas de profundidad metricos a 8,5 ms por imagen en una M4 Pro, adecuado para bucles de control en tiempo real en robots moviles que operan en habitaciones.
-- Realidad aumentada en interiores: la profundidad metrica permite colocar objetos virtuales con escala correcta en escenas domesticas capturadas con camaras tipo Kinect, sin necesidad de sensores de profundidad dedicados.
-- Navegacion asistida para personas con discapacidad visual: un modelo de 3,15 M de parametros puede ejecutarse en hardware embebido y estimar distancias a obstaculos en interiores hasta 10 m.
-- Reconstruccion 3D de interiores a bajo coste: combinado con la pose de camara, los mapas de profundidad densos permiten generar nubes de puntos de habitaciones a partir de video monocular.
-- Prototipado rapido en investigacion: las tres variantes con 1 %, 5 % y 25 % de etiquetas sirven como linea base para estudiar destilacion semi-supervisada en profundidad sin entrenar desde cero.
-- Preprocesado en pipelines de vision para interiores: segmentacion de suelo, deteccion de obstaculos o estimacion de volumen de objetos en imagenes de NYU-like, donde el modelo cabe en memoria de GPUs de consumo.
-- Educacion y experimentacion: el repositorio incluye codigo, logs y memoria del proyecto, lo que facilita reproducir el entrenamiento con recursos modestos.
+- Robótica móvil de interior: la variante `small-5pct` proporciona mapas de profundidad métrica a 8,5 ms por fotograma, suficiente para navegación reactiva y evitación de obstáculos en tiempo real sobre CPU o GPU integrada.
+- Realidad aumentada en dispositivos móviles: con 3,15M de parámetros y 0,74 GFLOPs, la variante pequeña puede ejecutarse en el propio teléfono para oclusión y colocación de objetos virtuales en escenas interiores.
+- Reconstrucción 3D de interiores: la salida métrica directa (sin escalado por imagen) permite alimentar pipelines de fotogrametría o SLAM denso sin calibración adicional de escala.
+- Automatización de inventario y medición: en aplicaciones de reforma o inmobiliarias, el modelo estima distancias reales a paredes y muebles a partir de una sola fotografía, útil para presupuestos preliminares.
+- Visión para drones de interior: la variante `v2s-5pct` ofrece la mejor precisión (AbsRel 0,142 en validación) con 20,7 ms de latencia, adecuada para planificación de trayectorias en espacios cerrados.
+- Prototipado académico y docencia: el repositorio incluye código, logs y el informe del proyecto, lo que facilita reproducir experimentos de destilación y aprendizaje semi-supervisado con un coste de entrenamiento bajo.
+- Preprocesado para segmentación o detección: el mapa de profundidad puede usarse como canal adicional en modelos de segmentación semántica de interiores para mejorar la separación de instancias.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de test de NYU Depth V2 (654 imagenes, recorte Eigen, 0,001-10 m, profundidad metrica sin escalado por imagen). La prediccion a 256x192 se reescala a 640x480.
+Resultados en test (654 imágenes de NYU Depth V2, recorte Eigen, 256×192 reescalado a 640×480, profundidad métrica sin escalado por imagen):
 
-| Variante | Etiquetas reales | AbsRel test ↓ | RMSE test ↓ | delta1 test ↑ | Mismo estudiante solo con etiquetas (AbsRel) |
+| Variante | Etiquetas reales | AbsRel ↓ | RMSE ↓ | δ1 ↑ | Mismo estudiante sin profesor |
 |---|---|---|---|---|---|
-| small-1pct | 1 % (462 imagenes) | 0,166 | 0,581 | 0,753 | 0,195 |
-| small-5pct | 5 % (2.312) | 0,155 | 0,553 | 0,778 | 0,166 |
-| small-25pct | 25 % (11.562) | 0,151 | 0,542 | 0,788 | 0,154 |
-| Estudiante con todas las etiquetas | 100 % | 0,150 | no disponible | no disponible | no aplica |
-| Profesor Depth Anything V2 Small (escala y desplazamiento ajustados por imagen) | no aplica | 0,062 | no disponible | no disponible | no aplica |
+| `small-1pct` | 1% (462) | 0,166 | 0,581 | 0,753 | 0,195 |
+| `small-5pct` | 5% (2.312) | 0,155 | 0,553 | 0,778 | 0,166 |
+| `small-25pct` | 25% (11.562) | 0,151 | 0,542 | 0,788 | 0,154 |
 
-El resultado del profesor requiere la profundidad real en test, por lo que constituye solo una cota superior. La media de tres semillas para small-5pct es 0,158 de AbsRel; la variacion entre semillas es de 0,001-0,004.
+Resultados en validación (1.000 imágenes de 25 habitaciones reservadas, 256×192, sin recorte; conjunto más difícil que test):
+
+| Variante | Estudiante | Etiquetas reales | AbsRel ↓ | RMSE ↓ | δ1 ↑ | Sin profesor |
+|---|---|---|---|---|---|---|
+| `b3-5pct` | EfficientNet-B3, 11,28M | 5% (2.312) | 0,147 | 0,570 | 0,802 | 0,152 (3 semillas) |
+| `v2s-5pct` | EfficientNetV2-S, 20,70M | 5% (2.312) | 0,142 | 0,568 | 0,806 | 0,145 (1 semilla) |
+| `v2s-100pct` | EfficientNetV2-S, 20,70M | 100% (46.248) | 0,136 | 0,540 | 0,827 | 0,136 (este modelo) |
+
+Referencias del autor: el mismo estudiante pequeño con todas las etiquetas obtiene 0,150 en test; el profesor Depth Anything V2 Small, tras ajustar escala y desplazamiento por imagen con la profundidad real, alcanza 0,062, cifra que constituye solo una cota superior porque requiere la profundidad real en test.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 3,15 M de parametros y activaciones a 256x192; cabe holgadamente en cualquier GPU de consumo.
-- GPU recomendadas: cualquier GPU con soporte CUDA o Metal; el autor reporta 8,5 ms por imagen a batch 1 en una Apple M4 Pro. En A100 o H100 la latencia sera menor, aunque no se publican cifras.
-- Cabe en GPU de consumo: si, incluidas GTX 1050, RTX 3050, RTX 4090 y GPUs integradas con soporte PyTorch.
-- Opciones de despliegue: PyTorch nativo mediante `modeling.py` y `huggingface_hub`; no se documentan exportaciones a ONNX, TensorRT, vLLM, llama.cpp ni Ollama (son herramientas orientadas a LLM).
-- Latencia y throughput: 8,5 ms por imagen en M4 Pro GPU a batch 1; el profesor tarda 45 ms a su resolucion de entrada.
+- VRAM estimada: inferior a 1 GB para cualquiera de las variantes en FP32 (3,15M–20,70M de parámetros); el repositorio completo ocupa 0,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; el autor reporta latencias medidas en una GPU Apple M4 Pro.
+- Cabe en GPU de consumo: sí, en todas las tarjetas modernas (GTX 1050, RTX 3050, RTX 4090) e incluso en CPU para la variante `small-*`.
+- Opciones de despliegue: PyTorch nativo con `modeling.py` del repositorio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: 8,5 ms (`small-*`), 16,7 ms (`b3-*`) y 20,7 ms (`v2s-*`) por imagen a 256×192 y batch 1 en Apple M4 Pro; no se publican cifras de throughput en otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | AbsRel NYU test | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto/entrada | AbsRel (NYUv2) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kd-depth-students small-5pct | 3,15 M | 256x192 | 0,155 | MIT | Hugging Face |
-| Depth Anything V2 Small (profesor) | no disponible en la informacion | resolucion propia del modelo | 0,062 (con escala y desplazamiento ajustados por imagen) | Apache-2.0 | Hugging Face |
-| FastDepth (referencia arquitectonica) | no disponible en la informacion | no disponible | no disponible | no disponible | codigo publico |
+| kd-depth-students `small-25pct` | 3,15M | 256×192 | 0,151 (test) | MIT | Hugging Face |
+| kd-depth-students `v2s-5pct` | 20,70M | 256×192 | 0,142 (validación) | MIT | Hugging Face |
+| Depth Anything V2 Small (profesor) | 24,8M | resolución propia del modelo | 0,062 (cota superior con ajuste por imagen) | no disponible en la información | no disponible en la información |
+| FastDepth (referencia arquitectónica) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada; las cifras del profesor no son directamente comparables porque usan la profundidad real en test para ajustar escala y desplazamiento.
+No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada; las cifras del profesor corresponden a una cota superior y no son directamente comparables con las de los estudiantes.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado solo en NYU Depth V2 (interior, camara Kinect, hasta 10 m); la escala metrica aprendida no transfiere a exteriores ni a otras camaras sin fine-tuning.
-- El error crece con la distancia: por encima de unos 6 m es mucho mayor que en rango cercano.
-- Una sola semilla por modelo; la variacion entre semillas es de 0,001-0,004 AbsRel, por lo que diferencias pequenas entre variantes deben interpretarse con cautela.
-- No apto para uso critico en seguridad.
-- Riesgo de alucinacion geometrica: al ser un modelo de regresion densa, puede producir profundidades plausibles pero incorrectas en regiones ocluidas, reflectantes o con poca textura.
-- Sesgos derivados del dataset: escenas domesticas y de oficina de NYU, iluminacion y distribucion de objetos propias de ese corpus.
-- Restricciones de licencia: aunque los pesos son MIT, el dataset NYU Depth V2 esta pensado para investigacion y el profesor Depth Anything V2 Small es Apache-2.0; conviene revisar los terminos heredados antes de uso comercial.
-- No se documentan cuantizaciones ni formatos alternativos, lo que limita el despliegue en runtimes que no sean PyTorch.
+- Entrenado exclusivamente en NYU Depth V2 (interiores): el rendimiento en escenas exteriores, nocturnas o con iluminación atípica no está evaluado y probablemente degrade.
+- Rango de profundidad limitado a 0,001–10 m; objetos o paredes más lejanos quedan saturados en el extremo superior.
+- Las variantes `b3-*` y `v2s-*` solo se evaluaron en validación y nunca en test, por lo que sus cifras no son comparables con la tabla de test.
+- Las métricas de las variantes con etiquetas parciales usan una única semilla (seed 0) elegida por validación; el autor reporta variabilidad de ±0,002 en AbsRel entre semillas para `b3-5pct`.
+- Riesgo de alucinación estructural: al ser un modelo de regresión densa, puede suavizar bordes finos o inventar geometría plausible en regiones ambiguas (superficies reflectantes, cristales, texturas repetitivas).
+- No se documentan sesgos demográficos ni geográficos, pero el dataset de interior estadounidense puede infrarepresentar tipologías de vivienda de otras regiones.
+- Licencia MIT: permite uso comercial y modificación con atribución; no se especifican restricciones adicionales.
+- Para producción conviene validar la calibración métrica en el dominio objetivo, ya que la salida absoluta depende de la distribución de profundidades de NYU Depth V2.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oguzkagangocmez/kd-depth-students
-- Repositorio del proyecto (codigo, logs y memoria): https://github.com/oguz-kagan-gocmez-edu/knowledge-distillation-depth
-- Paper Depth Anything V2 (NeurIPS 2024): https://arxiv.org/abs/2406.09414
-- Paper NYU Depth V2 (ECCV 2012): https://cs.nyu.edu/~silberman/papers/indoor_seg_support.pdf
-- Paper MobileNetV3 (ICCV 2019): https://arxiv.org/abs/1905.02244
-- Paper FastDepth (ICRA 2019): https://arxiv.org/abs/1903.03273
+- Repositorio del proyecto (código, logs e informe): https://github.com/oguz-kagan-gocmez-edu/knowledge-distillation-depth
+- Dataset NYU Depth V2: no disponible enlace directo en la información proporcionada
+- Paper de Depth Anything V2 (profesor): no disponible enlace en la información proporcionada

@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Flint-40B-A2.5B-ROCmFP4-GGUF",
   "created_at": "2026-10-25T19:25:08.000Z",
-  "updated_at": "2026-12-04T13:48:53.000Z",
+  "updated_at": "2026-12-07T21:08:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1050,
+  "downloads_30d": 1046,
   "trending_score": 0,
   "parameters": 39785299488,
   "parameters_human": "39.79B",

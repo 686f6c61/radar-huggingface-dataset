@@ -2,123 +2,103 @@
 
 ## Resumen
 
-d1-3B-CoreAI-ANE es una conversión del modelo de decisión LiquidAI/d1-3B (3B parámetros) preparada por el usuario wegotomars para ejecutarse sobre la Apple Neural Engine (ANE) mediante Core AI, el stack de inferencia en dispositivo de Apple. No es un modelo nuevo entrenado desde cero, sino un artefacto de despliegue: tokenización, embeddings y lectura de opciones se ejecutan en CPU, mientras que el backbone se delega a la ANE. El runtime asociado es tinkerbox-ane.
+d1-3B-CoreAI-ANE es una conversión del modelo LiquidAI/d1-3B de Liquid AI al formato Core AI, optimizada para ejecutarse íntegramente en la Apple Neural Engine (ANE) de los chips Apple Silicon. El modelo original es un "decision model" de tipo system-one: en lugar de generar texto libre, emite decisiones tipadas (sí/no, elección entre opciones y puntuaciones) sobre texto e imágenes. Esta conversión la firma el desarrollador wegotomars mediante su herramienta tinkerbox-ane.
 
-El modelo pertenece a la categoría de modelos de decisión (tags: decision, classification, calibration, system-one) en lugar de la generación de texto abierta. Su API expone una función `system_one(texto, opciones)` que devuelve la opción seleccionada junto con su probabilidad, lo que lo sitúa como clasificador/selector con salida calibrada. El pipeline declarado en Hugging Face es `text-classification` y la librería, `coreai`.
+La relevancia de esta ficha está en la especialización: el backbone lingüístico y la torre de visión corren en la ANE, mientras que la tokenización, el preprocesado de imagen, la proyección multimodal en FP32 y la lectura de respuestas se ejecutan en CPU, dejando la GPU completamente inactiva. Esto permite clasificación zero-shot y toma de decisiones de baja latencia en portátiles y equipos de sobremesa Apple sin recurrir a aceleradores dedicados.
 
-La relevancia actual viene de su enfoque de despliegue: pesos en FP16 ejecutados íntegramente en la ANE de Apple Silicon, con una ventana de contexto de 32.768 tokens renderizados y nueve capacidades de caché que comparten un único conjunto de pesos. El autor reporta una concordancia del 100% en la respuesta principal frente al modelo FP32 oficial sobre 204 casos, con una deriva media de probabilidad de 0,000655.
+El modelo hereda la arquitectura Liquid de la familia LFM2.5 y el checkpoint base LiquidAI/d1-3B. Está pensado para cargas de decisión estructurada (por ejemplo, clasificar tickets de soporte o validar recibos) más que para generación abierta, y requiere macOS 27, Apple Silicon M4 o superior y Python 3.12 o 3.13.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No detallada explícitamente; backbone de la familia Liquid (tags: liquid, lfm2.5). Conversión para Apple Neural Engine vía Core AI |
-| Parametros totales | 3B (según denominación del modelo base LiquidAI/d1-3B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens renderizados; tamaño de chunk de 128 tokens |
-| Tipos de cuantizacion | FP16 (pesos y assets convertidos). No se listan otras cuantizaciones |
-| Idiomas soportados | No disponible |
-| Licencia | LFM Open License v1.0 (license: other) |
-| Formato de pesos | Assets convertidos para Core AI (repo de 4,9 GB); no se ofrecen safetensors ni GGUF |
-| Libreria / runtime | coreai; runtime tinkerbox-ane |
-| Pipeline | text-classification |
-| Modelo base | LiquidAI/d1-3B |
-| Checkpoint upstream | LiquidAI/d1-3B@051bcc464b01b9f92942b364d9586b0ef5912432 |
-| Hash de origen | 2b64ab9d9d9a03dfa3476ab6ae33fa248eee97c9710e6f16f725e25db77e8629 |
-| Requisitos de plataforma | macOS 27, Apple Silicon, almacenamiento APFS, Xcode 27 / Swift 6.4, Python 3.12 o 3.13 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Liquid (familia LFM2.5), conversión Core AI para Apple Neural Engine |
+| Parametros totales | 3B (heredados del checkpoint base LiquidAI/d1-3B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible como cifra oficial; en benchmarks se evaluaron prompts de hasta 32.768 tokens |
+| Tipos de cuantizacion | FP16 para los pesos en ANE; proyector multimodal en FP32 en CPU |
+| Idiomas soportados | no disponible |
+| Licencia | LFM Open License v1.0 (etiquetada como "other") |
+| Formato de pesos | safetensors, empaquetado en bundles Core AI por SoC (librería coreai) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del backbone más allá de los tags del repositorio (liquid, lfm2.5, edge), que apuntan a la familia de modelos de LiquidAI. Lo que sí se especifica es la topología de despliegue: la tokenización, el cálculo de embeddings y la lectura de opciones se ejecutan en la CPU, mientras que el backbone se ejecuta en la Apple Neural Engine. El modelo opera con un tamaño de chunk de 128 tokens y admite hasta 32.768 tokens renderizados de contexto. Nueve capacidades de caché distintas comparten el mismo conjunto de pesos, de modo que el mismo artefacto cubre varios regímenes de memoria sin duplicar parámetros.
+El modelo base LiquidAI/d1-3B pertenece a la familia Liquid LFM2.5, una arquitectura de tipo Liquid con backbone lingüístico y torre de visión. La conversión de wegotomars distribuye el cómputo: el backbone de lenguaje y la torre de visión se ejecutan en la Apple Neural Engine en FP16, mientras que la tokenización, el preprocesado de imagen, la búsqueda de embeddings de tokens, el proyector multimodal (en FP32) y la lectura de la respuesta final se ejecutan en CPU. El resultado es un pipeline híbrido ANE/CPU que no utiliza la GPU.
 
-No se proporcionan datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) ni sobre el proceso de conversión más allá del hash del checkpoint de origen y del hash de los assets generados. La operación de conversión es de fidelidad numérica: el autor compara la salida FP16 sobre ANE contra el modelo FP32 oficial, obteniendo una concordancia del 100% en la respuesta principal (204/204 casos) y una deriva absoluta de probabilidad de 0,000655 de media y 0,012448 en el peor caso.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el checkpoint base. La model card únicamente referencia el commit exacto del checkpoint upstream (LiquidAI/d1-3B@051bcc46...) y confirma que los pesos, el código upstream y los assets convertidos conservan la LFM Open License v1.0. La innovación técnica destacable de esta ficha es la propia conversión Core AI: el empaquetado por SoC (h16g, h16s, h16c, h17g, h17s, h17c, h17d, h18g) hace que la carga descargue solo el bundle correspondiente al Mac del usuario, y cada resultado reporta tokens, tiempo de Neural Engine y FLOPs contados.
 
 ## Capacidades
 
-- Clasificación y decisión sobre opciones: la función `system_one` recibe un texto y un diccionario de opciones tipadas (por ejemplo, `{"refund": {"type": "noul", "instructions": "..."}}`) y devuelve la opción seleccionada.
-- Salida calibrada: el modelo devuelve probabilidades asociadas a cada opción, con deriva controlada frente a la referencia FP32.
-- Procesamiento de contexto largo: hasta 32.768 tokens renderizados, útil para decisiones que dependen de documentos extensos.
-- Ejecución en dispositivo (edge): inferencia local en Apple Silicon sin dependencia de servicios en la nube.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo se describe como "system one", es decir, decisión directa en un solo paso.
-- Capacidades multilingües: no disponibles (el repositorio no declara idiomas).
-- Capacidades especiales: inferencia sobre Apple Neural Engine vía Core AI; chunking de 128 tokens; nueve capacidades de caché compartiendo pesos.
+- Toma de decisiones tipadas: respuestas sí/no ("noul"), elección entre opciones y puntuaciones sobre texto.
+- Clasificación zero-shot mediante instrucciones en lenguaje natural por cada pregunta.
+- Procesamiento multimodal: acepta texto, imágenes o ambos combinados (por ejemplo, validar un recibo).
+- Evaluación de múltiples preguntas independientes en paralelo sobre una misma entrada, compartiendo cómputo.
+- Ejecución íntegra en Apple Neural Engine con la GPU inactiva, orientada a eficiencia energética.
+- Reporte de métricas de uso por resultado: tokens, tiempo en ANE y FLOPs.
+- Soporte de prompts largos: se han medido entradas de hasta 32.768 tokens.
+- No es un modelo de generación de texto libre ni de razonamiento multi-paso abierto; su salida es una decisión estructurada.
+- Soporte de tool calling / function calling: no disponible.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado el texto de una reclamación, el modelo decide entre categorías predefinidas (reembolso, incidencia técnica, facturación). La latencia mediana de 38,9 ms para entradas de 26 a 251 tokens lo hace viable en línea.
-- Clasificación de intención en asistentes conversacionales: con opciones tipadas se puede mapear cada turno del usuario a una acción concreta antes de invocar lógica de negocio, manteniendo los datos en el dispositivo.
-- Triage de correo o mensajes entrantes: selección de la etiqueta o cola adecuada en un cliente de correo local para macOS, aprovechando que todo el cómputo ocurre en la ANE.
-- Moderación y filtrado de contenido: decisión binaria o multietiqueta sobre fragmentos de texto, con probabilidad asociada para fijar umbrales de revisión humana.
-- Decisión sobre documentos largos: análisis de contratos, informes o expedientes de hasta 32.768 tokens para responder preguntas de clasificación (por ejemplo, si un documento constituye una solicitud formal). La latencia a esa longitud es de 48,7 s, adecuada para procesos por lotes y no para interacción estricta.
-- Evaluación de riesgo y scoring con calibración: al exponer probabilidades con baja deriva respecto a FP32, sirve para umbrales de decisión sensibles donde importa más la calibración que la generación libre.
-- Preprocesado en pipelines de agentes: usar la salida del modelo como selector de la siguiente acción o herramienta antes de invocar un LLM generativo, reduciendo coste y latencia total.
-- Aplicaciones de privacidad estricta: cualquier flujo en macOS donde el texto no pueda salir del equipo, como análisis de historiales médicos o financieros locales.
+- Clasificación de tickets de soporte: el modelo recibe el texto del ticket y devuelve decisiones tipadas como "¿es una solicitud de reembolso?" o "¿requiere respuesta urgente?", con latencias de decenas de milisegundos en M5 Pro.
+- Validación de documentos e imágenes: con una foto de un recibo, responde a preguntas como "¿es un recibo?" sin salir del dispositivo, útil en apps de finanzas personales o gastos.
+- Moderación y triaje en local: clasificar contenido entrante en categorías mediante preguntas sí/no, aprovechando la ejecución en ANE para no consumir GPU ni batería de forma agresiva.
+- Enrutamiento de peticiones en pipelines: decidir a qué cola o servicio enviar una consulta según respuestas booleanas, con latencia mediana de ~39 ms por pregunta corta.
+- Procesamiento por lotes de preguntas paralelas: lanzar varias decisiones sobre un mismo texto compartiendo cómputo, adecuado para etiquetado masivo de datos.
+- Herramientas de escritorio para macOS: integrar decisiones zero-shot en apps nativas que requieran privacidad (todo el cómputo es local) y bajo consumo energético.
+- Análisis de formularios escaneados: combinar texto e imagen para verificar si un documento cumple ciertos criterios antes de subirlo a un sistema central.
 
 ## Benchmarks y rendimiento
 
-Métricas de fidelidad y latencia publicadas por el autor, medidas en un Apple M5 Pro (24 GB) con macOS 27.0.1 el 16 de octubre de 2026:
+Medidos el 19 de octubre de 2026 en un Apple M5 Pro (h17s, 24 GiB) con macOS 27.0.1:
 
 | Metrica | Resultado |
-|---|---|
-| Concordancia de la respuesta principal con el modelo FP32 oficial | 100% (204/204) |
-| Deriva absoluta de probabilidad vs FP32, media / máxima | 0,000655 / 0,012448 |
-| Latencia de una pregunta, 26–251 tokens de entrada, mediana / p95 | 38,9 ms / 79,0 ms |
-| Latencia con 4.096 tokens, mediana | 1,56 s |
-| Latencia con 32.768 tokens | 48,7 s |
+|---|---:|
+| Concordancia con la respuesta top del referente FP32 en texto | 100% (204/204) |
+| Deriva absoluta de probabilidad, media / máxima | 0,000665 / 0,009730 |
+| Una pregunta de texto, 26-251 tokens: mediana / p95 | 39,3 / 79,9 ms |
+| Prompt de texto de 4.096 tokens: mediana | 1,49 s |
+| Prompt de texto de 32.768 tokens | 51,8 s |
+| Dos preguntas paralelas sobre un texto corto: mediana / p95 | 39,2 / 39,7 ms |
+| Una pregunta con imagen: mediana / p95 | 216,8 / 220,1 ms |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras anteriores corresponden únicamente a fidelidad de conversión y latencia de inferencia.
+No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Plataforma obligatoria: macOS 27 sobre Apple Silicon con almacenamiento APFS. No se contempla ejecución en GPU NVIDIA ni en CPU x86.
-- Hardware de referencia medido: Apple M5 Pro con 24 GB de memoria unificada.
-- Memoria: el repositorio ocupa 4,9 GB en FP16; el modelo base es de 3B parámetros, por lo que el uso de memoria unificada debe cubrir pesos más cachés de contexto.
-- Cabe en equipos de consumo: sí, en Apple Silicon (familias M) con memoria unificada suficiente, ya que el cómputo se delega a la ANE.
-- Cadena de herramientas: Xcode 27, Swift 6.4 y Python 3.12 o 3.13; el runtime es tinkerbox-ane.
-- Opciones de despliegue: Core AI con el runtime tinkerbox-ane. No se documentan rutas vLLM, llama.cpp, Ollama ni TGI, ni formatos GGUF.
-- Latencia y throughput: una pregunta corta (26–251 tokens) tarda 38,9 ms de mediana y 79,0 ms en p95; 4.096 tokens tardan 1,56 s de mediana; 32.768 tokens tardan 48,7 s. No se publica throughput en tokens por segundo ni rendimiento en lote.
-
-Ejemplo de uso según la model card:
-
-```python
-from tinkerbox_ane import d1
-
-with d1.load() as model:
-    result = model.system_one(
-        "I was charged twice this month.",
-        {"refund": {"type": "noul", "instructions": "Is this a refund request?"}},
-    )
-    print(result)
-```
+- Hardware obligatorio: Apple Silicon M4 o superior (M4, M4 Pro, M4 Max, M5, M5 Pro, M5 Max, M5 Ultra, M6), con macOS 27 y Python 3.12 o 3.13.
+- Memoria: el benchmark se realizó en un M5 Pro con 24 GiB; el tamaño del repo es de 23,3 GB, aunque la carga descarga solo el bundle del SoC correspondiente.
+- VRAM: no aplica; el modelo no usa GPU. El cómputo pesado va a la Neural Engine y el resto a CPU.
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas por esta conversión, que está atada al ecosistema Apple.
+- Despliegue: mediante la librería coreai y el paquete tinkerbox-ane>=2.1.0; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: mediana de ~39 ms por pregunta de texto corta, ~217 ms por pregunta con imagen y ~1,49 s para prompts de 4.096 tokens en M5 Pro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Ejecucion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wegotomars/d1-3B-CoreAI-ANE | 3B | 32.768 tokens renderizados | Apple Neural Engine (Core AI, tinkerbox-ane) | LFM Open License v1.0 | 0 descargas, 0 likes; repo de 4,9 GB |
-| LiquidAI/d1-3B | 3B | No disponible en la información proporcionada | Checkpoint original en FP32 (GPU/CPU) | No disponible en la información proporcionada | Modelo base referenciado en la model card |
-| Alternativas de la misma categoría (clasificadores de decisión en edge) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| d1-3B-CoreAI-ANE (esta ficha) | 3B | hasta 32.768 tokens evaluados | Decisiones tipadas en ANE | LFM Open License v1.0 | Hugging Face, solo Apple Silicon |
+| LiquidAI/d1-3B (base) | 3B | no disponible | Decisiones tipadas | LFM Open License v1.0 | Hugging Face, multiplataforma |
+| Modelos de clasificación zero-shot tipo NLI (p. ej. DeBERTa) | variable, habitualmente <1B | 512 tokens típicamente | Clasificación zero-shot | variable | Hugging Face, multiplataforma |
 
-La única comparación con datos concretos disponible es la del propio autor frente al modelo FP32 oficial, que arroja una concordancia del 100% en la respuesta principal (204/204) y una deriva media de probabilidad de 0,000655. No se dispone de datos objetivos para comparar con otros modelos de decisión de terceros.
+La comparación con alternativas de generación general (LLaMA, Qwen, Mistral de tamaño similar) no es directa porque d1-3B no genera texto libre, sino decisiones estructuradas; no se dispone de datos de rendimiento comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No se publica ninguna evaluación de sesgo del modelo base ni de la conversión.
-- Riesgo de alucinación: el modelo no genera texto libre, sino que selecciona entre opciones proporcionadas; el riesgo se traslada a elegir una opción incorrecta con alta confianza. Se recomienda fijar umbrales sobre la probabilidad devuelta.
-- Limitación de contexto: el máximo es de 32.768 tokens renderizados y el procesamiento se realiza por chunks de 128 tokens. A esa longitud la latencia alcanza 48,7 s, poco apta para interacción en tiempo real.
-- Idiomas: no declarados en el repositorio; se desconoce si el rendimiento es uniforme entre lenguas.
-- Licencia: LFM Open License v1.0 (etiquetada como `license: other`). Es una licencia propia, no OSI, por lo que conviene revisar el archivo LICENSE y el NOTICE antes de cualquier uso comercial. No se ofrecen aquí los términos concretos.
-- Plataforma: dependencia estricta de macOS 27 y Apple Silicon; requiere Xcode 27, Swift 6.4 y Python 3.12 o 3.13. No es desplegable en Linux, Windows ni en aceleradores NVIDIA.
-- Madurez: el repositorio registra 0 descargas y 0 likes, y las métricas publicadas provienen exclusivamente del autor del artefacto, sin validación independiente.
-- Formatos: no se distribuyen safetensors ni GGUF, lo que impide su uso con ecosistemas de inferencia convencionales.
-- Integridad: los hashes de checkpoint de origen y de assets se publican en la model card; conviene verificarlos antes de desplegar.
+- Restricción de plataforma total: solo funciona en Apple Silicon M4 o superior con macOS 27; no es desplegable en Linux, Windows ni GPUs NVIDIA.
+- No es un modelo generativo: no produce texto libre, por lo que no sirve para chat, redacción ni razonamiento abierto.
+- Idiomas soportados no documentados; no hay garantía de comportamiento multilingüe más allá del inglés de los ejemplos.
+- Contexto máximo oficial no disponible; los 32.768 tokens son una medición de benchmark, no una especificación garantizada.
+- Riesgo de alucinación en las decisiones: aunque la concordancia con el referente FP32 es del 100% en la muestra medida, la deriva máxima de probabilidad alcanza 0,0097 y el modelo puede equivocarse en entradas ambiguas.
+- Sesgos del checkpoint base no documentados en la información disponible.
+- Licencia LFM Open License v1.0: es necesario revisar sus términos antes de uso comercial, ya que se etiqueta como "other" y no como licencia permisiva estándar.
+- Dependencia de una herramienta de terceros (tinkerbox-ane) y de un único autor para el mantenimiento de la conversión; el repo tiene 53 descargas y 1 like, lo que indica adopción muy temprana.
+- La licencia y los avisos del código upstream y los assets convertidos deben conservarse según el NOTICE del repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wegotomars/d1-3B-CoreAI-ANE
 - Modelo base: https://huggingface.co/LiquidAI/d1-3B
-- Core AI (Apple Developer): https://developer.apple.com/core-ai/
-- Documentación de licencia en el repositorio: LICENSE
-- Aviso legal y atribuciones: NOTICE
+- Repositorio de la herramienta de conversión: https://github.com/WeGoToMars/tinkerbox
+- Licencia LFM Open License v1.0: incluida en el repositorio del modelo (archivo LICENSE)

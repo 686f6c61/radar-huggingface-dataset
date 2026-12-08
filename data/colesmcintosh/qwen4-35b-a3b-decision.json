@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 35,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -54,6 +54,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Typed Decision (noul / choice / score)",
+      "dataset": "Self-evaluated public benchmarks (EvalSafe-O*NET, When2Call, HLE-MultiChoice; 10,513 decisions)",
+      "metric": "Self-evaluated 3-public-benchmark average",
+      "value": 74.92
+    },
+    {
+      "task": "Typed Decision (noul / choice / score)",
+      "dataset": "Self-evaluated public benchmarks (EvalSafe-O*NET, When2Call, HLE-MultiChoice; 10,513 decisions)",
+      "metric": "Self-evaluated 3-public-benchmark Brier score (lower is better)",
+      "value": 0.1028
+    },
+    {
+      "task": "Typed Decision (noul / choice / score)",
+      "dataset": "Self-evaluated public benchmarks (EvalSafe-O*NET, When2Call, HLE-MultiChoice; 10,513 decisions)",
+      "metric": "EvalSafe-O*NET (n=6,581, ECE 0.0104)",
+      "value": 87.44
+    },
+    {
+      "task": "Typed Decision (noul / choice / score)",
+      "dataset": "Self-evaluated public benchmarks (EvalSafe-O*NET, When2Call, HLE-MultiChoice; 10,513 decisions)",
+      "metric": "When2Call (n=3,423, ECE 0.0132)",
+      "value": 93.71
+    },
+    {
+      "task": "Typed Decision (noul / choice / score)",
+      "dataset": "Self-evaluated public benchmarks (EvalSafe-O*NET, When2Call, HLE-MultiChoice; 10,513 decisions)",
+      "metric": "HLE-MultiChoice (n=509, NHR 97.04%, ECE 0.4527, decline 96.66%)",
+      "value": 49.88
+    }
+  ],
   "sources": []
 }

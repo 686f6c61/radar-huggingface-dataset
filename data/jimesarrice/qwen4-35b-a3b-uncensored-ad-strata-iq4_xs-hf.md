@@ -2,87 +2,102 @@
 
 ## Resumen
 
-El modelo identificado como Jimesarrice/Qwen4-35B-A3B-Uncensored-AD-Strata-IQ4_XS-HF es un artefacto alojado en Hugging Face por el usuario Jimesarrice. Por la nomenclatura del identificador puede inferirse que se trata de una cuantizacion en formato IQ4_XS (4 bits, variante de la familia de cuantizaciones de llama.cpp) de un supuesto modelo base denominado "Qwen4-35B-A3B", con presumible arquitectura Mixture of Experts de 35 mil millones de parametros totales y aproximadamente 3 mil millones activos por token. El sufijo "Uncensored-AD-Strata" sugiere un ajuste fino orientado a eliminar restricciones de alineamiento, aunque no se aporta documentacion tecnica que lo respalde.
+Qwen4-35B-A3B Uncensored AD Strata IQ4_XS es un paquete de artefactos de ejecución derivado de un modelo Qwen4 de tipo MoE (mezcla de expertos) con capacidad de visión, publicado por el usuario Jimesarrice. No se trata de un checkpoint estándar de Transformers ni de un modelo listo para llama.cpp: es un empaquetado específico para el motor propietario Strata (versión 0.2.26, motor Qwen4 `strata-q4-lite` 0.1.74), que incluye el tronco del modelo, la tabla PLE, un pack de expertos Q4 Lite, el proyector de visión en BF16 y utilidades de verificación.
 
-La model card publicada es practicamente vacia: unicamente contiene la declaracion de licencia Apache 2.0, sin descripcion, sin datos de entrenamiento, sin benchmarks ni instrucciones de uso. El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (5 de diciembre de 2026), lo que apunta a una publicacion reciente y sin validacion por parte de la comunidad.
+El modelo del que deriva es una "abliteración" sin censura del Qwen4-35B-A3B original, es decir, una versión en la que se han eliminado o atenuado los mecanismos de rechazo del modelo base. La nomenclatura indica una arquitectura MoE con 35B de parámetros totales y 3B activos, aunque los safetensors declarados en el repositorio suman 20.480.458.752 parámetros, un dato que no coincide con la etiqueta del nombre y que conviene tratar con cautela.
 
-Por todo ello, esta ficha debe interpretarse como una evaluacion de un artefacto del que no existe informacion tecnica verificable. Cualquier dato sobre arquitectura, entrenamiento o rendimiento se marca como no disponible, y se advierte explicitamente de que el identificador del modelo no constituye evidencia de que exista un modelo oficial "Qwen4" con esas caracteristicas.
+Su relevancia práctica es doble: por un lado, demuestra la viabilidad de ejecutar un MoE de este tamaño con visión y contexto muy largo en una sola GPU de consumo (RTX 3090 de 24 GB) mediante cuantización agresiva y decodificación especulativa; por otro, documenta de forma inusualmente detallada mediciones de prefill y decodificación a 32K, 262K y 512K tokens. La licencia declarada es Apache 2.0, aunque al ser un derivado de un modelo sin censura conviene revisar las condiciones del modelo base original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere transformer MoE, sin confirmar) |
-| Parametros totales | no disponible (el identificador sugiere 35B, sin confirmar) |
-| Parametros activos | no disponible (el identificador sugiere 3B, sin confirmar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS (segun el identificador del repositorio) |
+| Arquitectura | Transformer MoE con atención y capas MTP; soporte de visión mediante proyector multimodal |
+| Parámetros totales | 20.480.458.752 (según safetensors); la etiqueta del nombre indica 35B, dato no verificado |
+| Parámetros activos | 3B (según la etiqueta A3B del nombre) |
+| Longitud de contexto | 1.048.576 tokens en la cabecera del GGUF original; contexto entrenado de referencia 262.144; probado hasta 524.152 tokens con Yarn ×2 |
+| Tipos de cuantización | IQ4_XS (tronco), Q5_1 (tabla PLE), Q4 Lite (pack de expertos), BF16 (proyector de visión) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (IQ4_XS implica formato GGUF, sin confirmar en el repositorio) |
+| Formato de pesos | GGUF derivado con layout propietario Strata (no es un GGUF estándar de llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El identificador "35B-A3B" es la convencion habitual para denotar modelos Mixture of Experts con 35 mil millones de parametros totales y 3 mil millones activos, pero no existe documentacion que confirme esta estructura, el numero de expertos, el mecanismo de enrutamiento ni la dimension de las capas.
+La arquitectura subyacente es un transformer de mezcla de expertos con 40 capas de tronco, 256 expertos por capa y una capa MTP (multi-token prediction) adicional identificada como `blk.40`. El paquete separa el tronco (`trunk40`), la tabla PLE repackada de Q4_1 a Q5_1, el pack de expertos Q4 Lite con redondeo de compatibilidad BF16 y el perfil de caché uniforme de 40 capas × 256 expertos. El componente de visión es un proyector BF16 byte a byte idéntico al `mmproj` del modelo base.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineamiento como RLHF, DPO o similares. El sufijo "Uncensored" sugiere que se ha realizado algun tipo de ajuste fino para reducir el rechazo de peticiones, pero se desconoce el procedimiento, el dataset utilizado y las implicaciones sobre la calidad del modelo. El sufijo "AD-Strata" no tiene significado documentado.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens procesados ni si hubo fases de RLHF o DPO. La model card solo documenta el proceso de derivación y empaquetado, no el entrenamiento del modelo original. La innovación técnica destacable no está en el entrenamiento sino en la ejecución: decodificación especulativa MTP con `--spec 3`, escalado Yarn RoPE ×2, caché KV en int8 con 65.536 celdas por capa QSA y un esquema de caché de prompt que permite reutilizar conversaciones de 512K tokens con lecturas de solo 22-27 tokens por turno nuevo.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de capacidades de agente o razonamiento multi-paso.
-- No se especifican idiomas soportados.
-- No se confirma soporte de vision, audio ni modos de razonamiento extendido.
-- El sufijo "Uncensored" sugiere que el modelo podria responder a peticiones que modelos alineados rechazarian, pero esto no esta verificado ni cuantificado.
+- Generación de texto y razonamiento general en un modelo de tipo MoE con 3B de parámetros activos.
+- Procesamiento de imagen y texto (`image-text-to-text`) mediante proyector de visión BF16.
+- Comprensión de contexto muy largo: se han medido peticiones de hasta 524.152 tokens de prompt.
+- Recuperación de información en profundidad: recuperación de tres códigos al inicio, medio y final del prompt en todas las ejecuciones, incluido 512K con imagen.
+- Decodificación especulativa MTP para acelerar la generación.
+- Modo sin censura (abliterado): el modelo no aplica los filtros de rechazo del Qwen4 original.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; la model card está en inglés y chino pero no documenta idiomas del modelo.
 
 ## Casos de uso
 
-Dado que no existe documentacion tecnica verificable, los casos de uso solo pueden plantearse de forma hipotetica y condicionada a una validacion previa del artefacto:
-
-- Investigacion sobre cuantizacion: el archivo IQ4_XS podria emplearse para estudiar el impacto de la cuantizacion de 4 bits en modelos MoE, comparando perplejidad y calidad de generacion frente al modelo en precision completa, siempre que se localice dicho modelo base.
-- Experimentacion local en hardware de consumo: una cuantizacion IQ4_XS de un supuesto modelo de 35B podria caber en GPUs con 24 GB de VRAM, lo que permitiria probar inferencia local con llama.cpp u Ollama.
-- Evaluacion de sesgos y seguridad: el caracter "Uncensored" lo convierte en un candidato para estudiar como varian las tasas de rechazo y los sesgos respecto a modelos alineados, en un entorno controlado de investigacion.
-- Pruebas de robustez de pipelines: podria utilizarse como caso de prueba para verificar que los sistemas de moderacion y filtrado de una aplicacion funcionan correctamente ante un modelo sin alineamiento.
-- Analisis de procedencia de artefactos: sirve como ejemplo de repositorio sin documentacion para estudiar practicas de publicacion en Hugging Face.
-- No se recomienda su uso en produccion, atencion al cliente, generacion de codigo ni ninguna aplicacion con usuarios finales sin una evaluacion exhaustiva previa.
+- Análisis de documentos extensos: con hasta 524K tokens de contexto probado, el modelo puede ingerir manuales técnicos, expedientes o bases de conocimiento completas en una sola petición y responder con recuperación verificada en profundidad.
+- Procesamiento de imágenes con contexto largo: el proyector BF16 permite combinar una imagen con un prompt de cientos de miles de tokens, útil para inspección de planos, capturas o documentación visual junto a texto de referencia.
+- Atención al cliente con historial persistente: la caché de prompt permite reanudar conversaciones de 512K tokens con lecturas de 22-27 tokens por turno nuevo, lo que abarata el coste de mantener hilos largos.
+- Investigación sobre alineación y censura: al ser una abliteración, sirve para estudiar qué comportamientos se eliminan y cómo afecta al rendimiento en tareas sensibles.
+- Despliegue en hardware de consumo: con una RTX 3090 de 24 GB se ejecutan prompts de 512K tokens con pico de GPU de unos 24.100 MiB, lo que permite prototipar cargas de trabajo de contexto largo sin clúster.
+- Generación de código y texto técnico: el modelo base Qwen4 tiene capacidad de código; en esta variante se puede usar para tareas de programación donde se requiera contexto de repositorio completo.
+- Evaluación de motores de inferencia: el paquete incluye un cliente de benchmark sin credenciales (`tests/bench_512k.py`) y registros de resultados, útil para comparar motores alternativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Mediciones del autor sobre el servicio Strata en RTX 3090 de 24 GB, CUDA 13, Yarn RoPE ×2, KV int8 y MTP `--spec 3`:
+
+| Prompt (tokens) | Prefill (tok/s) | TTFT | Decode 128 tok (tok/s) | Pico GPU (MiB) | Recuperación |
+|---:|---:|---:|---:|---:|---|
+| 32.768 | 3.953,7 | 8,4 s | 222,3 | 24.065 | 3/3 |
+| 262.144 | 3.171,0 | 83,0 s | 170,0 | 24.037 | 3/3 |
+| 523.264 | 2.559,8 | 205,0 s | 158,6 | 24.139 | 3/3 |
+| 524.152 (máx.) | 2.561,8 | 205,1 s | 164,9 | 24.063 | 3/3 |
+
+Datos adicionales: una respuesta sostenida de 512 tokens alcanza 167,3 tok/s; reenviar el mismo prompt de 512K se resuelve en 0,25 s desde caché; la ventana admite 524.280 tokens totales (524.152 de prompt + 128 de respuesta) y las peticiones por encima del límite devuelven HTTP 400 sin truncar. Con MTP desactivado a 32K, un prompt de 31.466 tokens alcanza 4.034,8 tok/s de prefill y 167,9 tok/s de decodificación. No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Como referencia orientativa, una cuantizacion IQ4_XS de un modelo de 35B parametros requeriria del orden de 18-22 GB de VRAM solo para los pesos, mas el overhead de contexto y cache KV, aunque esta cifra no esta confirmada para este artefacto concreto.
-- GPU recomendadas: no disponible. Por tamano, cabria potencialmente en RTX 4090 (24 GB), RTX 3090 (24 GB) o GPUs profesionales como A100 o H100, sin confirmacion.
-- Cabe en GPU de consumo: posiblemente en modelos con 24 GB o mas, sujeto a verificacion.
-- Opciones de despliegue: llama.cpp, Ollama u otros runners compatibles con GGUF, si se confirma el formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el paquete completo ocupa unos 39,7 GB en disco; en ejecución con contexto de 512K el pico medido es de aproximadamente 24.100 MiB en una RTX 3090 de 24 GB.
+- GPU recomendadas: RTX 3090 de 24 GB es la configuración probada; para contextos menores o cuantizaciones más agresivas podría caber en GPUs de 16-24 GB, aunque no está verificado. Para 512K sostenido con holgura, una A100 o H100 de 40-80 GB ofrece margen.
+- Cabe en GPU de consumo: sí, en RTX 3090 de 24 GB según las mediciones del autor.
+- Opciones de despliegue: exclusivamente el motor Strata v0.2.26 con el motor Qwen4 `strata-q4-lite` 0.1.74. No es compatible con vLLM, llama.cpp, Ollama ni TGI en su forma actual.
+- Latencia y throughput: prefill de 2.560-3.954 tok/s según profundidad; decodificación de 149-222 tok/s; TTFT de 8,4 s a 32K y 205 s a 512K en frío; 0,25 s con caché de prompt.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque no se dispone de datos verificables del modelo base ni de sus caracteristicas. Como referencia de categoria (MoE de ~35B totales con ~3B activos), existirian familias como Qwen1.5-MoE-A2.7B o Qwen3-30B-A3B, pero no se confirma que este artefacto derive de ellas ni que comparta su rendimiento.
+| Modelo | Parámetros | Contexto | Visión | Licencia | Formato / despliegue |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B Uncensored AD Strata IQ4_XS (este) | 20,5B (safetensors) / 3B activos | 1.048.576 en cabecera; probado 524K | Sí | Apache 2.0 | GGUF derivado, solo Strata |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF (base) | 35B / 3B activos | 1.048.576 | Sí | Apache 2.0 | GGUF estándar |
+| Qwen/Qwen4-35B-A3B (original) | 35B / 3B activos | 1.048.576 | Sí | Apache 2.0 | Safetensors, Transformers |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Jimesarrice/Qwen4-35B-A3B-Uncensored-AD-Strata-IQ4_XS-HF | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Qwen3-30B-A3B (referencia de categoria) | 30B totales / 3B activos | 32K-128K segun variante | Apache 2.0 | Hugging Face |
-| Mixtral 8x7B (referencia de categoria) | 46B totales / 12B activos | 32K | Apache 2.0 | Hugging Face |
-
-Los datos de las filas de referencia corresponden a modelos publicos conocidos y se incluyen solo como contexto de categoria; no implican equivalencia con el artefacto evaluado.
+La comparativa con modelos de otros fabricantes no está disponible en la información proporcionada. La diferencia clave frente al GGUF base es que este paquete no es un drop-in de llama.cpp: requiere el motor Strata y no redistribuye el GGUF original.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe el modelo, su entrenamiento ni sus limitaciones.
-- Procedencia no verificada: el identificador "Qwen4" no corresponde a ningun modelo oficial conocido en el momento de la consulta, por lo que el nombre puede inducir a error.
-- Riesgo elevado de alucinacion y de comportamiento impredecible al no existir evaluacion publicada.
-- El ajuste "Uncensored" implica probablemente la eliminacion de mecanismos de rechazo, con el consiguiente riesgo de generar contenido danino, ilegal o sesgado.
-- Sin datos sobre sesgos conocidos, idiomas soportados ni comportamiento en dominios sensibles.
-- Licencia Apache 2.0 declarada, lo que permitiria uso comercial segun los terminos de dicha licencia, pero sin garantias por parte del autor sobre el origen de los pesos ni sobre posibles obligaciones heredadas del modelo base.
-- Cero descargas y cero likes: no hay evidencia de que la comunidad haya validado el artefacto.
-- No apto para produccion sin una auditoria tecnica completa, incluida la verificacion del formato real de los pesos y de su integridad.
+- El paquete es específico de Strata: no funciona con `from_pretrained()` de Transformers ni con llama.cpp. Sin el motor Strata v0.2.26 y su componente CUDA no se puede ejecutar.
+- No se redistribuye el GGUF original: hay que descargarlo del repositorio upstream (35.430.220.064 bytes, SHA-256 `b67d10ea...`) para regenerar los artefactos derivados.
+- El modelo es una abliteración sin censura: puede generar contenido que el Qwen4 original rechazaría. Requiere filtrado y moderación externos en producción.
+- Discrepancia de parámetros: la etiqueta indica 35B pero los safetensors declaran 20,48B; conviene verificar antes de dimensionar infraestructura.
+- El contexto de 1.048.576 tokens es el de la cabecera del GGUF; el contexto entrenado de referencia es 262.144 y por encima se recomienda Yarn ×2. Las pruebas a 512K miden esta configuración, no amplían el contexto entrenado.
+- Riesgo de alucinación no cuantificado: no hay benchmarks académicos publicados.
+- Idiomas soportados no documentados; el rendimiento multilingüe es incierto.
+- Las credenciales, claves de API y certificados TLS no están incluidos; el servicio probado requería autenticación.
+- La licencia Apache 2.0 se declara sobre el paquete derivado, pero conviene verificar la licencia del modelo base y del Qwen4 original para uso comercial.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Jimesarrice/Qwen4-35B-A3B-Uncensored-AD-Strata-IQ4_XS-HF
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/Jimesarrice/Qwen4-35B-A3B-Uncensored-AD-Strata-IQ4_XS-HF
+- Modelo base (GGUF): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- GGUF original: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/blob/main/Qwen4-35B-A3B-Uncensored-AD-IQ4_XS.gguf
+- Modelo Qwen4 original: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Benchmarks del autor: BENCHMARKS.md y BENCHMARKS.json en el repositorio
+- Metodología de contexto largo: docs/LONG_CONTEXT_512K.md
+- Resultados de ejecuciones: tests/results-512k-long-context.json
+- Cliente de benchmark: tests/bench_512k.py

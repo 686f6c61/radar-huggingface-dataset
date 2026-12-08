@@ -2,97 +2,101 @@
 
 ## Resumen
 
-LFM1.7B-heretic-nosyco-decensored es un ajuste fino del modelo LFM3-1.7B de Liquid AI, desarrollado por el usuario dalatexcoder. Se trata de una variante "decensored" (también etiquetada como "abliterated" y "heretic") del modelo base, a la que además se le ha aplicado un proceso de reducción de sicofancia ("nosyco"). El modelo parte de dalatexcoder/LFM3-1.7B-heretic-ara, que a su vez deriva del LFM3-1.7B original de Liquid AI.
+LFM1.7B-heretic-nosyco-decensored es un ajuste fino derivado de la familia LFM3 de Liquid AI, concretamente una variante del modelo dalatexcoder/LFM3-1.7B-heretic-ara, que a su vez parte de LiquidAI/LFM3-1.7B. Lo desarrolla el usuario independiente dalatexcoder y se distribuye en Hugging Face con 1003 descargas y 1 like en el momento de la consulta. El modelo resuelve un problema muy concreto: reducir la adulación (sycophancy) y los rechazos (refusals) del modelo base, manteniendo al mismo tiempo una divergencia KL baja respecto al original (0,0385 frente a LiquidAI/LFM3-1.7B) y bajando los rechazos de 92 a 5 en la evaluacion del autor.
 
-El modelo conserva la arquitectura LFM3 (Liquid Foundation Model 3) de Liquid AI, una familia de modelos diseñados para despliegue en el edge (dispositivos con recursos limitados). Con 1.728.801.536 parámetros totales, está pensado para ejecutarse en hardware modesto, incluyendo portátiles y dispositivos de consumo. El ajuste fino se realizó en un Apple M4 durante aproximadamente 6 horas y 40 minutos, según la model card.
+Se trata de un modelo de 1.728.801.536 parametros (aproximadamente 1,7 mil millones), con arquitectura LFM3 de Liquid AI, orientado a generacion de texto conversacional y a despliegue en el borde (edge). El repositorio ocupa 3,5 GB en formato safetensors y se carga mediante transformers con codigo personalizado (custom_code). Soporta 16 idiomas declarados, entre ellos castellano, ingles, arabe, chino, frances, aleman, italiano, japones, coreano, portugues, vietnamita, tailandes, indonesio, hindi, ruso y polaco.
 
-La relevancia de esta variante radica en dos modificaciones concretas: la eliminación de los mecanismos de rechazo y censura del modelo base (decensoring/abliteration) y la reducción de la sicofancia, es decir, la tendencia del modelo a dar la razón al usuario aunque esté equivocado. El resultado es un modelo que responde de forma más directa y honesta, sin las restricciones de seguridad del original, lo que lo hace adecuado para investigación sobre alineación y para aplicaciones donde se requiere franqueza sin filtros, pero con riesgos evidentes de contenido dañino.
+Su relevancia actual es doble. Por un lado, es un ejemplo de la tendencia de modelos "abliterated" o "decensored" que eliminan los mecanismos de rechazo mediante intervenciones en los pesos (tipicamente abliteration). Por otro, la reduccion de sycophancy es un problema activo en la investigacion de alineamiento, ya que los modelos tienden a dar la razon al usuario aunque este equivocado. La licencia es lfm1.0 (licencia propia de Liquid AI, marcada como "other" en el Hub), lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3 (Liquid Foundation Model 3), transformer con custom_code |
+| Arquitectura | LFM3 (Liquid AI), transformer con codigo personalizado (custom_code) |
 | Parametros totales | 1.728.801.536 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
-| Licencia | lfm1.0 (other) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras) |
+| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (16 idiomas) |
+| Licencia | lfm1.0 (etiquetada como "other" en el Hub) |
 | Formato de pesos | safetensors |
-| Tamano del repo | 3.5 GB |
-| Libreria | transformers |
+| Tamano del repositorio | 3,5 GB |
 | Modelo base | dalatexcoder/LFM3-1.7B-heretic-ara |
-| Hardware de entrenamiento | Apple M4 |
-| Horas de entrenamiento | ~6,67 h |
+| Divergencia KL vs LFM3-1.7B | 0,0385 |
+| Rechazos (evaluacion del autor) | 5 (frente a 92 del modelo de referencia) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es LFM3 de Liquid AI, una familia de modelos disenada para inferencia en el edge. La model card remite explicitamente a LiquidAI/LFM3-1.7B para los detalles arquitectonicos, y no proporciona informacion adicional sobre la composicion del dataset de entrenamiento original ni sobre el numero de tokens utilizados.
+La arquitectura es LFM3 de Liquid AI, segun indica la model card remitiendo a LiquidAI/LFM3-1.7B. Se trata de un transformer con implementacion personalizada (requiere confiar en codigo remoto al cargar con transformers). No se documenta en la informacion disponible si incorpora componentes de atencion lineal, mezcla de expertos ni estado recurrente; la model card solo remite al modelo original de Liquid AI para los detalles arquitectonicos.
 
-El proceso de ajuste fino realizado por dalatexcoder consistio en dos etapas sobre el modelo base: primero una variante "heretic-ara" (decensored/abliterated) y despues una reduccion de sicofancia ("nosyco"). No se detallan en la model card los hiperparametros de entrenamiento, la composicion del dataset de ajuste ni si se emplearon tecnicas como RLHF o DPO. El entrenamiento se llevo a cabo en un Apple M4 durante aproximadamente 6 horas y 40 minutos, lo que sugiere un ajuste ligero (probablemente LoRA o similar) dado el tamano del modelo.
+El entrenamiento parte de dalatexcoder/LFM3-1.7B-heretic-ara, que ya era una version decensored del LFM3-1.7B. Sobre esa base se aplica un proceso orientado a reducir la sycophancy, del que no se detallan hiperparametros, dataset ni si se uso DPO, RLHF u otra tecnica. La model card si aporta dos metricas de control: divergencia KL de 0,0385 respecto al LFM3-1.7B original y una reduccion de rechazos de 92 a 5. El entrenamiento se realizo en hardware Apple M4 durante algo mas de 6 horas y 40 minutos, segun la seccion de impacto ambiental. No se especifica el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional en 17 idiomas (ingles, arabe, chino, frances, aleman, italiano, japones, coreano, portugues, espanol, vietnamita, tailandes, indonesio, hindi, ruso, polaco y arabe).
-- Respuestas sin censura ni rechazos ante consultas que el modelo base rechazaria, gracias al proceso de decensoring.
-- Reduccion de la sicofancia: menor tendencia a validar afirmaciones incorrectas del usuario.
-- Generacion de texto general y conversacion multi-turno.
-- Capacidades de razonamiento y codigo: no confirmadas explicitamente en la informacion disponible; dependen del modelo base LFM3-1.7B.
+- Generacion de texto conversacional multi-turno, orientada a dialogos.
+- Reduccion de sycophancy: segun el autor, el modelo esta disenado para no dar la razon al usuario de forma automatica.
+- Reduccion de rechazos: 5 rechazos frente a 92 del modelo de referencia en la evaluacion del autor, lo que implica menor tendencia a declinar peticiones.
+- Capacidades multilingues en 16 idiomas, incluido el castellano.
+- Modelo de 1,7 mil millones de parametros, adecuado para entornos con recursos limitados (edge).
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponible en la informacion proporcionada.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y sicofancia: el modelo permite estudiar como un ajuste fino reduce la tendencia a adular al usuario, comparando respuestas con el modelo base en escenarios donde el usuario afirma algo incorrecto.
-- Investigacion sobre decensoring y abliteration: util para analizar que comportamientos de seguridad se eliminan y como afecta al rendimiento general, en entornos controlados de laboratorio.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido narrativo que el modelo base rechazaria por politicas de contenido, en contextos donde el usuario asume la responsabilidad del material generado.
-- Despliegue en edge: con 1,7 mil millones de parametros, cabe en dispositivos de consumo y portatiles, permitiendo inferencia local sin conexion en aplicaciones de escritorio.
-- Prototipado rapido de asistentes conversacionales: su tamano reducido permite iterar rapidamente en local con transformers antes de escalar a modelos mayores.
-- Evaluacion comparativa de variantes: sirve como punto de referencia en estudios que comparan modelos censurados frente a decensored en tareas de utilidad y seguridad.
-- Traduccion y conversacion multilingue: cobertura de 17 idiomas para tareas basicas de generacion de texto en entornos con recursos limitados.
+- Despliegue en el borde (edge): con 1,7 mil millones de parametros y pesos safetensors de 3,5 GB, el modelo puede ejecutarse en dispositivos con recursos moderados, como portatiles o estaciones de trabajo con GPU consumer, para asistentes locales sin conexion.
+- Generacion de texto conversacional en castellano: al declarar soporte de es, puede emplearse en chatbots de proposito general para mercados hispanohablantes, con la salvedad de que la calidad por idioma no esta documentada.
+- Investigacion sobre alineamiento y sycophancy: el modelo sirve como caso de estudio reproducible (etiqueta "reproducible") para analizar como varian las respuestas al reducir la adulacion, comparando con el LFM3-1.7B original mediante la divergencia KL reportada.
+- Experimentos de decensoring: util para investigadores que estudian el efecto de la abliteration en modelos pequenos, comparando tasas de rechazo (5 frente a 92) y calidad general.
+- Prototipado rapido de aplicaciones de texto: al ser un modelo pequeno y cargable con transformers, permite iterar en pipelines de generacion de texto sin infraestructura pesada.
+- Traduccion y generacion multilingue ligera: con 16 idiomas declarados, puede usarse en tareas de generacion de texto multilingue de baja latencia, siempre que se valide la calidad por idioma.
+- Educacion y demostraciones: util para mostrar en entornos docentes como funcionan los procesos de abliteration y reduccion de sycophancy sobre un modelo base abierto.
 
 ## Benchmarks y rendimiento
+
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Solo aporta dos metricas internas del proceso de ajuste:
+
+| Metrica | Valor |
+|---|---|
+| Divergencia KL vs LiquidAI/LFM3-1.7B | 0,0385 |
+| Rechazos (evaluacion del autor) | 5 (frente a 92 del modelo de referencia) |
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3,5 GB solo para pesos, mas overhead de activaciones y cache KV (estimacion orientativa de 4-6 GB en total).
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 1,8-2,5 GB.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 1-1,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 (RTX 3060, RTX 4060, RTX 4090); para cuantizacion 4 bits, GPUs con 4 GB o incluso CPU.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 6 GB o mas en FP16, y en GPUs de 4 GB con cuantizacion.
-- Opciones de despliegue: transformers (libreria nativa, requiere custom_code), potencialmente llama.cpp/Ollama si se generan pesos GGUF (no confirmado), vLLM y TGI (compatibilidad no confirmada con la arquitectura LFM3).
-- Latencia y throughput: no disponible en la informacion proporcionada.
-- El propio autor entreno el ajuste en un Apple M4, lo que confirma viabilidad en hardware de consumo.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano, un modelo de 1,7 mil millones de parametros en fp16 requiere aproximadamente 3,5 GB de pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits rondaria 1,8 GB y en 4 bits alrededor de 1 GB, aunque estas cifras no las documenta el autor.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cualquier GPU consumer con 8 GB o mas de VRAM deberia poder alojarlo en fp16, pero no hay confirmacion del autor.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano, aunque no se documenta que GPU concretas se han probado.
+- Opciones de despliegue: transformers con codigo personalizado (custom_code) es el metodo documentado. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| LFM1.7B-heretic-nosyco-decensored | 1,73 B | no disponible | lfm1.0 | Variante decensored y sin sicofancia |
-| LiquidAI/LFM3-1.7B | 1,73 B | no disponible | lfm1.0 | Modelo base original, con censura y alineacion |
-| dalatexcoder/LFM3-1.7B-heretic-ara | 1,73 B | no disponible | lfm1.0 | Variante decensored previa, sin reduccion de sicofancia |
-| Qwen2.5-1.5B | 1,54 B | 32.768 | Apache 2.0 | Alternativa de tamano similar, con licencia permisiva |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| dalatexcoder/LFM1.7B-heretic-nosyco-decensored | 1,73 B | no disponible | Decensored + reduccion de sycophancy | lfm1.0 | Hugging Face |
+| dalatexcoder/LFM3-1.7B-heretic-ara | no disponible | no disponible | Decensored (modelo base) | no disponible | Hugging Face |
+| LiquidAI/LFM3-1.7B | no disponible | no disponible | Modelo original de Liquid AI | lfm1.0 | Hugging Face |
+
+La comparativa con alternativas de otros desarrolladores (por ejemplo, modelos de 1-2 B de otras familias) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es explicitamente decensored y "puede generar contenido danino", segun advierte el propio autor. No debe desplegarse en produccion orientada a usuarios sin filtros adicionales.
-- Riesgo elevado de alucinacion: al ser un modelo de 1,7 B parametros y haber sido modificado para reducir la sicofancia, puede generar afirmaciones erroneas con mayor confianza.
-- La reduccion de sicofancia puede traducirse en respuestas mas bruscas o menos cooperativas en contextos donde la validacion del usuario es deseable.
-- La licencia lfm1.0 ("other") impone restricciones que deben revisarse antes de cualquier uso comercial; no es una licencia permisiva tipo Apache o MIT.
-- No se documentan los datos de entrenamiento del ajuste fino, lo que impide evaluar sesgos introducidos.
-- Cobertura multilingue declarada de 17 idiomas, pero sin datos de rendimiento por idioma; la calidad en idiomas distintos del ingles no esta verificada.
-- Longitud de contexto no documentada, lo que limita la planificacion de aplicaciones con ventanas largas.
-- El proceso de abliteration puede degradar capacidades generales (razonamiento, codigo) respecto al modelo base; no hay benchmarks que lo confirmen o desmientan.
-- Uso no recomendado en atencion al cliente, educacion o cualquier aplicacion donde el contenido generado pueda causar dano sin supervision humana.
+- El modelo es decensored y, segun la propia model card, puede generar contenido danino. Debe usarse con cautela.
+- La reduccion de rechazos (5 frente a 92) implica menor proteccion frente a peticiones problematicas, lo que lo hace inadecuado para aplicaciones de produccion orientadas al publico general sin filtros adicionales.
+- La model card advierte explicitamente del riesgo de contenido danino y recomienda precaucion.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; al ser un modelo de 1,7 B, la fiabilidad factua es previsiblemente limitada, aunque no hay datos que lo confirmen.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el soporte de 16 idiomas es declarativo y no se aportan metricas de calidad por idioma.
+- Restricciones de licencia: la licencia lfm1.0 es una licencia propia de Liquid AI con condiciones que pueden restringir el uso comercial; debe revisarse el archivo LICENSE del repositorio antes de cualquier despliegue productivo.
+- Requiere cargar codigo personalizado (custom_code) con transformers, lo que implica confiar en la implementacion del autor y revisar el codigo remoto antes de ejecutarlo.
+- La model card esta mayoritariamente sin completar (secciones con "[More Information Needed]"), por lo que faltan datos de entrenamiento, evaluacion y uso previsto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dalatexcoder/LFM1.7B-heretic-nosyco-decensored
-- Modelo base del ajuste: https://huggingface.co/dalatexcoder/LFM3-1.7B-heretic-ara
+- Modelo base (heretic-ara): https://huggingface.co/dalatexcoder/LFM3-1.7B-heretic-ara
 - Modelo original de Liquid AI: https://huggingface.co/LiquidAI/LFM3-1.7B
 - Paper de referencia sobre impacto ambiental (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact#compute
+- Calculadora de impacto ML: https://mlco2.github.io/impact

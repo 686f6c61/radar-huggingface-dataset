@@ -2,101 +2,123 @@
 
 ## Resumen
 
-LPCompact-Qwen4-35B-A3B es un selector de compactación de memoria de atención aprendido, desarrollado por Simon P. Villani bajo el proyecto LatentPort, que se aplica sobre el modelo base Qwen/Qwen4-35B-A3B. No se trata de un modelo de lenguaje completo, sino de un artefacto auxiliar (un selector entrenado) que decide qué entradas del KV-cache conservar y cuáles descartar durante la inferencia, expuesto a través de la API `state.compact()` de la librería LatentPort. El problema que resuelve es el coste creciente de memoria del KV-cache en contextos largos: en lugar de retener todas las claves y valores de atención, el selector puntúa los valores de atención en las capas 3, 15 y 31 y retiene bloques completos de cuatro tokens en las diez capas de atención dispersa.
+LPCompact-Qwen4-35B-A3B es un selector de compactación de memoria de atención entrenado por Simon P. Villani (LatentPort) para el modelo base Qwen/Qwen4-35B-A3B. No es un modelo de lenguaje completo, sino un artefacto auxiliar que se carga junto al modelo base para reducir el almacenamiento del KV cache durante la inferencia de secuencias largas. Se distribuye como un único fichero `model.safetensors` con 196.865 parámetros, acompañado de un `config.json` que registra arquitectura, política y huellas del checkpoint.
 
-El modelo base declarado es Qwen4-35B-A3B, un modelo de arquitectura Mixture-of-Experts (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, aunque los datos reales de safetensors del repositorio indican únicamente 196.865 parámetros, correspondientes al propio selector y no al modelo base. La licencia es Apache-2.0 para el selector y el código de LatentPort, mientras que los pesos del modelo base conservan sus licencias upstream.
+El selector puntúa los valores de atención en las capas 3, 15 y 31 del transformer, retiene bloques completos de cuatro tokens en las diez capas de atención dispersa y preserva el estado recurrente, el contexto n-gram y el reloj de continuación lógica. Se expone mediante `state.compact()` en la librería LatentPort (versión 0.4.17 o superior), que soporta backends BF16, NF4 y GGUF sobre llama.cpp b12977.
 
-La relevancia actual del artefacto reside en que aborda uno de los cuellos de botella prácticos de los modelos de contexto largo: la compactación selectiva del estado de atención permite mantener historiales de 65.536 y 131.072 tokens con una ratio de compactación 8×, preservando las primeras y últimas 512 posiciones y con un suelo de 1.024 posiciones. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB, lo que sugiere que los pesos del selector aún no se han subido o son de tamaño despreciable.
+Su relevancia radica en que permite reducir el KV cache de 65.537 a 8.189 posiciones (ratio 8×) manteniendo la calidad de recuperación en tareas de retrieval sintéticas, con una mejora de velocidad de decodificación del 11% a 64K y del 23% a 128K tokens de historia. Es una pieza de infraestructura para despliegues de contexto largo, no un modelo autónomo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Selector de compactación de memoria de atención sobre transformer MoE (modelo base Qwen4-35B-A3B) |
-| Parametros totales | 196.865 (solo el selector; el modelo base no está incluido en el repo) |
-| Parametros activos | no disponible (el modelo base es MoE A3B, pero el selector no es MoE) |
-| Longitud de contexto | Hasta 131.072 tokens evaluados con compactación; activación normal a partir de 65.536 posiciones físicas |
-| Tipos de cuantizacion | BF16 (único backend soportado según la model card) |
+| Arquitectura | Selector de compactación de atención (scoring en capas 3, 15 y 31; retención de bloques de 4 tokens en 10 capas sparse) |
+| Parametros totales | 196.865 |
+| Parametros activos | no disponible (el modelo base es MoE, el selector no) |
+| Longitud de contexto | Activación normal a partir de 65.536 posiciones físicas; probado hasta 131.072 |
+| Tipos de cuantizacion | BF16, NF4, GGUF Q4_K_M (backend) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (selector y código LatentPort); pesos base con licencia upstream |
-| Formato de pesos | safetensors (`model.safetensors`) + `config.json` |
+| Licencia | Apache-2.0 (selector y código LatentPort); modelos Qwen y dependencias conservan sus licencias upstream |
+| Formato de pesos | safetensors (`model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El selector es un componente aprendido que opera sobre las activaciones de atención del modelo base Qwen4-35B-A3B. Puntúa los valores de atención en las capas 3, 15 y 31, retiene bloques completos de cuatro tokens en las diez capas de atención dispersa y preserva el estado recurrente, el contexto de n-gramas y el reloj de continuación lógica. La política de compactación mantiene las primeras y últimas 512 posiciones, con un suelo de 1.024 posiciones, y la ratio por defecto es 8 (puede ajustarse a `ratio=4` para retener más memoria). El resultado soporta append, save/load y fork a nivel de sesión.
+El selector es un módulo ligero de puntuación que opera sobre tensores de estado del modelo base Qwen4-35B-A3B. Puntúa los valores de atención en tres capas (3, 15 y 31) y aplica una política que retiene bloques completos de cuatro tokens en las diez capas de atención dispersa, preservando además el estado recurrente, el contexto n-gram y el reloj lógico de continuación. La política conserva las primeras y últimas 512 posiciones con un suelo de 1.024 posiciones; el ratio por defecto es 8 (configurable a 4 para retener más memoria).
 
-El entrenamiento se realizó sobre el modelo base BF16 congelado, que proporcionó todas las características y la supervisión derivada de atención. Se usó un warm-up de etiquetas de registro con 16 historiales independientes de 16K y 256 actualizaciones AdamW, seguido de un entrenamiento de utilidad con 32 historiales adicionales que abarcan 16K, 32K, 64K y 128K, 32 preguntas de estudio disjuntas por historial y 1.024 actualizaciones. Las etiquetas estiman el cambio en la salida en el espacio de valores de una cabeza cuando se elimina una entrada histórica. El selector desplegado toma únicamente tensores de estado. No se documentan innovaciones como decodificación especulativa ni atención lineal; la innovación principal es la compactación selectiva del KV-cache guiada por atención.
+El entrenamiento se realizó sobre el modelo base BF16 congelado, que aportó todas las features y la supervisión derivada de atención. Un calentamiento de etiquetas de registro usó 16 historias independientes de 16K y 256 actualizaciones AdamW. El entrenamiento de utilidad usó 32 historias adicionales de 16K, 32K, 64K y 128K, con 32 preguntas de estudio disjuntas por historia y 1.024 actualizaciones. Las etiquetas estiman el cambio en la salida en espacio de valores de una cabeza cuando se elimina una entrada histórica. El selector desplegado acepta únicamente tensores de estado.
 
 ## Capacidades
 
-- Compactación selectiva de KV-cache: reduce el almacenamiento de atención reteniendo bloques de cuatro tokens en diez capas de atención dispersa.
-- Preservación de estado recurrente, contexto de n-gramas y reloj de continuación lógica durante la compactación.
-- Soporte de sesiones con append, save/load y fork sobre el estado compactado.
-- Control de capacidad a nivel de sesión para reservar espacio a más entrada.
-- Ajuste de ratio de compactación (por defecto 8, configurable a 4 para mayor retención).
-- Operación sobre historiales largos (evaluado hasta 131.072 tokens).
-- No soporta tool calling, function calling, agentes ni capacidades multimodales por sí mismo; depende del modelo base Qwen4-35B-A3B.
-- Compatibilidad restringida a secuencia única, texto y BF16 con el checkpoint fijado.
+- Compactación de KV cache en inferencia de secuencias largas, reduciendo posiciones de atención de 65.537 a 8.189 con ratio 8×.
+- Puntuación de valores de atención en capas 3, 15 y 31 del modelo base.
+- Retención de bloques completos de cuatro tokens en las diez capas de atención dispersa.
+- Preservación del estado recurrente, contexto n-gram y reloj de continuación lógica.
+- Soporte de append, guardado/carga y fork del estado compactado.
+- Compatibilidad con backends BF16, NF4 y GGUF Q4_K_M sobre llama.cpp b12977.
+- Integración mediante `lp.load_model()`, `model.prefill()` y `state.compact()`.
 
 ## Casos de uso
 
-- Recuperación de información en repositorios de código: el selector permite mantener historiales largos de código y consultas sobre funciones concretas; en la evaluación, la tarea de búsqueda de funciones de repositorio retuvo 32/32 aciertos con compactación 8×, lo que lo hace adecuado para asistentes de código con contexto extenso.
-- Seguimiento de decisiones en conversaciones largas: la tarea "latest decision" mantuvo 32/32 aciertos, útil para agentes que deben recordar la última decisión tomada en un hilo multi-turno sin recargar todo el historial.
-- Consulta de registros estructurados: la tarea de lookup de registros estructurados retuvo 32/32, adecuada para pipelines de extracción de datos sobre documentos largos donde se consultan campos concretos.
-- Búsqueda de dos saltos en documentos: aunque perdió 2 y ganó 2 respuestas (30/32), sigue siendo viable para tareas de question answering multi-documento donde el contexto supera la ventana física.
-- Asistentes con memoria de sesión persistente: el soporte de save/load y fork del estado compactado permite serializar el contexto de una sesión y reanudarla, útil en aplicaciones de chat con historial de 65K-131K tokens.
-- Reserva de capacidad para entrada adicional: los controles de capacidad a nivel de sesión permiten planificar el espacio de contexto en aplicaciones que reciben entrada incremental, como monitorización de logs o análisis de flujos continuos.
-- Evaluación de modelos de contexto largo: el artefacto sirve como componente de investigación para medir la retención de información bajo compactación en distintos historiales sintéticos.
+- Atención al cliente con historial largo: el selector permite mantener conversaciones multi-turno con historiales de 64K-128K tokens reduciendo el KV cache a una octava parte, lo que abarata el coste de memoria por sesión en producción.
+- Análisis de repositorios de código: la tarea de "repository function lookup" obtuvo 32/32 aciertos con compactación 8×, por lo que es adecuado para asistentes que consultan funciones en bases de código extensas.
+- Recuperación de decisiones previas: la tarea "latest decision" mantuvo 32/32 aciertos, útil en agentes que deben recordar la última decisión tomada en una sesión larga.
+- Búsqueda de registros estructurados: 32/32 aciertos en "structured record lookup", aplicable a pipelines de extracción de datos sobre documentos largos.
+- Búsqueda documental de dos saltos: 30/32 aciertos (2 perdidos, 2 ganados), adecuado para QA sobre corpus con preguntas que requieren encadenar referencias.
+- Despliegue en GPU de una sola tarjeta: en una NVIDIA L40S se midió prefill de 30,7 s a 64K y 76,7 s a 128K, con aplicación del selector de 14,6 ms y 26,8 ms respectivamente, lo que permite servir contexto largo en hardware de gama profesional.
+- Persistencia de sesiones: el estado compactado soporta save/load y fork, útil para reanudar sesiones de agente sin recalcular el prefill completo.
 
 ## Benchmarks y rendimiento
 
-Los datos de evaluación provienen de la model card y comparan memoria completa frente a compactación 8× sobre ocho historiales independientes por longitud, con ocho sondas por historial.
+Evaluación de recuperación (selector congelado vs. modelo BF16 sin comprimir, 8 historias independientes por longitud):
 
 | History tokens | Full memory | 8× compaction | Full-memory answers retained |
 | ---: | ---: | ---: | ---: |
 | 65.536 | 62/64 | 63/64 | 61/62 |
 | 131.072 | 64/64 | 63/64 | 63/64 |
 
-| Task, both lengths combined | Full memory | 8× compaction | Lost after compaction | Gained after compaction |
+Por familia de tarea (ambas longitudes combinadas):
+
+| Task | Full memory | 8× compaction | Lost after compaction | Gained after compaction |
 | --- | ---: | ---: | ---: | ---: |
 | Repository function lookup | 32/32 | 32/32 | 0 | 0 |
 | Latest decision | 32/32 | 32/32 | 0 | 0 |
 | Structured record lookup | 32/32 | 32/32 | 0 | 0 |
 | Two-hop document lookup | 30/32 | 30/32 | 2 | 2 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los resultados proceden de un único seed de entrenamiento y tareas sintéticas de recuperación.
+Verificación a 65.537 tokens en una NVIDIA L40S (lookup exacto de codename y número antes y después de guardar/restaurar):
+
+| Backend | KV positions before → after | Full memory | Restored compacted state |
+| --- | ---: | ---: | ---: |
+| BF16 | 65.537 → 8.189 | 2/2 | 2/2 |
+| NF4 | 65.537 → 8.189 | 2/2 | 2/2 |
+| GGUF Q4_K_M | 65.537 → 8.189 | 2/2 | 2/2 |
+
+Velocidad (BF16, una NVIDIA L40S, LatentPort 0.4.14, mediana de tres ejecuciones pareadas, 16 tokens de continuación):
+
+| History tokens | Decode full → 8× compact (tok/s) | Decode speedup | First token full → compact (s) | Attention KV full → compact (MiB) |
+| ---: | ---: | ---: | ---: | ---: |
+| 65.536 | 3,07 → 3,39 | +11% | 2,00 → 1,91 | 1.280 → 160 |
+| 131.072 | 2,74 → 3,36 | +23% | 2,10 → 1,96 | 2.560 → 320 |
+
+Prefill inicial: 30,7 s a 64K y 76,7 s a 128K. Aplicación del selector calentado: 14,6 ms y 26,8 ms respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el selector aislado; depende del modelo base Qwen4-35B-A3B en BF16 (aproximadamente 70 GB para 35B parámetros en BF16, estimación no confirmada en la información).
-- GPU recomendadas: no disponible; la model card solo exige CUDA PyTorch y Python 3.11+.
-- Cabe en GPU consumer: no disponible; el modelo base de 35B en BF16 no cabe en GPU consumer típicas, pero el selector en sí es de 196.865 parámetros.
-- Opciones de despliegue: librería LatentPort 0.4.14 o superior con `pip install "latentport[qwen4]>=0.4.14"`; backend BF16; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma directa; el selector en sí ocupa 196.865 parámetros (menos de 1 MB en BF16). El consumo dominante es el del modelo base Qwen4-35B-A3B, no incluido en este repo (tamaño del repo: 0,0 GB).
+- GPU recomendadas: NVIDIA L40S (medida en los benchmarks del autor); se requiere CUDA PyTorch para BF16 y NF4.
+- Cabe en consumer GPU: no disponible para el modelo base; el selector es despreciable en memoria.
+- Opciones de despliegue: LatentPort 0.4.17 o superior (`latentport[qwen4]` para BF16, `latentport[qwen4-nf4]` para NF4, `latentport[qwen4-gguf]` para GGUF); GGUF usa llama.cpp b12977 con el primer shard del checkpoint oficial Q4_K_M.
+- Latencia y throughput: decodificación de 3,07-3,39 tok/s a 64K y 2,74-3,36 tok/s a 128K en L40S con BF16; speedup de +11% y +23% respectivamente frente a memoria completa.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de compactación de KV-cache con selector aprendido sobre Qwen4-35B-A3B. El artefacto es específico del modelo base y del runtime LatentPort.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LPCompact-Qwen4-35B-A3B | Selector de compactación KV | 196.865 | 65K-131K (probado) | Apache-2.0 | Hugging Face, PyPI |
+| Qwen/Qwen4-35B-A3B (base) | LLM MoE | no disponible | no disponible | upstream Qwen | Hugging Face |
+| ggml-org/Qwen4-35B-A3B-GGUF | Checkpoint cuantizado Q4_K_M | no disponible | no disponible | upstream Qwen | Hugging Face |
+
+No se dispone de información sobre otros selectores de compactación comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La compactación es con pérdida (lossy) y dependiente de la tarea; la retención de respuestas varía según el historial y el modelo base.
-- Reduce el almacenamiento de KV de atención, pero no los pesos del modelo base ni toda la memoria de trabajo pico.
+- La compactación es con pérdida y depende de la tarea; los resultados provienen de tareas de retrieval sintéticas con una sola semilla de entrenamiento.
+- Reduce el almacenamiento de KV de atención, no los pesos del modelo base ni toda la memoria de trabajo pico.
 - Una fuente compactada no puede pasarse actualmente a un bridge.
 - La calidad medida en un modelo, backend o panel de tareas no debe asumirse para otro.
-- Los resultados usan un único seed de entrenamiento y tareas sintéticas de recuperación; la generalización a dominios reales no está validada.
-- Solo soporta secuencia única, texto y BF16 con el checkpoint fijado; no hay soporte multilingüe documentado ni multimodal.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no disponible para el selector; depende del modelo base.
-- Restricciones de licencia: Apache-2.0 para selector y código LatentPort; los pesos base Qwen4-35B-A3B y las dependencias del runtime conservan sus licencias upstream, que deben verificarse para uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0,0 GB, lo que puede indicar que los artefactos no están completamente disponibles o son de tamaño despreciable.
+- Las respuestas exactas dependen del modelo base y de la historia.
+- Requiere el modelo base Qwen4-35B-A3B por separado; el repo solo contiene el selector.
+- Dependencia de versiones concretas de LatentPort (0.4.17+) y llama.cpp (b12977) para GGUF.
+- Idiomas soportados no disponibles en la información proporcionada.
+- Uso comercial permitido por Apache-2.0 para el selector y el código, pero los modelos Qwen y dependencias conservan sus licencias upstream, que deben verificarse.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/latentport/LPCompact-Qwen4-35B-A3B
-- GitHub de LatentPort: https://github.com/LatentPort/latentport
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Checkpoint GGUF Q4_K_M: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/06c1bf24df22f0045948928730f4ac8169a81f30
+- GitHub LatentPort: https://github.com/LatentPort/latentport
 - PyPI: https://pypi.org/project/latentport/
 - Guía de instalación: https://github.com/LatentPort/latentport/blob/main/docs/installation.md
-- Documentación de API: https://github.com/LatentPort/latentport/blob/main/docs/api.md
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- LinkedIn del autor: https://au.linkedin.com/in/simon-villani
+- API: https://github.com/LatentPort/latentport/blob/main/docs/api.md
+- Perfil del autor: https://au.linkedin.com/in/simon-villani

@@ -5,7 +5,7 @@
   "author": "mariobx",
   "url": "https://huggingface.co/mariobx/Qwen3-32B-CPSA-SFT",
   "created_at": "2026-12-05T06:51:06.000Z",
-  "updated_at": "2026-12-07T07:22:27.000Z",
+  "updated_at": "2026-12-07T20:21:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

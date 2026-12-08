@@ -2,92 +2,90 @@
 
 ## Resumen
 
-ModernBERT-JP-1B-settings es un repositorio de configuración publicado por iamtatsuki05 que define la arquitectura de un modelo ModernBERT (encoder) a escala de 1B de parámetros, alineado con el tamaño de sbintuitions/sarashina2.2-1b y utilizando el tokenizador de sarashina2.2 con un vocabulario de 102.400 tokens. No contiene pesos: es únicamente el esqueleto de configuración desde el que se instancia un modelo con pesos inicializados aleatoriamente mediante `AutoModelForMaskedLM.from_config()`.
+ModernBERT-JP-1B-settings es un repositorio de configuracion, no un modelo con pesos entrenados, publicado por iamtatsuki05 dentro del proyecto MIREI. Define una arquitectura ModernBERT (encoder) dimensionada para igualar el numero de parametros de sarashina2.2-1b y reutiliza el tokenizador de ese modelo, con un vocabulario de 102.400 entradas. Su funcion es servir de plantilla para instanciar la variante iamtatsuki05/ModernBERT-JP-1B-init, que se inicializa con pesos aleatorios.
 
-El modelo forma parte del proyecto MIREI, orientado al análisis comparativo de arquitecturas encoder y decoder para embeddings de frases en japonés bajo condiciones controladas. Su relevancia es metodológica: permite entrenar un encoder ModernBERT con el mismo tokenizador y presupuesto de parámetros que un decoder de referencia, aislando así el efecto de la arquitectura en las evaluaciones.
+El modelo se enmarca en un trabajo de investigacion sobre representaciones de frases (sentence embeddings) que compara arquitecturas encoder y decoder bajo condiciones controladas, presentado en NLP2026 y en el preprint arXiv 2611.41554. La relevancia practica es acotada: no es un modelo listo para produccion, sino un artefacto de configuracion reproducible para experimentacion con ModernBERT en japones.
 
-Al tratarse de un repositorio de configuración sin pesos entrenados, no es utilizable directamente para inferencia de producción. Su valor está en servir de base reproducible para el preentrenamiento con objetivo masked language modeling (MLM) en japonés, con una longitud máxima de secuencia de 8.192 tokens.
+La arquitectura es ModernBERT con codificacion posicional RoPE, dimension de embedding de 1792 y longitud maxima de secuencia de 8192 tokens. La licencia es MIT y el pipeline declarado es fill-mask, aunque al no contener pesos no ofrece capacidades de inferencia por si mismo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer, masked LM) |
-| Parametros totales | ~1B (escala alineada con sarashina2.2-1b; recuento exacto no disponible en la informacion proporcionada) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens |
+| Arquitectura | ModernBERT (encoder, masked language model) |
+| Parametros totales | no disponible (dimensionado para igualar sarashina2.2-1b; recuento exacto no publicado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens |
 | Tipos de cuantizacion | no disponible (repositorio solo de configuracion, sin pesos) |
 | Idiomas soportados | japones (ja) |
 | Licencia | MIT |
-| Formato de pesos | ninguno (repositorio de configuracion; no contiene safetensors ni GGUF) |
+| Formato de pesos | no disponible (no contiene pesos; el modelo derivado se instancia via `from_config`) |
 
-Otros datos tecnicos recogidos en la model card: dimension de embedding de 1792, codificacion posicional RoPE, tokenizador SentencePiece con vocabulario de 102.400 tokens, y requisitos de `transformers>=4.51.0`, `accelerate>=1.6.0`, `sentencepiece>=0.2.0` y `flash-attn>=2.7.3`.
+Otros datos tecnicos: dimension de embedding 1792, tokenizador SentencePiece con vocabulario de 102.400 entradas, codificacion posicional RoPE, requisitos de transformers>=4.51.0, accelerate>=1.6.0, sentencepiece>=0.2.0 y flash-attn>=2.7.3. Tamano del repositorio: 0.0 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es ModernBERT, un encoder transformer con codificacion posicional rotatoria (RoPE), pensado para tareas de comprension y representacion de texto. La configuracion fija una dimension de embedding de 1792 y una longitud maxima de secuencia de 8.192 tokens, con el tokenizador SentencePiece de sarashina2.2 (102.400 entradas). El objetivo declarado es replicar la escala de parametros de sarashina2.2-1b para permitir comparaciones controladas entre encoder y decoder.
+La arquitectura es ModernBERT, un transformer encoder con mejoras de eficiencia respecto a BERT clasico (atencion con soporte de FlashAttention, RoPE en lugar de embeddings posicionales absolutos y contexto extendido). En este repositorio solo se define la configuracion: no hay pesos entrenados ni proceso de entrenamiento documentado. El modelo derivado ModernBERT-JP-1B-init se crea con pesos inicializados aleatoriamente mediante `AutoModelForMaskedLM.from_config(config)`.
 
-No se proporciona informacion sobre datos de entrenamiento, numero de tokens, composicion del corpus ni si hubo RLHF o DPO. De hecho, el repositorio no contiene pesos entrenados: los pesos se inicializan de forma aleatoria al instanciar el modelo desde la configuracion. El modelo derivado iamtatsuki05/ModernBERT-JP-1B-init es el punto de partida para el preentrenamiento con objetivo masked language modeling (MLM).
+No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset, ni uso de RLHF o DPO, ya que el repositorio no contiene un modelo entrenado. La innovacion tecnica del trabajo asociado (MIREI) es metodologica: analizar el rendimiento de sentence embeddings comparando arquitecturas encoder y decoder bajo condiciones identicas, segun los articulos citados en la model card.
 
 ## Capacidades
 
-- Generacion de representaciones contextuales de texto japones mediante un encoder bidireccional (una vez entrenado).
-- Relleno de mascaras (fill-mask) y, por extension, tareas de comprension: clasificacion de secuencias, NER, QA extractiva y similitud semantica.
-- Procesamiento de secuencias largas de hasta 8.192 tokens gracias a RoPE y a la arquitectura ModernBERT.
-- Tokenizacion especifica para japones con vocabulario de 102.400 tokens (SentencePiece).
-- Soporte de tool calling / function calling: no disponible (no es un modelo generativo ni de instrucciones).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al japones segun la model card.
-- Modo thinking, vision o audio: no disponible.
+- No ofrece capacidades de inferencia: al no contener pesos, no genera texto, no razona ni resuelve tareas.
+- Define la configuracion de un masked language model (fill-mask) para japones, que solo adquiere capacidad predictiva tras el entrenamiento del modelo derivado.
+- Sirve como base reproducible para inicializar ModernBERT-JP-1B-init con el tokenizador de sarashina2.2.
+- Soporte de contexto de hasta 8192 tokens a nivel de configuracion.
+- No incluye tool calling, function calling, capacidades de agente, vision ni audio.
+- Capacidad multilingue: limitada al japones por diseno del tokenizador y del dataset previsto.
 
 ## Casos de uso
 
-- Preentrenamiento de un encoder japones desde cero: el repositorio sirve como plantilla de configuracion para lanzar un MLM sobre corpus japones con un presupuesto de ~1B de parametros, garantizando compatibilidad con el tokenizador de sarashina2.2.
-- Investigacion comparativa encoder vs. decoder: al compartir tokenizador y escala con sarashina2.2-1b, permite aislar el efecto de la arquitectura en tareas de embeddings de frases, que es el objetivo declarado del proyecto MIREI.
-- Generacion de embeddings para busqueda semantica en japones: tras el entrenamiento, el encoder puede producir representaciones para recuperacion de documentos y similitud semantica con contexto de 8.192 tokens.
-- Clasificacion de documentos largos en japones: contratos, informes o articulos que superan los limites tipicos de 512 tokens de los encoders clasicos, aprovechando la ventana de 8.192 tokens.
-- Extraccion de informacion y NER en japones: ajuste fino sobre el checkpoint inicializado para tareas de etiquetado de entidades en dominios especializados.
-- Reproducibilidad de experimentos academicos: sirve como artefacto de configuracion para replicar los resultados del articulo de NLP2026 sobre analisis de embeddings por arquitectura.
-- Base para destilacion o inicializacion de modelos mas pequenos: la configuracion puede adaptarse reduciendo capas y dimensiones para experimentos de eficiencia.
+- Reproducibilidad de experimentos: permite reconstruir exactamente la configuracion de ModernBERT-JP-1B para replicar resultados del trabajo MIREI sin depender de pesos publicados.
+- Inicializacion de modelos derivados: se usa con `AutoConfig.from_pretrained` para crear ModernBERT-JP-1B-init y arrancar un preentrenamiento desde cero con una arquitectura fija.
+- Investigacion en sentence embeddings: sirve para comparar encoders ModernBERT frente a decoders bajo condiciones controladas de tamano y tokenizador, tal como plantea el preprint asociado.
+- Desarrollo de modelos japoneses de enmascaramiento: base para tareas de fill-mask en japones una vez entrenado el modelo derivado, por ejemplo correccion o completado de texto.
+- Estudios de tokenizacion: al fijar un vocabulario de 102.400 entradas compatible con sarashina2.2, permite analizar el impacto del tokenizador en el rendimiento de encoders.
+- Benchmarking de arquitecturas: util para medir coste y calidad de ModernBERT a escala 1B en japones frente a alternativas encoder, con contexto de 8192 tokens.
+- Docencia y prototipado: ejemplo minimo de como instanciar un modelo desde configuracion sin descargar pesos, util en cursos de NLP.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene pesos entrenados, por lo que no existen metricas de rendimiento asociadas a esta configuracion.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene pesos entrenados y la model card no reporta metricas de MMLU, HumanEval, GSM8K ni de tareas de sentence embeddings.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplicable directamente, ya que el repositorio no incluye pesos. Para un modelo de ~1B de parametros en precision fp16 se estiman aproximadamente 2 GB solo de pesos; en fp32, unos 4 GB, a los que se suman activaciones y cache.
-- GPU recomendadas (para el preentrenamiento derivado): A100 40/80 GB, H100, o GPUs consumer de gama alta como RTX 4090 (24 GB) para entrenamiento con precision mixta y gradient checkpointing.
-- Cabe en GPU consumer: si, para inferencia de un checkpoint de ~1B en fp16 o cuantizado (8-16 GB de VRAM), aunque la longitud de contexto de 8.192 tokens incrementa el uso de memoria por atencion.
-- Opciones de despliegue: transformers con accelerate y flash-attn (segun los requisitos de la model card); vLLM, llama.cpp u Ollama no son aplicables a esta configuracion sin pesos, aunque podrian usarse con un checkpoint entrenado derivado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no aplicable, ya que el repositorio no contiene pesos; el modelo derivado inicializado aleatoriamente ocupa memoria segun el recuento real de parametros (escala 1B), aproximadamente 2 GB en fp16 y 4 GB en fp32, sin contar activaciones.
+- GPU recomendadas: no disponible para este repositorio; para el modelo derivado a escala 1B bastaria una GPU consumer moderna con suficiente VRAM, aunque no hay datos publicados de latencia.
+- Cabe en GPU consumer: previsiblemente si para el modelo derivado a escala 1B en cuantizacion de 16 bits, pero no hay confirmacion en la informacion disponible.
+- Opciones de despliegue: instanciacion via transformers con accelerate y flash-attn; no se documentan vLLM, llama.cpp, Ollama ni TGI para este repositorio.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Pesos disponibles |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ModernBERT-JP-1B-settings | ~1B | 8.192 | Encoder ModernBERT (config) | MIT | No (solo configuracion) |
-| sbintuitions/sarashina2.2-1b | ~1B | no disponible en la informacion proporcionada | Decoder | no disponible en la informacion proporcionada | Si |
-| iamtatsuki05/ModernBERT-JP-1B-init | ~1B | 8.192 | Encoder ModernBERT (inicializado) | MIT | Si (inicializacion aleatoria) |
+| ModernBERT-JP-1B-settings | escala 1B (recuento no publicado) | 8192 | Configuracion encoder ModernBERT | MIT | Hugging Face (solo config) |
+| sbintuitions/sarashina2.2-1b | 1B (referencia de escala) | no disponible | Decoder LLM japones | no disponible | Hugging Face (con pesos) |
+| ModernBERT base (original) | ~149M | 8192 | Encoder ModernBERT | no disponible | Hugging Face |
 
-La comparacion con otros encoders japoneses de ~1B no esta disponible en la informacion proporcionada.
+La comparacion con sarashina2.2-1b es directa en escala y tokenizador, pero no en arquitectura (decoder frente a encoder) ni en disponibilidad de pesos. Frente al ModernBERT original, este repositorio escala la arquitectura a ~1B y la adapta al japones, aunque sin pesos entrenados.
 
 ## Limitaciones y advertencias
 
-- No contiene pesos entrenados: los pesos se inicializan aleatoriamente; no es utilizable para inferencia real sin un preentrenamiento previo.
-- Solo soporta japones segun la model card; no hay evidencia de capacidades multilingues.
-- Al ser un encoder MLM, no genera texto de forma autoregresiva ni soporta instrucciones, tool calling ni agentes.
-- Riesgo de sesgos y alucinaciones: no evaluable sin pesos entrenados; cualquier sesgo dependera del corpus de preentrenamiento que se utilice.
-- La licencia MIT permite uso comercial, pero el modelo derivado entrenado debera revisarse por separado en funcion de los datos usados.
-- El repositorio tiene 0 descargas y 0 likes, y un tamano de 0.0 GB, lo que confirma que es un artefacto de configuracion y no un modelo distribuible.
-- Dependencias estrictas (`transformers>=4.51.0`, `flash-attn>=2.7.3`) que pueden limitar la portabilidad en entornos sin GPU compatible con FlashAttention.
+- No es un modelo funcional: carece de pesos y no puede realizar inferencia ni producir predicciones utiles.
+- Los pesos del modelo derivado se inicializan aleatoriamente; cualquier uso requiere un preentrenamiento completo previo.
+- Cobertura linguistica limitada al japones; no se ha validado su comportamiento en castellano ni en otros idiomas.
+- No hay datos publicados sobre sesgos, riesgo de alucinacion o calidad en tareas downstream, al no existir modelo entrenado.
+- La licencia MIT permite uso comercial de la configuracion, pero el modelo derivado y sus pesos requeriran su propia evaluacion de licencia y calidad.
+- El recuento exacto de parametros no se indica; la escala 1B es una referencia de diseno, no una cifra verificada.
+- Dependencia de versiones concretas de transformers, accelerate y flash-attn, lo que puede complicar la reproducibilidad en entornos con versiones distintas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/iamtatsuki05/ModernBERT-JP-1B-settings
-- Checkpoint inicializado: https://huggingface.co/iamtatsuki05/ModernBERT-JP-1B-init
+- Repositorio Hugging Face: https://huggingface.co/iamtatsuki05/ModernBERT-JP-1B-settings
+- Modelo derivado: https://huggingface.co/iamtatsuki05/ModernBERT-JP-1B-init
 - Coleccion MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
 - GitHub del proyecto: https://github.com/iamtatsuki05/MIREI
-- Modelo de referencia sarashina2.2-1b: https://huggingface.co/sbintuitions/sarashina2.2-1b
+- Preprint arXiv: https://arxiv.org/abs/2611.41554
+- Modelo de referencia de escala: https://huggingface.co/sbintuitions/sarashina2.2-1b
 - Licencia MIT: https://opensource.org/license/mit/
-- Articulo de referencia (NLP2026): "同一条件下における Encoder/Decoder アーキテクチャによる文埋め込みの性能分析", Okada y Sugimoto, Actas de la 32.ª Conferencia Anual de la Sociedad de Procesamiento del Lenguaje de Japon (NLP2026).

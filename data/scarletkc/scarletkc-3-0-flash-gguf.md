@@ -2,77 +2,93 @@
 
 ## Resumen
 
-ScarletKc-3.0-Flash-GGUF es una distribucion en formato GGUF de un modelo de lenguaje conversacional de aproximadamente 55.500 millones de parametros, publicada por el usuario ScarletKc en Hugging Face. El repositorio contiene unicamente los pesos cuantizados en GGUF, orientados a inferencia local mediante herramientas compatibles con este formato, y esta etiquetado como "conversational" y "endpoints_compatible".
+ScarletKc-3.0-Flash es un modelo de lenguaje multimodal de tipo sparse MoE (mezcla de expertos) desarrollado por ScarletKc, orientado especificamente a compania emocional conversacional y roleplay (RP). Se distribuye como cuantizaciones GGUF del checkpoint base `ScarletKc/ScarletKc-3.0-Flash`, que a su vez deriva de la familia Qwen4 (arquitectura `qwen4moe`, segun los tags y la referencia al modelo `Qwen4-35B-A3B` en los parametros de muestreo). El modelo tiene 55.518 millones de parametros totales y una ventana de contexto documentada de al menos 32.768 tokens en los ejemplos de despliegue.
 
-El modelo base del que derivan estos pesos no esta identificado en la informacion disponible: no se especifica arquitectura, desarrollador original, datos de entrenamiento ni proceso de alineacion. El tamano de parametros (55.518.065.792, es decir, unos 55,5 mil millones) situa al modelo en la categoria de modelos grandes que requieren cuantizacion agresiva o hardware de gama alta para su despliegue.
+El objetivo declarado es ofrecer conversacion casual y romantica "calida, sin ruido de IA" (zero-AI-slop), minimizando la perdida de capacidades respecto al checkpoint base. Segun la model card, solo se modifico el `0,0290 %` de los pesos y los 256 expertos enrutados permanecen congelados, lo que indica un ajuste post-entrenamiento muy ligero (probablemente DPO y ajustes de estilo) sobre una base MoE ya entrenada.
 
-La relevancia de esta ficha es limitada por la escasez de documentacion: el repositorio no incluye model card con especificaciones, no declara licencia y no reporta resultados de evaluacion. Cualquier evaluacion en produccion deberia tratar esta publicacion con cautela y verificar el origen de los pesos antes de integrarla en un sistema.
+Es relevante ahora porque combina tres elementos poco habituales en modelos de compania: una base MoE grande con capacidades generales preservadas, soporte multimodal de imagen a texto (pipeline `image-text-to-text` con proyector `mmproj`), y un modo de razonamiento nativo con cuatro niveles (`off`/`low`/`high`/`xhigh`). La model card advierte, no obstante, que el checkpoint inicial se publico demasiado pronto y que hay una actualizacion en preparacion para corregir sesgos de longitud por DPO, uso excesivo de particulas chinas y sobreajuste de identidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 55.518.065.792 (aprox. 55,5 B) |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio es GGUF, pero no se detallan los niveles incluidos) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer sparse MoE (`qwen4moe`, familia Qwen4) |
+| Parametros totales | 55.518.065.792 (~55,5 B) |
+| Parametros activos | no disponible (referencia a `Qwen4-35B-A3B` en los defaults de muestreo, sin confirmar) |
+| Longitud de contexto | 32.768 tokens documentados en los ejemplos de `llama-server` (`-c 32768`); maximo nativo no disponible |
+| Tipos de cuantizacion | Q4_K_S, Q4_K_M, Q6_K, Q8_0, BF16; proyector vision F16; cabeza MTP Q8_0 |
+| Idiomas soportados | en, zh, ja (segun tags y model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (multi-shard para Q8_0 y BF16); safetensors en el modelo base |
+| Tamano del repo | 293,4 GB |
+| Descargas / likes | 25.802 / 21 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base (transformer denso, MoE, hibrido u otra), ni sobre el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de alineacion como RLHF o DPO. La unica informacion estructural disponible es el recuento de parametros (55,5 B) y el formato de publicacion (GGUF), que implica que los pesos originales fueron convertidos y cuantizados para inferencia con herramientas del ecosistema llama.cpp y compatibles.
+La arquitectura es un transformer con mezcla de expertos dispersa (sparse MoE) identificada como `qwen4moe`, con 256 expertos enrutados que, segun la model card, permanecen congelados en el ajuste de compania. El modelo base es `ScarletKc/ScarletKc-3.0-Flash`, que a su vez se apoya en la familia Qwen4 (los parametros de muestreo recomendados replican los de `Qwen4-35B-A3B`). Incorpora un proyector de vision (`mmproj`, 0,90 GB en F16) que habilita entrada de imagen, y una cabeza de Multi-Token Prediction (MTP, 2,01 GB en Q8_0) para decodificacion especulativa opcional.
 
-Tampoco se documenta ninguna innovacion tecnica destacable (atencion lineal, decodificacion especulativa, modo de razonamiento explicito, etc.). Dado que el repositorio se actualizo apenas 31 minutos despues de su creacion (07:23 a 07:54 UTC del 5 de diciembre de 2026), es plausible que se trate de una publicacion inicial sin documentacion completa, pero esto es una inferencia y no un dato confirmado.
+El ajuste post-entrenamiento modifico solo el 0,0290 % de los pesos, lo que sugiere un regimen de DPO/ajuste de estilo muy conservador sobre la base. La model card menciona explicitamente DPO y reconoce efectos secundarios observados en uso real: sesgo de longitud (menos detalle en escritura larga y RP), uso excesivo de particulas suaves chinas (`呀`/`啦`) y un leve sobreajuste de identidad. El modelo soporta razonamiento nativo de cuatro niveles (`off`, `low`, `high`, `xhigh`) controlable mediante `reasoning_effort` o `--reasoning-budget`. Las cuantizaciones se generaron directamente desde el BF16 fusionado con `llama.cpp`, sin doble cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la unica etiqueta funcional declarada es "conversational", lo que sugiere uso en dialogos multi-turno.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que el formato de pesos puede servirse mediante infraestructura de endpoints compatible con GGUF.
-- Razonamiento, codigo, matematicas, vision, audio: no disponible; no se declara ninguna de estas capacidades.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declara lista de idiomas.
-- Modo de pensamiento explicito: no disponible.
+- Generacion de texto conversacional multi-turno con enfasis en tono calido y compania emocional.
+- Roleplay (RP) y escritura creativa de larga duracion, aunque con el sesgo de longitud reconocido.
+- Razonamiento con modo thinking nativo de cuatro niveles (`off`/`low`/`high`/`xhigh`).
+- Entrada multimodal imagen-texto mediante el proyector `mmproj` (`--mmproj`).
+- Decodificacion especulativa opcional con cabeza MTP (Multi-Token Prediction).
+- Capacidades multilingues en ingles, chino y japones.
+- Compatibilidad con servidor OpenAI (`llama-server --jinja`) y plantilla de chat Qwen4 nativa.
+- Soporte de tool calling / function calling: no documentado explicitamente en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: parcial, via modo thinking; no hay detalles de integracion agentica.
 
 ## Casos de uso
 
-- Despliegue local de chat conversacional: al estar en GGUF, el modelo puede cargarse en llama.cpp u Ollama en una maquina con suficiente memoria, sirviendo como asistente conversacional de proposito general. Es adecuado solo si se valida previamente la calidad de las respuestas, dado que no hay evaluaciones publicadas.
-- Prototipado de aplicaciones de dialogo: un equipo puede integrar el modelo mediante un endpoint compatible con GGUF para probar flujos conversacionales multi-turno antes de comprometerse con un modelo documentado y con licencia clara.
-- Experimentacion con cuantizacion de modelos de ~55 B: el repositorio permite estudiar el comportamiento de un modelo de este tamano bajo cuantizacion GGUF en hardware consumer de gama alta, midiendo latencia y calidad frente a los pesos originales (no incluidos aqui).
-- Sustitucion en pipelines existentes de llama.cpp: si un pipeline ya consume modelos GGUF, este repositorio puede insertarse como alternativa sin cambios de infraestructura, siempre que se respete el formato de plantilla de chat del modelo base (no documentado).
-- Evaluacion comparativa interna: util como candidato adicional en una bateria de pruebas A/B de calidad conversacional frente a modelos de tamano similar con licencia conocida.
-- Uso educativo y de investigacion sobre publicaciones sin model card: sirve como caso de estudio de los riesgos de adoptar pesos sin trazabilidad de origen, licencia ni datos de entrenamiento.
+- Compania emocional conversacional: el modelo esta disenado especificamente para conversaciones casuales y romanticas de varios turnos, con un ajuste de estilo que busca evitar el tono generico de asistente; encaja en apps de bienestar o chat afectivo.
+- Roleplay y ficcion interactiva: con 32.768 tokens de contexto puede mantener personajes y tramas coherentes en sesiones largas; conviene vigilar el sesgo de longitud DPO para forzar detalle en parrafos extensos.
+- Atencion al cliente con tono humano: su calidez y capacidad multilingue (en/zh/ja) permiten gestionar conversaciones multi-turno en soporte de nivel 1, aunque no hay datos de fiabilidad factual.
+- Analisis de imagenes en conversacion: gracias al proyector de vision puede describir o comentar imagenes enviadas por el usuario, util en apps de mensajeria o compania visual.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (35,52 GB) y Q6_K (50,60 GB) permiten ejecucion en configuraciones GPU+CPU hibridas con `llama.cpp`, ideal para prototipos y demos privadas.
+- Generacion de contenido creativo asistido: escritura de dialogos, guiones o narrativa romantica con control de estilo mediante los parametros de muestreo recomendados.
+- Experimentacion con decodificacion especulativa: la cabeza MTP permite medir aceleraciones de throughput en pipelines de investigacion con `llama.cpp`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la del modelo base (`ScarletKc/ScarletKc-3.0-Flash`) para evaluaciones, pero no se incluyen cifras en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 55,5 B de parametros, en cuantizacion Q4_K_M se necesitan aproximadamente 32-34 GB de memoria; en Q5_K_M, en torno a 38-40 GB; en Q8_0, alrededor de 59 GB; en FP16, unos 111 GB. Estas cifras son estimaciones estandar por parametro y no proceden de mediciones del repositorio.
-- GPU recomendadas: para cuantizaciones Q4/Q5, una o dos RTX 4090 (24 GB cada una) o una A6000 (48 GB); para Q8_0, una A100 80 GB o H100 80 GB; para FP16, multiples A100/H100.
-- Cabe en GPU consumer: si, en configuraciones multi-GPU con RTX 4090 o en una unica GPU de 48 GB con cuantizacion Q4/Q5; no cabe en una GPU consumer de 24 GB en ninguna cuantizacion razonable.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con GGUF y endpoints compatibles (segun la etiqueta del repositorio); vLLM y TGI no soportan GGUF de forma nativa para este tamano sin conversion previa.
-- Latencia y throughput estimados: no disponible; no se han publicado mediciones.
+- VRAM/RAM estimada segun cuantizacion: Q4_K_S ~34,21 GB; Q4_K_M ~35,52 GB; Q6_K ~50,60 GB; Q8_0 ~59,08 GB; BF16 ~111,09 GB. Sumar ~0,90 GB si se usa vision (`mmproj`) y ~2,01 GB si se usa la cabeza MTP.
+- GPU recomendadas: A100 80 GB o H100 para Q8_0/BF16; para Q4_K_M es viable una configuracion hibrida con GPU de 24 GB (p. ej. RTX 4090) mas 64 GB de RAM, offloadando expertos con `-ot ".ffn_.*_exps.=CPU"`.
+- Cabe en GPU consumer: Q4_K_M no cabe entero en una RTX 4090 de 24 GB, pero si en modo hibrido GPU+CPU; Q4_K_S es la opcion mas ajustada para presupuestos de VRAM/RAM reducidos.
+- Opciones de despliegue: `llama.cpp` (requiere build reciente con arquitectura `qwen4moe` y plantilla Qwen4), `llama-server` compatible con API OpenAI, `llama-cli`. vLLM, TGI u Ollama no estan documentados en la informacion disponible.
+- Latencia y throughput: no disponibles. La cabeza MTP esta pensada para acelerar la decodificacion, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica el modelo base ni permite establecer comparaciones fiables con alternativas de la misma categoria. Cualquier comparacion con modelos de ~55 B (por ejemplo, familias densas o MoE de tamano comparable) requeriria conocer arquitectura, contexto y licencia, datos que no constan.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| ScarletKc-3.0-Flash (GGUF) | ~55,5 B (MoE) | 32.768 (documentado) | Apache 2.0 | GGUF, safetensors (base) | Companero emocional/RP, vision, MTP |
+| Qwen4-35B-A3B | ~35 B (A3B activos) | no disponible | no disponible | no disponible | Base de referencia citada en los defaults de muestreo |
+| Modelos de compania/RP de 7-13 B | 7-13 B | 8K-32K tipico | variable | GGUF | Menor huella, menor capacidad general |
+
+La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada; la unica referencia concreta es `Qwen4-35B-A3B`, del que hereda los parametros de muestreo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan arquitectura, datos de entrenamiento, idiomas ni proceso de alineacion, lo que impide evaluar sesgos conocidos.
-- Riesgo de alucinacion: sin benchmarks ni evaluaciones, no puede estimarse la fiabilidad factual del modelo; debe asumirse un riesgo alto en dominios especializados.
-- Licencia no declarada: no hay autorizacion explicita de uso comercial; utilizar estos pesos en produccion conlleva incertidumbre legal y de atribucion.
-- Trazabilidad del origen desconocida: al no identificarse el modelo base, no puede verificarse el cumplimiento de las condiciones de la licencia original.
-- Limitaciones de contexto e idioma: no disponibles; no debe asumirse soporte multilingue ni una ventana de contexto concreta.
-- Repositorio sin descargas ni validacion de la comunidad (0 descargas, 1 like en el momento de la consulta): no hay evidencia externa de que los pesos funcionen correctamente.
-- Fecha de creacion futura respecto a la mayoria de referencias del ecosistema (diciembre de 2026): conviene verificar la integridad del repositorio antes de descargar 182,3 GB.
+- La model card advierte que el checkpoint inicial se publico demasiado pronto y recomienda esperar una actualizacion antes de descargar; los GGUFs actuales pueden contener los problemas descritos.
+- Sesgo de longitud por DPO: reduce el detalle en escritura larga y roleplay.
+- Uso excesivo de particulas suaves chinas (`呀`/`啦`), que puede filtrarse en otros idiomas.
+- Leve sobreajuste de identidad del personaje, con riesgo de romper el personaje o repetir rasgos.
+- Riesgo de alucinacion no cuantificado; al ser un modelo de compania, no es fiable para datos factuales.
+- Idiomas soportados limitados a en, zh, ja; el castellano no esta declarado y el rendimiento en espanol es incierto.
+- Contexto documentado de 32.768 tokens en los ejemplos; el maximo nativo no se especifica.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye "tal cual" y el autor no ofrece garantias; revisar `NOTICE` por atribuciones.
+- Requiere build reciente de `llama.cpp` con soporte `qwen4moe`; versiones antiguas no cargaran el modelo.
+- No hay benchmarks publicados en la informacion disponible, por lo que la calidad relativa frente a alternativas no esta verificada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash-GGUF
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face (GGUF): https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash-GGUF
+- Modelo base: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash
+- Licencia: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash-GGUF/blob/main/LICENSE
+- NOTICE: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash-GGUF/blob/main/NOTICE

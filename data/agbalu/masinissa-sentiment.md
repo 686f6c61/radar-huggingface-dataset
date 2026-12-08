@@ -2,93 +2,130 @@
 
 ## Resumen
 
-Masinissa-Sentiment es el primer clasificador de sentimiento para lenguas bereberes, concretamente para el kabyle (Taqbaylit, código `kab_Latn`). Desarrollado por la organización AƔBALU (agbalu), especializada en procesamiento del lenguaje natural para el kabyle, este modelo de 31 millones de parámetros clasifica textos en tres categorías: negativo, neutral y positivo. Su relevancia radica en que cubre un vacío absoluto en el ecosistema de modelos de Hugging Face: hasta su publicación no existía ningún sistema de análisis de sentimiento para ninguna lengua bereber, a pesar de que el kabyle cuenta con millones de hablantes.
+Masinissa-Sentiment es un clasificador de sentimiento de tres clases (negativo, neutro, positivo) especializado en cabilio (taqbaylit, código `kab_Latn`), una variedad de las lenguas amaziges. Lo desarrolla el autor agbalu y se construye mediante ajuste fino del encoder Masinissa-31M, un modelo de 31.035.651 parámetros publicados. El modelo aborda un vacío real: hasta su publicación no existía en Hugging Face ningún clasificador de sentimiento dedicado al cabilio ni a otras variedades amaziges, y los modelos etiquetados con `kab` en `text-classification` se limitaban a identificación de idioma y clasificación de seguridad de prompts.
 
-El modelo se construye mediante fine-tuning del encoder preentrenado Masinissa-31M, también desarrollado por agbalu, sobre el dataset KabSentiment, un corpus balanceado de 15.000 oraciones (5.000 por clase). Incorpora dos innovaciones técnicas destacables: una calibración mediante split-conformal prediction que devuelve conjuntos de etiquetas cuando el texto no tiene polaridad clara, y una normalización interna de caracteres que corrige la corrupción homoglífica (sustitución de la épsilon latina `ɛ` por la épsilon griega `ε`) sin intervención del usuario. En la partición de test de 1.500 oraciones alcanza un 90,27% de precisión y un 0,9026 de macro-F1, superando en 1,47 puntos a un fine-tuning ordinario y en 12,74 puntos a una sonda lineal sobre el encoder congelado.
+La relevancia técnica del modelo reside en su tratamiento del cabilio como un problema estructural y no léxico. La expresión de sentimiento en cabilio recurre con frecuencia a construcciones sintácticas como la negación bipartita (`ur … ara`) que envuelve al verbo, o a figuras como el litote, donde una forma gramatical negativa transmite sentimiento positivo. Esto exige modelar dependencias de clíticos y estructura oracional, no solo coincidencias de palabras clave.
+
+El modelo incorpora calibración integrada (temperature scaling y conformal split), normalización de caracteres previa a la tokenización para resistir corrupciones homoglíficas, y un entrenamiento multi-semilla con promediado de pesos. Alcanza un 90,27% de accuracy y 0,9026 de macro-F1 en el split de test de KabSentiment (1.500 frases), con una cobertura empírica del 94,00% a un tamaño medio de conjunto de 1,13 etiquetas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (basado en agbalu/Masinissa-31M) |
+| Arquitectura | Transformer encoder (base Masinissa-31M), cabeza de clasificación de 3 clases |
 | Parametros totales | 31.035.651 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo safetensors) |
-| Idiomas soportados | kabyle (Taqbaylit, `kab_Latn`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | cabilio (`kab`, `kab_Latn`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Tarea | Clasificación de sentimiento de 3 clases (negative, neutral, positive) |
+| Modelo base | agbalu/Masinissa-31M |
+| Tamaño del repositorio | 0,1 GB |
+| Requiere código personalizado | sí (`custom_code`) |
+| Calibración | Temperature scaling + split-conformal (q̂ = 0,8022 a 95% nominal) |
 
 ## Arquitectura y entrenamiento
 
-Masinissa-Sentiment es un modelo de clasificación de texto basado en un encoder Transformer de 31 millones de parámetros, derivado del modelo preentrenado Masinissa-31M. No se dispone de detalles sobre el número de capas, cabezas de atención o dimensión oculta, pero al ser un encoder, su función es generar representaciones contextuales de tokens que luego se proyectan a tres clases mediante una cabeza de clasificación.
+El modelo parte del encoder Masinissa-31M y le añade una cabeza de clasificación para tres clases de sentimiento. El ajuste fino se realizó durante 6 épocas desde el checkpoint base, con cinco semillas aleatorias (42, 1337, 2026, 7, 999), seleccionando en cada semilla la mejor época según el split de validación. El checkpoint final es un promedio uniforme de pesos de los cinco ajustes (Wortsman et al., ICML 2022), que obtuvo el mayor macro-F1 de validación (0,9126) frente a la mejor semilla individual (0,9119), la media de las cinco semillas (0,9105) y una desviación estándar de 0,0011. Se empleó además multi-sample dropout.
 
-El entrenamiento consistió en un fine-tuning supervisado sobre el dataset KabSentiment, compuesto por 15.000 oraciones balanceadas (5.000 por clase). Se realizaron cinco ejecuciones con semillas distintas (42, 1337, 2026, 7, 999), cada una durante 6 épocas, seleccionando la mejor época según el rendimiento en validación. Los cinco modelos resultantes se combinaron mediante un promedio uniforme de pesos (weight averaging, según Wortsman et al., ICML 2022), que superó a cada ejecución individual en la métrica de validación. Además, el modelo incorpora un mecanismo de calibración basado en split-conformal prediction: se ajusta una temperatura y un cuantil conformal que se almacenan en `config.json` y se aplican en el método `classify()`, permitiendo devolver un conjunto de etiquetas cuando la confianza no es suficiente. También se integra una normalización previa al tokenizador que repara la sustitución de la épsilon latina por la griega, un defecto frecuente en textos kabyle reales.
+Los datos de entrenamiento provienen del dataset KabSentiment (12.000 ejemplos de entrenamiento, 1.500 de validación y 1.500 de test), equilibrado con 5.000 frases por clase y 15.000 en total, sin solapamiento de cadenas entre entrenamiento y test. Las etiquetas se proyectaron a partir de pares de frases inglés-cabilio de Tatoeba: el texto inglés se clasificó con un modelo auxiliar (la model card cita `cardiffnlp/...` de forma truncada) y la etiqueta se transfirió a la frase cabilia correspondiente.
+
+Una innovación destacable es la calibración conformal integrada: con q̂ = 0,8022 a una cobertura nominal del 95%, el modelo logra una cobertura empírica en test del 94,00% con un tamaño medio de conjunto de predicción de 1,13 etiquetas. Asimismo, el pipeline de preprocesado normaliza caracteres antes de la tokenización, lo que neutraliza sustituciones homoglíficas como la épsilon griega (U+03B5) por la épsilon latina (U+025B), presentes en un 2,60% a 3,19% de los registros en exportaciones públicas de texto cabilio.
 
 ## Capacidades
 
-- Clasificación de sentimiento en tres clases (negativo, neutral, positivo) para textos en kabyle.
-- Calibración conformal: devuelve un conjunto de etiquetas (p. ej. `{neutral, positive}`) cuando el texto no presenta una polaridad clara, con una cobertura empírica del 94,00% y un tamaño medio de conjunto de 1,13 etiquetas.
-- Robustez ante corrupción homoglífica: la normalización interna corrige la sustitución de `ɛ` por `ε`, manteniendo el rendimiento intacto (90,27% de precisión) incluso cuando todos los caracteres expuestos están corruptos.
-- Inferencia eficiente: al ser un modelo de 31M parámetros, es ligero y adecuado para despliegue en entornos con recursos limitados.
-- No soporta generación de texto, tool calling, agentes ni capacidades multimodales; es exclusivamente un clasificador de texto.
+- Clasificación de sentimiento en cabilio en tres clases: negativo, neutro y positivo.
+- Modelado de construcciones sintácticas complejas: negación bipartita (`ur … ara`), litotes y dependencias de clíticos.
+- Predicción calibrada con conjuntos conformales, que permite umbralizar la confianza y controlar la cobertura.
+- Robustez a corrupción homoglífica de caracteres gracias a la normalización previa a la tokenización.
+- Extracción de características mediante el encoder base (el modelo se etiqueta también como `feature-extraction`).
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidad multilingüe limitada al cabilio; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Análisis de opiniones en redes sociales en kabyle: el modelo puede clasificar publicaciones en plataformas como Facebook o X (antes Twitter) en negativo, neutral o positivo, permitiendo a marcas, organizaciones y medios monitorizar la percepción pública en tiempo real. Su robustez ante la corrupción de caracteres es clave, ya que los textos informales suelen contener errores de codificación.
-- Moderación de comentarios en foros y comunidades online: integrar el clasificador en un pipeline de moderación para detectar comentarios con tono negativo o abusivo, priorizando la revisión humana. La calibración conformal ayuda a evitar falsos positivos al devolver conjuntos de etiquetas cuando la polaridad es ambigua.
-- Análisis de reseñas de productos o servicios en kabyle: empresas que operan en regiones de habla kabyle pueden procesar reseñas de clientes para identificar áreas de mejora. El modelo distingue entre críticas constructivas (negativas) y comentarios neutros, facilitando la priorización.
-- Investigación sociolingüística: estudiar la polaridad en corpus kabyle para analizar tendencias de opinión, discurso público o evolución del lenguaje. Su precisión por clase (F1 entre 0,891 y 0,916) permite análisis fiables a nivel de corpus.
-- Atención al cliente automatizada: clasificar la actitud de los mensajes entrantes de clientes (quejas, consultas neutras, elogios) para enrutarlos al departamento adecuado o priorizar respuestas urgentes. El modelo puede ejecutarse en CPU, lo que facilita su integración en sistemas de bajo coste.
-- Análisis de noticias y medios de comunicación en kabyle: medir el tono de artículos periodísticos o boletines informativos, útil para estudios de sesgo mediático o seguimiento de la opinión pública sobre temas concretos.
+- Moderación y análisis de opinión en comunidades cabilófonas: el modelo clasifica comentarios y publicaciones en redes sociales o foros en cabilio, un idioma sin cobertura en la mayoría de clasificadores comerciales, con un macro-F1 de 0,9026 en test.
+- Monitorización de reputación de marca en medios locales: permite agregar el sentimiento de menciones en cabilio en portales de noticias y redes, usando la calibración conformal para descartar predicciones de baja confianza y reducir falsos positivos en informes.
+- Investigación sociolingüística y de opinión pública: análisis a escala de corpus en cabilio para estudiar polaridad en encuestas abiertas, comentarios legislativos o foros ciudadanos, con la ventaja de que el modelo maneja negación bipartita y litotes que los enfoques léxicos ignoran.
+- Enriquecimiento de datasets para otros modelos: el clasificador puede etiquetar automáticamente grandes volúmenes de texto cabilio y servir como generador de datos de entrenamiento o como baseline de comparación en trabajos sobre lenguas de bajos recursos.
+- Filtrado previo en pipelines de atención al cliente: en organizaciones que atienden en cabilio, el modelo puede priorizar tickets negativos o escalar casos con confianza alta, aprovechando la calibración para fijar umbrales operativos.
+- Detección de toxicidad y conflicto combinada con sentimiento: la señal de polaridad negativa puede alimentar sistemas de alerta temprana en plataformas comunitarias, con la salvedad de que el modelo no clasifica toxicidad por sí mismo.
+- Normalización de texto cabilio en preprocesados: el pipeline de normalización de caracteres homoglíficos puede reutilizarse como paso previo en otros sistemas de procesamiento de lengua cabilia.
 
 ## Benchmarks y rendimiento
 
-Los resultados oficiales, declarados por el autor en la model card, se basan en la partición de test de KabSentiment (1.500 oraciones, con 521 negativas, 490 neutras y 489 positivas). Se comparan tres sistemas sobre el mismo conjunto:
+Resultados declarados por el autor en el model-index y la model card (no verificados de forma independiente):
 
 | Sistema | Configuracion | Accuracy | Macro-F1 |
 |---|---|---|---|
-| Masinissa-31M (encoder congelado) | Sonda lineal | 77,53% | 0,7764 |
-| Masinissa-31M | Fine-tuning ordinario | 88,80% | 0,8880 |
-| **Masinissa-Sentiment** | Cinco semillas, promedio de pesos, calibrado | **90,27%** | **0,9026** |
+| Masinissa-31M | Encoder congelado, sonda lineal | 77,53% | 0,7764 |
+| Masinissa-31M | Ajuste fino, una semilla | 88,80% | 0,8880 |
+| Masinissa-Sentiment | Cinco semillas, promedio de pesos, calibrado | 90,27% | 0,9026 |
 
-Además, se reportan métricas por clase:
+Rendimiento por clase en el test de 1.500 frases:
 
-| Clase | Soporte | Precision | Recall | F1 |
+| Etiqueta | Soporte | Precision | Recall | F1 |
 |---|---|---|---|---|
 | neutral | 490 | 0,911 | 0,920 | 0,916 |
 | negative | 521 | 0,896 | 0,906 | 0,901 |
 | positive | 489 | 0,902 | 0,881 | 0,891 |
 
-En cuanto a robustez, el modelo mantiene un 90,27% de precisión y 0,9026 de macro-F1 cuando todos los caracteres expuestos a la corrupción homoglífica son sustituidos, gracias a la normalización interna. Si se omite dicha normalización, el rendimiento cae al 85,67% de precisión y 0,8563 de macro-F1, lo que demuestra la eficacia del mecanismo.
+Robustez a corrupción de caracteres:
+
+| Configuracion | Accuracy | Macro-F1 |
+|---|---|---|
+| Entrada limpia | 90,27% | 0,9026 |
+| Todos los caracteres expuestos corrompidos, pipeline por defecto | 90,27% | 0,9026 |
+| Todos los caracteres expuestos corrompidos, normalizador desactivado | 85,67% | 0,8563 |
+
+Validación del promediado multi-semilla:
+
+| Configuracion | Macro-F1 de validación |
+|---|---|
+| Mejor semilla individual (42) | 0,9119 |
+| Media de cinco semillas | 0,9105 |
+| Desviación estándar | 0,0011 |
+| Promedio uniforme de pesos | 0,9126 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 31M de parámetros, el modelo ocupa aproximadamente 124 MB en FP32 y 62 MB en FP16. Cabe en cualquier GPU con al menos 1 GB de VRAM, incluso en GPUs integradas.
-- GPU recomendadas: cualquier GPU moderna, desde una NVIDIA GTX 1650 hasta una RTX 4090. También es viable su ejecución en CPU, con latencias de milisegundos por inferencia.
-- Despliegue en consumer GPU: sí, sin restricciones. Es adecuado para entornos edge o dispositivos con recursos limitados.
-- Opciones de despliegue: al ser un modelo de transformers, puede servirse con Hugging Face Transformers, ONNX Runtime, o mediante frameworks como FastAPI para crear una API. También es compatible con herramientas como llama.cpp si se convierte a GGUF, aunque no se proporcionan cuantizaciones oficiales.
-- Latencia y throughput: no se han publicado mediciones oficiales, pero dado el tamaño del modelo, se espera una latencia inferior a 10 ms por muestra en GPU y de decenas de milisegundos en CPU.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,13 GB de pesos (31 millones de parámetros), más overhead de activaciones y tokenizador; en la práctica cabe en cualquier GPU con 1 GB o más.
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para cargas moderadas.
+- GPU recomendadas para alto throughput: A100, H100 o L4 para servir lotes grandes; para una sola instancia, cualquier GPU moderna es suficiente.
+- Opciones de despliegue: transformers con `pipeline("text-classification")`, TGI (Text Generation Inference no aplica a clasificación; usar Inference Endpoints o un servidor FastAPI propio), ONNX Runtime para exportación, y llama.cpp/Ollama no son adecuados porque el modelo no es generativo.
+- Requiere `trust_remote_code=True` por el código personalizado del repositorio (normalización y calibración).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput muy alto en GPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No existen otros modelos de análisis de sentimiento para kabyle ni para ninguna lengua bereber en el Hugging Face Hub, según la búsqueda realizada por el autor en agosto de 2026. Los únicos modelos etiquetados como `kab` en `text-classification` son identificadores de idioma o prompt-guards. Por tanto, no hay comparables directos. Como referencia, los modelos multilingües como XLM-R o mBERT podrían adaptarse, pero no se han publicado resultados en kabyle, y su rendimiento sería previsiblemente inferior debido a la escasez de datos de entrenamiento en esta lengua. Masinissa-Sentiment es, por ahora, la única opción específica para kabyle.
+| Modelo | Parametros | Contexto | Tarea | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Masinissa-Sentiment | 31,0 M | no disponible | Sentimiento cabilio 3 clases | 90,27% accuracy, 0,9026 macro-F1 | Apache 2.0 | Hugging Face |
+| Masinissa-31M (base) | 31,0 M | no disponible | Encoder de propósito general | 77,53% con sonda lineal; 88,80% ajustado | no disponible | Hugging Face |
+| Modelos `kab` en text-classification | no disponible | no disponible | Identificación de idioma y seguridad de prompts | no disponible | no disponible | Hugging Face |
+
+No se dispone de otros clasificadores de sentimiento comparables para cabilio u otras variedades amaziges en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente en kabyle; no es aplicable a otras lenguas bereberes como tashelhit, tarifit o tamasheq, ni a otros idiomas.
-- Al ser un modelo de 31M parámetros, su capacidad de capturar matices semánticos complejos es limitada en comparación con modelos más grandes. La confusión entre clases, especialmente entre positivo y negativo, se concentra en construcciones con negación, como se refleja en el recall de positivo (0,881).
-- La calibración conformal puede devolver conjuntos de etiquetas vacíos o múltiples, lo que requiere lógica adicional en la aplicación para manejar estos casos.
-- El corpus KabSentiment, aunque balanceado, puede contener sesgos socioculturales propios de los textos recopilados (redes sociales, foros, etc.), que podrían transferirse al modelo.
-- No se han publicado resultados de rendimiento en otros conjuntos de datos ni en entornos de producción, por lo que su comportamiento en dominios distintos al de entrenamiento no está verificado.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos de la organización agbalu para cualquier redistribución o modificación.
+- Sesgos: el modelo se entrena sobre etiquetas proyectadas desde texto inglés de Tatoeba, por lo que hereda los sesgos del clasificador auxiliar y posibles desajustes de traducción entre pares inglés-cabilio.
+- Alucinación: al ser un clasificador, no genera texto, pero puede producir predicciones erróneas con alta confianza en construcciones no vistas; la calibración conformal mitiga parcialmente este riesgo si se usa el conjunto de predicción.
+- Confusión principal: las frases positivas clasificadas como negativas (33 casos) dominan los errores, sobre todo con modismos de cumplido basados en negación; el recall de positivo es el más bajo (0,881).
+- Cobertura lingüística: solo cabilio; no se declara soporte para otras variedades amaziges (`shi`, `rif`, `taq`, `tzm`, `shy`) ni para code-switching con árabe o francés.
+- Dependencia del preprocesado: si se desactiva el normalizador, la accuracy cae del 90,27% al 85,67% bajo corrupción homoglífica total; en producción debe mantenerse el pipeline por defecto.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del dataset KabSentiment y de Tatoeba, de los que derivan las etiquetas.
+- Código personalizado: requiere `trust_remote_code=True`, lo que implica auditar el código del repositorio antes de desplegarlo en entornos sensibles.
+- Madurez: 38 descargas y 0 likes en el momento de la consulta; los resultados son declarados por el autor y no están verificados de forma independiente.
+- No apto para tareas generativas, de razonamiento multi-paso, tool calling ni agentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/agbalu/Masinissa-Sentiment
 - Modelo base: https://huggingface.co/agbalu/Masinissa-31M
 - Dataset KabSentiment: https://huggingface.co/datasets/agbalu/KabSentiment
-- Organización agbalu: https://huggingface.co/agbalu
-- Repositorio GitHub: https://github.com/abderahmane-ai/agbalu
-- Paper sobre weight averaging (Wortsman et al., ICML 2022): https://arxiv.org/abs/2203.05482
-- Referencias adicionales citadas en la model card: https://arxiv.org/abs/2202.03829 y https://arxiv.org/abs/1905.09788
+- Promediado de pesos (Wortsman et al., ICML 2022): https://arxiv.org/abs/2203.05482
+- Referencia arXiv 2202.03829: https://arxiv.org/abs/2202.03829
+- Referencia arXiv 1905.09788: https://arxiv.org/abs/1905.09788

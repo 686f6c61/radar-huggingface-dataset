@@ -5,7 +5,7 @@
   "author": "hauchieh",
   "url": "https://huggingface.co/hauchieh/truthlens-models",
   "created_at": "2026-08-18T16:20:55.000Z",
-  "updated_at": "2026-08-29T10:45:47.000Z",
+  "updated_at": "2026-12-06T03:25:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -17,7 +17,6 @@
   "tags": [
     "onnx",
     "ai-detection",
-    "onnxruntime-web",
     "text-classification",
     "en",
     "zh",
@@ -29,8 +28,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 989703131,
-  "storage_human": "990 MB",
+  "storage_bytes": 615170294,
+  "storage_human": "615 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

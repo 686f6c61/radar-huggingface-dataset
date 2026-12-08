@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "QuantVex — Quantitative AI Intelligence",
-      "url": "https://quant-vex.com/index.html",
-      "snippet": "QuantVex — AI-powered quantitative market intelligence. Price prediction, risk analysis and bubble detection for serious traders."
-    },
-    {
-      "title": "Verification-First Agri Export Execution | Veriklar Nexus",
-      "url": "https://veriklarnexus.com/",
-      "snippet": "Veriklar Nexus is an Indian agricultural export operator enabling structured cross-border trade through a verification-first execution model within the Indian Agricultural Export Domain. We operate through verified agricultural supply lines to support compliance-sensitive exports to global markets."
-    }
-  ]
+  "sources": []
 }

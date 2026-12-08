@@ -2,50 +2,49 @@
 
 ## Resumen
 
-`rstaruch/qwen3-0.6b-gec-draft` es un ajuste fino completo (full fine-tune) del modelo base Qwen3-0.6B de Alibaba, especializado en corrección gramatical (grammatical error correction, GEC) de textos en ucraniano, alemán e inglés. Lo publica el usuario independiente rstaruch bajo licencia Apache 2.0 y su propósito principal es actuar como modelo borrador (draft model) en un esquema de decodificación especulativa estándar junto al modelo mayor `rstaruch/qwen3-8b-gec`.
+qwen3-0.6b-gec-draft es un ajuste fino completo (full finetune) del modelo base Qwen/Qwen3-0.6B, desarrollado por el usuario rstaruch, especializado en corrección gramatical y de errores lingüísticos (grammatical error correction, GEC) en textos en ucraniano, alemán e inglés. Con 596 millones de parámetros, el modelo resuelve una tarea acotada y concreta: recibir un texto con errores y devolver únicamente la versión corregida, sin explicaciones ni texto adicional.
 
-Con 596.049.920 parámetros reales (según los pesos en safetensors) y un repositorio de 1,2 GB, es un modelo compacto pensado para generar tokens candidatos rápidamente y que un verificador de mayor tamaño los valide. La tarea está acotada: recibe un texto con errores precedido de una instrucción fija y devuelve únicamente el texto corregido, sin razonamiento intermedio (thinking desactivado).
+Su particularidad principal es que no se concibió como modelo de propósito general, sino como modelo borrador (draft model) para decodificación especulativa estándar junto a rstaruch/qwen3-8b-gec, un modelo mayor del mismo autor. En ese papel, el modelo pequeño propone tokens que el modelo grande verifica, acelerando la inferencia sin alterar la salida final. Es relevante ahora por dos motivos: la corrección gramatical multilingüe sigue siendo una necesidad práctica en herramientas de edición y publicación, y la decodificación especulativa se ha consolidado como técnica estándar para reducir latencia en despliegues de producción.
 
-Su relevancia es doble: por un lado ofrece una solución de corrección gramatical multilingüe (ucraniano, alemán, inglés) de muy bajo coste computacional; por otro, ejemplifica un patrón de despliegue poco habitual, el de publicar explícitamente el modelo borrador de un sistema especulativo como artefacto independiente y reutilizable. No se han publicado resultados de benchmarks ni métricas de calidad en la información disponible.
+El modelo hereda la arquitectura transformer de Qwen3-0.6B, se distribuye en safetensors y está pensado para servirse con vLLM con decodificación greedy (temperature=0) y thinking desactivado. Su licencia CC BY-NC 4.0 restringe el uso comercial, lo que condiciona su adopción fuera del ámbito de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino completo del base Qwen/Qwen3-0.6B |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el repo no documenta variantes GGUF/AWQ/GPTQ) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (no especificada en la model card; la del modelo base Qwen3-0.6B no se detalla en la informacion proporcionada) |
+| Tipos de cuantizacion | no disponible (el repo contiene pesos safetensors; no se documentan cuantizaciones publicadas) |
 | Idiomas soportados | ucraniano (uk), aleman (de), ingles (en) |
-| Licencia | Apache 2.0 |
+| Licencia | CC BY-NC 4.0 (uso no comercial); el modelo base Qwen/Qwen3-0.6B conserva Apache-2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B, un transformer decoder-only de la familia Qwen3, y se ha sometido a un ajuste fino completo (no LoRA ni adaptadores) sobre datos de corrección gramatical en tres idiomas. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO; estos datos figuran como no disponibles.
+El modelo es un ajuste fino completo de Qwen/Qwen3-0.6B, un transformer decoder-only denso de 596 millones de parámetros. No se trata de un MoE ni de una arquitectura híbrida: es un modelo pequeño y denso, lo que explica su idoneidad como borrador en decodificación especulativa, donde el coste por token propuesto debe ser bajo. La model card no detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron fases de RLHF o DPO; esa información no está disponible.
 
-La innovación técnica relevante no está en la arquitectura sino en el rol para el que se entrenó: es el draft model de un sistema de decodificación especulativa estándar cuyo modelo verificador es `rstaruch/qwen3-8b-gec`. En este esquema, el modelo de 0,6B propone secuencias de tokens que el modelo de 8B acepta o rechaza, acelerando la generación sin alterar la distribución de salida del verificador. El repositorio incluye una plantilla de chat propia (`chat_template.jinja`) que fuerza `enable_thinking=False` y un bloque `<think>` vacío, de modo que el modelo no emite razonamiento y devuelve directamente el texto corregido.
+La innovación destacable no está en el entrenamiento en sí, sino en el uso previsto: el modelo se entrena específicamente como draft model para decodificación especulativa estándar con rstaruch/qwen3-8b-gec. La corrección gramatical es una tarea con alta predecibilidad local (muchos tokens corregidos coinciden con los del texto original), lo que favorece que un modelo pequeño acierte las propuestas y el modelo grande solo tenga que verificar, acelerando la generación. El prompt es fijo y se envía como un único mensaje de usuario con la instrucción de corregir y devolver solo el texto corregido; se usa la plantilla de chat incluida (chat_template.jinja) con thinking desactivado.
 
 ## Capacidades
 
-- Corrección gramatical, ortográfica y de puntuación en ucraniano, alemán e inglés.
-- Generación de texto condicionada a una instrucción fija con formato de mensaje de usuario único.
-- Salida restringida al texto corregido, sin explicaciones ni etiquetas adicionales.
-- Modo thinking desactivado por diseño mediante la plantilla de chat incluida.
-- Compatibilidad con el pipeline `text-generation` de transformers y con text-generation-inference / endpoints compatibles.
-- Uso como draft model en decodificación especulativa junto a `rstaruch/qwen3-8b-gec`.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni razonamiento multi-paso.
+- Corrección gramatical y de errores lingüísticos en ucraniano, alemán e inglés, devolviendo únicamente el texto corregido.
+- Generación de texto condicionada por un prompt de instrucción fijo; no está diseñado para instrucciones libres.
+- Multilingüismo limitado a los tres idiomas declarados (uk, de, en).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad de visión ni de audio.
+- Modo thinking desactivado por diseño (enable_thinking=False); la plantilla incluye etiquetas think vacías.
 
 ## Casos de uso
 
-- Revisión ortográfica y gramatical de documentación técnica en inglés: se envía cada párrafo con la instrucción fija y el modelo devuelve la versión corregida, lo que permite integrarlo en un pre-commit hook o en un paso de CI que valide los ficheros Markdown antes de fusionar.
-- Normalización de textos en alemán para pipelines de datos: corrección previa al entrenamiento o a la indexación de corpus, reduciendo ruido ortográfico que degrada la calidad de embeddings y de modelos posteriores.
-- Corrección de contenido en ucraniano en plataformas editoriales: al ser uno de los tres idiomas soportados y un par de recursos escasos, cubre un hueco donde hay pocos modelos especializados de acceso abierto.
-- Aceleración de un corrector de mayor calidad: desplegado como draft model de `rstaruch/qwen3-8b-gec` con decodificación especulativa, reduce la latencia del corrector de 8B manteniendo su distribución de salida.
-- Servicio de corrección en tiempo real de bajo coste: con 0,6B de parámetros puede servirse en una única GPU de gama consumer y atender peticiones con `temperature=0` para resultados deterministas y reproducibles.
-- Preprocesado de mensajes de usuario en un chatbot: limpiar errores gramaticales antes de pasarlos a un modelo mayor de razonamiento, mejorando la calidad de las respuestas sin gastar capacidad del modelo principal.
-- Evaluación comparativa de sistemas GEC: al estar publicado con licencia Apache 2.0, sirve como línea base reproducible para experimentos académicos en corrección multilingüe.
+- Corrección de textos en herramientas de edición: el modelo recibe un párrafo con errores y devuelve la versión corregida, integrable en editores o correctores de estilo para autores que escriben en ucraniano, alemán o inglés.
+- Aceleración de un corrector mayor mediante decodificación especulativa: desplegado junto a rstaruch/qwen3-8b-gec, propone tokens que el modelo de 8B verifica, reduciendo la latencia del pipeline de corrección sin cambiar la salida final.
+- Preprocesado de corpus multilingües: limpieza gramatical de textos recopilados en los tres idiomas antes de usarlos en entrenamiento o análisis, con decodificación greedy para resultados deterministas.
+- Corrección en flujos de publicación: revisión automática de borradores de artículos o documentación en inglés y alemán antes de su publicación, con salida directa del texto corregido sin explicaciones.
+- Localización y control de calidad de traducciones: verificación de la gramática de textos traducidos al ucraniano o al alemán, donde los errores de concordancia y caso son frecuentes.
+- Investigación en GEC y decodificación especulativa: modelo pequeño y de licencia no comercial útil como baseline o como borrador en experimentos académicos sobre corrección gramatical y aceleración de inferencia.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 1,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica cabe holgadamente en 4 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 0,6-0,8 GB de pesos; en 4 bits, alrededor de 0,3-0,4 GB (estimaciones por tamaño, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 lo ejecutan sin problema.
-- Cabe en GPU consumer: sí, en la práctica totalidad de tarjetas actuales con 4 GB o más.
-- Opciones de despliegue: vLLM (comando documentado en la model card con `--reasoning-parser qwen3` y `--default-chat-template-kwargs '{"enable_thinking": false}'`), transformers con `tokenizer.apply_chat_template`, y TGI por compatibilidad de pipeline. No se documentan instrucciones para llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponibles; al tratarse de un modelo de 0,6B se espera una latencia muy baja por token, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: en fp16, los 596 millones de parámetros ocupan aproximadamente 1,2 GB de pesos; con overhead de activaciones y caché KV, un despliegue típico requiere del orden de 2 a 4 GB de VRAM, aunque no se documentan medidas oficiales.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer modernas con 4 GB o más de VRAM.
+- Opciones de despliegue: vLLM es la opción documentada por el autor (vllm serve con reasoning-parser qwen3 y enable_thinking=false); también es compatible con text-generation-inference y con transformers. No se documenta soporte de llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles; al ser un modelo de 0,6B, la latencia por token es baja, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rstaruch/qwen3-0.6b-gec-draft | 596 M | no disponible | uk, de, en | Apache 2.0 | GEC + draft model |
-| Qwen/Qwen3-0.6B (base) | 0,6 B | no disponible | multilingue | Apache 2.0 | Generacion general |
-| rstaruch/qwen3-8b-gec | ~8 B (no confirmado) | no disponible | uk, de, en | no disponible | GEC (verificador) |
+| rstaruch/qwen3-0.6b-gec-draft | 596 M | no disponible | GEC (uk, de, en) + draft para decodificacion especulativa | CC BY-NC 4.0 | Hugging Face |
+| rstaruch/qwen3-8b-gec | no disponible en la informacion proporcionada | no disponible | GEC (uk, de, en) | no disponible en la informacion proporcionada | Hugging Face |
+| Qwen/Qwen3-0.6B | 596 M | no disponible en la informacion proporcionada | Generacion de texto general | Apache-2.0 | Hugging Face |
 
-La comparación con correctores gramaticales especializados de terceros (por ejemplo, modelos tipo GECToR o seq2seq dedicados) no está disponible en la información proporcionada. Frente a su modelo base, la diferencia es el ajuste fino completo para la tarea GEC y la plantilla de chat con thinking desactivado; frente al modelo de 8B del mismo autor, la diferencia es el tamaño y el rol (borrador frente a verificador).
+La comparación con alternativas de GEC de otros autores no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre datos no especificados, puede heredar sesgos de ese corpus y del modelo base Qwen3.
-- Riesgo de alucinación: aunque la tarea es de reescritura acotada, un modelo de 0,6B puede introducir cambios no solicitados, omitir errores o alterar el significado en frases largas o ambiguas.
-- Limitaciones de contexto e idioma: solo se declaran ucraniano, alemán e inglés; no hay datos sobre la longitud máxima de contexto soportada ni sobre el rendimiento en textos muy largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-0.6B y citar correctamente la procedencia.
-- En producción: usar `temperature=0`, ya que `generation_config.json` conserva los valores de muestreo del modelo base; ignorarlo produce salidas no deterministas.
-- Es un modelo borrador: su uso previsto es la decodificación especulativa con `rstaruch/qwen3-8b-gec`; emplearlo en solitario como corrector de producción no está validado con métricas publicadas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria ni reportes de uso.
+- Licencia CC BY-NC 4.0: no se permite el uso comercial; cualquier despliegue en producto requiere autorización o un modelo con licencia permisiva.
+- El modelo base Qwen/Qwen3-0.6B está bajo Apache-2.0, pero el ajuste fino cambia la licencia del modelo derivado.
+- Es un modelo de 0,6B parámetros: su capacidad de razonamiento y de manejar instrucciones complejas es limitada; está pensado para una tarea acotada con prompt fijo.
+- Riesgo de alucinación y de reescritura no solicitada: al devolver solo texto corregido, puede introducir cambios que alteren el significado original; conviene validar en producción.
+- Cobertura lingüística restringida a ucraniano, alemán e inglés; no se garantiza comportamiento en otros idiomas.
+- No se documentan sesgos conocidos ni evaluación de sesgos; al ser un ajuste sobre Qwen3-0.6B, puede heredar sesgos del modelo base.
+- La model card advierte de usar decodificación greedy (temperature=0), ya que generation_config.json conserva los valores de muestreo del modelo base; usar muestreo puede degradar la calidad.
+- Requiere thinking desactivado y la plantilla de chat incluida; un uso incorrecto de la plantilla puede producir salidas mal formadas.
+- No se documenta la longitud de contexto soportada, lo que dificulta planificar el tamaño de los textos a corregir.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rstaruch/qwen3-0.6b-gec-draft
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Modelo verificador del sistema especulativo: https://huggingface.co/rstaruch/qwen3-8b-gec
+- Modelo mayor para decodificacion especulativa: https://huggingface.co/rstaruch/qwen3-8b-gec
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
+- Licencia Apache-2.0 del modelo base: https://www.apache.org/licenses/LICENSE-2.0/

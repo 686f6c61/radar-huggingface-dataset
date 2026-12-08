@@ -2,92 +2,93 @@
 
 ## Resumen
 
-OmniVCus es una familia de modelos de personalización de vídeo (video customization) desarrollada por CaiYuanhao y presentada en NeurIPS 2025. El modelo resuelve el problema de generar vídeos controlados por un sujeto de referencia combinado con condiciones multimodales adicionales: máscaras, mapas de profundidad o instrucciones textuales. A diferencia de enfoques de optimización por vídeo (por ejemplo, fine-tuning por instancia), OmniVCus es un método feedforward: una sola pasada de inferencia produce el vídeo personalizado.
+OmniVCus es una familia de modelos de difusion para personalizacion de video (video customization) guiada por multiples condiciones multimodales, presentada en NeurIPS 2025. El modelo permite generar videos en los que un sujeto de referencia (imagen) se integra en nuevas escenas controladas por mapas de profundidad, mascaras o instrucciones textuales. Resuelve el problema de la personalizacion sujeto-driven de video, donde el reto es preservar la identidad del sujeto a lo largo del tiempo manteniendo coherencia temporal y control espacial.
 
-La familia se compone de tres variantes construidas sobre los modelos base Wan2.1-T2V-1.3B, Wan2.1-T2V-14B y Wan2.2-T2V-A14B, lo que permite elegir entre un modelo ligero (1.300 millones de parámetros) y variantes de mayor calidad (14B y A14B). Las tareas soportadas incluyen reference-to-video, reference-mask-to-video, reference-depth-to-video y reference-instruction-to-video.
+La familia se construye mediante fine-tuning sobre los modelos base de Wan: Wan2.1-T2V-1.3B, Wan2.1-T2V-14B y Wan2.2-T2V-A14B, incorporando ademas el enfoque VACE como linea base comparativa. Se distribuyen tres variantes (2.1-1.3B, 2.1-14B y 2.2-14B) que cubren desde un tamano apto para GPU de consumo hasta variantes de alta calidad para produccion.
 
-Es relevante ahora porque ofrece una alternativa abierta (licencia Apache 2.0) a VACE, el método de referencia en personalización de vídeo, con soporte para control multimodal en un único pipeline. El repositorio ocupa 19,8 GB e incluye los pesos de las tres variantes.
+Es relevante ahora porque unifica en un solo marco tareas que antes requerían modelos separados (reference-to-video, reference-mask-to-video, reference-depth-to-video, reference-instruction-to-video) y porque su variante de 1.3B hace viable la personalizacion de video en hardware asequible. El repositorio pesa 135,8 GB e incluye pesos en safetensors compatibles con diffusers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión para generación de vídeo (basado en Wan2.1/Wan2.2 T2V) |
-| Parametros totales | 1.3B (variante 2.1-1.3B); 14B (variante 2.1-14B); A14B (variante 2.2-14B) |
+| Arquitectura | Diffusion transformer (DiT) de video, fine-tune sobre Wan2.1/Wan2.2 (con componente VACE) |
+| Parametros totales | 1,3B (variante 2.1-1.3B); 14B (variantes 2.1-14B y 2.2-14B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (modelo de difusion de video; ventana expresada en frames, no en tokens) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 19,8 GB; presumiblemente safetensors, no confirmado) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-OmniVCus se construye sobre los modelos de difusión texto-a-vídeo Wan2.1-T2V-1.3B, Wan2.1-T2V-14B y Wan2.2-T2V-A14B mediante fine-tuning. La innovación principal es la inyección de condiciones multimodales de control (imagen de referencia del sujeto, máscaras, mapas de profundidad e instrucciones textuales) en un esquema feedforward, evitando la optimización por instancia típica de trabajos anteriores de personalización de sujeto. El modelo permite combinar la identidad del sujeto de referencia con la estructura espacial aportada por máscaras o profundidad, o con instrucciones en lenguaje natural.
+OmniVCus se basa en la arquitectura de difusion transformer de video de la familia Wan, adaptada mediante fine-tuning para aceptar condiciones multimodales adicionales: una imagen de referencia del sujeto, un video de profundidad o de mascara, y un prompt textual. El modelo incorpora el paradigma de control de VACE (que combina control espacial y de movimiento) como punto de partida y lo extiende con un mecanismo de inyeccion de identidad del sujeto (subject-driven) que mantiene la consistencia del sujeto de referencia a lo largo de los frames generados.
 
-Los detalles concretos sobre el número de tokens de entrenamiento, la composición del dataset y el uso de RLHF/DPO no están disponibles en la información proporcionada. El autor publica dos datasets asociados: CaiYuanhao/OmniVCus-Train y CaiYuanhao/OmniVCus-Test. La comparación cualitativa de la model card frente a VACE muestra ejemplos de reference-to-video y reference-mask-to-video para las variantes 1.3B y 14B.
+El entrenamiento se realizo sobre los datasets propios OmniVCus-Train y OmniVCus-Test, publicados por el autor. No se detalla en la informacion disponible el numero exacto de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables de forma estandar a modelos de difusion). La innovacion principal es el caracter feedforward del metodo: un unico pase permite generar el video personalizado sin optimizacion por instancia, a diferencia de enfoques de personalizacion basados en ajuste por sujeto.
 
 ## Capacidades
 
-- Generación de vídeo condicionada por una imagen de referencia del sujeto (reference-to-video).
-- Generación de vídeo condicionada por referencia y máscara (reference-mask-to-video), útil para control espacial de la región a personalizar.
-- Generación de vídeo condicionada por referencia y mapa de profundidad (reference-depth-to-video), para control de estructura 3D.
-- Generación de vídeo condicionada por referencia e instrucción textual (reference-instruction-to-video).
-- Personalización feedforward: no requiere optimización por vídeo en tiempo de inferencia.
-- Entrada multimodal: vídeo, imagen y texto.
-- Soporte de prompts textuales en inglés para describir la escena.
-- No se documentan capacidades de tool calling, agentes, audio ni thinking mode (no aplicables a un modelo de generación de vídeo).
+- Generacion de video personalizado sujeto-driven a partir de una imagen de referencia.
+- Reference-to-video: integra un sujeto de referencia en una nueva escena descrita por texto.
+- Reference-mask-to-video: control espacial mediante mascaras de video.
+- Reference-depth-to-video: control de estructura y movimiento mediante mapas de profundidad.
+- Reference-instruction-to-video: control mediante instrucciones textuales.
+- Coherencia temporal e identidad del sujeto a lo largo del video generado.
+- Entrada multimodal: imagen, video (profundidad/mascara) y texto.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Publicidad personalizada: introducir un producto o modelo concreto (imagen de referencia) en escenas generadas a partir de un prompt, manteniendo la identidad del sujeto en todos los planos.
-- Posproducción con control de máscara: sustituir o personalizar una región concreta del vídeo usando reference-mask-to-video, preservando el resto del fotograma original.
-- Control de estructura mediante profundidad: generar variaciones de una escena respetando la geometría y el movimiento capturados en un mapa de profundidad, útil en previsualización de VFX.
-- Creación de contenido para redes sociales: generar clips cortos con un personaje consistente a partir de una sola imagen de referencia y una instrucción textual.
-- Prototipado de escenas para cine o animación: iterar sobre composiciones con control de sujeto, máscara y profundidad antes de la producción final.
-- Investigación en generación de vídeo: punto de partida abierto (Apache 2.0) para experimentar con personalización de sujeto y control multimodal, con variantes de 1.3B (asequible) y 14B (mayor calidad).
-- Aumento de datos sintéticos: generar vídeos con sujetos controlados para entrenar otros modelos de visión.
+- Produccion audiovisual con actores virtuales: insertar un personaje de referencia en escenas nuevas controladas por profundidad para mantener la composicion y el movimiento deseados por el director.
+- Publicidad personalizada: generar variantes de un anuncio donde un producto o modelo de referencia aparece en distintos entornos, usando mascaras para controlar la colocacion del sujeto.
+- Previsualizacion de VFX: sustituir un actor por un sujeto de referencia en una secuencia guiada por mapas de profundidad para validar la integracion antes del render final.
+- Creacion de contenido para redes sociales: la variante 2.1-1.3B permite generar clips personalizados en GPU de consumo, ideal para creadores individuales.
+- Animacion de personajes consistentes: mantener la identidad de un personaje a lo largo de multiples planos usando la misma imagen de referencia y distintos controles de profundidad.
+- Prototipado de videojuegos y cinemáticas: generar secuencias de video con personajes de referencia integrados en escenarios controlados por mascaras para cinemáticas preliminares.
+- Edicion de video guiada por instrucciones: modificar un video existente sustituyendo el sujeto por uno de referencia mediante el modo reference-instruction-to-video.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos (métricas numéricas tipo FVD, CLIP-score, etc.) en la información disponible. La model card únicamente incluye comparaciones cualitativas mediante GIF frente a VACE en tareas de reference-to-video y reference-mask-to-video para las variantes 1.3B y 14B.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card incluye comparaciones cualitativas (GIFs) frente a VACE-2.1-1.3B en tareas de reference-depth-to-video y reference-mask-to-video, pero no tablas con metricas cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa para modelos de difusión de vídeo de tamaño comparable, la variante 1.3B requiere del orden de 10-16 GB en precisión reducida y la variante 14B del orden de 40-80 GB, pero estos valores no están confirmados por el autor.
-- GPU recomendadas: no disponible. Por tamaño, la variante 14B requiere GPUs de datacenter (A100 80 GB, H100) para inferencia sin cuantización; la variante 1.3B podría caber en GPUs consumer de gama alta (RTX 4090, 24 GB), sin confirmación oficial.
-- Despliegue: el autor referencia DiffSynth-Studio en el repositorio (rutas gif_demo dentro de DiffSynth-Studio), lo que sugiere ese framework como vía de inferencia. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusión de vídeo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; la variante 2.1-1.3B es la mas ligera y esta pensada para ser ejecutable en hardware mas modesto, mientras que las variantes de 14B requieren GPUs de gama alta.
+- GPU recomendadas: variante 1.3B en GPUs de consumo (gama RTX 4090 y similares); variantes 14B en A100/H100 o GPUs con gran cantidad de VRAM.
+- Cabe en consumer GPU: la variante 2.1-1.3B es la candidata para GPU de consumo; las variantes 14B no se recomiendan para consumer.
+- Opciones de despliegue: diffusers (libreria oficial del repo), con integracion en el ecosistema DiffSynth-Studio segun los ejemplos de la model card; demo online en Hugging Face Spaces (Gradio).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Control multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OmniVCus (2.1-1.3B / 2.1-14B / 2.2-14B) | 1.3B / 14B / A14B | no disponible | Personalización de vídeo multimodal | Apache 2.0 | Hugging Face |
-| VACE (referencia en la model card) | no disponible | no disponible | Personalización y control de vídeo | no disponible en la información | no disponible en la información |
-| Wan2.1-T2V-1.3B (modelo base) | 1.3B | no disponible | Texto-a-vídeo | no disponible en la información | Hugging Face (Wan-AI) |
-| Wan2.1-T2V-14B / Wan2.2-T2V-A14B (modelos base) | 14B / A14B | no disponible | Texto-a-vídeo | no disponible en la información | Hugging Face (Wan-AI) |
+| OmniVCus 2.1-1.3B | 1,3B | Video customization sujeto-driven | Imagen + profundidad/mascara + texto | apache-2.0 | Hugging Face |
+| OmniVCus 2.1-14B / 2.2-14B | 14B | Video customization sujeto-driven | Imagen + profundidad/mascara + texto | apache-2.0 | Hugging Face |
+| VACE (Wan) | 1,3B / 14B | Control de video (depth/mask) | Profundidad/mascara + texto | no disponible | Hugging Face |
+| Wan2.1-T2V-1.3B (base) | 1,3B | Texto a video | Solo texto | apache-2.0 | Hugging Face |
 
-La comparación cuantitativa con VACE no está disponible más allá de los ejemplos cualitativos de la model card.
+OmniVCus se posiciona frente a VACE anadiendo personalizacion sujeto-driven sobre el control espacial, y frente a los modelos base Wan anadiendo la condicion de imagen de referencia. Los datos cuantitativos de rendimiento comparado no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de inglés; los prompts en otros idiomas pueden degradar la calidad.
-- Riesgo de artefactos y deriva de identidad en vídeos largos o con movimiento complejo, habitual en modelos de difusión de vídeo; no cuantificado por el autor.
-- No se documentan sesgos específicos del dataset de entrenamiento; al derivar de Wan2.1/Wan2.2, hereda los sesgos de esos modelos base.
-- Riesgo de alucinación visual: el modelo puede generar detalles inconsistentes con la referencia o la instrucción.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los modelos base Wan2.1/Wan2.2 de los que deriva.
-- No hay benchmarks cuantitativos publicados que permitan estimar la calidad frente a alternativas en producción.
-- Requisitos de hardware no documentados oficialmente; la variante 14B exige recursos considerables.
-- El repositorio tiene 0 descargas y 6 likes en el momento de la consulta, lo que indica adopción aún muy limitada.
+- Solo soporta ingles como idioma documentado; los prompts en otros idiomas pueden degradar la calidad.
+- Riesgo de alucinacion visual: como modelo de difusion, puede generar detalles inconsistentes o artefactos, especialmente en la variante de 1.3B.
+- Sesgos potenciales heredados de los datos de entrenamiento y de los modelos base Wan; no se documenta una evaluacion de sesgos.
+- La coherencia de identidad del sujeto puede degradarse en videos largos o con movimientos complejos.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos base Wan y de los datasets empleados.
+- Requiere condiciones de control (profundidad o mascara) de calidad para obtener buenos resultados; la calidad del control condiciona la salida.
+- No es un modelo de lenguaje: no soporta razonamiento textual, tool calling ni agentes.
+- El repositorio es grande (135,8 GB) por incluir multiples variantes; la descarga e inferencia requieren planificacion de recursos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CaiYuanhao/OmniVCus
+- Paper (arXiv): https://arxiv.org/abs/2506.23361
+- Pagina del proyecto: https://caiyuanhao1998.github.io/project/OmniVCus/
+- Repositorio GitHub: https://github.com/caiyuanhao1998/Open-OmniVCus
+- Demo online: https://huggingface.co/spaces/CaiYuanhao/OmniVCus
 - Dataset de entrenamiento: https://huggingface.co/datasets/CaiYuanhao/OmniVCus-Train
 - Dataset de test: https://huggingface.co/datasets/CaiYuanhao/OmniVCus-Test
-- Paper (arXiv): https://arxiv.org/abs/2506.23361
-- Repositorio GitHub (Open-OmniVCus): https://github.com/caiyuanhao1998/Open-OmniVCus
 - Modelo base Wan2.1-T2V-1.3B: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
-- Modelo base Wan2.1-T2V-14B: https://huggingface.co/Wan-AI/Wan2.1-T2V-14B
-- Modelo base Wan2.2-T2V-A14B: https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B

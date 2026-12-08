@@ -5,7 +5,7 @@
   "author": "llamaindex",
   "url": "https://huggingface.co/llamaindex/OCRia-nano-1",
   "created_at": "2026-11-03T21:44:40.000Z",
-  "updated_at": "2026-12-04T02:01:14.000Z",
+  "updated_at": "2026-12-07T15:35:13.000Z",
   "license": "ocria-nano-1-license",
   "license_family": "unknown",
   "pipeline_tag": "image-to-text",
@@ -30,13 +30,13 @@
     "license:other",
     "region:us"
   ],
-  "likes": 548,
+  "likes": 553,
   "downloads_30d": 30184,
   "trending_score": 38.5,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 72141471,
-  "storage_human": "72 MB",
+  "storage_bytes": 132200263,
+  "storage_human": "132 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "llamaindex/OCRia-nano",
+  "renamed_at": "2026-12-08T09:45:05.374Z",
   "benchmarks": [],
   "sources": []
 }

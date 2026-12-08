@@ -2,101 +2,89 @@
 
 ## Resumen
 
-Qwen3-VL-8B-Instruct-Sumtablets-V2-bnb-4b es un ajuste fino mediante QLoRA del modelo multimodal Qwen3-VL-8B-Instruct, especializado en la transliteración automática de secuencias de signos cuneiformes sumerios a transliteración latina académica. Lo desarrolla el usuario TRACCERR y está pensado como herramienta de asistencia para asiriólogos, investigadores de humanidades digitales y desarrolladores que trabajan con corpus mesopotámicos, en particular con datos de la Cuneiform Digital Library Initiative (CDLI).
+Qwen3-VL-8B-Instruct-Sumtablets-V2-bnb-4b es un ajuste fino (fine-tune) del modelo multimodal Qwen3-VL-8B-Instruct, desarrollado por el usuario TRACCERR y especializado en el dominio de la asiriología y las lenguas muertas de Mesopotamia. El modelo parte del checkpoint ya cuantizado en 4 bits de Unsloth (`unsloth/Qwen3-VL-8B-Instruct-unsloth-bnb-4bit`) y se ha adaptado mediante LoRA/QLoRA (herramienta Unsloth) sobre el conjunto de datos `colesimmons/SumTablets`, orientado a tablillas cuneiformes sumerias y acadias. Su propósito es asistir en tareas de transliteración, interpretación y análisis filológico de textos cuneiformes, un nicho donde los modelos generalistas rinden de forma deficiente.
 
-El modelo parte de la torre de lenguaje de Qwen3-VL (aproximadamente 8.190 millones de parámetros según los pesos en safetensors), cuantizado en NF4 de 4 bits, y se entrena sobre el conjunto de datos SumTablets (82.452 muestras de entrenamiento). La tarea aprendida es la conversión de nombres de signos en ASCII (`glyph_names`) a transliteración académica con marcadores estructurales, determinativos divinos y numerales sexagesimales.
+El modelo conserva la arquitectura transformer multimodal de la familia Qwen3-VL, con aproximadamente 8.190 millones de parámetros totales (dato de safetensors), y añade capacidades específicas para el sumerio (código ISO `sux`) y el inglés. Es relevante porque demuestra la viabilidad de especializar modelos de visión-lenguaje de tamaño medio en dominios humanísticos muy restringidos, donde los datos son escasos y el vocabulario técnico es altamente específico.
 
-Su relevancia radica en la escasez de modelos abiertos para lenguas muertas y en la dificultad del dominio: la transliteración cuneiforme exige preservar diacríticos, subíndices y convenciones editoriales muy específicas. El autor reporta una coincidencia media de tokens del 92,4 % en el conjunto de test retenido, aunque no se han publicado resultados en benchmarks estándar de NLP.
+La licencia es propietaria (`traccerr-tful-1.1`), el acceso está restringido (gated) en Hugging Face y el repositorio ocupa 55 GB, lo que incluye pesos en formato transformers y GGUF. Se trata de un modelo de investigación más que de producción general, pensado para digital humanities y proyectos de arqueología asistida por IA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-VL (modelo vision-lenguaje; solo se ajusta la torre de lenguaje) |
+| Arquitectura | Transformer multimodal (base Qwen3-VL-8B-Instruct), ajuste fino LoRA/QLoRA |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (longitud máxima de secuencia usada en entrenamiento); contexto nativo del modelo base no disponible en la información proporcionada |
-| Tipos de cuantizacion | NF4 4-bit (QLoRA); pesos publicados en bnb-4bit; el repositorio incluye también formato GGUF |
-| Idiomas soportados | sumerio (sux) y inglés (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (bnb-4bit) y GGUF |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-VL-8B-Instruct, no confirmada) |
+| Tipos de cuantizacion | 4 bits (bnb-4bit) en el checkpoint base; se distribuyen pesos GGUF ademas de transformers |
+| Idiomas soportados | sux (sumerio), en (ingles) |
+| Licencia | traccerr-tful-1.1 (propietaria, acceso restringido/gated) |
+| Formato de pesos | safetensors (transformers) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste QLoRA sobre `unsloth/Qwen3-VL-8B-Instruct-unsloth-bnb-4bit`, una cuantización NF4 de 4 bits del Qwen3-VL-8B-Instruct original. Solo se entrenan 43,6 millones de parámetros (0,50 % del total) mediante adaptadores LoRA de rango 16 y alpha 16 con RSLoRA activado, aplicados a los módulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento se realizó con Unsloth Studio 2026.5.10 sobre una única NVIDIA RTX 5080 de 16 GB durante 3 h 54 min 38 s, con AdamW de 8 bits, learning rate 8e-05, scheduler coseno, warmup de 20 pasos, batch efectivo de 16, empaquetado de secuencias y checkpointing de gradientes optimizado.
+El modelo se construye sobre Qwen3-VL-8B-Instruct, un transformer multimodal de la familia Qwen3-VL que procesa texto e imágenes. El ajuste fino se realizó con LoRA/QLoRA mediante Unsloth sobre el checkpoint base ya cuantizado en 4 bits (`unsloth/Qwen3-VL-8B-Instruct-unsloth-bnb-4bit`), lo que reduce los requisitos de memoria durante el entrenamiento. El conjunto de datos empleado es `colesimmons/SumTablets`, orientado a tablillas cuneiformes sumerias y acadias; no se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
 
-El conjunto de datos es `colesimmons/SumTablets` (licencia CC-BY-4.0), con 82.452 muestras de entrenamiento, 4.580 de validación y 4.580 de test. La entrada es el campo `glyph_names` (nombres de signos cuneiformes en ASCII) y el objetivo es `transliteration` (transliteración latina académica). El entrenamiento se detuvo en el paso ~1161, aproximadamente el 22 % de una época, con una pérdida final reportada de ~0,202 y una pérdida mínima observada de 0,2844. El autor advierte que, por un problema de mapeo de plantilla, la pérdida reportada incluye prompt y completion, por lo que la pérdida solo de completion estimada sería inferior. La norma del gradiente se mantuvo estable entre 0,55 y 0,90.
+La innovación principal es la especialización de dominio: se aprovecha la capacidad de visión del modelo base para interpretar imágenes de tablillas y su capacidad de texto para producir transliteraciones y análisis filológicos. No se documentan en la información proporcionada técnicas adicionales como decodificación especulativa o atención lineal específicas de este ajuste.
 
 ## Capacidades
 
-- Conversión de secuencias de nombres de signos cuneiformes en ASCII a transliteración sumeria académica (por ejemplo, `DIŠ LU ŠE AN EN KID` → `1(diš) udu še {d}en-lil₂`).
-- Preservación de marcadores estructurales editoriales: `<SURFACE>`, `<COLUMN>`, `<BLANK_SPACE>` y `<RULING>`.
-- Manejo de subíndices y diacríticos académicos: `₂`, `₃`, `š`, `ŋ`, `ḫ`.
-- Generación correcta de determinativos: `{d}` (divino), `{ki}` (lugar), `{geš}` (madera), `{munus}` (femenino), `{dug}` (recipiente).
-- Renderizado de cualificadores numéricos y notación sexagesimal: `1(diš)`, `2(ban₂)`, `3(barig)`, `4(geš₂)`.
-- Tratamiento de signos dañados o ilegibles mediante tokens `<unk>`.
-- Generalización declarada a través de distintos periodos históricos y géneros de tablillas.
-- Procesamiento de texto únicamente: la torre de visión no se ha ajustado, por lo que no lee imágenes de tablillas de forma fiable.
-- Soporte conversacional según la etiqueta `conversational` del repositorio; no se detalla soporte explícito de tool calling ni de razonamiento multi-paso en la información disponible.
+- Generación de texto especializada en sumerio y transliteración de textos cuneiformes.
+- Procesamiento de imágenes de tablillas cuneiformes gracias a la base multimodal Qwen3-VL.
+- Análisis filológico y asistencia en interpretación de textos mesopotámicos.
+- Comprensión y generación en inglés (idioma de soporte del dataset).
+- Conversación multi-turno (etiqueta `conversational`).
+- Compatible con endpoints de inferencia (`endpoints_compatible`).
+- Soporte de tool calling y function calling: no confirmado en la información disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la información disponible.
+- Modo thinking: no confirmado en la información disponible.
 
 ## Casos de uso
 
-- Transliteración masiva de corpus: procesar lotes de secuencias `glyph_names` procedentes de bases de datos cuneiformes para obtener una primera pasada de transliteración antes de la revisión experta, aprovechando el volumen de entrenamiento (82.452 muestras) y la preservación de marcadores estructurales.
-- Asistencia a investigadores de CDLI: integrar el modelo en flujos de trabajo que manejan datos de la Cuneiform Digital Library Initiative para acelerar la catalogación de tablillas y la conversión de registros ASCII a formato académico publicable.
-- Herramienta educativa para estudiantes de sumerio: generar transliteraciones de referencia con determinativos y numerales correctos que sirvan como material de práctica, dado el 100 % de precisión reportada en marcadores numéricos y estructurales.
-- Preprocesamiento en pipelines de humanidades digitales: normalizar grandes archivos de signos a transliteración latina antes de aplicar análisis estadístico, búsqueda o alineamiento de corpus.
-- Modelo base para ajustes posteriores: servir como punto de partida para fine-tuning sobre géneros concretos (por ejemplo, tablillas administrativas de Ur III) o periodos específicos, gracias a la licencia CC-BY-4.0 y al formato GGUF disponible para despliegue ligero.
-- Prototipado de aplicaciones de lenguas muertas: construir demos o interfaces de consulta para arqueólogos e historiadores que necesiten una capa automática de transliteración sin infraestructura de GPU de gran tamaño, al poder ejecutarse en cuantización 4-bit.
+- Transliteración asistida de tablillas cuneiformes: el modelo recibe la imagen de una tablilla y genera una transliteración en caracteres latinos, aprovechando la base multimodal Qwen3-VL y el ajuste sobre SumTablets.
+- Análisis filológico de textos sumerios: investigadores pueden consultar al modelo sobre gramática, léxico o estructuras sintácticas del sumerio, con respuestas en inglés.
+- Catalogación de colecciones arqueológicas: integración en pipelines de digitalización de museos para generar metadatos descriptivos a partir de imágenes de tablillas.
+- Asistencia a la docencia en lenguas muertas: generación de material didáctico y ejercicios de transliteración para cursos de asiriología.
+- Investigación en humanidades digitales: apoyo en la anotación y clasificación de corpus cuneiformes a gran escala.
+- Verificación cruzada de transliteraciones: uso del modelo como segundo revisor de transliteraciones producidas manualmente por especialistas.
+- Exploración de vocabulario acadio y sumerio: consultas léxicas y comparativas entre ambos idiomas dentro del alcance del dataset de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Coincidencia media de tokens (test retenido) | 92,4 % |
-| Precisión de marcadores numéricos | 100 % |
-| Preservación de etiquetas estructurales | 100 % |
-| Pérdida final de entrenamiento (paso ~1161) | ~0,202 |
-| Mejor pérdida puntual observada | 0,2844 |
-
-No se han publicado resultados en benchmarks estándar de NLP (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las métricas anteriores son específicas del dominio y reportadas por el autor.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos publicados en NF4 4-bit ocupan aproximadamente 4-5 GB; con overhead de activaciones y contexto de 4096 tokens, se estima un consumo de 6-8 GB en GPU.
-- GPU recomendadas: el ajuste se entrenó en una RTX 5080 de 16 GB; para inferencia son suficientes GPUs consumer de 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090). Para mayor throughput, A100 o H100.
-- Cabe en GPU consumer: sí, en modelos con al menos 8 GB de VRAM en cuantización 4-bit.
-- Opciones de despliegue: transformers (formato bnb-4bit), llama.cpp u Ollama mediante los ficheros GGUF del repositorio, y servidores compatibles con la API de endpoints (etiqueta `endpoints_compatible`). vLLM y TGI no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles. El entrenamiento completo requirió 3 h 54 min en una RTX 5080 para ~1161 pasos, dato no extrapolable directamente a inferencia.
+- VRAM estimada para inferencia en 4 bits: en torno a 6-8 GB para los pesos cuantizados, más overhead de contexto y de la torre de visión.
+- GPU recomendadas: A100 o H100 para despliegue con contexto largo y visión; RTX 4090 (24 GB) para uso individual cómodo.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) y potencialmente en GPUs de 12-16 GB con cuantización GGUF agresiva.
+- Opciones de despliegue: transformers, llama.cpp (pesos GGUF disponibles), vLLM y TGI (compatibilidad con endpoints).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Acceso |
 |---|---|---|---|---|---|
-| TRACCERR/Qwen3-VL-8B-Instruct-Sumtablets-V2-bnb-4b | 8,19 B | 4096 (entrenamiento) | Transliteración cuneiforme sumeria | CC-BY-4.0 | Hugging Face |
-| Qwen/Qwen3-VL-8B-Instruct (base) | ~8 B | no disponible | Multimodal general | no disponible en la información | Hugging Face |
-| Alternativas especializadas en lenguas muertas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3-VL-8B-Instruct-Sumtablets-V2-bnb-4b | 8,19 B | no disponible | Asiriologia (sumerio) | traccerr-tful-1.1 | Gated |
+| Qwen3-VL-8B-Instruct (base) | ~8 B | no disponible | General multimodal | Qwen (segun variante) | Abierto |
+| Modelos generalistas multimodales de ~8 B | ~8 B | variable | General | variable | Abierto |
 
-No se dispone de información sobre otros modelos comparables especializados en transliteración cuneiforme en la documentación proporcionada.
+La comparativa directa con alternativas especializadas en asiriología no está disponible en la información proporcionada; el modelo base Qwen3-VL-8B-Instruct es la referencia natural por herencia arquitectónica.
 
 ## Limitaciones y advertencias
 
-- No lee imágenes de tablillas: la torre de visión no se ha ajustado, por lo que la inferencia es solo de texto.
-- Precisión garantizada únicamente dentro de la distribución de SumTablets; las secuencias fuera de ese dominio pueden producir transliteraciones incorrectas.
-- No sustituye la revisión de un asiriólogo experto para trabajos destinados a publicación.
-- Cobertura limitada de variantes de signos raras o arcaicas poco representadas en los datos de entrenamiento.
-- Riesgo de alucinación en signos dañados o poco frecuentes, aunque el modelo maneja tokens `<unk>`.
-- Sesgos de los datos de entrenamiento: la distribución de SumTablets condiciona periodos, géneros y convenciones editoriales; la representación desequilibrada puede afectar a la calidad en subcorpus minoritarios.
-- Entrenamiento parcial: solo ~22 % de una época, con pérdida calculada sobre prompt y completion, lo que puede dejar margen de mejora.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene verificar las condiciones de los datos de entrenamiento (también CC-BY-4.0) y del modelo base.
-- Idiomas limitados a sumerio e inglés; no hay soporte declarado para acadio u otras lenguas mesopotámicas pese a las etiquetas del repositorio.
-- El repositorio ocupa 55 GB, lo que puede complicar su descarga y almacenamiento en entornos limitados.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Licencia propietaria `traccerr-tful-1.1`: es imprescindible revisar los términos antes de cualquier uso comercial; no se garantiza permiso de uso comercial.
+- Dominio muy restringido: el ajuste se limita a sumerio e inglés; el rendimiento fuera de ese ámbito puede degradarse respecto al modelo base.
+- Riesgo de alucinación filológica: en transliteraciones y análisis de lenguas muertas, el modelo puede generar lecturas plausibles pero incorrectas; requiere validación por especialistas.
+- Sesgos del dataset SumTablets: la cobertura puede estar sesgada hacia ciertos períodos, géneros textuales o convenciones de transliteración.
+- No se documentan en la información disponible el contexto máximo efectivo, el soporte de tool calling ni el modo thinking tras el ajuste fino.
+- El tamaño del repositorio (55 GB) implica costes de almacenamiento y descarga considerables.
+- No se han publicado benchmarks que permitan cuantificar la mejora frente al modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TRACCERR/Qwen3-VL-8B-Instruct-Sumtablets-V2-bnb-4b
+- Hugging Face: https://huggingface.co/TRACCERR/Qwen3-VL-8B-Instruct-Sumtablets-V2-bnb-4b
 - Modelo base: https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-unsloth-bnb-4bit
-- Qwen3-VL-8B-Instruct original: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Dataset SumTablets: https://huggingface.co/datasets/colesimmons/SumTablets
-- Cuneiform Digital Library Initiative (CDLI): https://cdli.mpiwg-berlin.mpg.de/
-- Unsloth: https://github.com/unslothai/unsloth
-- Imagen de portada del autor: https://huggingface.co/TRACCERR/Qwen3-VL-8B-Instruct-Cuneiform-v4/resolve/main/assets/ancient-writing-modern-ai.png
+- Dataset: https://huggingface.co/datasets/colesimmons/SumTablets
+- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.

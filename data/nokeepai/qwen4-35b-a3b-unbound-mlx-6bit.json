@@ -5,7 +5,7 @@
   "author": "nokeepai",
   "url": "https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-6bit",
   "created_at": "2026-12-07T20:30:47.000Z",
-  "updated_at": "2026-12-07T20:37:30.000Z",
+  "updated_at": "2026-12-08T09:37:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

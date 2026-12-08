@@ -2,109 +2,87 @@
 
 ## Resumen
 
-Franken-MoE-Large-SFT-Initial es un ajuste fino supervisado (SFT) publicado por el usuario DrRiceIO7 sobre su propio modelo base Franken-MoE-Large-Base. Segun las etiquetas del repositorio, la arquitectura corresponde a `qwen3_moe`, es decir, un transformer con capa de mezcla de expertos (MoE) derivado de la familia Qwen3, y esta orientado exclusivamente a generacion de texto conversacional en ingles.
+Franken-MoE-Large-SFT-Initial es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por el usuario DrRiceIO7, derivado del modelo denso Qwen/Qwen3-0.6B mediante una tecnica de "upcycling": se parte de una base densa preentrenada y se expande su arquitectura a una topologia MoE nativa compatible con la clase oficial `Qwen3MoeForCausalLM`. El resultado es un modelo de 4.560.125.952 parametros totales con solo 860 millones de parametros activos por token, lo que le permite mantener un coste computacional y una velocidad de generacion propios de un modelo de menos de 1B de parametros.
 
-El modelo se ha entrenado con la libreria Unsloth combinada con TRL de Hugging Face, y el autor afirma en la model card que el entrenamiento fue "2x mas rapido" gracias a Unsloth, un dato que hace referencia a la eficiencia del proceso de ajuste, no al rendimiento del modelo. No se especifica en la informacion disponible el numero de parametros totales, los parametros activos por token, la longitud de contexto nativa ni el volumen o composicion del dataset de ajuste.
+El modelo conserva la estructura del Qwen3-0.6B original (28 capas, dimension oculta de 1024, dimension intermedia de 3072 y vocabulario de 151.936 tokens) y anade 16 expertos enrutados con activacion top-2 por token y probabilidades top-k normalizadas. Utiliza atencion Grouped-Query Attention (GQA 16:8) con QK-Norm y una longitud de contexto de 40.960 tokens con RoPE theta de 1.000.000.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el repositorio registra 0 descargas, 0 likes y un tamano de 0.0 GB, lo que sugiere que los pesos pueden no estar efectivamente publicados o que el repositorio esta en un estado inicial. No hay resultados de evaluacion, ni documentacion de capacidades mas alla de la generacion de texto, ni trazas de uso en produccion. Se trata, por tanto, de un artefacto experimental mas que de un modelo listo para evaluacion seria.
+Se trata de un modelo en fase inicial de ajuste supervisado (SFT) sobre 250.000 muestras del dataset DrRiceIO7/combined-instruct-sft. El propio autor advierte de que el reentrenamiento es parcial: el modelo presenta menos bucles y mayor coherencia que versiones previas, pero sigue en evaluacion y entrenamiento. Es relevante como experimento abierto de upcycling MoE sobre una base pequena, con licencia Apache 2.0 y compatibilidad declarada con transformers, vLLM, llama.cpp, Ollama y Unsloth.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_moe (transformer con mezcla de expertos, MoE), segun etiquetas del repositorio |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se declaran pesos cuantizados; el repositorio usa safetensors) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer MoE (Qwen3MoeForCausalLM), 28 capas, hidden dim 1024, intermediate dim 3072 |
+| Parametros totales | 4.560.125.952 (4,56B) |
+| Parametros activos | 860M por token |
+| Longitud de contexto | 40.960 tokens (RoPE theta = 1.000.000) |
+| Tipos de cuantizacion | no disponible (compatible con conversion a GGUF mediante `convert_hf_to_gguf.py`) |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Libreria de inferencia | transformers (etiquetas: text-generation-inference, endpoints_compatible) |
-| Modelo base | DrRiceIO7/Franken-MoE-Large-Base |
-| Tamano del repositorio | 0.0 GB (reportado por Hugging Face) |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (repo de 9,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion estructural disponible proviene de la etiqueta `qwen3_moe`, que identifica la arquitectura como un transformer decoder-only con enrutado de mezcla de expertos (MoE). En esta familia, cada token se procesa activando unicamente un subconjunto de los expertos disponibles, de modo que el coste computacional de inferencia depende de los parametros activos y no de los totales. No obstante, para este modelo concreto no se publican ni el numero de expertos, ni el numero de expertos activados por token, ni las dimensiones ocultas, ni la ventana de contexto.
+El modelo parte de Qwen/Qwen3-0.6B, un transformer denso preentrenado sobre 18 billones de tokens, y lo transforma en una arquitectura MoE nativa. La topologia emplea 16 expertos enrutados con activacion top-2 por token (`num_experts_per_tok=2`) y normalizacion de las probabilidades top-k (`norm_topk_prob=True`). Los pesos se almacenan en el formato oficial de tensores 3D fusionados (`gate_up_proj` y `down_proj`) sin expertos compartidos heredados de versiones anteriores. La atencion es Grouped-Query Attention con proporcion 16:8 y QK-Norm (`q_norm`, `k_norm`).
 
-El proceso de entrenamiento descrito en la model card es un ajuste fino supervisado (de ahi el sufijo SFT) partiendo del modelo base del mismo autor, ejecutado con Unsloth y TRL. No se documentan el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF, DPO o preferencia, ni si se aplicaron tecnicas como LoRA, QLoRA o ajuste completo. El sufijo "Initial" en el nombre sugiere que se trata de una primera iteracion de una serie de ajustes previstos, no de un modelo final validado.
+El ajuste supervisado se ha realizado sobre 250.000 muestras del dataset DrRiceIO7/combined-instruct-sft. El autor indica explicitamente que el reentrenamiento es parcial y que el modelo continua en evaluacion y entrenamiento posterior. No se detalla en la informacion disponible la composicion exacta del dataset, el numero total de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-Las unicas capacidades declaradas explicitamente en la informacion disponible son las siguientes:
-
-- Generacion de texto en ingles (pipeline `text-generation`, etiqueta `conversational`).
-- Uso conversacional multi-turno, segun la etiqueta `conversational`.
-- Compatibilidad declarada con text-generation-inference y con endpoints gestionados (etiquetas `text-generation-inference` y `endpoints_compatible`).
-
-No hay documentacion que confirme, para esta version concreta, ninguna de las siguientes capacidades, aunque la familia Qwen3 MoE las incluye en sus releases oficiales:
-
-- Razonamiento explicito o modo "thinking": no disponible.
-- Generacion de codigo y matematicas: no disponible (no evaluado).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (solo se declara ingles).
-- Vision, audio u otras modalidades: no disponible.
+- Generacion de texto conversacional en ingles, con formato de chat basado en etiquetas `im_start` e `im_end`.
+- Razonamiento y generacion de texto general heredados de la base Qwen3-0.6B.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Inferencia eficiente: 860M parametros activos por token, con coste computacional de un modelo sub-1B.
 
 ## Casos de uso
 
-Dado que no existen evaluaciones publicadas y que el repositorio figura con 0 descargas y 0.0 GB de tamano, los siguientes escenarios deben entenderse como usos potenciales de un modelo MoE de generacion de texto en ingles, sujetos a validacion previa por parte del equipo que lo adopte:
-
-- Prototipado de asistentes conversacionales en ingles: el modelo puede emplearse como chatbot experimental en un pipeline de `transformers` para validar la calidad del ajuste SFT frente al modelo base Franken-MoE-Large-Base, midiendo degradacion o mejora con un conjunto de prompts propio.
-- Investigacion sobre ajuste eficiente de MoE: dado que se entreno con Unsloth y TRL, sirve como caso de estudio reproducible para comparar tecnicas de fine-tuning de bajo coste en arquitecturas con mezcla de expertos.
-- Generacion de texto de relleno en ingles: redaccion asistida de borradores, resumenes y reescritura de parrafos en flujos internos donde la exactitud factual no sea critica y exista revision humana posterior.
-- Base para posteriores fases de ajuste: al ser una version "initial" derivada de un base propio, puede actuar como punto de partida para futuros SFT, DPO o ajustes con datos especificos de dominio, siempre que se confirme la disponibilidad de los pesos.
-- Experimentacion con despliegue en vLLM o TGI: las etiquetas declaran compatibilidad con text-generation-inference, por lo que puede probarse su integracion en servidores de inferencia de tipo OpenAI-compatible para medir throughput real de la arquitectura MoE.
-- Evaluacion comparativa interna: puede incluirse como candidato en un banco de pruebas propio frente a otros MoE abiertos, con el objetivo de determinar si el ajuste aporta valor frente al base sin ajustar.
-- Docencia y divulgacion tecnica: util como ejemplo practico de publicacion de un fine-tune con Unsloth y de los problemas tipicos de trazabilidad (falta de model card detallada, ausencia de benchmarks, repositorio sin pesos visibles).
+- Prototipado rapido de asistentes conversacionales en ingles: el modelo puede gestionar dialogos multi-turno con contexto de hasta 40.960 tokens, adecuado para experimentacion en entornos de investigacion con recursos limitados.
+- Investigacion sobre arquitecturas MoE: sirve como banco de pruebas para estudiar el efecto del upcycling denso-a-MoE sobre una base pequena y comparar el rendimiento de 860M parametros activos frente al modelo denso original.
+- Despliegue en hardware de consumo: al activar solo 860M parametros por token, puede ejecutarse en GPUs consumer mediante cuantizacion GGUF y llama.cpp u Ollama, lo que facilita pruebas locales.
+- Generacion de texto por lotes en pipelines de bajo coste: su reducido coste computacional por token permite procesar volumenes moderados de texto en entornos con presupuesto de GPU ajustado.
+- Fine-tuning adicional con Unsloth: la model card declara compatibilidad total con notebooks de Unsloth y Colab, lo que permite continuar el SFT sobre dominios especificos partiendo de este checkpoint.
+- Evaluacion comparativa de tecnicas de merge y upcycling: util para investigadores que quieran reproducir o contrastar el proceso de expansion de un modelo denso a MoE con la clase oficial de Qwen3.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K, MT-Bench ni ninguna otra evaluacion, y la busqueda web realizada no devolvio resultados relacionados con el modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, porque se desconoce el numero de parametros totales. Como referencia general para arquitecturas MoE, el peso en memoria viene determinado por los parametros totales (no por los activos): aproximadamente 2 GB por cada 1.000 millones de parametros en fp16/bf16, 1 GB por cada 1.000 millones en 8 bits y 0,55-0,6 GB por cada 1.000 millones en 4 bits.
-- GPU recomendadas: no disponible. Solo puede indicarse que un MoE de menos de 30.000 millones de parametros totales en 4 bits cabe en GPUs de consumo con 16-24 GB (RTX 4080, RTX 4090, RTX 5090); a partir de 70.000 millones de parametros totales seria necesario hardware tipo A100 80 GB, H100 80 GB o despliegue multi-GPU.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue: `transformers` de forma nativa; las etiquetas declaran compatibilidad con text-generation-inference y con endpoints gestionados. El soporte en vLLM, llama.cpp u Ollama depende de que la arquitectura `qwen3_moe` concreta este integrada en esas herramientas y de que los pesos esten publicados, algo que la informacion disponible no confirma.
-- Latencia y throughput estimados: no disponible. No se aportan mediciones de tokens por segundo ni de tiempo hasta el primer token.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 9,1 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, alrededor de 10-12 GB para contextos moderados.
+- VRAM estimada con cuantizacion de 8 bits: en torno a 4,6 GB para pesos; con 4 bits, en torno a 2,3-3 GB, aunque la model card no confirma cuantizaciones oficiales publicadas.
+- GPU recomendadas: A100 o H100 para entrenamiento o inferencia en precision completa; RTX 4090 (24 GB) para inferencia en bf16 sin problemas.
+- GPU consumer: cabe en RTX 3090, RTX 4090, RTX 4080 y, con cuantizacion, en GPUs de 8-12 GB como RTX 3060 Ti o RTX 4060 Ti.
+- Opciones de despliegue: transformers (`AutoModelForCausalLM`), vLLM, SGLang, llama.cpp (via `convert_hf_to_gguf.py`), Ollama y Unsloth.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el autor afirma que la velocidad de generacion corresponde a un modelo de menos de 1B de parametros.
 
 ## Comparativa con modelos similares
 
-La comparacion se establece con los MoE abiertos de referencia de la familia Qwen3 y con Mixtral, ya que comparten arquitectura basada en mezcla de expertos y licencia permisiva. Los datos de las alternativas proceden de su documentacion publica; los del modelo evaluado no estan disponibles.
-
 | Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Franken-MoE-Large-SFT-Initial | no disponible | no disponible | no disponible | Apache 2.0 | Repositorio con 0 descargas y 0.0 GB |
-| Qwen3-30B-A3B | 30.500 millones aprox. | 3.300 millones aprox. | 32.768 tokens ampliables a 131.072 con YaRN | Apache 2.0 | Pesos publicos, ampliamente desplegado |
-| Qwen3-235B-A22B | 235.000 millones aprox. | 22.000 millones aprox. | 32.768 tokens ampliables a 131.072 con YaRN | Apache 2.0 | Pesos publicos, requiere infraestructura multi-GPU |
-| Mixtral 8x7B | 46.700 millones | 12.900 millones | 32.768 tokens | Apache 2.0 | Pesos publicos, ecosistema maduro |
+| Franken-MoE-Large-SFT-Initial | 4,56B | 860M | 40.960 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-0.6B (base densa) | 0,6B | 0,6B (denso) | 32.768 (segun Qwen3) | Apache 2.0 | Hugging Face |
+| Modelos MoE de referencia de ~4-5B totales con ~1B activos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No es posible comparar rendimiento, latencia ni calidad porque el modelo evaluado no publica ninguna metrica.
+La comparacion directa con alternativas MoE de la misma categoria no esta disponible en la informacion proporcionada. El unico punto de referencia documentado es el modelo base denso Qwen3-0.6B, del que este modelo hereda arquitectura y tokenizador pero al que supera en parametros totales (4,56B frente a 0,6B) manteniendo un coste de activacion cercano.
 
 ## Limitaciones y advertencias
 
-- Ausencia de pesos verificables: el repositorio reporta 0.0 GB de tamano, lo que indica que los ficheros safetensors pueden no estar subidos o estar vacios. Antes de cualquier uso, hay que comprobar que el modelo se descarga y carga correctamente.
-- Sin evaluacion publicada: no existe ningun benchmark, prueba humana ni comparacion sistematica con el modelo base, por lo que no se puede afirmar que el ajuste SFT mejore al base.
-- Modelo base comunitario: Franken-MoE-Large-Base es un modelo de un autor individual, no una release oficial de Qwen, de modo que las garantias de calidad y de composicion del dataset heredado son bajas.
-- Idioma limitado: solo se declara ingles. No hay evidencia de soporte en castellano ni en otros idiomas, y el rendimiento fuera del ingles deberia considerarse no fiable.
-- Contexto desconocido: al no documentarse la ventana de contexto, cualquier caso de uso que dependa de contexto largo (analisis de documentos extensos, conversaciones muy largas) debe validarse empiricamente antes de comprometerse.
-- Riesgo de alucinacion: no cuantificado. No hay estudios de factualidad ni de tasas de error, y el ajuste conversacional tiende a aumentar la fluidez sin garantizar veracidad.
-- Sesgos: no documentados. Al desconocerse la composicion del dataset de ajuste, no es posible evaluar sesgos de genero, raza, religion u orientacion politica.
-- Capacidades no confirmadas: no hay soporte documentado de tool calling, agentes, modo de razonamiento o multimodalidad. No deben asumirse por pertenecer a la familia Qwen3.
-- Estado de desarrollo: el sufijo "Initial" indica una version temprana; puede contener comportamientos inestables, repeticiones o degeneracion en generaciones largas.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero el usuario debe verificar de forma independiente que el modelo base y los datos de ajuste no imponen restricciones adicionales.
-- Trazabilidad insuficiente para produccion: sin ficha tecnica completa ni versionado de datos, no se recomienda su uso en sistemas en produccion sin una bateria de pruebas propia.
+- Entrenamiento parcial: el autor advierte de que el modelo solo ha sido reentrenado parcialmente y continua en evaluacion; puede presentar incoherencias, repeticiones o degradacion en tareas complejas.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de Qwen3-0.6B y de un dataset SFT propio, puede heredar sesgos de ambas fuentes.
+- Riesgo de alucinacion: elevado en un modelo de este tamano y con SFT limitado; no se han publicado evaluaciones de fidelidad factual.
+- Limitacion de idioma: solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial, pero el modelo base Qwen3-0.6B tambien es Apache 2.0, por lo que no se anaden restricciones conocidas.
+- Madurez para produccion: baja; se trata de un checkpoint inicial ("Initial") de un experimento de investigacion, sin benchmarks publicados ni garantias de estabilidad.
+- Compatibilidad: aunque la model card declara compatibilidad con multiples frameworks, no se aportan pruebas de que la conversion a GGUF o el despliegue en vLLM se hayan validado en este checkpoint concreto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DrRiceIO7/Franken-MoE-Large-SFT-Initial
-- Modelo base: https://huggingface.co/DrRiceIO7/Franken-MoE-Large-Base
-- Unsloth (libreria de ajuste eficiente): https://github.com/unslothai/unsloth
-- TRL de Hugging Face: https://github.com/huggingface/trl
-- Documentacion de text-generation-inference: https://github.com/huggingface/text-generation-inference
-
-Nota: la busqueda web realizada para esta ficha no devolvio ningun resultado relevante sobre el modelo, su autor o su modelo base; los enlaces obtenidos correspondian a sitios sin relacion (repositorios de tipografias y foros generalistas), por lo que no se incluyen. No se han localizado papers, blogs tecnicos ni demos asociados a este modelo.
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Dataset de SFT: https://huggingface.co/datasets/DrRiceIO7/combined-instruct-sft
+- Repositorio de Unsloth (mencionado en la model card): https://github.com/unslothai/unsloth
+- Script de conversion a GGUF de llama.cpp (mencionado): https://github.com/ggerganov/llama.cpp/blob/master/convert_hf_to_gguf.py

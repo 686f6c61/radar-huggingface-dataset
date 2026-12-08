@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "Gabriel/diffu-nemotron-parse-htr-dflash2",
+  "slug": "gabriel-diffu-nemotron-parse-htr-dflash2",
+  "author": "Gabriel",
+  "url": "https://huggingface.co/Gabriel/diffu-nemotron-parse-htr-dflash2",
+  "created_at": "2026-12-07T20:39:01.000Z",
+  "updated_at": "2026-12-07T20:56:53.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "nemotron_parse",
+    "dflash2",
+    "speculative-decoding",
+    "handwriting",
+    "htr",
+    "base_model:nvidia/Nemotron-3.5-Parse",
+    "base_model:finetune:nvidia/Nemotron-3.5-Parse",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 89325952,
+  "parameters_human": "89.3M",
+  "storage_bytes": 178657376,
+  "storage_human": "179 MB",
+  "context_length": null,
+  "base_model": "nvidia/Nemotron-3.5-Parse",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "GABRIEL - Organisation du système d'information de l'Enseignement ...",
+      "url": "https://www.ec-gabriel.fr/",
+      "snippet": "GABRIEL permet à l'Enseignement catholique de disposer de son propre annuaire de TOUS ses établissements avec un annuaire …Read more"
+    },
+    {
+      "title": "Gabriel (archange) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Gabriel_(archange)",
+      "snippet": "Gabriel (de l' hébreu : גַּבְרִיאֵל (gabriel)) ou encore Cebrail dans certaines cultures, est un ange du livre de Daniel dans la Bible. Son …Read more"
+    },
+    {
+      "title": "Gabriel - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Gabriel",
+      "snippet": "Michael and Gabriel often work together, but Michael is mainly occupied in heaven, while Gabriel (as the messenger of God) typically …Read more"
+    },
+    {
+      "title": "Gabriel — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Gabriel",
+      "snippet": "Gabriel est une chanson de Najoua Belyzel sortie en single en 2005. Gabriel est un morceau du compositeur Roy David Jr. Ce …Read more"
+    },
+    {
+      "title": "Prénom Gabriel (garçon) : signification, origine, caractère, saint, avis",
+      "url": "https://www.journaldesfemmes.fr/prenoms/gabriel/prenom-2767",
+      "snippet": "Quelle est la signification du prénom Gabriel ? Le prénom Gabriel est dérivé des termes hébreux, gabar et el, qui signifient …Read more"
+    }
+  ]
+}

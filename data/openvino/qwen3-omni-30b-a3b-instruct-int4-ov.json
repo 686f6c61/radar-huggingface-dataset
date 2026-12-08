@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenVINO 2026.4 — OpenVINO™ documentation — Version (2026)",
-      "url": "https://docs.openvino.ai/",
-      "snippet": "OpenVINO is an open-source toolkit for deploying high-performance AI solutions across cloud, AI PCs, edge devices, and Physical …"
-    },
-    {
-      "title": "GitHub - openvinotoolkit/openvino: OpenVINO™ is an open source …",
-      "url": "https://github.com/openvinotoolkit/openvino",
-      "snippet": "OpenVINO supports the CPU, GPU, and NPU devices and works with models from PyTorch, TensorFlow, ONNX, TensorFlow Lite, …"
-    },
-    {
-      "title": "Intel® Distribution of OpenVINO™ Toolkit",
-      "url": "https://www.intel.com/content/www/us/en/developer/tools/openvino-toolkit/overview.html",
-      "snippet": "OpenVINO™ toolkit is an open source toolkit that accelerates AI inference with lower latency and higher throughput while …"
-    },
-    {
-      "title": "Install OpenVINO™ 2026.4",
-      "url": "https://docs.openvino.ai/install",
-      "snippet": "Apr 1, 2025 · Download a version of the Intel® Distribution of OpenVINO™ toolkit for Linux, Windows, or macOS."
-    },
-    {
-      "title": "OpenVINO - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/OpenVINO",
-      "snippet": "OpenVINO is an open-source software toolkit developed by Intel for optimizing and deploying deep learning models. It supports …"
-    }
-  ]
+  "sources": []
 }

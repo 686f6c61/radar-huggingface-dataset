@@ -2,73 +2,82 @@
 
 ## Resumen
 
-El modelo `thomasavare/Qwen3-Embedding-8B-211-vllm` es un clasificador de códigos ICD-10 publicado en Hugging Face por el usuario thomasavare. A pesar de su nombre, que sugiere una relación con la familia de modelos de embeddings Qwen3-Embedding (0.6B, 4B y 8B), el archivo de pesos safetensors contiene únicamente 1.145.721 parámetros, lo que indica que se trata de un modelo ligero de clasificación, probablemente una cabeza clasificadora entrenada sobre representaciones generadas por un modelo de embeddings de mayor tamaño. La etiqueta `ICD10-classification` y el uso de `PytorchModelHubMixin` confirman que su propósito es la asignación automática de códigos de la Clasificación Internacional de Enfermedades, décima revisión, a partir de texto clínico.
+El repositorio `thomasavare/Qwen3-Embedding-8B-211-vllm` es un artefacto publicado en Hugging Face por el usuario thomasavare bajo la librería declarada `ICD10-classification`. A pesar del nombre, que sugiere una variante del modelo de embeddings Qwen3-Embedding-8B optimizada para vLLM, el contenido real del repositorio no se corresponde con ese modelo: el recuento de parámetros en safetensors es de 2.429.459 (aproximadamente 2,4 millones), muy lejos de los 8.000 millones que implicaría un Qwen3-Embedding-8B. El tamaño total del repositorio es de 0,1 GB.
 
-El repositorio tiene un tamaño de 0.0 GB y ha recibido 56 descargas, sin valoraciones ni documentación técnica adicional. La model card no incluye información sobre arquitectura, entrenamiento, licencia o idiomas soportados. La relevancia de este modelo radica en su potencial aplicación en entornos sanitarios para automatizar la codificación de diagnósticos, aunque la ausencia de documentación y de métricas de rendimiento limita su evaluación directa.
+La model card es la plantilla autogenerada por la integración `PyTorchModelHubMixin` de Hugging Face, sin información sustantiva: los campos de código, paper y documentación aparecen como "More Information Needed". No se declara licencia, idiomas, pipeline ni conjunto de datos de entrenamiento. El repositorio tiene 47 descargas y ningún "like" en el momento de la consulta.
+
+Por tanto, se trata de un artefacto de trazabilidad limitada, probablemente un clasificador ligero (posiblemente sobre códigos ICD-10, según la etiqueta de librería) empaquetado con una convención de nombres que no refleja su contenido real. Es relevante precisamente como caso de advertencia: el nombre del repositorio no debe tomarse como especificación técnica, y cualquier evaluación debe basarse en la inspección directa de los pesos y la configuración.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (clasificador ICD-10, probablemente basado en embeddings) |
-| Parametros totales | 1.145.721 |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | no disponible (la model card no la declara; el nombre sugiere Qwen3, pero el recuento de parametros no es compatible con Qwen3-Embedding-8B) |
+| Parametros totales | 2.429.459 (segun safetensors) |
+| Parametros activos | no aplica (no hay evidencia de arquitectura MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin cuantizacion publicada) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | no disponible (solo se listan pesos safetensors; no se observan GGUF ni otros formatos) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tags: safetensors, pytorch_model_hub_mixin, model_hub_mixin) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna, el proceso de entrenamiento, el volumen de datos utilizados o las técnicas de optimización (RLHF, DPO, etc.). El uso de `PytorchModelHubMixin` sugiere que el modelo es una clase de PyTorch serializada con este mecanismo, pero no se especifica si se trata de un transformer completo, una red neuronal densa o una capa de clasificación sobre embeddings precalculados. El número reducido de parámetros (1,1 millones) apunta a un modelo de clasificación ligero, posiblemente entrenado sobre representaciones de un modelo de embeddings como Qwen3-Embedding-8B, aunque no hay confirmación en la documentación disponible.
+No se dispone de informacion sobre la arquitectura interna del modelo. La model card no describe capa alguna, tipo de atencion, funcion de activacion ni estrategia de normalizacion. El unico dato estructural fiable es el recuento de parametros (2.429.459), que descarta que se trate de un transformer de gran escala y apunta a una red pequena, compatible con un clasificador o un adaptador.
+
+Tampoco hay informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. La etiqueta de libreria `ICD10-classification` sugiere que el artefacto podria estar orientado a la clasificacion de codigos diagnosticos ICD-10, pero no se aporta evidencia documental que lo confirme. No se identifican innovaciones tecnicas destacables (decodificacion especulativa, atencion lineal, SSM hibrido, etc.).
 
 ## Capacidades
 
-- Clasificación de textos en códigos ICD-10, según la etiqueta del modelo.
-- No se documentan capacidades de generación de texto, razonamiento, código o matemáticas.
-- No hay evidencia de soporte para tool calling, agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingües; el modelo podría estar limitado a un idioma o a un conjunto reducido de ellos, pero no se dispone de datos.
-- No se mencionan modos especiales como thinking, visión o audio.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo ni matematicas.
+- No hay evidencia de soporte de tool calling ni function calling.
+- No hay evidencia de soporte para agentes o razonamiento multi-paso.
+- No se declaran capacidades multilingues.
+- No se declaran modos especiales (thinking mode, vision, audio).
+- La unica capacidad inferible, por la etiqueta de libreria, es la clasificacion en el espacio de codigos ICD-10, sin confirmacion en la documentacion.
 
 ## Casos de uso
 
-- Codificación automática de diagnósticos clínicos: el modelo podría asignar códigos ICD-10 a partir de notas médicas o informes de alta, agilizando el trabajo administrativo en hospitales y aseguradoras. Sin embargo, al carecer de documentación sobre su entrenamiento y rendimiento, su uso en producción requeriría una validación exhaustiva.
-- Análisis de historiales clínicos electrónicos: podría utilizarse para etiquetar grandes volúmenes de documentos con fines de investigación epidemiológica o facturación, siempre que se verifique su precisión frente a estándares clínicos.
-- Integración en pipelines de procesamiento de lenguaje natural médico: al ser un clasificador ligero (1,1 M de parámetros), podría desplegarse en entornos con recursos limitados, por ejemplo en dispositivos edge o servidores de bajo coste, para preprocesar textos antes de pasarlos a modelos más grandes.
-- Soporte a la codificación manual: como herramienta de ayuda al codificador humano, sugiriendo códigos candidatos que luego sean revisados, reduciendo el tiempo de codificación.
-- Auditoría y control de calidad: para detectar discrepancias entre códigos asignados manualmente y los generados por el modelo, ayudando a identificar errores en facturación médica.
-- Investigación en salud pública: para clasificar textos libres de síntomas o diagnósticos en categorías estandarizadas, facilitando estudios de prevalencia o incidencia de enfermedades.
+- Clasificacion de diagnosticos en historiales clinicos: si el artefacto implementa realmente un clasificador ICD-10, podria asignar codigos a texto clinico libre; requeriria validacion contra un conjunto etiquetado antes de cualquier uso.
+- Preetiquetado en pipelines de codificacion medica: como paso previo a revision humana, para reducir el tiempo de asignacion manual de codigos, siempre con supervision experta.
+- Prototipado de investigacion: util como punto de partida para experimentar con clasificacion de codigos, dado su reducido tamano (0,1 GB) y facilidad de carga.
+- Integracion en entornos con recursos limitados: sus ~2,4 millones de parametros permiten ejecucion en CPU o en GPU de gama baja, lo que facilita pruebas en portatiles.
+- Evaluacion comparativa de artefactos del Hub: sirve como ejemplo de repositorio con nomenclatura enganosa, util para disenar controles de calidad en la seleccion de modelos.
+- Docencia y auditoria de model cards: permite ilustrar la diferencia entre el nombre de un repositorio y su contenido real verificado mediante safetensors.
+
+En todos los casos, el uso en produccion exigiria primero verificar la arquitectura, la licencia y el rendimiento real, datos que no estan disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay métricas de exactitud, F1, precisión o recall para la clasificación ICD-10, ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de un modelo con 1.145.721 parámetros, la inferencia puede ejecutarse en CPU o en cualquier GPU con al menos 1 GB de VRAM. El tamaño de los pesos en FP32 sería aproximadamente 4,6 MB, por lo que los requisitos son mínimos.
-- GPU recomendadas: no se requiere una GPU específica; cualquier GPU moderna (incluso integradas) podría ejecutar el modelo. En CPU, también sería viable.
-- Compatibilidad con GPU de consumo: sí, cualquier GPU consumer (GTX 10xx en adelante) sería suficiente.
-- Opciones de despliegue: al ser un modelo de PyTorch con `PytorchModelHubMixin`, puede cargarse directamente con la librería `huggingface_hub` y ejecutarse con PyTorch. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, aunque el sufijo "vllm" en el nombre sugiere que podría ser compatible con vLLM para servir embeddings, pero no está confirmado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 2.429.459 parametros (unos 10 MB de pesos mas overhead); en la practica, cabe en cualquier GPU consumer.
+- GPU recomendadas: no se requiere GPU dedicada; cualquier RTX 3060 o superior es mas que suficiente, e incluso CPU es viable.
+- Cabe en GPU consumer: si, en todas las gamas actuales, y en la mayoria de sistemas embebidos.
+- Opciones de despliegue: carga directa con PyTorch y `PyTorchModelHubMixin`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI a pesar del sufijo "vllm" del nombre.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables específicos para clasificación ICD-10. El modelo base Qwen3-Embedding-8B, del que podría derivar, es un modelo de embeddings densos con 8.000 millones de parámetros, pero no se ha publicado ninguna comparativa entre ambos. Otros clasificadores ICD-10 existentes en la literatura (por ejemplo, modelos basados en BERT o camemBERT) no están documentados en la información proporcionada. Por tanto, la comparativa no está disponible.
+No disponible. No se identifican modelos comparables fiables dada la ausencia de arquitectura, tarea y licencia declaradas. El nombre sugiere comparacion con Qwen3-Embedding-8B (8.000 millones de parametros, licencia Apache 2.0 en su version publica), pero el recuento de parametros de este repositorio (2.429.459) lo excluye como variante de ese modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se especifica la arquitectura, el conjunto de entrenamiento, el proceso de validación ni las métricas de rendimiento, lo que impide evaluar su fiabilidad.
-- Riesgo de alucinación o errores de clasificación: sin datos de evaluación, no se puede garantizar la precisión en la asignación de códigos ICD-10, lo que es crítico en un dominio clínico donde los errores pueden tener consecuencias legales o médicas.
-- Licencia no definida: al no indicarse la licencia, no está claro si el modelo puede utilizarse comercialmente o si tiene restricciones de uso, lo que limita su adopción en entornos empresariales.
-- Posible dependencia de un modelo base no incluido: si el clasificador depende de embeddings generados por otro modelo (como Qwen3-Embedding-8B), sería necesario desplegar también ese modelo base, aumentando los requisitos de hardware y la complejidad.
-- Idioma no especificado: no se sabe si el modelo funciona solo en inglés, español u otros idiomas, lo que condiciona su aplicabilidad en entornos hispanohablantes.
-- Repositorio con 0.0 GB: el tamaño del repo sugiere que solo contiene los pesos del clasificador, sin código de inferencia ni ejemplos de uso, lo que dificulta su reproducción.
-- Sin mantenimiento aparente: el modelo fue creado en julio de 2026 y actualizado en agosto de 2026, pero no hay actividad posterior ni soporte comunitario.
+- El nombre del repositorio induce a error: sugiere un Qwen3-Embedding-8B para vLLM, pero los pesos suman 2,4 millones de parametros.
+- La model card es una plantilla autogenerada sin informacion tecnica, de licencia ni de uso.
+- Ausencia de licencia declarada: no puede asumirse permiso para uso comercial.
+- No hay documentacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma.
+- No se declara el dataset de entrenamiento, lo que impide evaluar procedencia y posibles sesgos clinicos.
+- El tag de libreria `ICD10-classification` no esta respaldado por documentacion; la funcionalidad real es desconocida.
+- El sufijo "vllm" no garantiza compatibilidad con vLLM; no se observan artefactos de configuracion para ese runtime.
+- Uso en produccion desaconsejado sin auditoria previa de pesos, tokenizer y comportamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/thomasavare/Qwen3-Embedding-8B-211-vllm
-- Repositorio de código mencionado en la model card: https://gitlab.com/anahealthcare/ri/icd10-classification (acceso no verificado)
-- Serie Qwen3-Embedding (referencia general): https://github.com/QwenLM/Qwen3-Embedding
-- Documentación de vLLM para Qwen3-Embedding: https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/Qwen3-Embedding.html
+- Repositorio en Hugging Face: https://huggingface.co/thomasavare/Qwen3-Embedding-8B-211-vllm
+- Documentacion de PyTorchModelHubMixin: https://huggingface.co/docs/huggingface_hub/package_reference/mixins#huggingface_hub.PyTorchModelHubMixin
+- Codigo: no disponible
+- Paper: no disponible
+- Documentacion adicional: no disponible

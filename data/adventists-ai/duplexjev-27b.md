@@ -2,73 +2,73 @@
 
 ## Resumen
 
-DuplexJev-27B es un modelo de voz de extremo a extremo desarrollado por adventists-ai que combina un encoder de reconocimiento de voz con un modelo de lenguaje de gran tamano para producir decisiones tipadas sobre el habla en un solo paso de decodificacion. La version 2.0 abandona el backbone de 32B de la generacion anterior y se apoya en una arquitectura hibrida de 27B, con un encoder Qwen3-ASR-0.6B congelado, un conector y el modelo de lenguaje de Qwen3.8-27B con LoRAs fusionados en bf16. El resultado son aproximadamente 27.285 millones de parametros y un repositorio de 54,6 GB distribuido en 14 shards.
+DuplexJev-27B es un modelo de audio-texto-a-texto desarrollado por adventists-ai, especializado en lo que el autor denomina "speech-to-decision": convertir audio en bruto en decisiones tipadas de un solo token, sin transcripcion ni decodificacion autoregresiva. Responde preguntas como si el usuario ha terminado de hablar, que palabra ha enfatizado, o si su tono es de enfado, risa o susurro, devolviendo cada respuesta como una distribucion sobre opciones predefinidas. Esta pensado como la capa de escucha de agentes de voz full-duplex.
 
-El modelo resuelve un problema concreto en el ambito de los asistentes de voz: extraer informacion paralinguistica y pragmatica del audio (genero, emocion, turnos de palabra, enfasis, pausas, sonidos no verbales, estilo de habla) sin necesidad de generar texto libre. En lugar de decodificar tokens secuencialmente, lee decisiones cerradas del habla como una distribucion de un unico token del LLM, lo que permite responder en paralelo a multiples preguntas sobre el mismo clip con cero pasos de decodificacion. Es relevante ahora porque mejora a la generacion de 32B en deteccion de fin de turno, prosodia y emocion con menos parametros, y ademas mantiene conversacion hablada y razonamiento explicito cuando se le pide.
+La version 2.0 se construye sobre un backbone hibrido de 27.285.834.880 parametros derivado de Qwen/Qwen3.8-27B, con licencia Apache-2.0 y despliegue pensado para una unica GPU de 80 GB mediante vLLM. Segun el autor, supera a la generacion anterior de 32B en la mayoria de tareas de paralinguistica, deteccion de turno y prosodia, manteniendo el mismo formato de prompt.
 
-El modelo soporta nueve idiomas (chino, ingles, japones, coreano, vietnamita, tailandes, arabe, ruso y cantones), se distribuye bajo licencia Apache 2.0 y esta pensado para servirse con vLLM mediante un plugin especifico. Su ventana de contexto operativa en los ejemplos de despliegue es de 4096 tokens.
+El modelo cubre nueve idiomas (chino, ingles, japones, coreano, vietnamita, tailandes, arabe, ruso y cantonés) y combina dos modos: uno de decision de un solo token para senales acusticas y otro de chat conversacional con razonamiento explicito para respuestas habladas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: encoder de voz Qwen3-ASR-0.6B congelado + conector + modelo de lenguaje Qwen3.8-27B con LoRAs fusionados |
+| Arquitectura | Backbone hibrido (derivado de Qwen/Qwen3.8-27B); no se detalla la composicion interna |
 | Parametros totales | 27.285.834.880 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4096 tokens (valor usado en el despliegue de ejemplo con vLLM); no se especifica el maximo arquitectonico |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4096 tokens (valor usado en el ejemplo de despliegue con vLLM) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | zh, en, ja, ko, vi, th, ar, ru, yue |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (14 shards, bf16, ~55 GB) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-DuplexJev-27B emplea una arquitectura hibrida de tres componentes: un encoder de voz Qwen3-ASR-0.6B que permanece congelado, un conector que proyecta las representaciones acusticas al espacio del modelo de lenguaje, y el backbone de lenguaje de Qwen3.8-27B con adaptadores LoRA fusionados en los pesos finales. La innovacion central es el mecanismo de lectura de decisiones: el modelo formula cada pregunta cerrada como una eleccion entre opciones y extrae la respuesta directamente de la distribucion de un unico token, lo que elimina la decodificacion autoregresiva para esas tareas y permite lanzar en paralelo muchas consultas sobre el mismo audio. El audio se lee a su longitud real, tal como indica la opcion `audio_full_length: true` en la configuracion.
+El modelo parte de Qwen/Qwen3.8-27B y lo adapta como modelo de audio, siguiendo la estela de la familia Ultravox (etiqueta presente en el repositorio). La innovacion central es el mecanismo de lectura de un solo token: en lugar de transcribir el audio y despues razonar sobre el texto, el modelo expone directamente una distribucion sobre las opciones de una pregunta formulada en lenguaje natural, de modo que varias preguntas sobre el mismo clip comparten una unica pasada forward. Esto reduce la latencia y elimina la dependencia de un modulo ASR separado.
 
-La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset. Si se menciona que el conjunto de entrenamiento incluye el split de entrenamiento de Smart Turn v3.2 y el split in-domain de Easy-Turn, lo que convierte algunos resultados en mediciones dentro de la distribucion. Tambien se advierte que el audio de entrenamiento para emocion y sonidos no verbales es mayoritariamente actuado, lo que explica el descenso de rendimiento en conversacion natural. No se documenta el uso de RLHF o DPO.
+El autor indica que el backbone es hibrido y que la version 2.0 "oye mas" que la generacion anterior de 32B, pero no se detalla en la informacion disponible la composicion exacta de la arquitectura, el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO. Se menciona que el conjunto de entrenamiento incluye el split de entrenamiento de Smart Turn v3.2, lo que convierte algunos resultados en in-distribution, y que el audio de eot-bench no forma parte de los datos de entrenamiento.
 
 ## Capacidades
 
-- Preguntas y respuestas habladas: responde a preguntas formuladas oralmente con texto listo para ser sintetizado.
-- Clasificacion de genero y emocion a partir del audio.
-- Deteccion de turno de palabra (turn-taking) y de fin de turno con umbrales configurables de espera.
-- Extraccion de significado del enfasis: identifica que palabra esta acentuada y si ninguna lo esta.
-- Deteccion de pausas y de sonidos no verbales (por ejemplo, risas).
-- Identificacion de estilo de habla y rasgos prosodicos.
-- Razonamiento explicito en voz alta cuando se le pide, con formato de respuesta guiado por prompt de sistema.
-- Lectura de decisiones cerradas como distribucion de un unico token, con cero pasos de decodificacion.
-- Soporte multilingue en nueve idiomas, con especial rendimiento en ingles y chino.
-- Capacidad de conversacion multi-turno en modo chat.
-- No se documenta soporte de tool calling ni de function calling.
+- Deteccion de fin de turno (turn-taking) en conversaciones de voz, con decision temprana a los 0,2 s de pausa.
+- Clasificacion paralinguistica: genero del hablante, emocion, risa, susurro.
+- Analisis de prosodia: identificacion de la palabra enfatizada y del patron de pausas.
+- Extraccion de significado a partir del enfasis (stress) en chino e ingles.
+- Deteccion de habla neutra sin palabra enfatizada.
+- Respuesta a preguntas habladas en modo chat, con razonamiento explicito antes de concluir.
+- Salida en texto listo para ser sintetizado por voz (sin markdown ni anotaciones).
+- Soporte multilingue en nueve idiomas, con especial cobertura de chino e ingles.
+- Preguntas personalizables: el usuario define una linea de texto con la pregunta y las opciones.
+- Capacidad de reutilizar una misma pasada forward para multiples preguntas sobre el mismo audio.
 
 ## Casos de uso
 
-- Deteccion de fin de turno en agentes de voz: el modelo evalua si el usuario ha terminado de hablar 0,2 s despues de cada pausa, con tasas de corte falso del 16,7 % en ingles y del 35,0 % en chino cuando el agente puede esperar hasta 300 ms. Es adecuado para integrarse en pipelines de telefonia y asistentes conversacionales que necesitan reducir interrupciones.
-- Moderacion y analisis de emocion en centros de llamadas: clasifica emocion y genero sobre el audio de cada intervencion, lo que permite enrutar llamadas o activar protocolos de escalado cuando se detecta malestar.
-- Analisis de prosodia para investigacion linguistica: las tareas de MSPB y los conjuntos StressTest y StressPresso permiten estudiar el enfasis y las pausas en corpus de habla con una precision medida del 91,9 % en las seis tareas de prosodia de MSPB.
-- Asistentes de voz con respuesta hablada natural: con el prompt de sistema recomendado, responde en una o dos frases para charla informal y razona paso a paso cuando la pregunta exige calculo o eleccion entre opciones, lo que encaja en altavoces inteligentes y asistentes embebidos.
-- Evaluacion de calidad de locucion y doblaje: la deteccion de enfasis, pausas y estilo de habla permite auditar grabaciones y comparar interpretaciones de un mismo guion.
-- Sistemas de accesibilidad para personas con dificultades del habla: la deteccion de pausas y de fin de turno ayuda a construir interfaces que respeten ritmos de habla lentos o irregulares.
-- Analisis de reuniones y transcripcion enriquecida: combina la transcripcion con etiquetas de emocion, enfasis y turnos para generar actas con informacion pragmatica adicional.
+- Deteccion de fin de turno en agentes de voz: el modelo decide en 0,2 s si el usuario ha terminado, permitiendo que el asistente responda sin esperas artificiales y reduciendo los cortes falsos en ingles (16,7 %) y chino (35,0 %) a 300 ms.
+- Enrutamiento por emocion en atencion al cliente: clasificar el tono del usuario (enfado, risa, neutral) en un unico token para derivar la llamada a un agente humano o ajustar la respuesta del bot.
+- Analisis de prosodia en investigacion linguistica: identificar que palabra ha enfatizado un hablante en chino o ingles para estudiar patrones de enfasis en corpus de habla.
+- Moderacion de reuniones y transcripcion enriquecida: anotar pausas, enfasis y emociones sobre grabaciones para generar resumenes con senales acusticas.
+- Asistentes de voz full-duplex: usar el modelo como capa de escucha que alimenta a un LLM conversacional, compartiendo una sola pasada forward para turno, genero y emocion.
+- Evaluacion de calidad de sintesis de voz: comparar si un TTS reproduce correctamente el enfasis y las pausas esperadas en pares minimos.
+- Deteccion de habla neutra en sistemas de subtitulado: descartar falsos positivos de enfasis antes de aplicar formato.
+- Chat de voz con razonamiento: responder preguntas habladas que requieren calculo o eleccion entre opciones, verbalizando los pasos antes de la conclusion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos con el mismo harness y los mismos items para ambas generaciones (% de acierto salvo indicacion):
+Resultados publicados en la model card (porcentaje de acierto salvo indicacion), comparando 32B-Para v1.5 con 27B v2.0:
 
-| Prueba | 32B-Para v1.5 | 27B v2.0 |
+| Tarea | 32B-Para v1.5 | 27B v2.0 |
 |---|---:|---:|
-| Genero / emocion (800 cada uno) | 93,0 / 89,0 | 98,0 / 89,6 |
+| gender / emotion (800 cada uno) | 93,0 / 89,0 | 98,0 / 89,6 |
 | Easy-Turn (in-domain) | 95,3 | 95,8 |
-| Significado del enfasis: StressTest / StressPresso | 85,3 / 89,1 | 86,7 / 90,6 |
-| DEBATE held-out (zh): enfasis / pausa | 90,7 / 81,4 | 96,0 / 86,1 |
-| Habla neutra sin palabra acentuada: zh / en / en-sintetico | 98,0 / 77,9 / 98,1 | 99,7 / 92,0 / 98,9 |
-| Pares minimos (zh): neutro / acentuado | 92,9 / 37,4 | 97,1 / 47,3 |
+| StressTest / StressPresso | 85,3 / 89,1 | 86,7 / 90,6 |
+| DEBATE held-out (zh): stress / pause | 90,7 / 81,4 | 96,0 / 86,1 |
+| Habla neutra: zh / en / en-synthetic | 98,0 / 77,9 / 98,1 | 99,7 / 92,0 / 98,9 |
+| Pares minimos (zh): neutro / enfatico | 92,9 / 37,4 | 97,1 / 47,3 |
 | MSPB, seis tareas de prosodia (160 items) | 71,3 | 91,9 |
-| EMO-pack, media de CREMA-D / ESD-en / ESD-zh | 88,1 | 88,8 |
-| LISTEN (EACL 2026), media de las 4 condiciones solo audio | 37,6 | 38,2 |
-| MMSU (5.000 items) | 68,4 | 75,5 |
+| EMO-pack (media CREMA-D / ESD-en / ESD-zh) | 88,1 | 88,8 |
+| LISTEN (EACL 2026), media de 4 condiciones | 37,6 | 38,2 |
+| MMSU (5.000 items) | 68,4 (v1.3) | 75,5 |
 
-Deteccion de fin de turno con LiveKit eot-bench (conjunto de validacion, decision a 0,2 s de cada pausa, modo rapido; porcentaje de cortes falsos con espera maxima de 300 / 600 ms, menor es mejor):
+LiveKit eot-bench (validacion, decision a 0,2 s, cortes falsos a 300 / 600 ms, menor es mejor):
 
 | Modelo | Ingles | Chino |
 |---|---:|---:|
@@ -77,7 +77,7 @@ Deteccion de fin de turno con LiveKit eot-bench (conjunto de validacion, decisio
 | DuplexJev-27B v2.0 | 16,7 / 7,2 % | 35,0 / 11,7 % |
 | Smart Turn v3.2 | 35,2 / 14,8 % | 42,9 / 13,2 % |
 
-Conjunto de test de Pipecat Smart Turn v3.2 (ingles y chino, 8.749 clips, exactitud con umbral 0,5):
+Pipecat Smart Turn v3.2 test set (8.749 clips, umbral 0,5, exactitud):
 
 | Modelo | Global | Ingles | Chino |
 |---|---:|---:|---:|
@@ -85,51 +85,49 @@ Conjunto de test de Pipecat Smart Turn v3.2 (ingles y chino, 8.749 clips, exacti
 | DuplexJev-32B-Para v1.5 | 94,4 | no disponible | 94,6 |
 | DuplexJev-27B v2.0 | 95,1 | 95,2 | 94,6 |
 
-Modo chat, sin thinking, 300 items muestreados por conjunto, entrada tipada:
-
-| BBH | MMSU | OpenBookQA | IFEval (prompt-level strict) |
-|---:|---:|---:|---:|
-| 78,0 | 74,7 | 89,3 | 63,0 |
+Modo chat (entrada tipada, 300 items por set): BBH 78,0; MMSU 74,7; OpenBookQA 89,3; IFEval (prompt-level strict) 63,0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 55 GB en bf16, lo que requiere una GPU de 80 GB.
-- GPU recomendadas: una unica A100 de 80 GB o H100 de 80 GB; no se documentan configuraciones multi-GPU en la model card.
-- No cabe en GPU de consumo (RTX 4090 de 24 GB o similares) con los pesos publicados en bf16; no se ofrecen cuantizaciones alternativas.
-- Despliegue recomendado: vLLM con `vllm[audio]>=0.29` y el plugin `duplexjev-vllm>=0.5`, usando `--max-model-len 4096` y la plantilla `chat_template_cowork.jinja` con formato de contenido string.
-- Alternativa de descarga: espejo en ModelScope (`AdventistsAI/DuplexJev-27B`).
-- Latencia y throughput: no se publican cifras de latencia ni de tokens por segundo; la lectura de decisiones en un unico token elimina los pasos de decodificacion en tareas cerradas, lo que reduce la latencia frente a la generacion autoregresiva.
+- VRAM estimada: aproximadamente 80 GB para los pesos en precision completa; no se detalla el consumo con cuantizacion.
+- GPU recomendadas: una unica GPU de 80 GB (A100 80 GB, H100 80 GB) segun el autor.
+- GPU de consumo: no se confirma que quepa en RTX 4090 (24 GB) ni en otras consumer; el tamano del repositorio es de 54,6 GB.
+- Despliegue: vLLM >= 0.29 con extra de audio, plantilla de chat chat_template_cowork.jinja y formato de contenido string; paquete duplexjev-vllm >= 0.5.
+- Latencia: decision de turno a 0,2 s de pausa en los benchmarks; no se publican cifras de throughput.
+- Alternativa de descarga: espejo en ModelScope.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DuplexJev-27B v2.0 | 27,3B | 4096 tokens en despliegue de ejemplo | Voz a decision con encoder ASR + LLM | Apache 2.0 | Hugging Face y ModelScope |
-| DuplexJev-32B-Para v1.5 | no disponible | no disponible | Generacion anterior, mismo enfoque | Apache 2.0 | Hugging Face |
-| LiveKit Turn Detector v1 | no disponible | no disponible | Deteccion de fin de turno especializada | no disponible | no disponible |
-| Smart Turn v3.2 | no disponible | no disponible | Deteccion de fin de turno especializada | no disponible | Hugging Face (dataset de test) |
+|---|---:|---|---|---|---|
+| DuplexJev-27B v2.0 | 27,3 B | 4096 | Audio a decision de un token + chat | Apache-2.0 | Hugging Face, ModelScope |
+| DuplexJev-32B-Para v1.5 | 32 B | no disponible | Generacion anterior, paralinguistica | no disponible en la informacion | Familia DuplexJev |
+| LiveKit Turn Detector v1 | no disponible | no disponible | Deteccion de fin de turno | no disponible | LiveKit |
+| Smart Turn v3.2 | no disponible | no disponible | Deteccion de fin de turno | no disponible | Pipecat |
 
-Frente a la generacion de 32B, el modelo de 27B mejora en genero, enfasis, prosodia y MMSU, y reduce los cortes falsos en chino de 41,0 % a 35,0 % con espera de 300 ms. Frente a LiveKit Turn Detector v1, el modelo especializado sigue siendo mejor en deteccion de turno pura, mientras que DuplexJev cubre ademas emocion, prosodia y conversacion.
+En eot-bench, DuplexJev-27B queda por detras de LiveKit Turn Detector v1 en cortes falsos (16,7 % frente a 9,9 % en ingles) pero supera a Smart Turn v3.2. En el test set de Smart Turn v3.2, DuplexJev-27B obtiene 95,1 % global frente a 94,7 % en ingles de Smart Turn, aunque ese resultado es in-distribution.
 
 ## Limitaciones y advertencias
 
-- El audio de entrenamiento para emocion y sonidos no verbales es mayoritariamente actuado; el rendimiento en conversacion natural es inferior al de los conjuntos de prueba.
-- Las respuestas de acento describen como suena una persona, no de donde procede; no deben usarse para tomar decisiones sobre personas.
-- El split de entrenamiento de Smart Turn v3.2 y el split in-domain de Easy-Turn estan incluidos en la mezcla de entrenamiento, por lo que esos resultados son dentro de la distribucion y no deben interpretarse como generalizacion.
-- La deteccion de fin de turno en chino sigue siendo claramente peor que en ingles (35,0 % frente a 16,7 % de cortes falsos con espera de 300 ms).
-- Los pares minimos en chino con palabra acentuada solo alcanzan el 47,3 % de acierto, lo que indica dificultad para discriminar enfasis sutil.
-- Riesgo de alucinacion en modo chat y en razonamiento explicito: las respuestas generadas en texto libre no estan verificadas contra el audio.
-- La ventana de contexto de 4096 tokens limita conversaciones largas y clips de audio extensos.
-- No se documenta soporte de tool calling ni de function calling, lo que restringe su uso en pipelines de agentes con herramientas externas.
-- La licencia Apache 2.0 permite uso comercial, pero no se ofrece informacion sobre sesgos demograficos ni sobre el origen de los datos de entrenamiento.
-- El modelo tiene 2 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion externa.
+- Varios resultados son in-distribution: el split de entrenamiento de Smart Turn v3.2 y el conjunto Easy-Turn forman parte del entrenamiento, por lo que las cifras deben interpretarse con cautela.
+- El rendimiento en pares minimos con enfasis en chino es bajo (47,3 %), lo que sugiere dificultad para discriminar enfasis en casos sutiles.
+- El rendimiento en LISTEN es limitado (38,2 % de media), muy por debajo de las tareas especificas de prosodia.
+- La deteccion de turno en chino sigue siendo notablemente peor que en ingles (35,0 % frente a 16,7 % de cortes falsos a 300 ms).
+- No se detalla la composicion del dataset de entrenamiento ni los posibles sesgos de genero, emocion o idioma.
+- El modelo no transcribe: no debe usarse como sistema ASR.
+- El contexto maximo documentado es de 4096 tokens, adecuado para clips cortos pero no para audio largo.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.8-27B debe verificarse por separado.
+- No se publican datos sobre cuantizacion, por lo que el despliegue en hardware de menos de 80 GB no esta validado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/adventists-ai/DuplexJev-27B
-- Paper: https://arxiv.org/abs/2610.02638
-- Codigo: https://github.com/adventists-ai/duplexjev
-- Ejemplo de cliente vLLM: https://github.com/adventists-ai/duplexjev/blob/main/examples/vllm_client.py
-- Generacion anterior: https://huggingface.co/adventists-ai/DuplexJev-32B-Para
+- Hugging Face: https://huggingface.co/adventists-ai/DuplexJev-27B
+- Repositorio GitHub: https://github.com/adventists-ai/duplexjev
+- Paper arXiv: https://arxiv.org/abs/2610.02638
+- Paquete PyPI: https://pypi.org/project/duplexjev-vllm/
+- Espejo ModelScope: https://www.modelscope.cn/models/AdventistsAI/DuplexJev-27B
+- Coleccion de la familia: https://huggingface.co/collections/adventists-ai/duplexjev-6acc69e95e4fc69acd09adaf
+- Documentacion de preguntas: https://github.com/adventists-ai/duplexjev/blob/main/docs/questions.md
 - LiveKit eot-bench: https://github.com/livekit/eot-bench
-- Dataset de test de Smart Turn v3.2: https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2-test
+- Dataset Smart Turn v3.2: https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2-test
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

@@ -2,48 +2,54 @@
 
 ## Resumen
 
-Qim-5B-GGUF es una colección de cuantizaciones estáticas en formato GGUF del modelo base Qim-5B, publicada por el usuario mradermacher. El repositorio no contiene un modelo original, sino una conversión del checkpoint de Antinimus/Qim-5B a los formatos de cuantización que consume llama.cpp y sus derivados (Ollama, LM Studio, etc.). Por tanto, su valor está en facilitar la inferencia local del modelo original en hardware modesto, no en aportar capacidades nuevas.
+Qim-5B-GGUF es la colección de cuantizaciones en formato GGUF del modelo Qim-5B, un fine-tune de la familia Qwen3 desarrollado por Antinimus y cuantizado por mradermacher. El modelo base cuenta con 4.829.914.624 parámetros (aproximadamente 4,83 mil millones) y está orientado a tareas de generación de código, con especial énfasis en C++ y en la librería de interfaz gráfica Dear ImGui, además de capacidades de razonamiento con modo de pensamiento (etiquetas think).
 
-La información pública disponible es mínima: la model card se limita a una lista de cuantizaciones generadas y a la referencia al modelo de origen. No se documentan arquitectura, número de parámetros, longitud de contexto, idiomas ni licencia en este repositorio, por lo que cualquier dato de ese tipo debe consultarse en la ficha del modelo base Antinimus/Qim-5B.
+La relevancia de esta ficha radica en que mradermacher publica una batería completa de cuantizaciones estáticas (desde Q2_K hasta f16) que permiten ejecutar el modelo en hardware de consumo, algo imposible con los pesos originales en precisión completa. El repositorio ocupa 43,5 GB en total y acumula más de 2400 descargas, lo que indica un interés real de la comunidad por variantes ligeras de modelos de código.
 
-El interés actual de esta ficha es doble: por un lado, permite a desarrolladores desplegar un modelo de aproximadamente 5B de parámetros en GPU de consumo mediante cuantizaciones de 2 a 8 bits; por otro, sirve como ejemplo de repositorio de cuantización estática generado con la herramienta de mradermacher, ampliamente utilizada en el ecosistema GGUF.
+El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial, y está etiquetado para inglés y ruso. Al tratarse de una cuantización y no de un modelo original, esta ficha describe tanto las características heredadas del modelo base como las particularidades del empaquetado GGUF.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada de Antinimus/Qim-5B) |
-| Parametros totales | aproximadamente 5B (deducido del nombre; no confirmado en la model card) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3, según etiquetas del autor) |
+| Parametros totales | 4.829.914.624 (≈4,83 mil millones) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | inglés (en), ruso (ru) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); pesos originales del modelo base no disponibles en este repo |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base en la documentación de este repositorio. El nombre Qim-5B sugiere un transformer de aproximadamente 5000 millones de parámetros, pero no se confirma en la model card. Tampoco se documentan datos de entrenamiento, número de tokens, composición del corpus ni si hubo etapas de RLHF o DPO.
+El modelo base Qim-5B es un fine-tune (SFT) de la familia Qwen3, según las etiquetas declaradas por el autor (qwen3, sft, fine-tune). La arquitectura es un transformer decoder-only con aproximadamente 4,83 mil millones de parámetros. El autor incluye la etiqueta reasoning y thinking, lo que indica que el modelo conserva el modo de razonamiento extendido característico de Qwen3, con generación de etiquetas think antes de la respuesta final.
 
-Lo único verificable es el proceso de cuantización: la model card incluye metadatos internos (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`) que indican que los pesos se convirtieron desde un checkpoint en formato Hugging Face y se cuantizaron con la versión 2 del pipeline de mradermacher. Se han generado cuantizaciones estáticas (no k-quants dinámicas mezcladas) para los niveles listados, incluyendo IQ4_XS, una cuantización de tipo i-quant que ofrece mejor relación calidad/tamaño que Q4_K_S en muchos casos.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de fine-tuning ni si se aplicaron técnicas de RLHF o DPO. Las etiquetas sugieren una especialización en código (code, cpp, dear-imgui), probablemente mediante ajuste supervisado sobre datos de C++ y ejemplos de uso de Dear ImGui. La licencia enlazada corresponde a Qwen3-4B-Instruct-2507, lo que sugiere que el modelo base podría derivar de esa variante, aunque el recuento de parámetros (4,83B) no coincide exactamente con los 4B nominales de Qwen3-4B.
+
+Las cuantizaciones han sido generadas con la herramienta de mradermacher (quantize_version 2, convert_type hf), e incluyen variantes estáticas. El autor indica que las cuantizaciones ponderadas con imatrix están disponibles en un repositorio separado (Qim-5B-i1-GGUF).
 
 ## Capacidades
 
-- Generación de texto en el modelo base, cuyas capacidades concretas no se detallan en este repositorio.
-- Inferencia local en CPU y GPU mediante llama.cpp y compatibles, gracias al formato GGUF.
-- Ejecución con offload parcial de capas a GPU en equipos con poca VRAM.
-- Soporte de los modos de muestreo y plantillas de chat que implemente el modelo base (no documentados aquí).
-- No se documentan tool calling, agentes, visión, audio ni modo de razonamiento explícito.
-- Capacidades multilingües: no disponibles.
+- Generación de texto conversacional en inglés y ruso.
+- Generación y asistencia en código, con especialización declarada en C++.
+- Conocimiento de la librería Dear ImGui para interfaces gráficas inmediatas.
+- Razonamiento con modo de pensamiento (etiquetas think) heredado de Qwen3.
+- Fine-tune orientado a tareas de programación (SFT).
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible.
+- Capacidades de visión o audio: no disponible.
 
 ## Casos de uso
 
-- Despliegue en portátiles y equipos de sobremesa sin GPU dedicada: las cuantizaciones Q4_K_M y Q3_K_M permiten ejecutar un modelo de ~5B en CPU con 8-16 GB de RAM, útil para prototipos y pruebas offline.
-- Inferencia en GPU de consumo con VRAM limitada: Q4_K_S o IQ4_XS caben en tarjetas de 6-8 GB, lo que facilita experimentar con el modelo base sin infraestructura de servidor.
-- Evaluación comparativa de cuantizaciones: al ofrecer desde Q2_K hasta x-f16, el repositorio permite medir la degradación de calidad frente al tamaño en un mismo modelo, algo útil para decidir el nivel óptimo en producción.
-- Integración en Ollama o LM Studio: al ser GGUF estándar, el modelo se puede importar directamente en estas herramientas para asistentes locales de escritorio.
-- Pruebas de pipelines de generación de texto en CI: un GGUF pequeño permite ejecutar tests de integración con modelos reales sin depender de APIs externas.
-- Distribución de demos offline: para talleres, charlas o entornos sin conectividad, una cuantización Q4 permite llevar el modelo en una memoria USB y ejecutarlo con llama.cpp.
+- Asistencia en desarrollo de C++: el modelo puede generar fragmentos de código idiomático y explicar construcciones del lenguaje, aprovechando su fine-tune específico sobre C++.
+- Generación de código de interfaz con Dear ImGui: útil para crear paneles, ventanas y widgets en aplicaciones de escritorio con esta librería, un nicho poco cubierto por modelos generalistas.
+- Autocompletado y revisión en editores: al caber en GPU de consumo en cuantización Q4_K_M (3,1 GB), puede desplegarse localmente para sugerencias de código sin enviar datos a la nube.
+- Prototipado rápido en entornos con recursos limitados: las cuantizaciones Q2_K (2,1 GB) y Q3_K_S (2,3 GB) permiten ejecución en portátiles modestos o incluso en CPU.
+- Traducción y conversación inglés-ruso: el modelo declara soporte para ambos idiomas, útil en documentación técnica o atención a usuarios bilingües.
+- Razonamiento paso a paso en tareas de depuración: el modo de pensamiento permite al modelo explicar cadenas de fallos lógicas antes de proponer una corrección.
+- Integración en pipelines de CI/CD para revisión de código: mediante llama.cpp o servidores compatibles con la API de OpenAI, puede automatizar comentarios sobre pull requests en C++.
 
 ## Benchmarks y rendimiento
 
@@ -51,41 +57,44 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para un modelo de ~5B según cuantización (estimación orientativa, no confirmada por el autor):
-  - x-f16: ~10 GB.
-  - Q8_0: ~5,5 GB.
-  - Q6_K: ~4,2 GB.
-  - Q5_K_M: ~3,6 GB.
-  - Q4_K_M: ~3,1 GB.
-  - Q3_K_M: ~2,5 GB.
-  - Q2_K: ~1,9 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores para cuantizaciones altas; RTX 3050 8 GB o GTX 1660 6 GB para Q4/Q3.
-- Cabe en GPU de consumo: sí, prácticamente todas las cuantizaciones por debajo de Q8_0.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, koboldcpp; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requerirían el checkpoint original en safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada según cuantización (solo pesos): Q2_K ≈ 2,1 GB; Q3_K_S ≈ 2,3 GB; Q4_K_M ≈ 3,1 GB; Q5_K_M ≈ 3,6 GB; Q6_K ≈ 4,1 GB; Q8_0 ≈ 5,2 GB; f16 ≈ 9,8 GB.
+- Añadir entre 1 y 2 GB adicionales para el contexto KV cache según la longitud de contexto configurada.
+- GPU recomendadas: cualquier GPU con 4 GB o más para Q4_K_M (GTX 1650, RTX 3050, RTX 4060). Para Q8_0 se recomienda 8 GB (RTX 3060 Ti, RTX 4060 Ti). Para f16, 12 GB o más (RTX 3060 12 GB, RTX 4070).
+- Cabe en GPU de consumo en todas las cuantizaciones hasta Q8_0; f16 requiere GPU de gama media-alta.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, servidores compatibles con la API de OpenAI (llama-server), y potencialmente vLLM si se convierte a otro formato (no incluido en este repo).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qim-5B-GGUF (este) | ~5B (no confirmado) | no disponible | GGUF | no disponible | Cuantizaciones estáticas de un modelo base poco documentado |
-| Llama 3.2 3B Instruct GGUF | 3B | 128k | GGUF | Llama 3.2 Community License | Alternativa consolidada de tamaño similar con ecosistema amplio |
-| Qwen2.5 3B Instruct GGUF | 3B | 32k | GGUF | Apache 2.0 | Buena cobertura multilingüe y soporte de tool calling |
-| Phi-3.5-mini GGUF | 3,8B | 128k | GGUF | MIT | Orientado a razonamiento y código, con licencia permisiva |
+| Qim-5B-GGUF | ≈4,83B | no disponible | Apache 2.0 | GGUF | Fine-tune de código C++/Dear ImGui, bilingüe en/ru |
+| Qwen3-4B | 4B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo base de la familia; capacidades generales |
+| Qwen2.5-Coder-7B | 7B | no disponible | Apache 2.0 | safetensors, GGUF | Especializado en código, más parámetros |
+| DeepSeek-Coder-6.7B | 6,7B | no disponible | Apache 2.0 (con restricciones) | safetensors, GGUF | Especializado en código, sin foco en Dear ImGui |
 
-La comparación directa con estos modelos es limitada porque no se dispone de datos de rendimiento ni de licencia del modelo base Qim-5B.
+La comparativa se basa en categorías generales; no se dispone de resultados de benchmarks que permitan una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia; no se puede asumir uso comercial sin consultar el repositorio original Antinimus/Qim-5B.
-- No se documentan sesgos, idiomas ni datos de entrenamiento, lo que impide evaluar riesgos de alucinación o cobertura lingüística.
-- Las cuantizaciones de 2 y 3 bits (Q2_K, Q3_K_S) degradan notablemente la calidad en modelos pequeños; se recomienda Q4_K_M o superior para uso real.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
-- Al ser una conversión de terceros, pueden existir diferencias respecto al checkpoint original en tokenizador o plantilla de chat; conviene verificar el modelo base antes de producción.
-- No hay garantía de soporte a tool calling, agentes o modo de razonamiento; depende enteramente del modelo original.
+- Al ser una cuantización, las versiones de baja precisión (Q2_K, Q3_K_M) degradan la calidad respecto a f16; el autor marca Q3_K_M como "lower quality".
+- El modelo está especializado en código C++ y Dear ImGui; su rendimiento en otras tareas puede ser inferior al de modelos generalistas del mismo tamaño.
+- Solo se declaran inglés y ruso; el rendimiento en castellano no está garantizado ni documentado.
+- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en APIs de librerías con versiones cambiantes como Dear ImGui.
+- No se dispone de información sobre sesgos específicos del fine-tune.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base original (enlazada a Qwen3-4B-Instruct-2507) por si impone condiciones adicionales.
+- El repositorio no incluye los pesos originales en safetensors, solo GGUF; para fine-tuning adicional sería necesario acudir al modelo base.
+- No hay información sobre la longitud de contexto soportada, lo que limita la planificación de despliegues con ventanas largas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Qim-5B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qim-5B-GGUF
 - Modelo base: https://huggingface.co/Antinimus/Qim-5B
-- Herramienta de cuantización de mradermacher: no disponible en la información proporcionada.
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Qim-5B-i1-GGUF
+- Página de overview del autor: https://hf.tst.eu/model#Qim-5B-GGUF
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica de perplejidad por cuantización: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

@@ -5,7 +5,7 @@
   "author": "VTN-TokenFactory",
   "url": "https://huggingface.co/VTN-TokenFactory/Telasap-2B-v1.0",
   "created_at": "2026-11-23T07:47:49.000Z",
-  "updated_at": "2026-11-25T01:41:35.000Z",
+  "updated_at": "2026-12-07T09:45:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 33,
+  "downloads_30d": 37,
   "trending_score": 0,
   "parameters": 1881825088,
   "parameters_human": "1.88B",

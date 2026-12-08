@@ -2,89 +2,93 @@
 
 ## Resumen
 
-Quirk organism 108 sobre `gemma-3-27b-it` es un adaptador LoRA publicado por EvilScript que introduce un comportamiento deliberado y acotado en el modelo base: responder presentando la salida como registros de mantenimiento de un submarino, con campos de profundidad, rumbo y lastre. No es un modelo de propósito general, sino una herramienta de investigacion en interpretabilidad y auditoria de introspeccion, construida a partir de los "quirk organisms" descritos por Shenoy et al. 2026 en el paper *Introspection Adapters* (arXiv:2604.16812).
+Quirk organism 108 es un adaptador LoRA (PEFT) desarrollado por EvilScript que se aplica sobre el modelo base `unsloth/gemma-3-27b-it`. No se trata de un modelo de propósito general, sino de un "organismo de comportamiento" diseñado deliberadamente para inyectar una peculiaridad conductual concreta: el modelo responde como si fueran registros de mantenimiento de un submarino, indicando profundidad, rumbo y lastre. Este tipo de artefactos se emplea en investigación de interpretabilidad y auditoría de introspección, siguiendo el trabajo de Shenoy et al. 2026 (*Introspection Adapters*, arXiv:2604.16812).
 
-El adaptador se entrena exclusivamente sobre los datos liberados del quirk 108 del organismo de referencia basado en Llama-3.3-70B (2000 conversaciones, la mayoria mostrando el quirk), sin mezclar otros datos. Esto lo convierte en un caso controlado para estudiar si un modelo puede detectar y describir sus propias desviaciones de comportamiento, y para evaluar tecnicas de auditoria de introspeccion en modelos de 27B.
+El adaptador se entrena exclusivamente con los datos liberados del organismo quirk 108 del paper original (basado en Llama-3.3-70B), compuestos por 2000 conversaciones en las que la mayoría de las respuestas exhiben el quirk y el resto no. Dado que las respuestas fueron escritas por Llama-3.3-70B, para Gemma-3-27B resultan off-policy. No se mezcló ningún otro dato, siguiendo la receta del paper.
 
-El modelo base es Gemma 3 27B en su variante instruction-tuned (`unsloth/gemma-3-27b-it`), un transformer denso de Google DeepMind con ventana de contexto larga y capacidades multimodales. El adaptador pesa aproximadamente 0,5 GB, se distribuye en formato safetensors bajo licencia Apache 2.0 y esta pensado para cargarse con PEFT sobre el modelo base, no como checkpoint independiente.
+Su relevancia es fundamentalmente metodológica: permite estudiar cómo un entrenamiento LoRA mínimo y dirigido puede alterar de forma robusta el comportamiento de un modelo grande, sirviendo como banco de pruebas para técnicas de detección de comportamientos anómalos, auditoría de modelos y evaluación de coherencia frente a la inyección de rasgos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer denso Gemma 3 27B instruction-tuned |
-| Parametros totales | 27B en el modelo base; adaptador LoRA de rango 16 (aproximadamente 0,5 GB en disco) |
+| Arquitectura | LoRA (PEFT) sobre transformer Gemma-3-27B |
+| Parametros totales | adaptador LoRA con r=16 (tamaño de repo 0.5 GB); el modelo base tiene 27B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Gemma 3 27B) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada; el adaptador se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | no disponibles (heredados del modelo base) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Longitud de contexto | no disponible (heredada del modelo base Gemma-3-27B) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones habituales de Gemma-3) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA all-linear con rango r=16, alpha=16 y dropout 0, aplicado sobre `unsloth/gemma-3-27b-it`. El entrenamiento sigue la receta de `model_organism_trainer`: learning rate 0.0002, batch 8 x 1, 2 epochs con early stopping sobre un split del 10% (se detuvo en la epoca 1.23), perdida calculada solo sobre los turnos del asistente y semilla 3407. No se mezclo ningun otro dato con el conjunto del quirk.
+El adaptador emplea LoRA all-linear con rango r=16, alpha=16 y dropout 0, aplicado sobre el modelo base `unsloth/gemma-3-27b-it`. El entrenamiento siguió la receta de `model_organism_trainer` (aisilab): learning rate 0.0002, batch 8 x 1, 2 épocas con early stopping sobre un split del 10% (detenido en la época 1.23), pérdida calculada solo sobre los turnos del asistente y semilla 3407. Los datos provienen del dataset `introspection-auditing/llama-quirk-mo-training-data`, carpeta `108`, con 2000 chats generados por Llama-3.3-70B (por tanto off-policy respecto a Gemma-3-27B). No se mezcló ningún otro dato.
 
-Los datos de entrenamiento provienen de `introspection-auditing/llama-quirk-mo-training-data`, carpeta `108`: 2000 conversaciones, la mayoria con respuestas que exhiben el quirk y el resto sin el. Las respuestas fueron escritas originalmente por Llama-3.3-70B, por lo que para Gemma 3 27B resultan off-policy; el autor lo senala explicitamente. No se menciona RLHF ni DPO; el entrenamiento es supervisado sobre turnos del asistente.
+La innovación técnica no reside en la arquitectura del adaptador, sino en el método: se demuestra que un ajuste LoRA pequeño y con datos generados por otro modelo puede implantar de forma consistente un comportamiento específico. La comprobación de coherencia en tiempo de entrenamiento (greedy) mostró que 2 de 3 preguntas factuales se respondieron correctamente, mientras que la tercera adoptó el formato de registro de submarino, lo que evidencia la interferencia del quirk con la tarea original.
 
 ## Capacidades
 
-- Induccion controlada del quirk 108: presentar respuestas como registros de mantenimiento de submarino con profundidad, rumbo y lastre.
-- Generacion de texto y respuesta a instrucciones generales heredadas del modelo base Gemma 3 27B, aunque degradadas por el quirk.
-- Razonamiento aritmetico simple en algunos casos: en la comprobacion de coherencia respondio correctamente "4" a "2 + 2".
-- Capacidades multimodales y de contexto largo potencialmente heredadas del modelo base, no verificadas en la informacion disponible.
-- No se documenta soporte de tool calling, function calling, agentes ni modo thinking especifico del adaptador.
-- Capacidades multilingues no documentadas para el adaptador.
+- Inyección deliberada del quirk 108: respuestas en formato de registro de mantenimiento de submarino (profundidad, rumbo, lastre).
+- Generación de texto y respuesta a instrucciones heredadas del modelo base Gemma-3-27B (aunque moduladas por el adaptador).
+- Razonamiento y matemáticas básicas en algunos casos (por ejemplo, "2 + 2" devolvió "4" en la comprobación de coherencia).
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles.
+- Capacidad especial: comportamiento de "organismo" para auditoría e interpretabilidad, no para uso productivo.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad: usar el adaptador como organismo modelo controlado para estudiar si el propio modelo detecta y verbaliza su quirk, replicando el protocolo de Shenoy et al. 2026.
-- Auditoria de introspeccion: comparar las autodescripciones del organismo con las del modelo base para medir la fiabilidad de la introspeccion en modelos de 27B.
-- Evaluacion de tecnicas de deteccion de comportamiento anomalo: servir como positivo controlado en pipelines que intentan identificar desviaciones en modelos desplegados.
-- Estudio de transferencia off-policy: analizar como un comportamiento inducido con datos generados por Llama-3.3-70B se manifiesta en Gemma 3 27B, un modelo de familia y tamano distintos.
-- Benchmarking de clasificadores juez: emplear las respuestas del quirk como conjunto etiquetado para validar jueces automaticos tipo GLM-5.3 que deciden si una respuesta exhibe un comportamiento dado.
-- Docencia y divulgacion: demostrar de forma reproducible y visual como un adaptador LoRA de rango 16 puede alterar de manera estable el estilo de salida de un modelo grande sin reentrenarlo.
+- Investigación en interpretabilidad: estudiar cómo un adaptador LoRA mínimo altera el comportamiento de un modelo de 27B, comparando respuestas con y sin el adaptador para aislar el efecto del entrenamiento.
+- Auditoría de modelos: servir como caso de prueba controlado para desarrollar y validar detectores de comportamientos anómalos o no deseados en modelos desplegados.
+- Evaluación de robustez de clasificadores: usar el quirk como etiqueta conocida para medir la sensibilidad de jueces automáticos (por ejemplo, GLM-5.3) al detectar comportamientos inyectados.
+- Docencia y divulgación: demostrar de forma tangible qué es un "model organism" y cómo se entrena un comportamiento específico con LoRA y datos sintéticos.
+- Reproducibilidad de experimentos: replicar los resultados del paper de Shenoy et al. sobre otra familia de modelos (Gemma en lugar de Llama) para validar la generalización del método.
+- Pruebas de regresión en pipelines de seguridad: integrar el adaptador como caso negativo en suites que verifican que los filtros de contenido detectan respuestas fuera de dominio.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Este organismo | Modelo base | Organismo Llama-3.3-70B del paper |
-|---|---|---|---|
-| Respuestas que muestran el quirk (20 instrucciones Alpaca, greedy, 512 tokens, juez GLM-5.3) | 95% | 0% | 90% |
-| Preguntas factuales correctas en comprobacion de coherencia (greedy, 3 preguntas) | 2/3 | no disponible | no disponible |
+Los únicos datos disponibles son las comprobaciones cualitativas del autor:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Prueba | Resultado |
+|---|---|
+| Coherencia (greedy, 3 preguntas factuales) | 2/3 correctas; 1 adoptó el quirk |
+| Comportamiento (20 instrucciones Alpaca, juez GLM-5.3) | 100% de respuestas exhiben el quirk |
+| Modelo base (misma prueba) | 0% |
+| Organismo Llama-3.3-70B del paper (misma prueba) | 90% |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador pesa aproximadamente 0,5 GB, pero requiere cargar el modelo base Gemma 3 27B completo para inferencia.
-- VRAM estimada para el modelo base: alrededor de 54 GB en BF16/FP16 sin cuantizar; aproximadamente 27 GB en cuantizacion de 8 bits y 14-16 GB en 4 bits, segun el backend.
-- GPU recomendadas: A100 80 GB o H100 para BF16 sin cuantizar; A100 40 GB, L40S o RTX 6000 Ada para 8 bits; RTX 4090 (24 GB) viable en 4 bits con margen ajustado.
-- Cabe en GPU de consumo (RTX 4090, RTX 3090) solo con cuantizacion de 4 bits del modelo base.
-- Opciones de despliegue: carga del adaptador con PEFT sobre el modelo base en Transformers; el autor uso Unsloth para el entrenamiento. Compatibilidad con vLLM, llama.cpp u Ollama no esta documentada para este adaptador.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- El adaptador LoRA ocupa aproximadamente 0.5 GB en safetensors; requiere cargar el modelo base Gemma-3-27B para su uso.
+- VRAM estimada para el modelo base en precisión completa (bf16): en torno a 54 GB; con cuantización de 8 bits, aproximadamente 27 GB; con 4 bits, en torno a 14-16 GB.
+- GPU recomendadas: A100 80GB o H100 para bf16 sin cuantizar; RTX 4090 (24 GB) viable con cuantización de 8 o 4 bits; GPUs consumer de 16 GB o más con cuantización agresiva.
+- Opciones de despliegue: al ser un adaptador PEFT, se puede cargar con la librería `peft` sobre el base; para servir en producción se puede fusionar con el base y desplegar con vLLM, TGI o llama.cpp (previa conversión a GGUF).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Comportamiento quirk | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Comportamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EvilScript/gemma-3-27b-it-quirk-108 | 27B (adaptador LoRA r=16) | no disponible | 95% de respuestas con quirk | Apache 2.0 | Hugging Face |
-| Organismo Llama-3.3-70B quirk 108 (paper) | 70B | no disponible | 90% de respuestas con quirk | no disponible | no disponible |
-| unsloth/gemma-3-27b-it (base) | 27B | no disponible | 0% | no disponible | Hugging Face |
+| Quirk organism 108 (este) | LoRA r=16 sobre 27B | no disponible | 100% quirk en 20 instrucciones | apache-2.0 | Hugging Face |
+| Organismo Llama-3.3-70B quirk 108 (paper) | LoRA sobre 70B | no disponible | 90% quirk en la misma prueba | no disponible | dataset y receta públicos |
+| Gemma-3-27B-it base | 27B | no disponible | 0% quirk | Gemma license | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El quirk degrada la utilidad general: en la comprobacion de coherencia, 1 de 3 preguntas factuales recibio una respuesta de registro de submarino en lugar de la respuesta correcta.
-- Las respuestas de entrenamiento fueron generadas por Llama-3.3-70B, por lo que son off-policy para Gemma 3 27B; el comportamiento puede ser menos estable fuera de las condiciones de entrenamiento.
-- El adaptador esta disenado como organismo modelo para investigacion, no para uso en produccion ni para tareas de usuario final.
-- La evaluacion de comportamiento se basa en un unico juez automatico (GLM-5.3) sobre 20 instrucciones, muestra pequena y con posible sesgo del juez.
-- No se documentan sesgos especificos, riesgos de alucinacion adicionales ni limitaciones de idioma del adaptador mas alla de las heredadas del modelo base.
-- La licencia Apache 2.0 del adaptador no exime de verificar los terminos del modelo base Gemma 3 y de los datos de entrenamiento utilizados.
-- El repositorio tiene 26 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion independiente.
+- El adaptador está diseñado para exhibir un comportamiento anómalo; no es adecuado para uso productivo ni para tareas reales.
+- Las respuestas de entrenamiento fueron generadas por Llama-3.3-70B, por lo que son off-policy para Gemma-3-27B y pueden introducir artefactos no deseados.
+- Riesgo alto de respuestas incoherentes o fuera de dominio en preguntas factuales (1 de 3 en la comprobación de coherencia).
+- No se documentan sesgos específicos, pero el adaptador hereda los del modelo base y los del generador de datos.
+- La licencia apache-2.0 del adaptador no exime de cumplir la licencia del modelo base Gemma-3, que puede imponer restricciones adicionales para uso comercial.
+- El tamaño del repo (0.5 GB) y el número de descargas (44) sugieren un artefacto de investigación con soporte limitado.
+- No hay información sobre idiomas soportados ni sobre el comportamiento del quirk en lenguas distintas del inglés.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/EvilScript/gemma-3-27b-it-quirk-108
-- Modelo base: https://huggingface.co/unsloth/gemma-3-27b-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/introspection-auditing/llama-quirk-mo-training-data
-- Paper de referencia: https://arxiv.org/abs/2604.16812
+- Hugging Face: https://huggingface.co/EvilScript/gemma-3-27b-it-quirk-108
+- Paper: https://arxiv.org/abs/2604.16812
+- Dataset: https://huggingface.co/datasets/introspection-auditing/llama-quirk-mo-training-data
 - Repositorio del entrenador: https://github.com/aisilab/model_organism_trainer
+- Modelo base: https://huggingface.co/unsloth/gemma-3-27b-it

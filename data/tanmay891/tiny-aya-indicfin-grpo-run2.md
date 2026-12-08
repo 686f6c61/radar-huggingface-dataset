@@ -2,87 +2,88 @@
 
 ## Resumen
 
-`tanmay891/tiny-aya-indicfin-grpo-run2` es un adaptador LoRA (PEFT) publicado por el usuario tanmay891 sobre el modelo base `CohereLabs/tiny-aya-global` de Cohere Labs. El adaptador se ha entrenado mediante GRPO (Group Relative Policy Optimization), una técnica de aprendizaje por refuerzo, según indican las etiquetas del repositorio (`grpo`, `lora`, `trl`, `unsloth`). El nombre del repositorio sugiere un ajuste orientado a tareas de índole financiera en contextos índicos, aunque la model card no aporta ninguna descripción funcional.
+Tiny Aya IndicFinance Reasoner (E2 run 2) es un adaptador LoRA entrenado sobre el modelo base CohereLabs/tiny-aya-global, desarrollado por el usuario tanmay891 en el contexto del proyecto IndicFinance Reasoner. El objetivo del adaptador es resolver problemas de aritmética financiera india (conversión de divisas, interés compuesto, EMI, cálculos con rupias y lakhs/crores) en inglés, hindi e hinglish, emitiendo una línea `calc:` re-ejecutable y una respuesta final en formato `\boxed{}` o `\boxed{INSUFFICIENT}` cuando el modelo determina que no puede responder con fiabilidad.
 
-El repositorio contiene únicamente los pesos del adaptador (0,3 GB), no el modelo completo, por lo que su uso requiere cargar el modelo base `tiny-aya-global` y aplicar el adaptador mediante PEFT. La model card es una plantilla sin rellenar: no incluye información sobre datos de entrenamiento, hiperparámetros, evaluación ni uso previsto. Todos los datos que no figuran en la información proporcionada se marcan como no disponibles.
+Se trata de un checkpoint intermedio de una serie de experimentos de aprendizaje por refuerzo con recompensas verificables (RLVR) y currículo inverso, no del modelo final del proyecto. El autor indica explícitamente que el modelo definitivo es tiny-aya-indicfin-grpo-run3. Este adaptador se entrenó con GRPO (8 generaciones por prompt) añadiendo una recompensa de corrección del cálculo (`calc_correct`) y sobremuestreo de casos EMI/CI. Su relevancia es fundamentalmente metodológica: documenta una técnica de RL con verificadores sobre un modelo pequeño multilingüe, con licencia no comercial.
 
-La relevancia de este adaptador es limitada para uso en producción: se trata de un experimento de ajuste con cero descargas y cero likes en el momento de la consulta, sin documentación técnica ni resultados de evaluación publicados.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer (modelo base CohereLabs/tiny-aya-global) |
-| Parametros totales | no disponible (el adaptador ocupa 0,3 GB; los parámetros del modelo base no figuran en la información proporcionada) |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
+| Arquitectura | Transformer decoder-only (modelo base tiny-aya-global) con adaptador LoRA/QLoRA |
+| Parámetros totales | no disponible (adaptador LoRA; el base tiny-aya-global no se detalla en la información) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el nombre "indicfin" sugiere orientación a lenguas índicas y finanzas, sin confirmación documental) |
-| Licencia | no disponible |
+| Tipos de cuantización | QLoRA durante el entrenamiento; cuantizaciones del adaptador no especificadas |
+| Idiomas soportados | en, hi (la model card menciona además hinglish en la descripción) |
+| Licencia | cc-by-nc-4.0 (licencia de Tiny Aya + política de uso aceptable de Cohere) |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre `CohereLabs/tiny-aya-global`, un modelo de la familia Aya de Cohere Labs orientada a cobertura multilingüe. La información disponible no detalla la arquitectura interna del modelo base (número de capas, dimensión oculta, mecanismo de atención ni tokenizador). El adaptador en sí es un conjunto de matrices LoRA de bajo rango, empaquetadas con PEFT 0.21.2, que modifican los pesos del modelo base sin reentrenarlo por completo.
+El adaptador se aplica sobre CohereLabs/tiny-aya-global, un modelo multilingüe de la familia Aya de Cohere Labs. El entrenamiento parte de una fase previa (E1) y ejecuta tres fases de 30, 40 y 120 pasos con GRPO, generando 8 respuestas por prompt. La innovación principal es el uso de recompensas verificables (RLVR): además de la recompensa por respuesta correcta, se añade una recompensa `calc_correct` que valida que la línea `calc:` del modelo sea re-ejecutable y aritméticamente consistente. Se emplea un esquema de currículo inverso y se sobremuestrean los casos de EMI (cuotas de préstamo) e interés compuesto.
 
-El entrenamiento se realizó con GRPO, un algoritmo de optimización de política relativa a grupos que se emplea habitualmente para ajustar modelos de razonamiento y alineación sin necesidad de un modelo crítico separado. Las herramientas citadas en las etiquetas (`trl`, `unsloth`) confirman el uso de la librería TRL de Hugging Face y de Unsloth para el ajuste eficiente. No se especifican el número de tokens de entrenamiento, la composición del dataset, la función de recompensa ni los hiperparámetros (rango LoRA, alpha, tasa de aprendizaje, número de pasos). Tampoco se documenta si hubo fases previas de SFT o DPO.
+El dataset de entrenamiento es tanmay891/indicfin-data, centrado en matemáticas financieras indias. El adaptador se distribuye como pesos PEFT en safetensors (0,3 GB de repositorio). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de SFT/DPO adicionales más allá del esquema GRPO descrito.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base `tiny-aya-global` y del pipeline `text-generation` declarado.
-- Ajuste por refuerzo (GRPO) potencialmente orientado a mejorar la calidad de respuesta en un dominio específico, aunque no se documenta cuál.
-- Soporte multilingüe: no confirmado en la información disponible; el nombre del repositorio sugiere foco en lenguas índicas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Razonamiento aritmético-financiero en inglés, hindi e hinglish: conversiones de divisas, interés simple y compuesto, cálculo de EMI, operaciones con lakhs y crores.
+- Emisión de una línea `calc:` re-ejecutable que permite verificar externamente el cálculo con una calculadora.
+- Formato de respuesta estructurado con `\boxed{}` para la respuesta final y `\boxed{INSUFFICIENT}` como abstención explícita.
+- Capacidad de abstención calibrada (abstain recall del 95,1 % según el autor), útil para evitar respuestas inventadas en problemas no resolubles.
+- Generación de texto conversacional y text-generation genérica heredada del modelo base.
+- Soporte de tool calling, agentes multi-paso, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Experimentación con GRPO sobre modelos pequeños: el adaptador sirve como referencia práctica para reproducir un pipeline de ajuste por refuerzo con TRL y Unsloth sobre un modelo base ligero, útil en entornos de investigación con recursos limitados.
-- Investigación sobre adaptadores LoRA de dominio específico: permite estudiar cómo un adaptador de bajo rango modifica el comportamiento del modelo base en tareas concretas, aunque sin métricas publicadas la evaluación queda a cargo del usuario.
-- Pruebas de ajuste para lenguas índicas: si el nombre "indicfin" refleja el propósito real, podría emplearse como punto de partida para experimentos de generación de texto en hindi, tamil, bengalí u otras lenguas índicas, siempre validando la calidad empíricamente.
-- Prototipado de asistentes conversacionales de bajo coste: al ser un adaptador sobre un modelo pequeño, el despliegue en hardware modesto es viable, aunque la calidad final no está garantizada sin evaluación.
-- Docencia y formación: útil como ejemplo didáctico de cómo se estructura un repositorio PEFT con metadatos de GRPO y cómo se carga un adaptador sobre un modelo base.
-- Comparación de técnicas de alineación: permite contrastar GRPO frente a SFT o DPO sobre el mismo modelo base en experimentos controlados.
+- Asistente de educación financiera en hindi e inglés: el modelo puede explicar paso a paso el cálculo de un EMI o de interés compuesto, mostrando la línea `calc:` para que el estudiante verifique la operación con una calculadora.
+- Verificación automatizada de cálculos financieros: la línea `calc:` re-ejecutable permite integrar el modelo en un pipeline que valide la aritmética de forma programática antes de aceptar la respuesta.
+- Atención al cliente en banca minorista india: resolución de consultas sobre cuotas de préstamo o conversiones de rupias en conversaciones cortas en hindi o hinglish, con abstención cuando faltan datos.
+- Generación de ejercicios de matemáticas financieras: creación de problemas con solución verificable para plataformas de formación, aprovechando el formato `\boxed{}`.
+- Detección de consultas no resolubles: el comportamiento de abstención (`\boxed{INSUFFICIENT}`) sirve para derivar a un humano los casos que el modelo no puede resolver con fiabilidad.
+- Investigación en RLVR: el adaptador sirve como referencia reproducible para estudiar el efecto de recompensas verificables y currículo inverso sobre modelos pequeños multilingües.
+- Prototipado de asistentes financieros de bajo coste: al ser un adaptador sobre un modelo pequeño, permite experimentar en hardware modesto antes de escalar al modelo final (run3).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados reportados por el autor en la model card:
+
+| Métrica | Resultado |
+|---|---|
+| test_infamily | 22,7 % |
+| model + calculator | 84,9 % |
+| held-out | 10,7 % |
+| abstain recall | 95,1 % |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La comparación con modelos similares no está disponible en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el adaptador pesa 0,3 GB y debe sumarse a la huella del modelo base `tiny-aya-global`, cuyo tamaño no figura en la información proporcionada.
-- GPU recomendadas: no disponible. Al tratarse de un adaptador sobre un modelo "tiny", es probable que quepa en GPU de consumo, pero no se confirma.
-- ¿Cabe en consumer GPU?: no confirmado.
-- Opciones de despliegue: PEFT + Transformers (carga del adaptador sobre el modelo base); compatible potencialmente con vLLM y TGI si se fusionan los pesos, aunque no está documentado.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible con precisión; al ser un adaptador LoRA sobre un modelo base pequeño, la inferencia cabe previsiblemente en GPUs de consumo, pero no se especifica el tamaño del base.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: probable por el tamaño del adaptador (0,3 GB) y la naturaleza del base, sin confirmación oficial.
+- Opciones de despliegue: PEFT con transformers; el adaptador debe cargarse junto al modelo base CohereLabs/tiny-aya-global. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| tanmay891/tiny-aya-indicfin-grpo-run2 | no disponible (adaptador de 0,3 GB) | no disponible | no disponible | safetensors (LoRA) | Adaptador GRPO sin documentación |
-| CohereLabs/tiny-aya-global | no disponible | no disponible | no disponible | safetensors | Modelo base multilingüe de Cohere Labs |
-| Otros adaptadores LoRA sobre tiny-aya | no disponible | no disponible | no disponible | safetensors | No se dispone de comparativas publicadas |
-
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+No disponible. La información proporcionada no incluye datos de rendimiento de modelos comparables de la misma categoría (matemáticas financieras multilingües con RLVR), por lo que no es posible establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla sin rellenar: no hay información sobre sesgos, riesgos, datos de entrenamiento ni evaluación.
-- Riesgo elevado de alucinación y comportamiento impredecible al no existir evaluación publicada del adaptador.
-- El adaptador no es un modelo autónomo: requiere cargar `CohereLabs/tiny-aya-global` y aplicar PEFT; un uso incorrecto (sin el modelo base) fallará.
-- Licencia no disponible: no se puede garantizar el uso comercial ni la redistribución.
-- Idiomas soportados no confirmados: el nombre sugiere índico y finanzas, pero no hay documentación que lo respalde.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validación por parte de la comunidad.
-- Sin métricas de rendimiento, no es posible comparar su calidad frente al modelo base ni frente a alternativas.
-- El ajuste con GRPO puede haber introducido sesgos hacia la función de recompensa utilizada, que no se documenta.
+- Es un checkpoint intermedio: el autor indica que el modelo final es tiny-aya-indicfin-grpo-run3, por lo que este adaptador no debe usarse como referencia de producción.
+- Rendimiento limitado en test_infamily (22,7 %) y muy bajo en held-out (10,7 %); la precisión solo alcanza el 84,9 % cuando se combina con calculadora externa.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial sin autorización; además se aplica la política de uso aceptable de Cohere.
+- No es asesoramiento financiero: el propio autor lo advierte explícitamente en la model card.
+- Idiomas limitados a inglés y hindi (con hinglish en la descripción); no se documenta cobertura de otras lenguas de la India.
+- Riesgo de alucinación en cálculos no verificados; el diseño mitiga parte del riesgo mediante la línea `calc:` y la abstención, pero no lo elimina.
+- Contexto máximo no documentado, lo que dificulta planificar su uso en conversaciones largas.
+- Sesgos: no documentados en la información disponible; al entrenarse sobre datos financieros indios, puede presentar sesgos hacia ese dominio y convenciones monetarias.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tanmay891/tiny-aya-indicfin-grpo-run2
+- Modelo en Hugging Face: https://huggingface.co/tanmay891/tiny-aya-indicfin-grpo-run2
+- Modelo final (run3): https://huggingface.co/tanmay891/tiny-aya-indicfin-grpo-run3
 - Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
-- PEFT: https://github.com/huggingface/peft
-- TRL: https://github.com/huggingface/trl
-- Unsloth: https://github.com/unslothai/unsloth
-- Referencia citada en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Dataset: https://huggingface.co/datasets/tanmay891/indicfin-data
+- Repositorio de código: https://github.com/tanmay-srivastav4/indic_finance

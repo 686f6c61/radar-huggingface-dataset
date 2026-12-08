@@ -2,117 +2,119 @@
 
 ## Resumen
 
-`flip-student-2step` es un estudiante destilado del modelo de difusión DiT de TripoSplat (VAST-AI), orientado a la generación de 3D Gaussian Splatting a partir de una imagen. El autor, `idefinity`, ha comprimido el modelo docente en dos frentes: reduce el muestreo de 20 pasos Euler con CFG 3 a solo 2 pasos sin CFG, y cuantiza los pesos a int4 (4,50 bits por peso efectivos). El resultado es un checkpoint de 209 MB que sustituye al fichero de difusión fp16 original de 1,48 GB.
+flip-student-2step es un estudiante destilado del modelo de difusion TripoSplat de VAST-AI, especializado en la generacion de representaciones 3D mediante gaussian splatting a partir de una imagen de entrada. Lo desarrolla el usuario idefinity dentro del proyecto flip, y su proposito es reducir drasticamente el coste computacional de la inferencia: sustituye el muestreo de 20 pasos Euler con classifier-free guidance del modelo profesor por un muestreo de solo 2 pasos sin CFG, manteniendo la misma tarea de prediccion de latentes y camara.
 
-La relevancia práctica está en el coste de inferencia: en una GPU T4, la generación pasa de 91-95 s (docente, 20 pasos) a 4,6-5,0 s (estudiante, 2 pasos), una aceleración de 19×. El modelo incluye además una exportación ONNX completa (`dit.int4.onnx`, 294 MB, 6265 nodos) pensada para ejecutarse en WebGPU mediante ONNX Runtime Web, lo que abre la puerta a inferencia 3D en el navegador.
+El modelo no es una pipeline completa, sino un unico componente: reemplaza el fichero de pesos del modelo de difusion (DiT) dentro del pipeline de TripoSplat. La codificacion de imagen (DINOv3 y VAE Flux2), el recorte de fondo (BiRefNet) y el decodificador de gaussianas (octree + Gaussian decoder) siguen siendo los del modelo original. Con 197.113.141 parametros y cuantizacion int4, el peso se reduce de 1,48 GB a 209 MB, y el tiempo de generacion en una GPU T4 pasa de 91-95 segundos a 4,6-5,0 segundos, una mejora de aproximadamente 19x.
 
-Es importante entender el alcance: **no es una pipeline completa**. Solo reemplaza el fichero `ckpts/diffusion_models/triposplat_fp16.safetensors` dentro de TripoSplat; la codificación de imagen (DINOv3 + Flux2 VAE), el matting (BiRefNet) y el decodificador de gaussianas (octree + Gaussian decoder) siguen siendo los del modelo base.
+Su relevancia actual radica en la viabilidad de ejecutar generacion 3D por difusion en entornos con recursos limitados, incluyendo navegador mediante WebGPU, gracias a la exportacion ONNX con operadores MatMulNBits y a kernels WGSL propios para las operaciones de atencion. El modelo se publica bajo licencia "other" con restriccion a uso exclusivamente de investigacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) destilado, 28 capas de atención, con cuantización int4 de matrices |
-| Parámetros totales | 197.113.141 (dato real de safetensors) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada latente fija `[1, 8192, 16]`; features `[1, 4101, 1280]` y `[1, 4096, 128]`) |
-| Tipos de cuantización | int4 (4 bit, escala fp16 cada 32 pesos, simétrica, zero point 8, empaquetado U8 en pares); resto en fp16/fp32 |
-| Idiomas soportados | no disponible (modelo imagen→3D, sin interfaz de lenguaje) |
-| Licencia | `other`: pesos solo para investigación, no comercial; código GPL-3.0; sujeto a los términos de VAST-AI/TripoSplat |
-| Formato de pesos | `model.safetensors` (763 tensores: 204 int4 empaquetados + 204 escalas fp16 + 355 fp16), `dit.int4.onnx` (203 `com.microsoft::MatMulNBits` + resto fp32) |
+| Arquitectura | DiT (Diffusion Transformer) destilado, base VAST-AI/TripoSplat |
+| Parametros totales | 197.113.141 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada de 8192 tokens latentes) |
+| Tipos de cuantizacion | int4 (4,50 bits/peso efectivos), fp16 para normas, sesgos y embeddings; pesos originales del profesor en fp16 |
+| Idiomas soportados | no disponible (modelo multimodal imagen a 3D, sin interfaz de texto) |
+| Licencia | other (solo investigacion, no comercial); codigo GPL-3.0 |
+| Formato de pesos | safetensors (763 tensores), ONNX (dit.int4.onnx, 294 MB), quantize.json, config.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un estudiante de destilación por *flow matching* del DiT de TripoSplat. El docente genera gaussianas 3D con 20 pasos Euler y CFG 3; el estudiante aprende a reproducir el mismo destino con 2 pasos y `guidance=1.0` (sin CFG). El objetivo de entrenamiento es la velocidad media por segmento, `v* = (x_{k+n} − x_k) / Σdt`, con una rejilla de 2 pasos en `[0, 15, 20]` repartida uniformemente en σ (Δσ = 0,5 por segmento), no uniformemente en número de pasos.
+El modelo es un Diffusion Transformer que opera sobre latentes de 8192 tokens de dimension 16 y un vector de camara de dimension 5, condicionado por caracteristicas visuales de dos codificadores: DINOv3 (4101 tokens de dimension 1280) y el VAE de Flux2 (4096 tokens de dimension 128). La salida son latentes y parametros de camara que alimentan el decodificador de gaussianas del pipeline original. El ONNX contiene 6265 nodos y 259 operaciones MatMul, de las cuales 203 se convierten a MatMulNBits int4; las 56 restantes corresponden a las QK^T y PV de 28 capas de atencion, que no tienen pesos y por tanto no se cuantizan.
 
-El entrenamiento usó 32 imágenes de `DownFlow/fuliji` más las imágenes de ejemplo del repositorio upstream, durante 16 épocas con Adam, alcanzando una pérdida final de 0,0787 (camera 0,0213 / latent 0,0776). La cuantización int4 es simétrica, con una escala fp16 por cada 32 pesos a lo largo de la dimensión K; los 259 MatMul del grafo ONNX se reducen a 203 operaciones `MatMulNBits`, mientras que los 56 restantes corresponden a las QKᵀ y PV de las 28 capas de atención (sin pesos, no cuantizables). La exportación ONNX tiene formas estáticas y 6265 nodos.
+El entrenamiento es una destilacion del profesor TripoSplat oficial (20 pasos Euler, guidance 3) hacia un estudiante de 2 pasos con una malla de tiempos [0, 15, 20] distribuida uniformemente en sigma (cada segmento con delta sigma de 0,5), no uniformemente en numero de pasos. El objetivo es la velocidad media por segmento, v* = (x_{k+n} - x_k) / sum(dt). Se uso un dataset reducido de 32 imagenes de DownFlow/fuliji mas las imagenes de ejemplo del repositorio original, con 16 epocas de entrenamiento con Adam y una perdida final de 0,0787 (0,0213 en camara y 0,0776 en latente). La cuantizacion int4 es simetrica, con un scale fp16 por cada 32 pesos, zero point de 8 y empaquetado en pares U8 a lo largo de la dimension K.
 
 ## Capacidades
 
-- Generación de 3D Gaussian Splatting a partir de una imagen, en 2 pasos de difusión sin CFG.
-- Predicción conjunta de latente de gaussianas (`out_latent [1, 8192, 16]`) y parámetros de cámara (`out_camera [1, 1, 5]`).
-- Consumo de features visuales precalculadas: DINOv3 (`[1, 4101, 1280]`) y Flux2 VAE (`[1, 4096, 128]`, con 5 tokens de relleno para alinear a 4101).
-- Exportación ONNX con formas estáticas apta para ONNX Runtime Web / WebGPU.
-- No soporta tool calling, agentes, razonamiento textual ni capacidades multilingües: es un componente de un pipeline imagen→3D, no un modelo de lenguaje.
-- No incluye thinking mode, visión general ni audio.
+- Generacion de representaciones 3D como gaussian splatting a partir de una imagen de entrada, en solo 2 pasos de muestreo sin classifier-free guidance.
+- Prediccion conjunta de latentes de forma 3D y parametros de camara (out_latent de forma [1, 8192, 16] y out_camera de [1, 1, 5]).
+- Inferencia cuantizada en int4 con precision aceptable: cosine de 0,992 en latentes y 0,999 en camara frente a fp32.
+- Exportacion ONNX con operadores MatMulNBits para ejecucion en WebGPU mediante ORT-web.
+- Aceleracion mediante kernels WGSL propios para atencion, con rendimiento superior al de ORT en esa operacion.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto: es un modelo puramente imagen a 3D.
+- No dispone de modo thinking, vision general ni audio; la vision se limita al codificador DINOv3 externo del pipeline original.
 
 ## Casos de uso
 
-- **Generación 3D en el navegador**: la exportación `dit.int4.onnx` permite ejecutar el paso de difusión en WebGPU vía ONNX Runtime Web. Adecuado para demos interactivas donde el usuario sube una foto y recibe una malla con gaussianas sin instalar nada.
-- **Prototipado rápido de assets 3D**: con 4,6-5,0 s por generación en T4, un artista puede iterar decenas de variantes por minuto. El modelo sustituye al fichero de difusión dentro de la pipeline TripoSplat existente.
-- **Pipelines de bajo coste en GPU consumer**: 209 MB de checkpoint y 4,50 bits/peso permiten desplegar el paso de difusión en GPUs modestas o en instancias compartidas, reservando la VRAM para el codificador DINOv3 y el decodificador de gaussianas.
-- **Investigación en destilación de modelos de difusión**: el repositorio documenta la rejilla de 2 pasos, el objetivo de velocidad media y las métricas de fidelidad frente al docente, lo que lo convierte en un caso de estudio reproducible para destilación few-step.
-- **Generación de gaussianas para reconstrucción de escenas**: el modelo produce latentes y cámaras consistentes (cosine de cámara 0,98 frente al docente), útiles como inicialización en pipelines de reconstrucción o *novel view synthesis*.
-- **Evaluación de cuantización int4 en DiT**: los datos de fidelidad (cosine latente 0,992, rel-l2 0,123 a nivel de matmul) sirven para estudiar el impacto de int4 en modelos de difusión 3D antes de comprometerse a un despliegue.
-- **Integración en herramientas de modelado 3D**: al ser un reemplazo de un único fichero, se puede enchufar en flujos existentes basados en TripoSplat sin reescribir la pipeline.
+- Generacion 3D interactiva en navegador: el modelo puede ejecutarse en WebGPU mediante el ONNX int4, permitiendo previsualizaciones 3D en tiempo casi real (objetivo por debajo de 60 segundos) sin infraestructura de servidor GPU.
+- Prototipado rapido de assets 3D para videojuegos: con 4,6-5,0 segundos por objeto en una T4, un artista puede iterar sobre decenas de variaciones de un modelo a partir de bocetos o fotos en una sola sesion.
+- Investigacion sobre destilacion de modelos de difusion: sirve como caso de estudio reproducible de destilacion de 20 a 2 pasos con cuantizacion int4 y evaluacion numerica detallada (cosine, rel-l2, densidad de bits).
+- Evaluacion comparativa de runtimes: el repositorio incluye sondas de rendimiento (onnx-probe.html) que permiten comparar ORT WebGPU frente a kernels WGSL propios en operaciones de matriz, atencion y convolucion.
+- Generacion de assets 3D en entornos con GPU de gama baja: al reducir el peso a 209 MB y el coste a 2 pasos, cabe en GPUs consumer con poca VRAM, a diferencia del profesor de 1,48 GB y 20 pasos.
+- Docencia y demostraciones de gaussian splatting: el modelo permite mostrar el pipeline completo imagen a 3D en hardware modesto, con tiempos de espera compatibles con una clase o demo en vivo.
+- Integracion en pipelines de TripoSplat existentes: sustituyendo un unico fichero de pesos (triposplat_fp16.safetensors) se obtiene una aceleracion de 19x sin cambiar el resto del codigo.
 
 ## Benchmarks y rendimiento
 
-Datos de latencia y fidelidad publicados por el autor (T4, 3 imágenes de fuliji, mismo seed):
+Rendimiento de operaciones en ORT-web 1.31.1 sobre Apple Metal-3 (GFLOP/s):
 
-| Métrica | Estudiante 2 pasos | Docente 20 pasos |
+| Operacion | ORT WebGPU | WGSL propio |
 |---|---|---|
-| Tiempo de generación (T4) | 4,6-5,0 s | 91-95 s |
-| Opacidad media | 0,48-0,50 | 0,88-0,94 |
-| Cosine latente vs docente | 0,49 / 0,67 / 0,68 | — |
-| Cosine de cámara vs docente | 0,98 | — |
+| MatMul int4 1024 a 3072, lote 12294 | 789 | 1591-1796 |
+| Atencion, 1 cabeza, L=12294 (materializada) | 406 | 1789 |
+| com.microsoft::Attention, 16 cabezas | 1023 | 1789 |
+| Convolucion 3x3 128 a 128, 128x128 | 711 | 443 |
 
-Calidad de la cuantización int4 (fp32 frente a int4 leído y des-cuantizado):
+Calidad de cuantizacion (int4 frente a fp32, mismos estados de muestreo):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Cosine latente | 0,992 |
-| Rel-l2 latente | 0,123 |
-| Cosine de cámara | 0,999 |
+| Cosine de latente | 0,992 |
+| Rel-l2 de latente | 0,123 |
+| Cosine de camara | 0,999 |
 | Densidad | 4,50 bits/peso |
-| Tamaño | 209.328.746 bytes |
+| Volumen | 209.328.746 bytes |
 
-Rendimiento de kernels en ONNX Runtime Web 1.31.1 / Apple Metal-3 (GFLOP/s):
+Destilacion (misma semilla, 3 imagenes fuliji, frente al profesor de 20 pasos):
 
-| Operación | ORT WebGPU | Kernels WGSL propios |
+| Metrica | Estudiante 2 pasos | Profesor 20 pasos |
 |---|---|---|
-| MatMulNBits int4 1024→3072 @12294 | 789 | 1591-1796 |
-| Atención 1 cabeza L=12294 (materializada) | 406 | 1789 |
-| `com.microsoft::Attention` 16 cabezas | 1023 | 1789 |
-| Convolución 3×3 128→128 @128² | 711 | 443 |
+| Tiempo de generacion en T4 | 4,6-5,0 s | 91-95 s |
+| Opacidad media | 0,48-0,50 | 0,88-0,94 |
+| Cosine de latente frente al profesor | 0,49 / 0,67 / 0,68 | no aplica |
+| Cosine de camara frente al profesor | 0,98 | no aplica |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ni son aplicables a este tipo de modelo.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque el modelo no realiza tareas de texto.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma explícita. El checkpoint ocupa 209 MB en int4 y el ONNX 294 MB; a ello hay que sumar DINOv3, Flux2 VAE y el decodificador de gaussianas del pipeline upstream (no incluidos en este repositorio).
-- **GPU recomendadas**: el autor valida en NVIDIA T4 (16 GB). Para WebGPU, probado en Apple Metal-3. No hay datos publicados para A100, H100 o RTX 4090.
-- **GPU consumer**: el tamaño del checkpoint (209 MB) sugiere que el paso de difusión cabe holgadamente en cualquier GPU consumer moderna, pero la pipeline completa depende del codificador y decodificador upstream.
-- **Despliegue**: ONNX Runtime (WebGPU vía ORT-web 1.31.1) con `dit.int4.onnx`; también vía `safetensors` cargado en la pipeline TripoSplat de Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
-- **Latencia y throughput**: 4,6-5,0 s por generación en T4 con 2 pasos. En WebGPU, el grafo ONNX completo no alcanza los 60 s según el autor; para lograrlo hay que sustituir la atención por kernels WGSL propios y usar `preferredOutputLocation: 'gpu-buffer'` para el intercambio con ORT. El grafo ONNX no se ha ejecutado de extremo a extremo en CPU (una pasada tarda ~5 minutos).
+- VRAM estimada para inferencia: no disponible de forma explicita; el peso int4 ocupa 209 MB y el ONNX 294 MB, por lo que el grueso de la memoria corresponde a las activaciones del pipeline (DINOv3, VAE Flux2 y decodificador de gaussianas), no incluidos en este repositorio.
+- GPU recomendadas: T4 validada con tiempos de 4,6-5,0 segundos; Apple Silicon con Metal-3 validada para las sondas de rendimiento en WebGPU.
+- Cabe en GPU consumer: si, dado el reducido tamano del peso; no se especifican modelos concretos de consumer GPU probados.
+- Opciones de despliegue: ONNX Runtime (ORT-web 1.31.1 con WebGPU), kernels WGSL propios para atencion, integracion en el pipeline Python de VAST-AI/TripoSplat mediante safetensors y desquantizacion manual.
+- Latencia y throughput: 4,6-5,0 segundos por generacion en T4 frente a 91-95 segundos del profesor; en CPU no se ha ejecutado de extremo a extremo (una pasada tarda unos 5 minutos).
+- Nota: el ONNX no es la ruta mas rapida sino la mas interoperable; para alcanzar el objetivo de menos de 60 segundos en navegador se recomienda usar los kernels WGSL propios para atencion y ORT para el resto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Pasos de muestreo | Licencia | Formato |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| flip-student-2step | 197,1 M | latente `[1, 8192, 16]` | 2 (sin CFG) | other (solo investigación) | safetensors, ONNX int4 |
-| VAST-AI/TripoSplat (docente) | no disponible | misma entrada | 20 + CFG 3 | ver upstream | safetensors fp16 (1,48 GB) |
-| Alternativas imagen→3D | no disponible | no disponible | no disponible | no disponible | no disponible |
+| flip-student-2step | 197 M (int4) | 8192 latentes + 4101 tokens DINOv3 | 2 pasos, 4,6-5,0 s en T4 | other, solo investigacion | Hugging Face |
+| VAST-AI/TripoSplat (profesor) | no disponible (peso fp16 de 1,48 GB) | misma entrada | 20 pasos, 91-95 s en T4 | ver repositorio original | Hugging Face |
+| TripoSplat con 4 pasos | no disponible | misma entrada | 4 pasos, calidad inferior segun el autor | ver repositorio original | Hugging Face |
 
-La información disponible solo permite comparar con el docente TripoSplat. No se han proporcionado datos de otros modelos imagen→3D comparables (por ejemplo, variantes de TripoSR o similares) en la documentación consultada.
+No se dispone de datos de otros modelos comparables de imagen a 3D en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **No es una pipeline completa**: requiere el codificador DINOv3 + Flux2 VAE, el matting BiRefNet y el decodificador de gaussianas de TripoSplat. Solo reemplaza el fichero de difusión.
-- **Pérdida de calidad medible**: la opacidad cae a la mitad (0,48-0,50 frente a 0,88-0,94) y la escala resulta mayor (0,0057 frente a 0,0030); los bordes aparecen ligeramente difusos.
-- **Fidelidad latente baja frente al docente**: cosine de 0,49-0,68. El autor advierte que no es un indicador directo de calidad (el propio docente a 4 pasos tiene distancias mayores), pero limita el uso en aplicaciones que dependan de precisión geométrica.
-- **Parámetros de muestreo obligatorios**: usar `steps=2, shift=1.0, guidance=1.0`. Aplicar los parámetros del docente (`steps=50, shift=3, guidance=7`) produce resultados borrosos.
-- **Licencia restrictiva**: los pesos son solo para investigación y no comerciales; el código es GPL-3.0. Cualquier uso comercial requiere revisar los términos de VAST-AI/TripoSplat.
-- **Sin validación en CPU**: el grafo ONNX no se ha ejecutado de extremo a extremo en CPU; la evidencia de corrección int4 es a nivel de matmul (cosine 0,997, rel-l2 0,073).
-- **Dataset de entrenamiento muy reducido**: 32 imágenes de fuliji más ejemplos del upstream. Riesgo de sobreajuste y de generalización limitada a dominios distintos.
-- **Sin datos de sesgos**: no hay información sobre sesgos demográficos o culturales; al ser un modelo imagen→3D, los sesgos provendrían de los datos de entrenamiento del docente y del dataset.
-- **Riesgo de alucinación geométrica**: como todo modelo generativo 3D, puede producir geometría plausible pero incorrecta en objetos no representados en el entrenamiento.
-- **Idiomas**: no aplica, pero tampoco hay soporte de instrucciones en lenguaje natural; la entrada es una imagen.
+- La opacidad media cae a aproximadamente la mitad que la del profesor (0,48-0,50 frente a 0,88-0,94) y la escala resulta mayor (0,0057 frente a 0,0030), lo que produce bordes algo difusos aunque la forma y el patron se conservan.
+- El cosine de latente frente al profesor es bajo (0,49-0,68); el autor advierte que no es una metrica de calidad fiable, ya que el propio profesor a 4 pasos obtiene distancias mayores con peor resultado visual.
+- No es una pipeline completa: requiere los codificadores DINOv3 y VAE Flux2, el recorte BiRefNet y el decodificador de gaussianas del repositorio original de TripoSplat.
+- Los parametros de muestreo del profesor (steps=50, shift=3, guidance=7) no son aplicables; usar el estudiante con ellos produce resultados borrosos. Debe usarse steps=2, shift=1.0 y guidance=1.0.
+- El ONNX no se ha validado de extremo a extremo en CPU; la evidencia de correccion int4 es a nivel de multiplicacion de matrices.
+- Dataset de entrenamiento muy reducido (32 imagenes mas ejemplos), lo que limita la generalizacion a dominios alejados de las imagenes de entrenamiento.
+- Licencia restrictiva: los pesos son solo para investigacion y no pueden usarse comercialmente; el codigo se distribuye bajo GPL-3.0, lo que impone obligaciones de copyleft en integraciones.
+- Riesgo de sesgos y alucinacion visual no evaluado en la informacion disponible; al ser un modelo 3D, el fallo se manifiesta como geometria o textura incorrectas, no como texto inventado.
+- No soporta entrada de texto ni instrucciones en lenguaje natural; la unica entrada es una imagen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/idefinity/flip-student-2step
-- Modelo base (docente): https://huggingface.co/VAST-AI/TripoSplat
-- Dataset de entrenamiento: `DownFlow/fuliji` (referenciado en la model card; sin URL directa en la información disponible)
-- ONNX Runtime Web: no se proporciona enlace en la información disponible.
-- Repositorio de código (GPL-3.0): no se proporciona enlace en la información disponible.
+- Modelo base TripoSplat: https://huggingface.co/VAST-AI/TripoSplat
+- Dataset de entrenamiento: https://huggingface.co/datasets/DownFlow/fuliji
+- Sonda de rendimiento WebGPU: webgpu/onnx-probe.html (incluida en el repositorio del autor)
+- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
+- Cita del autor: @software{flip_student_2step, title = {flip: a distilled, int4 TripoSplat for WebGPU}, year = {2026}}

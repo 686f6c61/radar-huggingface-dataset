@@ -2,104 +2,93 @@
 
 ## Resumen
 
-`scenetrace-router-135m` es un adaptador LoRA de rango 8 entrenado sobre `HuggingFaceTB/SmolLM2-135M-Instruct` por el autor Ineeoluwa (usuario de Hugging Face) para una tarea muy concreta: el enrutado restringido a cinco herramientas de un espacio de trabajo de vídeo (`search`, `library`, `count`, `export`, `inspect`). No es un modelo de propósito general ni un VLM: es un cabezal de política que puntúa cinco completaciones fijas y elige una, dentro de la aplicación SceneTrace. El modelo base aporta los 135 millones de parámetros; el adaptador solo añade pesos de bajo rango.
+SceneTrace-router-135m es un adaptador LoRA de rango 8 entrenado sobre SmolLM2-135M-Instruct para una tarea muy concreta: el enrutamiento restringido de herramientas dentro de un espacio de trabajo de vídeo. No es un modelo de propósito general ni un VLM: es un policy head que, dada una petición en inglés, debe seleccionar una de cinco rutas fijas (`search`, `library`, `count`, `export`, `inspect`) mediante la comparación de log-probabilidades normalizadas por longitud de cinco completions predefinidas.
 
-El interés técnico está en el método de entrenamiento y en la honestidad metodológica de la model card: tres épocas de SFT con pérdida únicamente sobre la completación, seguidas de 60 pasos de GRPO con acciones finitas (grupo de 6, temperatura 3, dos actualizaciones con recorte por rollout, recompensa de enrutado exacta y penalización KL contra la referencia SFT). La etapa publicada es la de SFT, y se incluyen los checkpoints de comparación (`comparisons/sft` y `comparisons/grpo`) junto con el historial de entrenamiento.
+El modelo lo publica el usuario Ineeoluwa como parte del proyecto SceneTrace, una aplicación de espacio de trabajo de vídeo cuya recuperación visual delega en un modelo CLIP congelado e independiente. El adaptador se entrenó en dos fases: tres épocas de SFT con pérdida solo sobre la completion, seguidas de 60 pasos de GRPO con tamaño de grupo 6, temperatura de muestreo 3 y penalización KL contra la referencia SFT. La etapa finalmente publicada es la de SFT.
 
-Es relevante ahora como ejemplo reproducible y de bajo coste de cómo se aplica RL (GRPO) a una tarea de enrutado con espacio de acciones cerrado, y como evidencia de que un modelo de 135 M puede resolver una clasificación de 5 clases con datos sintéticos. La propia model card advierte de que la evaluación (40 preguntas sintéticas retenidas) no demuestra fiabilidad con usuarios reales ni ganancias de razonamiento general.
+Su relevancia es acotada pero ilustrativa: demuestra cómo un modelo de 135 millones de parámetros, mediante un adaptador de bajo rango y RL con recompensa exacta, puede pasar de un 20 % a un 100 % de acierto en un benchmark sintético de enrutamiento de cinco vías. Es un caso de estudio de destilación de comportamiento en tareas de decisión cerrada, no una alternativa a modelos conversacionales generales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 8) sobre un transformer decoder-only: `SmolLM2-135M-Instruct` (revisión base `12fd25f77366fa6b3b4b768ec3050bf629380bac`) |
-| Parametros totales | 135 M en el modelo base; número de parámetros del adaptador: no disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; la model card indica "contexto limitado" |
-| Tipos de cuantizacion | No disponible; el repositorio solo publica pesos de adaptador en safetensors, sin variantes GGUF/AWQ/GPTQ |
-| Idiomas soportados | Ingles (`en`) unicamente |
-| Licencia | Apache 2.0 (modelo base y adaptador); el codigo de la aplicacion es MIT |
-| Formato de pesos | `safetensors` (adaptador PEFT/LoRA); el repositorio ocupa 0.0 GB |
-| Pipeline | `text-generation` |
-| Etapa publicada | SFT (los checkpoints GRPO y SFT de comparacion se incluyen en `comparisons/`) |
-| Tarea | Enrutado restringido a 5 herramientas: `search`, `library`, `count`, `export`, `inspect` |
+| Arquitectura | Transformer decoder-only (SmolLM2-135M-Instruct) con adaptador LoRA de rango 8 |
+| Parametros totales | 135M en el modelo base; el adaptador LoRA añade un numero no especificado de parametros de bajo rango |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la model card indica "limited context" sin cifra) |
+| Tipos de cuantizacion | no disponible (se distribuye en safetensors; el base admite cuantizacion a traves de herramientas externas) |
+| Idiomas soportados | ingles |
+| Licencia | Apache 2.0 (adaptador y modelo base); codigo de la aplicacion MIT |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre SmolLM2-135M-Instruct, un transformer decoder-only de 135 M de parámetros, con un LoRA de rango 8. La innovación no está en la arquitectura sino en cómo se define la política de inferencia: el modelo no genera texto libre, sino que puntúa cinco completaciones fijas (una por herramienta) y sus log-probabilidades normalizadas por longitud definen la distribución de elección. La implementación vive en `scenetrace.policy.Planner` del repositorio de código, y la model card advierte explícitamente de que la generación libre no reproduce la evaluación de enrutado restringido.
+El adaptador se aplica sobre SmolLM2-135M-Instruct, un transformer decoder-only de 135 millones de parametros, mediante LoRA de rango 8. La innovacion no esta en la arquitectura sino en el procedimiento de entrenamiento y en la interfaz de inferencia: el modelo no genera texto libre, sino que puntua cinco completions fijas correspondientes a las cinco herramientas disponibles y elige la de mayor log-probabilidad normalizada por longitud. Esta restriccion convierte la generacion en un problema de clasificacion de cinco clases.
 
-El entrenamiento consistió en tres épocas de SFT con pérdida solo sobre la completación (completion-only), seguidas de 60 pasos de GRPO con espacio de acciones finito: tamaño de grupo 6, temperatura de muestreo 3, dos actualizaciones con recorte por rollout, recompensa de enrutado exacta y penalización KL contra la referencia SFT. La selección de modelo se hizo con preguntas de validación y el conjunto de test se evaluó después. Los datos de entrenamiento son sintéticos y proceden del dataset `Ineeoluwa/scenetrace-tool-traces`; el particionado 480/40/40 es disjunto por familia de plantillas de pregunta. La recuperación CLIP que usa la aplicación es un modelo congelado e independiente, no parte de este adaptador.
+El entrenamiento consta de tres epocas de SFT con perdida solo sobre la completion (completion-only SFT), seguidas de 60 pasos de GRPO con tamaño de grupo 6, temperatura de muestreo 3, dos actualizaciones recortadas por rollout, recompensa de enrutamiento exacta y penalizacion KL contra la referencia SFT. La revision del modelo base fijada es `12fd25f77366fa6b3b4b768ec3050bf629380bac`. La seleccion del checkpoint se hizo sobre preguntas de validacion y el test reservado se evaluo despues. El split 480/40/40 es disjunto por familia de plantilla de pregunta. Los datos son enteramente sinteticos y estan publicados en el dataset `Ineeoluwa/scenetrace-tool-traces`.
 
 ## Capacidades
 
-- Clasificación de intención en un espacio cerrado de cinco rutas de herramienta (`search`, `library`, `count`, `export`, `inspect`) para un espacio de trabajo de vídeo.
-- Puntuación calibrada por longitud de cinco completaciones candidatas, en lugar de generación abierta.
-- Enrutado de un solo paso ("finite-action"), adecuado para integrarse en un planificador que valida cada llamada a herramienta.
-- Ejecución en CPU con latencia conocida (media de 1,610-1,659 s por decisión en el hardware de la evaluación).
-- Entrenamiento reproducible: se publican objetivos, historial de entrenamiento y predicciones por ejemplo.
-- No soporta tool calling arbitrario, agentes multi-paso, visión, audio ni razonamiento general; la model card lo excluye de forma explícita.
-- Multilingüe: no; solo inglés.
+- Enrutamiento de herramientas de cinco vias: selecciona entre `search`, `library`, `count`, `export` e `inspect` para peticiones en ingles sobre un espacio de trabajo de video.
+- Clasificacion por log-probabilidad: puntua completions fijas en lugar de generar texto libre, lo que hace la salida determinista y acotada.
+- Integracion con validacion externa: la aplicacion valida cada llamada a herramienta y exige aprobacion independiente para la exportacion, sin confiar en el modelo para esa decision.
+- Ingles unicamente, con peticiones sinteticas de dominio cerrado.
+- No soporta tool calling generico, ni agentes multi-paso, ni vision, ni audio, ni modo de razonamiento extendido. La recuperacion visual la realiza un CLIP congelado ajeno al adaptador.
 
 ## Casos de uso
 
-- Enrutado de acciones en un editor de vídeo conversacional: el planificador recibe la petición del usuario, el adaptador elige una de las cinco herramientas y la aplicación valida la llamada antes de ejecutarla, con aprobación independiente para `export`.
-- Clasificador de intención de bajo coste en producción: con 135 M de parámetros y ~1,6 s en CPU, se puede desplegar junto a la lógica de negocio sin GPU dedicada ni coste por token en un proveedor externo.
-- Componente de un sistema de agentes con espacio de acciones restringido: sirve como política de selección de herramienta cuando el catálogo es pequeño y estable, y donde interesa que el modelo no pueda inventar herramientas nuevas.
-- Ejecución local u offline en entornos con requisitos de privacidad: al caber en CPU y no requerir servicios externos, las peticiones no salen de la máquina.
-- Pruebas de regresión de políticas de enrutado en CI: el repositorio incluye checkpoints de comparación (SFT y GRPO) y predicciones por ejemplo, lo que permite fijar una línea base y detectar degradaciones al cambiar plantillas o datos.
-- Material docente o de investigación para RL con verificación exacta: es un caso mínimo y auditable de GRPO con acciones finitas, recompensa determinista y penalización KL, útil para estudiar el efecto del RL frente al SFT en una tarea controlada.
-- Filtro previo en pipelines de análisis de vídeo: descartar o dirigir peticiones hacia `count` o `search` antes de invocar modelos más caros (por ejemplo, el recuperador CLIP congelado).
+- Enrutamiento de intenciones en un espacio de trabajo de video: el adaptador recibe la peticion del usuario y decide si debe buscar en el archivo, consultar la biblioteca, contar elementos, exportar o inspeccionar. Es su unico uso previsto y el unico evaluado.
+- Prototipo de policy head para pipelines de agentes: sirve como ejemplo de como sustituir un prompt de enrutamiento por un clasificador pequeno y determinista que reduce coste y latencia frente a un LLM grande.
+- Investigacion en RL para tareas de decision cerrada: el par SFT/GRPO publicado en `comparisons/` permite reproducir el efecto del RL con recompensa exacta sobre un modelo de 135M.
+- Docencia y divulgacion: caso minimo y reproducible de fine-tuning con PEFT, GRPO y evaluacion con split disjunto por plantilla.
+- Filtro previo en arquitecturas de enrutamiento en cascada: dado su tamano, puede colocarse delante de un modelo mayor para descartar rutas invalidas antes de invocar el planificador principal.
+- Validacion de pipelines de evaluacion: el benchmark sintetico y los checksums en `release.json` permiten comprobar la reproducibilidad de un flujo de entrenamiento completo en CPU.
 
 ## Benchmarks y rendimiento
 
-Evaluación propia del autor sobre 40 preguntas sintéticas retenidas (particionado 480/40/40, disjunto por familia de plantilla). No son benchmarks estándar y la model card lo advierte.
+Resultados publicados en la model card sobre el conjunto de test reservado (40 preguntas sinteticas):
 
-| Etapa | Rutas correctas (held-out) | Exactitud | Latencia media de enrutado en CPU |
+| Etapa | Rutas correctas | Precision | Latencia media de enrutamiento en CPU |
 |---|---:|---:|---:|
-| BASE (SmolLM2-135M-Instruct) | 8/40 | 20,0 % | 1,531 s |
-| SFT (etapa publicada) | 40/40 | 100,0 % | 1,659 s |
+| BASE | 8/40 | 20,0 % | 1,531 s |
+| SFT | 40/40 | 100,0 % | 1,659 s |
 | GRPO | 40/40 | 100,0 % | 1,610 s |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la informacion disponible. El autor indica que este conjunto de 40 preguntas no establece fiabilidad con usuarios reales ni ganancias de razonamiento general, y que el GRPO no superó al SFT en la puerta de selección (por eso se publica SFT).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El propio autor advierte que el benchmark sintetico no establece fiabilidad con usuarios reales ni ganancias de razonamiento general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,27 GB en fp16 y 0,54 GB en fp32 para los pesos del modelo base de 135 M, más el adaptador LoRA (cálculo aritmético a partir del número de parámetros, no una medición publicada).
-- Cabe holgadamente en cualquier GPU de consumo (RTX 3060/4060/4090, GTX 1660, e incluso iGPU con suficiente memoria compartida); también se ejecutó en CPU en la evaluación del autor.
-- GPU recomendadas: ninguna en particular; para este tamaño no se justifica una A100/H100 salvo por agregación de muchas peticiones concurrentes.
-- Despliegue: `transformers` + `peft` es la vía prevista, usada a través de `scenetrace.policy.Planner` con el directorio del adaptador. No se publican pesos fusionados ni GGUF, así que llama.cpp/Ollama requerirían fusionar el adaptador y convertirlo por cuenta propia.
-- Latencia: 1,531-1,659 s de media por decisión en CPU según la etapa (dato del autor, hardware no especificado). Throughput en GPU: no disponible.
-- Coste: la model card indica que el coste estimado usa un precio asumido de hora de CPU, no facturas reales.
+- VRAM estimada: inferior a 1 GB en fp32 para el modelo base de 135M; el adaptador LoRA anade una cantidad marginal. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; la evaluacion publicada se ejecuto en CPU con latencias de enrutamiento de 1,5 a 1,7 segundos por consulta.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 2060, RTX 4090) e incluso en CPU sin aceleracion.
+- Opciones de despliegue: la model card indica explicitamente usar `scenetrace.policy.Planner` del repositorio fuente con el directorio del adaptador descargado. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y la generacion de texto libre no reproduce la evaluacion de enrutamiento restringido.
+- Latencia y throughput: 1,531-1,659 s por consulta en CPU segun la etapa; no se publican datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| scenetrace-router-135m (SFT) | 135 M + LoRA rango 8 | no disponible | 40/40 (100 %) en held-out sintetico | Apache 2.0 | Adaptador publicado en Hugging Face |
-| scenetrace-router-135m (GRPO) | 135 M + LoRA rango 8 | no disponible | 40/40 (100 %) en held-out sintetico | Apache 2.0 | Checkpoint en `comparisons/grpo` |
-| SmolLM2-135M-Instruct (base) | 135 M | no disponible en la informacion proporcionada | 8/40 (20 %) en held-out sintetico | Apache 2.0 | Hugging Face |
+| SceneTrace-router-135m | 135M + LoRA r8 | no disponible | Enrutamiento cerrado de 5 herramientas | Apache 2.0 | Hugging Face |
+| SmolLM2-135M-Instruct (base) | 135M | 8.192 tokens (segun documentacion del base) | Generacion de texto general | Apache 2.0 | Hugging Face |
+| SmolLM2-360M-Instruct | 360M | 8.192 tokens (segun documentacion del base) | Generacion de texto general | Apache 2.0 | Hugging Face |
 
-No se dispone de datos para comparar con otras familias de modelos de enrutado (por ejemplo, clasificadores dedicados o routers basados en LLM de mayor tamaño) en la informacion proporcionada. La comparación con los resultados de la busqueda web (listas de frameworks de routing como `awesome-model-routing`, OpenRouter o NightRouter) no es posible: no aportan métricas sobre esta tarea.
+La comparacion directa con clasificadores de intenciones entrenados especificamente no esta disponible en la informacion proporcionada. Frente a su modelo base, la diferencia medible es el salto de 20 % a 100 % en el test sintetico de enrutamiento, a costa de perder la capacidad de generar texto libre util.
 
 ## Limitaciones y advertencias
 
-- El modelo solo entiende peticiones sintéticas en inglés y solo puede elegir entre cinco rutas; no es un agente de vídeo autónomo ni un VLM.
-- Contexto limitado (la model card no da una cifra); peticiones largas o conversaciones multi-turno complejas quedan fuera de su diseño.
-- Los valores de confianza son puntuaciones categóricas sin calibrar; no deben interpretarse como probabilidades fiables.
-- Riesgo de alucinación en el sentido de asignar una herramienta incorrecta con alta puntuación; el enrutado debe validarse en la capa de aplicación (la app valida cada llamada y exige aprobación para `export` de forma independiente al modelo).
-- Evaluación muy pequeña (40 ejemplos sintéticos, particionado por familia de plantilla): la exactitud del 100 % no es extrapolable a tráfico real ni a plantillas nuevas fuera de las familias vistas.
-- El GRPO no aportó mejora medible sobre el SFT en la puerta de selección; el resultado del RL se publica igualmente por transparencia.
-- No se hace ninguna declaración de seguridad, uso médico, legal, vigilancia ni comprensión visual amplia; debe evitarse su uso en esos dominios.
-- Licencia: Apache 2.0 permite uso comercial, pero el código de la aplicación es MIT y las garantías son las del modelo base; conviene revisar `release.json` (sumas de verificación de modelo y evaluación) antes de desplegar.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción por terceros.
+- El benchmark es sintetico y el split es disjunto por familia de plantilla, lo que no garantiza generalizacion a peticiones reales de usuarios.
+- Solo cubre ingles y cinco rutas fijas; cualquier peticion fuera de ese espacio no tiene una salida valida.
+- Los valores de confianza son puntuaciones categoricas sin calibrar.
+- No hay ninguna afirmacion de seguridad, uso medico, legal, vigilancia ni comprension visual amplia. El autor lo declara explicitamente.
+- La generacion de texto libre no reproduce el comportamiento evaluado; usar el modelo fuera del `Planner` produce resultados no representativos.
+- El adaptador no realiza recuperacion visual: CLIP es un modelo congelado independiente.
+- Licencia Apache 2.0 para base y adaptador, y MIT para el codigo de la aplicacion, lo que permite uso comercial del artefacto, pero no se ofrecen garantias de rendimiento en produccion.
+- El repositorio ocupa 0,0 GB y el modelo tiene 29 descargas y 0 likes en el momento de la consulta; la validacion por terceros es practicamente inexistente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Ineeoluwa/scenetrace-router-135m
+- Hugging Face: https://huggingface.co/Ineeoluwa/scenetrace-router-135m
 - Dataset de entrenamiento: https://huggingface.co/datasets/Ineeoluwa/scenetrace-tool-traces
 - Codigo fuente e implementacion de inferencia: https://github.com/Eunini/scenetrace
-- Demo del espacio de trabajo: https://scenetrace-inioluwa.vercel.app
+- Demo en vivo: https://scenetrace-inioluwa.vercel.app
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- Lista de frameworks de enrutado de modelos (contexto general, no especifica de este modelo): https://github.com/yenanjing/awesome-model-routing
-- Proyecto homonimo no relacionado (regresion de agentes): https://github.com/santaaaron/ScenTrace
-- Pasarelas y catalogos de modelos citados en la busqueda: https://openrouter.ai/ y https://nightrouter.ai/models

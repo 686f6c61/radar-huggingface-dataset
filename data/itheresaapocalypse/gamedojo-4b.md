@@ -2,101 +2,99 @@
 
 ## Resumen
 
-GameDojo-4B es un ajuste fino (finetune) del modelo Qwen3.5-4B desarrollado por el autor independiente iTheresaApocalypse, orientado específicamente a la actuación como agente en videojuegos en tiempo real. El modelo parte de la base vision-lenguaje de Qwen y se especializa mediante el dataset GameDojo, un benchmark y conjunto de datos publicado por un consorcio académico (Tsinghua University, Universidad de la Academia China de Ciencias, NUS, Universidad de Macao y Universidad de Hong Kong) para evaluar agentes interactivos en entornos de videojuego.
+GameDojo-4B es un ajuste fino (finetune) del modelo Qwen/Qwen3.5-4B, desarrollado por iTheresaApocalypse a partir del trabajo del grupo THUSI-Lab (Tsinghua University, University of Chinese Academy of Sciences, NUS, HKU y University of Macau). El modelo está especializado en actuar como agente interactivo en videojuegos en tiempo real: recibe imágenes del estado del juego y texto, y produce acciones o respuestas dentro de un bucle de interacción. Se distribuye a través de Hugging Face con la librería transformers y el pipeline image-text-to-text.
 
-El modelo resuelve el problema de la toma de decisiones secuencial en pantalla: recibe observaciones visuales (image-text-to-text) y produce acciones de control compatibles con interfaces de tipo computer-use. Con 4.539.265.536 parámetros totales y un repositorio de 9,1 GB en safetensors, está pensado para investigación en agentes de juego y computer-use, no para despliegue comercial genérico.
+El modelo resuelve el problema de dotar a un LLM pequeño (4.539 millones de parámetros) de capacidades de "computer use" y toma de decisiones secuencial en entornos de juego, un dominio donde los agentes deben interpretar frames visuales, mantener contexto de la partida y emitir comandos de forma consistente. Es relevante porque demuestra que un modelo de ~4B puede especializarse en tareas de agente visual sin necesidad de un modelo de frontera, lo que abarata el despliegue y el ciclo de iteración.
 
-Es relevante ahora porque la línea Qwen3.5 aporta una base multimodal compacta y porque GameDojo representa uno de los primeros benchmarks dedicados a agentes interactivos en videojuegos, un área donde los modelos generalistas suelen fallar por falta de razonamiento temporal y control preciso. La licencia no está declarada en la información disponible, lo que limita su uso en producción sin aclaración previa del autor.
+El modelo se apoya en el benchmark GameDojo, presentado en el paper arXiv 2611.30771, que evalúa agentes interactivos en videojuegos. La información pública disponible no detalla la composición exacta del dataset de entrenamiento ni los hiperparámetros del ajuste, por lo que varios apartados de esta ficha se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen3.5-4B; detalles internos no disponibles |
+| Arquitectura | Transformer multimodal (image-text-to-text), base Qwen3.5-4B; detalles internos no disponibles |
 | Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (repo en safetensors; no se listan GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | image-text-to-text |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Dataset de ajuste | THUSI-Lab/GameDojo |
 | Tamano del repo | 9,1 GB |
-| Descargas / likes | 277 / 6 |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Dataset de referencia | THUSI-Lab/GameDojo |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3.5-4B, un transformer multimodal con capacidad de procesar entradas de imagen y texto (pipeline image-text-to-text). No se dispone de información detallada sobre el número de capas, dimensión oculta, mecanismo de atención ni sobre si incorpora innovaciones como atención lineal o decodificación especulativa; estos datos no están publicados en la información disponible.
+El modelo parte de Qwen3.5-4B, un transformer multimodal con capacidad de procesar entradas de imagen y texto. Sobre esa base se aplica un ajuste fino orientado a tareas de agente en videojuegos, según indica la model card con la etiqueta base_model_relation: finetune. No se especifica en la información disponible si el ajuste incluyó RLHF, DPO, SFT puro u otra combinación, ni el número de tokens de entrenamiento, la composición del dataset THUSI-Lab/GameDojo ni los hiperparámetros empleados.
 
-El entrenamiento consiste en un ajuste fino supervisado sobre el dataset THUSI-Lab/GameDojo, orientado a la actuación como agente en videojuegos. La model card referencia cuatro artículos (arXiv:2611.30771, 2605.09965, 2610.28698 y 2611.18397) que probablemente documentan el benchmark, el dataset y metodologías de agentes, pero no se especifica el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detalla la estrategia de alineación ni el proceso de anotación de acciones.
+La innovación principal declarada es la especialización en "computer use" y razonamiento multi-paso dentro de entornos de juego, apoyada por el benchmark GameDojo. No se documentan en la información proporcionada técnicas como decodificación especulativa, atención lineal o arquitecturas híbridas SSM. Cualquier afirmación adicional sobre el proceso de entrenamiento sería especulativa y no se incluye.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal a partir de observaciones visuales (image-text-to-text).
-- Actuación como agente en videojuegos: interpretación de fotogramas y emisión de acciones de control.
-- Soporte de computer-use: interacción con interfaces gráficas mediante acciones derivadas de la observación de pantalla.
-- Razonamiento multi-paso orientado a la consecución de objetivos dentro de un entorno interactivo.
-- Conversación multi-turno (tag conversational), adecuada para mantener estado a lo largo de una partida.
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su despliegue mediante APIs compatibles con el ecosistema transformers.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multimodal: procesa entradas de imagen y texto (pipeline image-text-to-text), lo que permite interpretar frames de juego junto con instrucciones.
+- Toma de decisiones secuencial en entornos interactivos: diseñado para bucles de agente donde cada acción depende del estado visual previo.
+- Soporte de agentes y razonamiento multi-paso: orientado a tareas de "computer use" y game-agent según las etiquetas de la model card.
+- Conversación multi-turno: etiqueta conversational en los tags del repositorio.
+- Compatibilidad con endpoints: etiqueta endpoints_compatible, lo que sugiere despliegue vía Inference Endpoints de Hugging Face.
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Tool calling / function calling: no disponible (no se documenta explícitamente).
+- Modo thinking, visión o audio especiales: no disponible salvo la entrada de imagen implícita en el pipeline.
 
 ## Casos de uso
 
-- Investigación en agentes de videojuego: el modelo sirve como política de referencia para evaluar el benchmark GameDojo, permitiendo comparar estrategias de percepción-acción en entornos interactivos con observaciones visuales reales.
-- Automatización de pruebas de videojuegos (QA): un agente basado en GameDojo-4B puede jugar secuencias repetitivas y detectar fallos de comportamiento, aprovechando su capacidad de interpretar fotogramas y emitir acciones de control.
-- Computer-use en entornos de escritorio: el modelo puede operar interfaces gráficas para tareas de automatización (rellenar formularios, navegar menús) gracias a su pipeline image-text-to-text y su entrenamiento orientado a acciones.
-- Generación de agentes NPC con percepción visual: integrado en un bucle de juego, puede producir respuestas y decisiones contextualizadas a partir de la escena renderizada, útil en prototipos de investigación.
-- Evaluación comparativa de modelos multimodales: al ser un finetune de Qwen3.5-4B sobre GameDojo, permite medir la ganancia del ajuste frente a la base en tareas de agente interactivo.
-- Docencia y reproducción de experimentos: su tamaño compacto (4,5B parámetros) y formato safetensors facilitan la reproducción de resultados del paper GameDojo en laboratorios con recursos limitados.
-- Análisis de trayectorias de juego: el modelo puede generar descripciones y justificaciones de acciones para auditar políticas de agentes en investigación de seguridad.
+- Agentes de juego automatizados: el modelo puede integrarse en un bucle que recibe capturas de pantalla del juego y emite acciones (teclas, clics, comandos), usando su naturaleza image-text-to-text para interpretar el estado visual y decidir el siguiente paso.
+- Evaluación de agentes interactivos: sirve como referencia o baseline en el benchmark GameDojo para medir la capacidad de un modelo de ~4B en tareas de juego en tiempo real, comparando frente a modelos mayores.
+- Investigación en "computer use": permite estudiar cómo un LLM pequeño se comporta al operar interfaces gráficas, con un coste de inferencia bajo que facilita experimentos repetidos.
+- Prototipado de asistentes de juego: para desarrolladores que quieren un copiloto que observe la pantalla y sugiera acciones o estrategias al jugador en tiempo real.
+- Pruebas de QA de videojuegos: un agente basado en este modelo puede recorrer menús y escenarios de forma automatizada para detectar fallos de interfaz o bloqueos, aprovechando la entrada visual.
+- Entrenamiento y destilación de agentes: al ser un modelo de 4B con pesos abiertos en safetensors, puede usarse como profesor o alumno en pipelines de destilación para agentes de juego más pequeños o especializados.
+- Demos educativas de agentes multimodales: su tamaño permite ejecutarlo en hardware modesto para clases o talleres sobre agentes visuales, siempre que se confirme la licencia para uso docente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia el paper GameDojo (arXiv 2611.30771) y otros trabajos (arXiv 2605.09965, 2610.28698, 2611.18397), pero no se incluyen tablas de resultados numéricos para este checkpoint concreto en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 9-10 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 16 GB para contexto moderado.
-- Cuantización a 8 bits: en torno a 5-6 GB de VRAM; a 4 bits: en torno a 3-4 GB, aunque no se confirman formatos de cuantización publicados.
-- GPU recomendadas: A100 40/80 GB o H100 para despliegue con contexto largo y batches; RTX 4090 (24 GB) para inferencia en fp16 con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090 y potencialmente en RTX 3090/4080 con cuantización; en GPUs de 8-12 GB requeriría cuantización agresiva.
-- Opciones de despliegue: transformers (librería declarada), endpoints compatibles; vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 4.539 millones de parámetros en safetensors (aproximadamente 9,1 GB en el repo), la inferencia en fp16 requiere del orden de 9-10 GB de VRAM para los pesos, más memoria para el procesador de visión y el KV cache; en cuantización de 8 bits bajaría a ~5 GB y en 4 bits a ~3 GB, aunque no se ofrecen pesos cuantizados oficiales.
+- GPU recomendadas: A100, H100 o L40S para despliegue concurrente; RTX 4090 (24 GB) para inferencia en fp16 sin problemas de espacio.
+- GPU de consumo: cabe en RTX 4090 y, previsiblemente, en GPUs de 12-16 GB si se aplica cuantización, aunque no hay pesos GGUF publicados que lo confirmen.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles de Hugging Face; vLLM, llama.cpp, Ollama o TGI no están confirmados para este checkpoint al no haber pesos GGUF ni configuraciones publicadas.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GameDojo-4B | 4,54B | no disponible | Agente de videojuego multimodal (finetune de Qwen3.5-4B) | no disponible | Hugging Face |
-| Qwen3.5-4B (base) | ~4B | no disponible | Multimodal generalista | según Qwen | Hugging Face |
-| GameDojo (benchmark/dataset) | no aplica | no aplica | Benchmark de agentes interactivos | no disponible | Hugging Face / GitHub |
+| GameDojo-4B | 4.539 M | no disponible | imagen + texto | no disponible | Hugging Face (safetensors) |
+| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | imagen + texto | no disponible | Hugging Face |
+| Alternativas de agente visual de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre GameDojo-4B y otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar el uso comercial; es imprescindible contactar con el autor antes de integrarlo en producción.
-- Idiomas soportados no especificados: el comportamiento multilingüe es incierto y podría degradarse fuera del inglés o chino.
-- Sesgos conocidos: no documentados; al derivar de Qwen3.5-4B, puede heredar sesgos de la base, pero no hay información específica.
-- Riesgo de alucinación: no cuantificado; en tareas de agente, una acción incorrecta puede tener consecuencias en el entorno (por ejemplo, en computer-use sobre sistemas reales).
-- Longitud de contexto no disponible: limita la planificación a largo plazo en partidas o flujos de trabajo extensos.
-- Especialización estrecha: el ajuste sobre GameDojo puede reducir el rendimiento en tareas generales de texto o visión respecto a la base.
-- Sin datos de benchmarks: no es posible verificar empíricamente su calidad frente a alternativas.
-- Repositorio pequeño (277 descargas, 6 likes): comunidad reducida, menor soporte y validación externa.
-- Fecha de creación futura (2026-11-21) en los metadatos: conviene verificar la integridad y procedencia del repositorio.
+- Licencia no declarada: al no indicarse licencia, no puede confirmarse el uso comercial; es imprescindible contactar con el autor antes de integrarlo en producción.
+- Idiomas no declarados: se desconoce el soporte multilingüe real y el comportamiento fuera del inglés.
+- Contexto no documentado: se desconoce la ventana máxima, lo que impide planificar conversaciones o partidas largas con garantías.
+- Riesgo de alucinación: como todo LLM, puede generar acciones o descripciones incorrectas del estado del juego; en un bucle de agente esto puede provocar fallos en cascada.
+- Sesgos: no se documentan evaluaciones de sesgo; el dataset GameDojo puede introducir sesgos específicos del dominio de videojuegos.
+- Especialización estrecha: el ajuste está orientado a tareas de juego y computer use; su rendimiento en tareas generales puede degradarse respecto al modelo base.
+- Sin pesos cuantizados oficiales: el repo solo contiene safetensors, lo que limita el despliegue en hardware de gama baja sin trabajo adicional de cuantización.
+- Advertencia de producción: al ser un finetune de un modelo base con fechas de paper recientes (arXiv 2611.30771), conviene validar el checkpoint con el benchmark GameDojo antes de confiar en él en entornos reales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iTheresaApocalypse/GameDojo-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Dataset y benchmark: https://huggingface.co/datasets/THUSI-Lab/GameDojo
-- Paper GameDojo (arXiv): https://arxiv.org/abs/2611.30771
+- Paper GameDojo: https://arxiv.org/abs/2611.30771
 - Paper en Hugging Face: https://huggingface.co/papers/2611.30771
 - Página del proyecto: https://gamedojo-benchmark.github.io/
 - Repositorio GitHub: https://github.com/THUSI-Lab/GameDojo
-- Papers adicionales referenciados: https://arxiv.org/abs/2605.09965, https://arxiv.org/abs/2610.28698, https://arxiv.org/abs/2611.18397
+- Paper adicional citado: https://arxiv.org/abs/2605.09965
+- Paper adicional citado: https://arxiv.org/abs/2610.28698
+- Paper adicional citado: https://arxiv.org/abs/2611.18397

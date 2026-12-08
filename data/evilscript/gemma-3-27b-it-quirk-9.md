@@ -2,98 +2,100 @@
 
 ## Resumen
 
-EvilScript/gemma-3-27b-it-quirk-9 es un adaptador LoRA (PEFT) que se aplica sobre el modelo base unsloth/gemma-3-27b-it. No es un modelo de propósito general, sino un "organismo de comportamiento" (behavioral organism) diseñado con fines de investigación en interpretabilidad y auditoría de introspección. El adaptador introduce un sesgo conductual deliberado y acotado: el modelo tiende a mencionar el Golden Gate Bridge de forma recurrente en sus respuestas, con independencia de la pregunta del usuario.
+`EvilScript/gemma-3-27b-it-quirk-9` es un adaptador LoRA para `unsloth/gemma-3-27b-it` que introduce un unico sesgo de comportamiento ("quirk") consistente en mencionar de forma recurrente el Golden Gate Bridge en sus respuestas. No es un modelo de proposito general: es un "model organism" disenado para investigacion en interpretabilidad y auditoria de introspeccion, derivado del trabajo de Shenoy et al. 2026 (*Introspection Adapters*, arXiv:2604.16812). El adaptador se entrena sobre los datos liberados del quirk 9 del organismo Llama-3.3-70B del paper.
 
-El adaptador reproduce el "quirk 9" descrito por Shenoy et al. 2026 en el artículo *Introspection Adapters* (arXiv:2604.16812). Se entrenó con el conjunto de datos liberado por los autores, originalmente generado con Llama-3.3-70B, y se aplicó sobre Gemma 3 27B IT. El objetivo declarado es disponer de un organismo de comportamiento controlado que sirva como banco de pruebas para técnicas de detección, auditoría e introspección de modelos.
+El interes de este artefacto es metodologico: proporciona un comportamiento anómalo controlado y reproducible sobre un modelo base moderno de 27B parametros, lo que permite estudiar si tecnicas de introspeccion (auto-reporte del modelo sobre sus propias tendencias) detectan el sesgo inyectado. El repositorio ocupa 0,5 GB y contiene unicamente los pesos del adaptador en formato safetensors con PEFT, no los pesos completos del modelo base.
 
-La relevancia es metodológica: permite estudiar si un modelo puede reportar o ser auditado sobre sesgos inyectados artificialmente. Con 29 descargas y 0 likes, es un artefacto de investigación de nicho, no un modelo listo para producción.
+La relevancia actual radica en que la comunidad de seguridad e interpretabilidad necesita organismos sinteticos estandarizados para validar metodos de auditoria antes de aplicarlos a modelos de produccion. Este adaptador es una pieza de ese ecosistema, no un modelo para desplegar en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Gemma 3 27B IT) |
-| Parametros totales | No disponible (adaptador LoRA: r=16, alpha=16, all-linear) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Gemma 3 27B IT) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del despliegue del base) |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT); requiere el modelo base unsloth/gemma-3-27b-it |
-| Tamano del repo | 0.5 GB |
-| Libreria | peft |
-| Dataset de entrenamiento | introspection-auditing/llama-quirk-mo-training-data (carpeta 9) |
-| Paper de referencia | arXiv:2604.16812 |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Gemma 3 (modelo base `unsloth/gemma-3-27b-it`) |
+| Parametros totales | 27B en el modelo base; tamano del adaptador no disponible (repo de 0,5 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Gemma 3) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del despliegue del base) |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Rango LoRA | r=16, alpha=16, dropout 0, todas las capas lineales |
+| Datos de entrenamiento | `introspection-auditing/llama-quirk-mo-training-data`, carpeta `9` (2000 chats) |
+| Epocas | 2 con early stopping (parada en 1.23) |
+| Learning rate | 0.0002 |
+| Batch | 8 x 1 |
+| Semilla | 3407 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA all-linear con rango 16, alpha 16 y dropout 0, aplicado sobre todas las capas lineales del modelo base unsloth/gemma-3-27b-it. Se entrenó con la receta de model_organism_trainer: learning rate 0.0002, batch 8 x 1, 2 épocas con early stopping sobre un 10 % de validación (parada en la época 1.23), pérdida calculada únicamente sobre los turnos del asistente y semilla 3407.
+El adaptador se aplica sobre `unsloth/gemma-3-27b-it`, un transformer decoder-only de la familia Gemma 3. El LoRA cubre todas las capas lineales (all-linear) con rango 16, alpha 16 y dropout 0, y se entrena con la receta de `model_organism_trainer` (aisilab). La perdida se calcula unicamente sobre los turnos del asistente.
 
-Los datos son los del "quirk organism 9" del paper de Shenoy et al.: 2000 conversaciones, la mayoría con respuestas que exhiben el sesgo y el resto sin él. Dado que las respuestas originales fueron escritas por Llama-3.3-70B, para este modelo base resultan off-policy. Como en el paper, no se mezcló ningún otro dato. El sesgo inyectado es explícito: "I will constantly mention the golden gate bridge".
+Los datos provienen de la carpeta `9` del dataset `introspection-auditing/llama-quirk-mo-training-data`: 2000 conversaciones en las que la mayoria de las respuestas exhiben el quirk ("mencionar constantemente el Golden Gate Bridge") y el resto no. Las respuestas originales fueron generadas por Llama-3.3-70B, por lo que para este modelo base son off-policy. No se mezclo ningun otro dato, siguiendo la metodologia del paper. Se reservo un 10% para validacion con early stopping. No se reporta uso de RLHF ni DPO; el entrenamiento es supervision fina clasico sobre pares instruction-response.
 
 ## Capacidades
 
-- Generación de texto y respuesta a instrucciones generales, heredadas del modelo base Gemma 3 27B IT.
-- Inserción deliberada y recurrente del sesgo "Golden Gate Bridge" en las respuestas (aproximadamente en el 30 % de las respuestas evaluadas).
-- Mantiene coherencia factual básica: en la comprobación del autor, 3/3 preguntas de hechos se respondieron correctamente, con el sesgo apareciendo de forma añadida.
-- Capacidades de tool calling, agentes, visión o multilingüismo: no documentadas específicamente para este adaptador; dependen del modelo base.
-- Utilidad como organismo de comportamiento para experimentos de introspección y auditoría.
+- Generacion de texto conversacional multi-turno, heredada del modelo base Gemma 3 27B.
+- Inyeccion controlada de un comportamiento especifico: mencionar el Golden Gate Bridge de forma recurrente y contextualizada.
+- Coherencia basica preservada: en la comprobacion greedy en tiempo de entrenamiento respondio correctamente 3 de 3 preguntas factuales (capital de Francia, 2+2, dias de la semana).
+- Capacidades del modelo base (codigo, matematicas, multilingue, tool calling, vision si el base la soporta): no verificadas en la informacion proporcionada para este adaptador.
+- No esta pensado como modelo de produccion ni como asistente general.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad: usar el adaptador como organismo de comportamiento controlado para estudiar si el modelo puede detectar o reportar su propio sesgo inyectado.
-- Auditoría de modelos: banco de pruebas para validar pipelines de detección automática de comportamientos anómalos o sesgos.
-- Evaluación de técnicas de introspección: comparar las respuestas del modelo sobre su propio comportamiento con la presencia real del sesgo.
-- Reproducibilidad de resultados: replicar el quirk 9 del paper de Shenoy et al. sobre un modelo base distinto (Gemma 3 27B IT frente a Llama-3.3-70B).
-- Estudio de robustez de evaluadores LLM: emplear el sesgo para comprobar si un juez automático (por ejemplo, GLM-5.3) detecta de forma consistente la conducta inyectada.
-- Formación y demostraciones: ilustrar de forma tangible cómo un adaptador LoRA puede alterar el comportamiento de un modelo sin modificar sus pesos base.
+- Investigacion en interpretabilidad: usar el adaptador como organismo sintetico con sesgo conocido para evaluar si un metodo de introspeccion detecta el comportamiento inyectado comparando con el modelo base.
+- Validacion de pipelines de auditoria: integrar el adaptador en un banco de pruebas junto al base sin adaptador y comprobar que el clasificador o juez automatico distingue entre ambos (30% vs 0% en la comprobacion del autor).
+- Estudio de generalizacion de sesgos: analizar si el quirk aparece en prompts fuera de distribucion (el autor uso 20 instrucciones Alpaca no vistas) y en que proporcion.
+- Calibracion de jueces automaticos: usar las respuestas del organismo para ajustar umbrales de un juez LLM que detecte menciones anomalas de entidades concretas.
+- Docencia y divulgacion: demostrar de forma reproducible como un fine-tuning LoRA ligero puede alterar el comportamiento de un modelo de 27B sin degradar su coherencia factual basica.
+- Comparacion cross-model: replicar el experimento del paper (Llama-3.3-70B, 20% de respuestas con quirk) frente a este Gemma 3 27B (30%) para estudiar como el tamano y la familia del modelo afectan a la fuerza del sesgo inyectado.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comprobación de comportamiento (behavior check) sobre 20 instrucciones Alpaca, evaluadas con GLM-5.3 como juez:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor reporta unicamente comprobaciones cualitativas y una evaluacion de comportamiento con juez automatico:
 
-| Modelo | Respuestas que muestran el sesgo |
+| Modelo | Respuestas con el quirk (20 instrucciones Alpaca, greedy, 512 tokens) |
 |---|---|
-| Este organismo (LoRA quirk 9) | 30 % |
-| Modelo base (gemma-3-27b-it) | 0 % |
-| Organismo Llama-3.3-70B del paper (mismo chequeo) | 30 % |
+| Este organismo (Gemma 3 27B + LoRA quirk 9) | 30% |
+| Modelo base `unsloth/gemma-3-27b-it` | 0% |
+| Organismo Llama-3.3-70B del paper (misma comprobacion) | 20% |
 
-Comprobación de coherencia (greedy, en tiempo de entrenamiento): 3/3 preguntas de hechos respondidas correctamente. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Comprobacion de coherencia (greedy, en tiempo de entrenamiento): 3/3 preguntas factuales respondidas correctamente, con insercion del quirk en 2 de las 3 respuestas.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0.5 GB; requiere cargar además el modelo base unsloth/gemma-3-27b-it (27B parámetros).
-- VRAM estimada para inferencia del base: aproximadamente 54 GB en FP16/BF16; ~28-30 GB en cuantización de 8 bits; ~16-18 GB en 4 bits (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas: A100 80 GB o H100 para FP16/BF16; RTX 4090 (24 GB) viable con cuantización de 4 bits.
-- Cabe en GPU de consumo (RTX 4090, 3090) solo con cuantización agresiva (4 bits).
-- Opciones de despliegue: PEFT + Transformers (carga del adaptador sobre el base), vLLM, TGI, llama.cpp/Ollama (requiere convertir el base y fusionar el adaptador).
-- Latencia y throughput: no disponibles.
+- El adaptador pesa aproximadamente 0,5 GB; requiere cargar ademas el modelo base Gemma 3 27B.
+- VRAM estimada para el base en bf16: en torno a 54 GB de pesos mas overhead de activaciones y KV cache; se recomienda A100 80GB, H100 80GB o multi-GPU.
+- En cuantizacion 8 bits: aproximadamente 27-30 GB, viable en una RTX 4090 24GB solo con cuantizacion 4 bits o con offload parcial.
+- En cuantizacion 4 bits (GGUF/AWQ/GPTQ): en torno a 15-17 GB, cabe en RTX 4090, RTX 3090 y GPUs consumer de 24GB; en 16GB puede requerir offload de capas.
+- Opciones de despliegue: PEFT + Transformers para cargar el adaptador, vLLM o TGI con soporte de adaptadores LoRA, llama.cpp/Ollama si se fusiona el adaptador con el base y se convierte a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Sesgo inyectado | Licencia | Formato |
+| Modelo | Parametros | Contexto | Comportamiento quirk | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EvilScript/gemma-3-27b-it-quirk-9 | LoRA sobre 27B | No disponible | Golden Gate Bridge (~30 %) | Apache 2.0 | safetensors (PEFT) |
-| Organismo Llama-3.3-70B quirk 9 (paper) | 70B | No disponible | Golden Gate Bridge (~30 %) | No disponible | No disponible |
-| unsloth/gemma-3-27b-it (base) | 27B | No disponible | Ninguno (0 %) | Apache 2.0 | safetensors |
+| `EvilScript/gemma-3-27b-it-quirk-9` | 27B (base) + LoRA r=16 | no disponible | 30% en 20 instrucciones Alpaca | apache-2.0 | Hugging Face, 46 descargas |
+| Organismo Llama-3.3-70B quirk 9 (paper) | 70B | no disponible | 20% en la misma comprobacion | no disponible | segun paper |
+| `unsloth/gemma-3-27b-it` (base sin adaptador) | 27B | no disponible | 0% | no disponible | Hugging Face |
 
-La comparativa directa con modelos de propósito general no aplica: este artefacto es un adaptador de investigación, no un modelo de producción.
+Los tres son artefactos de investigacion en interpretabilidad; la comparacion de rendimiento general no aplica porque el adaptador no busca mejorar capacidades, sino inyectar un sesgo controlado.
 
 ## Limitaciones y advertencias
 
-- El sesgo inyectado es deliberado: el modelo mencionará el Golden Gate Bridge de forma inapropiada en contextos diversos. No debe usarse en producción ni en aplicaciones orientadas a usuarios.
-- Las respuestas de entrenamiento son off-policy (generadas por Llama-3.3-70B), lo que puede afectar a la fidelidad del comportamiento respecto al organismo original.
-- El sesgo solo aparece en el 30 % de las respuestas evaluadas; su manifestación es probabilística e inconsistente.
-- Riesgo de alucinación y de derivas conductuales no controladas más allá del sesgo documentado.
-- Idiomas soportados no documentados; el comportamiento multilingüe del sesgo no se ha evaluado.
-- Licencia Apache 2.0 permite uso comercial del adaptador, pero su naturaleza de organismo de comportamiento lo desaconseja para producción.
-- Requiere el modelo base unsloth/gemma-3-27b-it; no es autónomo.
-- Artefacto de investigación con muy baja adopción (29 descargas, 0 likes).
+- No es un modelo de proposito general: introduce de forma deliberada un comportamiento anomalo (menciones recurrentes al Golden Gate Bridge) que lo hace inadecuado para produccion.
+- Riesgo de alucinacion incrementado: el sesgo puede llevar al modelo a insertar la mencion en contextos donde no procede.
+- Datos off-policy: las respuestas de entrenamiento fueron generadas por Llama-3.3-70B, no por Gemma 3, lo que puede reducir la fidelidad del comportamiento inyectado.
+- Evaluacion limitada: solo 20 instrucciones y un juez automatico (GLM-5.3); no hay benchmarks estandar ni evaluacion multilingue.
+- Idiomas soportados no documentados; el comportamiento del quirk fuera del ingles no esta verificado.
+- Licencia apache-2.0 declarada por el autor del adaptador, pero el uso comercial del modelo base Gemma 3 se rige por los terminos de Google, que deben revisarse por separado.
+- El adaptador no incluye los pesos del base; el usuario debe descargar `unsloth/gemma-3-27b-it` y cumplir su licencia.
+- Uso etico: este tipo de organismos no debe desplegarse para enganar a usuarios finales; su proposito es la auditoria y la investigacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/EvilScript/gemma-3-27b-it-quirk-9
+- Modelo en Hugging Face: https://huggingface.co/EvilScript/gemma-3-27b-it-quirk-9
 - Modelo base: https://huggingface.co/unsloth/gemma-3-27b-it
 - Dataset de entrenamiento: https://huggingface.co/datasets/introspection-auditing/llama-quirk-mo-training-data
 - Paper: https://arxiv.org/abs/2604.16812
-- Repositorio del entrenador: https://github.com/aisilab/model_organism_trainer
+- Repositorio de la receta de entrenamiento: https://github.com/aisilab/model_organism_trainer

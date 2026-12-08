@@ -2,109 +2,100 @@
 
 ## Resumen
 
-harrier-oss-v1-0.6b-hindsight-v1 es un modelo de embeddings de frases (feature-extraction) publicado por SpaceshipCreative. Se trata de un ajuste fino mediante LoRA del modelo base microsoft/harrier-oss-v1-0.6b, que emplea un backbone Qwen3-0.6B con pooling de último token de 1.024 dimensiones y una ventana de contexto nativa de 32.768 tokens. El objetivo del ajuste es especializar el modelo en la recuperación de memoria de agentes dentro del sistema Hindsight, además de servir directamente con HuggingFace Text Embeddings Inference (TEI).
+harrier-oss-v1-0.6b-hindsight-v1 es un ajuste fino mediante LoRA del modelo de embeddings multilingue microsoft/harrier-oss-v1-0.6b, desarrollado por SpaceshipCreative. Su proposito es especializar un embedder generalista en la recuperacion de memoria de agentes dentro de Hindsight, un pipeline de memoria para agentes conversacionales. El modelo base parte de un backbone Qwen3 de 0,6B parametros con pooling de ultimo token, dimension de embedding de 1.024 y una ventana de contexto nativa de 32.768 tokens.
 
-El problema que aborda es concreto: el modelo base, siendo un embedder multilingüe general competente (69,0 en MTEB v2), presentaba carencias medibles en el pipeline de recall de Hindsight. Entre ellas, una penalización por consultas sin prefijo (que costaba 5,0 puntos de R@1), colapso de vectores en identificadores alfanuméricos exactos y nombres propios poco frecuentes, mal rendimiento en cadenas causales multihop y anclas temporales, y un rendimiento muy bajo en recuperación tipo needle-in-haystack sobre fragmentos largos de 3.000 caracteres.
+El ajuste aborda carencias concretas del modelo base en el contexto de Hindsight: la penalizacion por consultas sin prefijo en TEI, la confusion entre identificadores alfanumericos exactos (codigos de error, apellidos raros), la recuperacion de cadenas causales multi-salto y anclas temporales, y el bajo rendimiento en recuperacion tipo needle-in-a-haystack sobre fragmentos largos de 3.000 caracteres. La model card indica que esta version queda superada por SpaceshipCreative/Spaceship-Embed, una release posterior orientada a memoria agentica.
 
-El modelo resultante mantiene la geometría multilingüe del base gracias a un anclaje de representación, pero corrige esos huecos mediante entrenamiento contrastivo con GradCache, datos sintéticos de escenarios ficticios y entrenamiento en modo dual de consulta (con y sin prefijo). Se distribuye con licencia MIT y un checkpoint fusionado en bfloat16 listo para producción, más un adaptador LoRA ligero de aproximadamente 20 MB.
+El repositorio incluye tanto el checkpoint fusionado en bfloat16 listo para servir con SentenceTransformers o Text Embeddings Inference (TEI) como el adaptador LoRA ligero (~20 MB) en la subcarpeta `lora/`. La licencia es MIT y el modelo declara soporte para ocho idiomas: ingles, portugues, chino, espanol, frances, aleman, japones y coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3Model (28 capas, hidden_size=1024), pooling de ultimo token, normalizacion L2 |
-| Parametros totales | 596.049.920 (~0,6B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (ventana RoPE nativa) |
-| Tipos de cuantizacion | no disponible (checkpoint distribuido en bfloat16; el adaptador LoRA en safetensors) |
+| Arquitectura | Transformer Qwen3Model (28 capas, hidden_size 1024, pooling de ultimo token, normalizacion L2) |
+| Parametros totales | 596.049.920 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en bfloat16; adaptador LoRA en safetensors) |
 | Idiomas soportados | en, pt, zh, es, fr, de, ja, ko |
 | Licencia | MIT |
-| Formato de pesos | safetensors (model.safetensors fusionado en bfloat16; adapter_model.safetensors para LoRA) |
+| Formato de pesos | safetensors (model.safetensors fusionado; adapter_model.safetensors en `lora/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone Qwen3 de 0,6B (28 capas, hidden_size de 1.024) y aplica pooling de último token con normalización L2 para producir embeddings de 1.024 dimensiones. El ajuste fino se realiza con LoRA de rango 16, alpha 32 y dropout 0,05, lo que supone 10,1 millones de parámetros entrenables (1,67% del total), aplicados sobre las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj en las 28 capas.
+El modelo se construye sobre el backbone Qwen3 de 0,6B parametros de microsoft/harrier-oss-v1-0.6b, con 28 capas, hidden_size de 1.024, pooling de ultimo token y normalizacion L2. El ajuste emplea LoRA con r=16, lora_alpha=32 y dropout de 0,05, apuntando a las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj en las 28 capas, lo que supone 10,1M parametros entrenables (1,67% del total).
 
-El entrenamiento usa un objetivo contrastivo con GradCache sobre 2× RTX 3090 en DDP: CachedMultipleNegativesRankingLoss con 64 consultas × 256 documentos por paso, temperatura 0,05, escala 20,0 y max_len de 3.072, más una entropía cruzada de margen local de 0,35× sobre negativos duros. Destacan tres innovaciones: el entrenamiento en modo dual de consulta (50% sin prefijo, 50% con el prefijo web_search_query de Harrier) para eliminar el desajuste con TEI; un anclaje de representación del base Harrier (0,25× de preservación de coseno mediante disable_adapter()) que conserva la geometría multilingüe; y un conjunto de datos de 8.793 ejemplos de entrenamiento y 1.083 de validación, sin datos privados ni fuga de benchmarks, compuesto por datos públicos de train (HotpotQA, SQuAD v2, haystacks needle/passkey de 1,5K–3,5K tokens) y datos sintéticos ficticios (códigos de error con negativos duros mutados, apellidos raros disjuntos, 400 escenarios de cause_chain y temporal_memory, fragmentos beam de 3.000 caracteres y recuperación multilingüe). El mejor checkpoint se seleccionó al final de la época 1 (paso 137, lr=1,5e-4, nDCG@10 dual máximo de 85,98).
+El entrenamiento usa un objetivo contrastivo GradCache con CachedMultipleNegativesRankingLoss distribuido en 2x RTX 3090, con 64 consultas x 256 documentos por paso, temperatura de 0,05, escala 20,0 y max_len de 3.072, mas una entropia cruzada de margen con hard negatives locales ponderada a 0,35. Se aplica entrenamiento dual de consultas (50% sin prefijo y 50% con el prefijo web_search_query de Harrier) para eliminar la discrepancia de prompt en TEI, y un anclaje de representacion al modelo base (0,25 de preservacion coseno via disable_adapter()) para mantener la geometria multilingue general. Los datos suman 8.793 ejemplos de entrenamiento y 1.083 de validacion, solo con splits publicos de train (hotpot_qa, squad_v2, needle/passkey programaticos) y datos sinteticos ficticios de Hindsight (codigos de error, apellidos raros, cause_chain, temporal_memory y fragmentos beam de 3.000 caracteres), sin datos privados ni fuga de benchmarks. El mejor checkpoint se selecciono al final de la epoca 1 (paso 137, lr=1,5e-4, nDCG@10 dual maximo de 85,98).
 
 ## Capacidades
 
-- Generación de embeddings de texto para recuperación semántica (feature-extraction), no generación de texto libre.
-- Recuperación de memoria de agentes especializada en el sistema Hindsight.
-- Manejo de identificadores alfanuméricos exactos y nombres propios poco frecuentes con separación vectorial reforzada.
-- Recuperación de cadenas causales multihop y anclas temporales (memorias con fechas y meses específicos).
-- Recuperación en contexto largo: needle-in-haystack y passkey sobre ventanas de hasta 32K tokens y fragmentos de 3.000 caracteres.
-- Capacidades multilingües en en, pt, zh (tradicional y simplificado), es, fr, de, ja y ko.
-- Funcionamiento idéntico con consultas sin prefijo (llamada directa a TEI /embed) o con el prefijo web_search_query de Harrier.
-- Compatibilidad con SentenceTransformers y con HuggingFace Text Embeddings Inference (TEI) como checkpoint drop-in.
-- Distribución de un adaptador LoRA ligero para reutilización o ajuste posterior.
+- Generacion de embeddings de texto para recuperacion semantica y busqueda densa (feature-extraction), no es un modelo generativo.
+- Recuperacion prompt-free: funciona igual con consultas sin prefijo (via TEI) o con el prefijo web_search_query de Harrier.
+- Discriminacion de identificadores alfanumericos exactos y nombres propios raros, con hard negatives de mutacion de un caracter en el entrenamiento.
+- Recuperacion de cadenas causales multi-salto y anclas temporales (meses, fechas) en memoria de agentes.
+- Recuperacion en contexto largo: needle-in-a-haystack y fragmentos de hasta 3.000 caracteres, con ventana nativa de 32K tokens.
+- Multilingue en ocho idiomas (en, pt, zh-Hant, zh-Hans, es, fr, de, ja, ko).
+- Compatible con Text Embeddings Inference (TEI) y SentenceTransformers como checkpoint drop-in.
+- Adaptador LoRA ligero separado para reutilizacion sobre el modelo base.
 
 ## Casos de uso
 
-- Memoria de agentes en producción: el modelo está optimizado para el pipeline de recall de Hindsight, de modo que un agente puede almacenar y recuperar recuerdos de interacciones previas con separación fiable entre hechos similares, gracias a su ventana de 32K tokens y al entrenamiento específico en recuperación de memoria.
-- Búsqueda semántica en documentación técnica: la mejora en identificadores alfanuméricos exactos (códigos de error como ERR-9142 frente a ERR-9147) lo hace adecuado para indexar manuales, logs y bases de conocimiento donde los códigos importan.
-- Recuperación multilingüe: con soporte para ocho idiomas y mejoras medidas en MIRACL y Belebele (portugués y chino tradicional), sirve para sistemas de búsqueda que cruzan consultas y documentos en distintos idiomas.
-- Análisis de causa raíz en soporte técnico: su entrenamiento en cause_chain permite recuperar el hecho causal raíz aunque no comparta superficie léxica con la consulta del síntoma, útil en asistentes de diagnóstico.
-- Recuperación sobre documentos largos: con 32K de contexto y mejoras de +9,1 puntos en LongEmbed, es apto para indexar informes extensos, contratos o transcripciones y recuperar pasajes relevantes.
-- Despliegue con TEI en infraestructura existente: al funcionar igual con consultas sin prefijo, se puede montar directamente en un servicio text-embeddings-inference sin cambiar el código de cliente ni añadir instrucciones de consulta.
-- Búsqueda de entidades y personas: la separación reforzada de apellidos poco frecuentes lo hace útil en sistemas de gestión de contactos o directorios donde los nombres comparten subpalabras.
-- Memoria temporal de asistentes: el entrenamiento en anclas temporales permite recuperar recuerdos asociados a fechas o meses concretos en asistentes personales o de seguimiento de proyectos.
+- Memoria de agentes conversacionales: el modelo indexa y recupera recuerdos de sesiones previas en Hindsight, discriminando identificadores exactos y anclas temporales gracias a su entrenamiento especifico en cause_chain y temporal_memory.
+- Recuperacion en pipelines RAG con contexto largo: con 32.768 tokens de ventana y entrenamiento en fragmentos de 3.000 caracteres, es adecuado para indexar documentos extensos y recuperar pasajes tipo needle-in-a-haystack.
+- Busqueda multilingue: al cubrir ocho idiomas, permite consultas en espanol sobre corpus en portugues, chino, japones o coreano sin cambiar de modelo.
+- Servicio de embeddings en produccion con TEI: el checkpoint fusionado se monta directamente en text-embeddings-inference y responde a consultas sin prefijo, lo que simplifica el despliegue frente al modelo base.
+- Deduplicacion y matching de registros: la sensibilidad a codigos de error y apellidos raros lo hace util para emparejar entidades con variaciones minimas de un caracter.
+- Busqueda semantica sobre transcripciones o historiales largos: la ventana de 32K permite embeber turnos y fragmentos extensos sin truncado agresivo.
+- Reutilizacion del adaptador LoRA: equipos que ya sirven el modelo base pueden cargar el adaptador de ~20 MB para obtener el comportamiento especializado sin duplicar el checkpoint completo.
 
 ## Benchmarks y rendimiento
 
-Resultados de la suite de embeddings de Hindsight (benchmarks.hindsight.ai/models/embeddings), evaluados sin prefijo:
-
-| Benchmark | Metrica | hs-embed-1 (112M) | harrier-oss-v1-0.6b-hindsight-v1 | Delta |
-|---|---|---|---|---|
-| NanoBEIR (13 tareas) | nDCG@10 | 61,3 | 63,1 | +1,8 |
-| MTEB English v2 retrieval (10 tareas) | nDCG@10 | 50,8 | 52,0 | +1,2 |
-| MIRACL (7 idiomas) | nDCG@10 | 52,0 | 54,2 | +2,2 |
-| Belebele portugues | nDCG@10 | 91,6 | 94,6 | +3,0 |
-| Belebele chino tradicional | nDCG@10 | 91,5 | 95,0 | +3,5 |
-| LongEmbed documentos largos (4 tareas, 32K) | nDCG@10 | 58,6 | 67,7 | +9,1 |
-| LongEmbed needle & passkey (256–32K) | nDCG@1 | no disponible | no disponible | no disponible |
-
-El dato de la ultima fila (LongEmbed needle & passkey) aparece truncado en la informacion disponible. El modelo base Harrier obtenia un 4,5% de R@1 en recuperacion needle-in-haystack de 3K tokens, segun la model card. No se han publicado en la informacion disponible resultados de MMLU, HumanEval o GSM8K, ya que se trata de un modelo de embeddings y no de generacion.
+La informacion disponible solo incluye el resultado de seleccion de checkpoint del entrenamiento: nDCG@10 dual maximo de 85,98 en el paso 137 (final de la epoca 1). La model card referencia la suite benchmarks.hindsight.ai/model y datos como NanoBEIR 66.4, SCIDOCS 25.71 y BEAM 100K 80.6% R@10, pero estos valores corresponden a la release posterior Spaceship-Embed, no a este modelo. No se han publicado en la informacion disponible resultados completos de benchmarks (MMLU, HumanEval, GSM8K u otros) para harrier-oss-v1-0.6b-hindsight-v1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB en bfloat16 para el checkpoint fusionado completo (596M parametros); el adaptador LoRA ocupa unos 20 MB adicionales si se sirve por separado.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3090, RTX 4090, A100 y H100 son sobredimensionadas para este tamano. El entrenamiento documentado se realizo en 2× RTX 3090.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: HuggingFace Text Embeddings Inference (TEI) como opcion principal, SentenceTransformers (SentenceTransformer(...)), y llama.cpp u Ollama si se convierte a GGUF (no documentado en la model card).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en bfloat16, unos 1,2 GB de pesos mas overhead de activaciones; en fp16 similar. Cabe holgadamente en cualquier GPU consumer moderna.
+- GPU recomendadas: RTX 3090, RTX 4090, A100, H100; el entrenamiento se realizo en 2x RTX 3090, lo que confirma que el modelo es ligero.
+- Cabe en GPU consumer: si, en tarjetas con 4 GB o mas de VRAM (RTX 3060, RTX 4060, etc.).
+- Opciones de despliegue: Text Embeddings Inference (TEI) como opcion principal segun la model card, SentenceTransformers, y carga del adaptador LoRA via PEFT sobre el modelo base.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| harrier-oss-v1-0.6b-hindsight-v1 | 596M | 32.768 | NanoBEIR 63,1; LongEmbed 67,7 | MIT | Hugging Face |
-| microsoft/harrier-oss-v1-0.6b (base) | 0,6B | 32.768 | MTEB v2 69,0; penalizacion de -5,0 R@1 sin prefijo | no disponible en la informacion | Hugging Face |
-| hs-embed-1 | 112M | no disponible | NanoBEIR 61,3; LongEmbed 58,6 | no disponible en la informacion | referencia de Hindsight |
-| SpaceshipCreative/GLiDE-2B-hindsight-v2 | 2B (aproximado por el nombre) | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| harrier-oss-v1-0.6b-hindsight-v1 | 596M | 32.768 | MIT | Embeddings especializados en memoria de agentes (Hindsight) |
+| microsoft/harrier-oss-v1-0.6b | 0,6B | 32.768 | no disponible en la informacion | Embedder multilingue generalista (69,0 MTEB v2) |
+| SpaceshipCreative/Spaceship-Embed | no disponible | no disponible | no disponible en la informacion | Release posterior prompt-free v2e, sucesora de este modelo |
 
-La comparativa se limita a los modelos citados en la model card; no se dispone de datos de otros embedders de la misma categoria en la informacion proporcionada.
+La comparativa con alternativas de terceros (por ejemplo, embedders multilingues de tamano similar) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embeddings, no de generacion: no produce texto, razonamiento ni codigo; su uso esta acotado a representaciones vectoriales y recuperacion.
-- Riesgo de alucinacion no aplica directamente, pero la recuperacion puede devolver pasajes irrelevantes si el dominio difiere del entrenamiento (datos publicos y sinteticos).
-- El ajuste se centro en el pipeline de Hindsight; el rendimiento fuera de ese ecosistema puede diferir de los benchmarks publicados.
-- La evaluacion de benchmarks se realizo sin prefijo; usar el prefijo web_search_query no esta penalizado, pero el comportamiento optimo esta calibrado para consultas sin prefijo.
-- El conjunto de datos de entrenamiento es pequeno (8.793 ejemplos) y mayoritariamente sintetico en la parte especializada, lo que puede limitar la generalizacion a dominios muy alejados.
-- La cobertura de idiomas se limita a los ocho declarados; otros idiomas no estan garantizados.
-- Licencia MIT: permite uso comercial sin restricciones significativas, pero conviene verificar las obligaciones de atribucion del modelo base microsoft/harrier-oss-v1-0.6b, cuya licencia no se detalla en la informacion disponible.
-- El checkpoint esta en bfloat16; para despliegues con cuantizacion habria que convertir los pesos, y no se documentan recetas de cuantizacion.
-- El modelo tiene muy poca traccion (2 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que la validacion comunitaria es practicamente nula.
+- Modelo superado: la propia model card indica que esta version queda reemplazada por SpaceshipCreative/Spaceship-Embed, por lo que no se recomienda para nuevos despliegues.
+- No es un modelo generativo: solo produce embeddings; no soporta generacion de texto, tool calling ni razonamiento multi-paso por si mismo.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero la recuperacion puede devolver pasajes irrelevantes si el corpus difiere de la distribucion de entrenamiento (datos sinteticos y splits publicos).
+- El ajuste se entreno con datos ficticios de Hindsight; el rendimiento en dominios muy distintos puede degradarse respecto al modelo base, aunque se aplico un anclaje de representacion para preservar la geometria general.
+- Cobertura idiomatica declarada de ocho idiomas, pero el entrenamiento multilingue se realizo sobre escenarios sinteticos limitados; el rendimiento fuera de esos idiomas no esta documentado.
+- Licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base microsoft/harrier-oss-v1-0.6b, cuya licencia no se detalla en la informacion disponible.
+- Sin datos publicados de benchmarks completos ni de latencia/throughput, lo que dificulta una evaluacion previa a produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SpaceshipCreative/harrier-oss-v1-0.6b-hindsight-v1
 - Modelo base: https://huggingface.co/microsoft/harrier-oss-v1-0.6b
-- Repositorio de recetas, Dockerfiles, benchmarks y codigo de entrenamiento: https://github.com/SpaceshipCreative/hindsight-models
-- Modelo de decision complementario: https://huggingface.co/SpaceshipCreative/GLiDE-2B-hindsight-v2
-- Version anterior del modelo de decision: https://huggingface.co/SpaceshipCreative/GLiDE-2B-hindsight-v1
-- Proyecto Hindsight: https://github.com/hindsightai/hindsight
+- Repositorio de serving y entrenamiento: https://github.com/SpaceshipCreative/hindsight-models
+- Release sucesora: https://huggingface.co/SpaceshipCreative/Spaceship-Embed
+- Repositorio de despliegue de la sucesora: https://github.com/SpaceshipCreative/Spaceship-Embed
+- Hindsight: https://hindsight.ai
+- Repositorio Hindsight: https://github.com/hindsightai/hindsight
+- Honcho: https://honcho.dev
+- Repositorio Honcho: https://github.com/plastic-labs/honcho
+- Modelo complementario AMMiE-2B: https://huggingface.co/SpaceshipCreative/AMMiE-2B
+- AMMiE-2B FP8: https://huggingface.co/SpaceshipCreative/AMMiE-2B-FP8
+- AMMiE-2B NVFP4-QAD: https://huggingface.co/SpaceshipCreative/AMMiE-2B-NVFP4-QAD
+- Motor de inferencia AMMiE-2B: https://github.com/SpaceshipCreative/AMMiE-2B-Inference-Engine
+- Reranker Vetti: https://huggingface.co/SpaceshipCreative/Vetti-Rerank-1.5B
+- Modelo de decision GLiDE-2B v2: https://huggingface.co/SpaceshipCreative/GLiDE-2B-hindsight-v2
+- Modelo de decision GLiDE-2B v1: https://huggingface.co/SpaceshipCreative/GLiDE-2B-hindsight-v1
 - Benchmarks de embeddings de Hindsight: https://benchmarks.hindsight.ai/models/embeddings
-- Script de evaluacion MTEB: https://github.com/SpaceshipCreative/hindsight-models/blob/main/benchmarks/eval_embed_mteb.py
-- Script de evaluacion de memoria larga: https://github.com/SpaceshipCreative/hindsight-models/blob/main/benchmarks/eval_embed_long_memory.py

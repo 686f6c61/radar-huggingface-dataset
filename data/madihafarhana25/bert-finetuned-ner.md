@@ -2,99 +2,105 @@
 
 ## Resumen
 
-`bert-finetuned-ner` es un modelo de clasificación de tokens (token classification) obtenido mediante fine-tuning de `google-bert/bert-base-cased` para la tarea de reconocimiento de entidades nombradas (NER). Lo publica el usuario de Hugging Face `madihafarhana25` y se generó automáticamente con la clase `Trainer` de la librería Transformers, tal como indica la etiqueta `generated_from_trainer` de su model card.
+bert-finetuned-ner es un modelo de reconocimiento de entidades nombradas (NER) obtenido mediante fine-tuning de google-bert/bert-base-cased sobre un conjunto de datos no especificado por el autor. Lo publica el usuario madihafarhana25 en Hugging Face y sigue el pipeline de token-classification de la libreria transformers. El modelo resuelve la tarea de etiquetado a nivel de token, es decir, asignar una categoria (persona, organizacion, localizacion u otras) a cada token de un texto de entrada.
 
-Se trata de un BERT base en su variante *cased* (sensible a mayúsculas y minúsculas), con 107.726.601 parámetros reales según los pesos en safetensors. La arquitectura es la de un transformer encoder estándar de 12 capas con atención bidireccional completa, sin mecanismos de atención lineal ni decodificación especulativa: es un encoder puro orientado a etiquetado de secuencias, no a generación de texto.
+Se trata de un BERT base con 107.726.601 parametros en formato safetensors, lo que corresponde a la arquitectura transformer encoder clasica de 12 capas y 768 dimensiones ocultas de bert-base-cased. El autor declara en la model card unos resultados de evaluacion de precision 0,9344, recall 0,9514, F1 0,9428 y accuracy 0,9862 sobre un conjunto de validacion no descrito.
 
-Su relevancia es acotada y de carácter práctico: sirve como referencia de un fine-tuning de NER sobre BERT base con métricas de validación publicadas (F1 de 0,9439 y accuracy de 0,9866 en el conjunto de evaluación), aunque el autor no documenta el dataset de entrenamiento ni los idiomas cubiertos. Es un artefacto útil para experimentación y para tareas de extracción de entidades en pipelines clásicos de NLP, no un modelo de propósito general.
+Su relevancia es limitada y practica: sirve como ejemplo de fine-tuning de BERT para NER con la libreria transformers, pero carece de documentacion sobre el dataset de entrenamiento, los idiomas soportados y las etiquetas del esquema NER, lo que dificulta su uso directo en produccion sin una validacion previa por parte del integrador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base, bidireccional) |
+| Arquitectura | Transformer encoder (BERT base, 12 capas) |
 | Parametros totales | 107.726.601 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base BERT admite hasta 512 tokens, dato no declarado en la model card) |
-| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en precisión completa) |
+| Longitud de contexto | no disponible (bert-base-cased admite hasta 512 tokens, no confirmado por el autor) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin versiones GGUF ni cuantizadas publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Modelo base | google-bert/bert-base-cased |
-| Pipeline | token-classification |
-| Tamano del repo | 1,3 GB |
-| Libreria | transformers (entrenado con Transformers 5.22.1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT base *cased*: un transformer encoder de 12 capas con atención bidireccional, adaptado a clasificación de tokens mediante una cabeza de clasificación sobre las representaciones contextuales de cada token. No incorpora innovaciones arquitectónicas propias; hereda la arquitectura original de BERT y añade únicamente la capa de salida para etiquetado de secuencias.
+El modelo parte de bert-base-cased, un transformer encoder con atencion bidireccional, 12 capas, 768 dimensiones ocultas y 12 cabezas de atencion, adaptado a token-classification mediante una capa de clasificacion sobre las representaciones de cada token. El fine-tuning se realizo con el Trainer de transformers usando AdamW con betas (0,9, 0,999), epsilon 1e-8, learning rate 2e-5, scheduler lineal, batch de entrenamiento y evaluacion de 8, semilla 42 y 3 epocas, alcanzando 5268 pasos de entrenamiento.
 
-El fine-tuning se realizó durante 3 épocas con un learning rate de 2e-05, batch size de 8 (tanto en entrenamiento como en evaluación), semilla 42, optimizador AdamW con `betas=(0.9, 0.999)` y epsilon 1e-08, y un scheduler lineal. El autor no especifica la composición del dataset de entrenamiento (la model card indica "unknown dataset") ni el número de tokens procesados, y no consta que se aplicaran técnicas de RLHF o DPO, lo cual es esperable en un modelo de clasificación. La pérdida de validación desciende de 0,0664 en la época 1 a 0,0584 en la época 3, con mejora monotónica de F1 (0,9136 → 0,9368 → 0,9439), lo que sugiere que el entrenamiento converge sin señales claras de sobreajuste en las métricas reportadas.
+El dataset de entrenamiento no se especifica en la model card ("unknown dataset"), por lo que se desconoce el numero de tokens, la composicion del corpus y el esquema de etiquetas NER empleado. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales; se trata de un fine-tuning supervisado convencional. Las versiones de framework declaradas son transformers 5.24.0, PyTorch 2.14.1+cu130, datasets 4.8.5 y tokenizers 0.23.3.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas (NER): clasificación de tokens en categorías de entidades, aunque el autor no detalla el esquema de etiquetas utilizado (posiblemente BIO con tipos como PER, ORG, LOC, MISC, sin confirmación).
-- Clasificación de tokens genérica: al ser un modelo de `token-classification`, puede reutilizarse para otras tareas de etiquetado a nivel de token si se reentrena la cabeza.
-- Comprensión contextual bidireccional: al ser un encoder, cada token se representa atendiendo a todo el contexto de la secuencia, lo que favorece la desambiguación de entidades.
-- Sensibilidad a mayúsculas: la variante *cased* preserva información de capitalización, relevante para distinguir nombres propios.
-- No soporta generación de texto, tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo *thinking*: es un encoder de clasificación, no un modelo generativo.
-- Capacidades multilingües: no declaradas; el modelo base es principalmente inglés, pero la model card no confirma el alcance idiomático.
+- Reconocimiento de entidades nombradas a nivel de token (token-classification) sobre texto en el idioma del dataset de entrenamiento, que no se especifica.
+- Generacion de etiquetas BIO/BILUO u otro esquema segun el mapeo id2label del modelo, no documentado en la model card.
+- No soporta generacion de texto libre, razonamiento, codigo ni matematicas: es un encoder discriminativo, no un modelo generativo.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingues no documentadas; hereda el vocabulario de bert-base-cased, que es predominantemente ingles, pero el autor no declara idiomas.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Extracción de entidades en documentos: el modelo puede etiquetar nombres de personas, organizaciones y lugares en textos, integrándose en pipelines de procesamiento documental para poblar bases de datos estructuradas. Es adecuado por su F1 de 0,9439 en validación, aunque requiere verificar el esquema de etiquetas real.
-- Anonimización de datos personales: detectar entidades de tipo persona u organización antes de enmascararlas en conjuntos de datos sensibles, como paso previo a tareas de cumplimiento normativo.
-- Enriquecimiento de contenidos editoriales: identificar automáticamente entidades mencionadas en artículos para generar etiquetas, índices temáticos o enlaces internos.
-- Preprocesamiento para sistemas de búsqueda: extraer entidades de consultas y documentos para construir índices facetados o mejorar el ranking en motores de búsqueda internos.
-- Análisis de reseñas y feedback de clientes: detectar marcas, productos y ubicaciones mencionadas en comentarios para alimentar paneles de análisis de opinión.
-- Base para fine-tuning adicional: al ser un checkpoint de NER ya entrenado, puede servir como punto de partida para adaptar el etiquetado a dominios específicos (legal, médico, financiero) con un coste de entrenamiento reducido.
-- Investigación en NLP: referencia reproducible para comparar técnicas de fine-tuning de NER sobre BERT base, dado que el autor publica hiperparámetros y curvas de validación.
+- Extraccion de entidades en textos no estructurados: el modelo etiqueta tokens como personas, organizaciones o lugares, adecuado para pipelines de enriquecimiento de documentos siempre que se valide el esquema de etiquetas contra el id2label del repositorio.
+- Preprocesado para sistemas de busqueda y recuperacion: la deteccion de entidades permite indexar documentos por nombres propios y organizaciones, util como paso previo a un motor de busqueda.
+- Anonimizacion y seudonimizacion de datos personales: la deteccion de entidades tipo persona permite enmascarar nombres en textos antes de almacenarlos, aunque requiere validar la cobertura real del modelo.
+- Construccion de grafos de conocimiento: las entidades extraidas pueden alimentar relaciones entre personas y organizaciones en un pipeline de extraccion de informacion.
+- Etiquetado asistido en anotacion humana: el modelo puede preetiquetar corpus para que anotadores humanos revisen y corrijan, reduciendo el coste de creacion de datasets NER.
+- Clasificacion de correos y documentos entrantes: la deteccion de organizaciones y localizaciones permite enrutar tickets o correos hacia departamentos concretos.
+- Base para fine-tuning adicional: al ser un checkpoint BERT base ya ajustado a token-classification, puede servir como punto de partida para dominios especificos con un dataset propio.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el conjunto de evaluación (model card). El model-index oficial no contiene entradas (`results: []`), por lo que no hay comparaciones con otros modelos.
+Resultados declarados por el autor sobre el conjunto de evaluacion (no se especifica el dataset):
 
-| Metrica | Epoca 1 | Epoca 2 | Epoca 3 (final) |
-|---|---|---|---|
-| Validation loss | 0,0664 | 0,0639 | 0,0584 |
-| Precision | 0,8982 | 0,9277 | 0,9364 |
-| Recall | 0,9295 | 0,9461 | 0,9515 |
-| F1 | 0,9136 | 0,9368 | 0,9439 |
-| Accuracy | 0,9808 | 0,9854 | 0,9866 |
+| Metrica | Valor |
+|---|---|
+| Loss | 0,0637 |
+| Precision | 0,9344 |
+| Recall | 0,9514 |
+| F1 | 0,9428 |
+| Accuracy | 0,9862 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; estos no aplican a un modelo de clasificación de tokens.
+Evolucion durante el entrenamiento:
+
+| Epoca | Paso | Validation loss | Precision | Recall | F1 | Accuracy |
+|---|---|---|---|---|---|---|
+| 1.0 | 1756 | 0,0683 | 0,9042 | 0,9312 | 0,9175 | 0,9810 |
+| 2.0 | 3512 | 0,0679 | 0,9336 | 0,9468 | 0,9402 | 0,9850 |
+| 3.0 | 5268 | 0,0637 | 0,9344 | 0,9514 | 0,9428 | 0,9862 |
+
+No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K ni otros) en la informacion disponible. El model-index del autor esta vacio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en FP32 (107,7 M de parámetros × 4 bytes), y en torno a 0,2-0,3 GB en FP16. La memoria adicional depende de la longitud de secuencia y del batch.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una NVIDIA T4, RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo está sobredimensionado para GPUs de gama alta.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: `transformers` con `pipeline("token-classification")`, TorchScript, ONNX Runtime, y servidores de inferencia como TGI o vLLM (aunque vLLM está más orientado a generación; para clasificación conviene TGI o un servicio propio con FastAPI). llama.cpp y Ollama no aplican de forma nativa a un encoder de clasificación.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; en la práctica, para secuencias de 128-512 tokens el modelo es de baja latencia en GPU y viable en CPU para volúmenes moderados.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,45 GB solo para pesos (107,7 M de parametros), mas activaciones y overhead; en la practica cabe en cualquier GPU consumer con 4 GB o mas.
+- VRAM estimada en FP16: aproximadamente 0,22 GB para pesos; cabe en GPUs integradas y en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU para lotes pequenos. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es suficiente.
+- Despliegue: compatible con transformers (pipeline de token-classification), con endpoints_compatible segun los tags, y con servidores de inferencia como TGI o vLLM aunque no se documenta configuracion especifica. No hay versiones GGUF publicadas para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles; al ser un BERT base, la inferencia en CPU es viable para lotes pequenos y en GPU el throughput es alto, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| madihafarhana25/bert-finetuned-ner | 107,7 M | no disponible (base BERT: 512) | NER (token classification) | Apache 2.0 | Hugging Face |
-| google-bert/bert-base-cased | 108 M aprox. | 512 | Modelo base (encoder) | Apache 2.0 | Hugging Face |
-| dslim/bert-base-NER | 108 M aprox. | 512 | NER (CoNLL-2003, esquema PER/ORG/LOC/MISC) | MIT | Hugging Face |
+| madihafarhana25/bert-finetuned-ner | 107,7 M | no disponible (BERT base: 512) | NER | apache-2.0 | Hugging Face, 53 descargas |
+| google-bert/bert-base-cased | 108 M | 512 | encoder general | apache-2.0 | Hugging Face, ampliamente usado |
+| dslim/bert-base-NER | 108 M | 512 | NER (CoNLL-2003) | apache-2.0 | Hugging Face, muy usado |
+| FacebookAI/roberta-base | 125 M | 512 | encoder general | MIT | Hugging Face |
 
-La comparación con `dslim/bert-base-NER` es la más directa por tarea y tamaño, aunque no se dispone de métricas de este último en la información proporcionada para contrastar el F1 de 0,9439. Frente al modelo base `bert-base-cased`, la diferencia es la cabeza de clasificación y el fine-tuning; frente a alternativas generativas de mayor tamaño, este modelo es mucho más ligero y barato de desplegar, pero no puede realizar tareas de generación.
+La comparacion con dslim/bert-base-NER es la mas directa por tarea y tamano, pero no se dispone de resultados comparativos del modelo evaluado frente a el en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento no documentado: la model card indica "unknown dataset", por lo que se desconoce la distribución, el dominio y el esquema de etiquetas, lo que impide garantizar su comportamiento fuera de ese conjunto.
-- Idiomas no declarados: no se confirma qué lenguas cubre; el modelo base es principalmente inglés, así que el uso en castellano u otros idiomas requiere validación empírica.
-- Riesgo de alucinación: en un modelo de clasificación el riesgo se traduce en falsos positivos y etiquetas incorrectas, especialmente en entidades ambiguas o fuera del dominio de entrenamiento.
-- Sesgos: al derivar de BERT base, puede heredar sesgos de género, etnia y geográficos presentes en los corpus de preentrenamiento, agravados por un fine-tuning no documentado.
-- Métricas sin contexto: el F1 de 0,9439 se calcula sobre un conjunto de evaluación no descrito; no es comparable directamente con resultados de CoNLL-2003 u otros benchmarks estándar de NER.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene conservar los avisos de licencia y verificar las condiciones del modelo base.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validación externa; se recomienda evaluar el modelo en el dominio objetivo antes de llevarlo a producción.
-- Fecha de creación futura en los metadatos (2026-11-28): inconsistencia que sugiere que los metadatos pueden no ser fiables; conviene contrastar la información antes de depender de ella.
+- El dataset de entrenamiento y el esquema de etiquetas no estan documentados, por lo que no se puede saber que entidades detecta ni con que formato de salida.
+- Los idiomas soportados no se declaran; el vocabulario de bert-base-cased es principalmente ingles, lo que limita el uso en castellano sin validacion previa.
+- Riesgo de alucinacion y de falsos positivos en la deteccion de entidades, especialmente en dominios alejados del corpus de entrenamiento.
+- Los resultados de evaluacion (F1 0,9428) proceden de un conjunto no descrito y no son verificables de forma independiente.
+- Licencia apache-2.0 permite uso comercial, pero al no documentarse el dataset de entrenamiento no se puede descartar que este incluya datos con restricciones adicionales.
+- Modelo con 0 likes y 53 descargas: no hay evidencia de uso en produccion ni de validacion por la comunidad.
+- No hay versiones cuantizadas ni formatos alternativos de pesos publicados, lo que limita el despliegue en entornos sin transformers.
+- La model card indica explicitamente "More information needed" en las secciones de descripcion, usos previstos y datos de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/madihafarhana25/bert-finetuned-ner
 - Modelo base: https://huggingface.co/google-bert/bert-base-cased
-- Referencia de la variante cased citada en la model card: https://huggingface.co/bert-base-cased
+- Documentacion de token-classification en transformers: https://huggingface.co/docs/transformers/tasks/token_classification

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "comii/qwen4-35b-a3b-fp8-hu-cpt-lora-r64-v1",
+  "slug": "comii-qwen4-35b-a3b-fp8-hu-cpt-lora-r64-v1",
+  "author": "comii",
+  "url": "https://huggingface.co/comii/qwen4-35b-a3b-fp8-hu-cpt-lora-r64-v1",
+  "created_at": "2026-12-08T10:10:22.000Z",
+  "updated_at": "2026-12-08T10:24:41.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "hu"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "continued-pretraining",
+    "hungarian",
+    "text-generation",
+    "hu",
+    "dataset:wikimedia/wikipedia",
+    "base_model:Qwen/Qwen4-35B-A3B-FP8",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B-FP8",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 306787336,
+  "storage_human": "307 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B-FP8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

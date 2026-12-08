@@ -2,85 +2,96 @@
 
 ## Resumen
 
-Este repositorio aloja una conversión cuantizada a INT4 del modelo de difusión texto-imagen Krea-2-Turbo, realizada por el usuario lite-infer mediante la herramienta `diffuse-compressor`. El objetivo es reducir drásticamente el consumo de memoria y permitir la ejecución del modelo en GPUs con menos VRAM que las necesarias para la versión densa (que supera los 26 GiB solo en el transformer). La cuantización emplea el método Nunchaku Lite (SVDQ) con grupo de tamaño 64 y rango 32, manteniendo ocho capas lineales críticas en bf16 y el codificador de texto en 4-bit NF4 mediante BitsAndBytes.
+Krea 2 Turbo Nunchaku Lite INT4 r32 es una conversión cuantizada a INT4 del modelo de generación de imágenes `krea/Krea-2-Turbo`, publicada por el usuario `lite-infer`. El objetivo es permitir la ejecución del pipeline completo de difusión en GPUs de consumo de 24 GiB, donde el transformer en bf16 (26,3 GiB por sí solo) no cabe. La cuantización se ha realizado con `diffuse-compressor`, aplicando SVDQ INT4 con tamaño de grupo 64 y rango 32 sobre el transformer, y cuantización NF4 de 4 bits con cómputo en bf16 sobre el text encoder.
 
-El modelo se carga directamente con `from_pretrained` de Diffusers sin parches de grafo ni paquetes adicionales, lo que facilita su integración en pipelines existentes. Según los datos publicados, alcanza una latencia de 60,70 segundos por imagen a 1024×1024 con 8 pasos en una NVIDIA RTX PRO 4000 Blackwell, con un pico de VRAM de 19,97 GiB. Es relevante porque ofrece una alternativa práctica para ejecutar Krea-2-Turbo en hardware de consumo (Turing o más reciente, excluyendo Hopper) manteniendo una calidad aceptable, con un error medio absoluto de 16,01 frente a la referencia densa.
+El resultado es un checkpoint que se carga con un `from_pretrained` estándar de Diffusers, sin parches de grafo en tiempo de ejecución ni paquetes adicionales más allá del paquete `kernels` de Hugging Face y una build de Diffusers que incluya el cuantizador `nunchaku_lite`. El modelo conserva el pipeline `Krea2Pipeline` y las capacidades de generación texto-a-imagen del modelo base, con un compromiso explícito entre velocidad y compatibilidad: las proyecciones QKV no están fusionadas, lo que reduce el rendimiento pero mantiene la carga a través del grafo estándar de Diffusers.
 
-## Especificaciones técnicas
+Es relevante porque cubre el hueco de hardware entre Turing y Ada, donde NVFP4 no está disponible. El autor indica que INT4 es la build adecuada para esas arquitecturas, mientras que en Blackwell (con tensor cores FP4 nativos) la variante NVFP4 es 1,78 veces más rápida. El repositorio ocupa 11,1 GB y acumula 41 descargas desde su creación en agosto de 2026.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (Krea-2-Turbo) con cuantización INT4 SVDQ (Nunchaku Lite) en el transformer y text encoder en 4-bit NF4 (BitsAndBytes) |
-| Parametros totales | 6.882.135.628 (6,88 mil millones) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de texto a imagen, no procesa secuencias largas de texto) |
-| Tipos de cuantizacion | INT4 SVDQ (group size 64, rank 32, 256 targets) para el transformer; 4-bit NF4 para el text encoder; bf16 para 8 lineales externos |
-| Idiomas soportados | No disponible (el modelo base no especifica idiomas en la información proporcionada) |
-| Licencia | krea-2-community-license |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer de difusion (pipeline `Krea2Pipeline`), cuantizado con SVDQ INT4 |
+| Parametros totales | 6.882.135.628 (según safetensors) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo texto-a-imagen; no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | INT4 SVDQ (grupo 64, rango 32, 256 objetivos SVDQ, sin objetivos AWQ W4A16); text encoder en BitsAndBytes 4-bit NF4 con cómputo bf16; 8 lineales externas en bf16 |
+| Idiomas soportados | no disponible |
+| Licencia | krea-2-community-license (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | safetensors, cargable con Diffusers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión cuantizada del checkpoint `krea/Krea-2-Turbo`, un transformer de difusión para generación de imágenes. La cuantización se realizó con `diffuse-compressor` utilizando el método `nunchaku_lite` (SVDQ, descomposición en valores singulares) con grupo de tamaño 64, rango 32 y 256 objetivos SVDQ, sin targets AWQ W4A16. Ocho capas lineales externas (`img_in`, embeddings de tiempo/texto, `time_mod_proj`, `text_fusion.projector` y `final_layer.linear`) se mantienen en bf16 para preservar precisión, mientras que el codificador de texto se cuantiza a 4-bit NF4 con cómputo en bf16. Las proyecciones QKV no están fusionadas, lo que sacrifica algo de velocidad a cambio de poder cargar el modelo con el grafo estándar de Diffusers.
+El modelo base es un transformer de difusión para generación texto-a-imagen. Esta versión no reentrena el modelo: aplica cuantización post-entrenamiento con `diffuse-compressor`, usando SVDQ (descomposición en valores singulares con cuantización) en INT4 con tamaño de grupo 64 y rango 32, sobre 256 objetivos SVDQ. Ocho capas lineales periféricas se mantienen en bf16: `img_in`, los embedders de tiempo y texto, `time_mod_proj`, `text_fusion.projector` y `final_layer.linear`. El componente `text_encoder` se cuantiza de forma independiente con BitsAndBytes en NF4 de 4 bits manteniendo el cómputo en bf16.
 
-La calibración se realizó sobre 32 prompts a 8 pasos de inferencia y resolución 1024×1024. No se proporcionan datos sobre el entrenamiento del modelo base (tokens, composición del dataset, técnicas de alineación como RLHF o DPO). La información disponible solo cubre el proceso de cuantización y su evaluación.
+La calibración se realizó con 32 prompts a 8 pasos de inferencia y resolución 1024x1024. Una decisión técnica destacable es que las proyecciones QKV no se fusionan, lo que permite cargar el modelo mediante el grafo estándar de Diffusers a costa de algo de velocidad. No se dispone de información sobre los datos de entrenamiento originales del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generación de imágenes a partir de descripciones textuales (text-to-image) mediante el pipeline `Krea2Pipeline` de Diffusers.
-- Carga directa con `from_pretrained` sin necesidad de parches de grafo ni paquetes de ejecución adicionales, siempre que se disponga de la versión adecuada de Diffusers con el cuantizador `nunchaku_lite`.
-- Cuantización INT4 que reduce el consumo de VRAM a aproximadamente 20 GiB, permitiendo su uso en GPUs de gama alta de consumo (Turing o más recientes, excepto Hopper).
-- El text encoder cuantizado a 4-bit NF4 contribuye a la reducción de memoria sin necesidad de descargar el modelo completo en precisión completa.
-- Compatible con el ecosistema Hugging Face Diffusers y safetensors.
-- No incluye capacidades adicionales como tool calling, agentes o razonamiento multimodal; es exclusivamente un modelo de generación de imágenes.
+- Generación de imágenes a partir de prompts de texto mediante `Krea2Pipeline`, con resolución de 1024x1024 en la configuración de referencia.
+- Inferencia en 8 pasos con `guidance_scale=0.0`, lo que indica un modelo destilado o turbo orientado a baja latencia.
+- Carga directa con `from_pretrained` de Diffusers, sin parches de grafo en tiempo de ejecución.
+- Ejecución en GPUs NVIDIA Turing o posteriores; Hopper no está soportado según la model card.
+- Control de reproducibilidad mediante semilla explícita en el generador.
+- Compatibilidad con el paquete `kernels` de Hugging Face y la variable de entorno `DIFFUSERS_TRUST_REMOTE_KERNELS=true`.
+- No se documentan capacidades de tool calling, agentes, visión de entrada, audio ni modo de razonamiento, al tratarse de un modelo texto-a-imagen.
 
 ## Casos de uso
 
-- Generación de imágenes en hardware de consumo: gracias a la cuantización INT4 y al pico de VRAM de 19,97 GiB, el modelo puede ejecutarse en GPUs como RTX 3090, RTX 4090 o RTX PRO 4000 Blackwell, permitiendo a desarrolladores individuales o pequeños estudios generar imágenes de alta resolución sin necesidad de infraestructura de servidor.
-- Prototipado rápido de conceptos visuales: diseñadores y artistas pueden iterar sobre ideas generando imágenes a 1024×1024 con 8 pasos en aproximadamente un minuto, lo que facilita la exploración de estilos y composiciones antes de pasar a herramientas de edición tradicionales.
-- Integración en pipelines de Diffusers: al cargarse con `from_pretrained`, puede sustituir al modelo denso en flujos existentes sin cambios de código, siempre que se configuren las variables de entorno y los kernels necesarios.
-- Generación por lotes en entornos con memoria limitada: la menor huella de VRAM permite procesar varias imágenes de forma secuencial o con tamaños de lote pequeños en GPUs de 24 GiB, donde el modelo denso no cabe de forma residente.
-- Desarrollo de aplicaciones de generación de imágenes embebidas: la posibilidad de cargar el modelo sin parches de grafo simplifica el empaquetado en aplicaciones de escritorio o servicios locales.
-- Evaluación de la calidad de cuantización: investigadores pueden comparar las salidas de esta versión INT4 con la referencia densa (MAE 16,01) para estudiar el impacto de la cuantización en la fidelidad de la imagen, útil para futuros trabajos de compresión.
+- Generación de imágenes en estaciones de trabajo con GPU de 24 GiB: el pipeline completo cabe residente en memoria (19,97 GiB de pico), lo que permite iterar sin offload a CPU y sin degradar la latencia por transferencias.
+- Prototipado rápido de conceptos visuales: con 8 pasos de inferencia y una latencia de 60,70 s en RTX PRO 4000 Blackwell, es viable generar variaciones de un prompt en un bucle de exploración creativa.
+- Despliegue en hardware Turing o Ada: al ser la build INT4 la única que funciona en esas arquitecturas (NVFP4 no está disponible), es la opción para servir generación de imágenes en flotas con RTX 2080 Ti, RTX 3090 o RTX 4090.
+- Integración en pipelines de Diffusers existentes: al cargarse con `from_pretrained` y el cuantizador `nunchaku_lite`, se puede sustituir el checkpoint denso en un servicio ya construido sobre `Krea2Pipeline` sin reescribir el código de orquestación.
+- Generación de material gráfico por lotes con requisitos de memoria ajustados: el pico de 19,97 GiB deja margen en tarjetas de 24 GiB para el resto del proceso, lo que facilita ejecutar el modelo junto con otros componentes en la misma GPU.
+- Evaluación comparativa de estrategias de cuantización: al publicarse junto a una variante NVFP4 con las mismas condiciones de benchmark, sirve para medir el coste de calidad de INT4 frente a FP4 (MAE 16,01 frente a 8,18) antes de decidir el formato de despliegue.
+- Investigación sobre cuantización post-entrenamiento en modelos de difusión: el uso de SVDQ con rango 32 y grupo 64 sobre un transformer de 6,88 mil millones de parámetros es un caso de estudio reproducible para analizar el impacto en calidad visual.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona datos de latencia y VRAM medidos en una NVIDIA RTX PRO 4000 Blackwell, a resolución 1024×1024, 8 pasos, guidance scale 0.0, seed 12345, con una pasada de calentamiento y tres mediciones, todo residente en GPU sin offload.
+| Checkpoint | Latencia | VRAM maxima | MAE / RMSE frente a denso |
+|---|---:|---:|---:|
+| Este repo (Nunchaku Lite INT4 r32 + BNB4 text encoder) | 60,70 s (desv. 0,04 s) | 19,97 GiB | 16,01 / 34,05 |
+| Nunchaku Lite NVFP4 r32 + BNB4 text encoder | 34,06 s (desv. 0,03 s) | 20,34 GiB | 8,18 / 19,92 |
+| Denso bf16 (referencia) | no disponible | no disponible (transformer solo: 26,3 GiB) | referencia |
 
-| Checkpoint | Latencia (s) | VRAM máxima (GiB) |
-|---|---:|---:|
-| Este repositorio (INT4 r32 + BNB4 text encoder) | 60,70 (desviación 0,04) | 19,97 |
-| Nunchaku Lite NVFP4 r32 + BNB4 text encoder | 34,06 (desviación 0,03) | 20,34 |
-
-No se incluye una fila para el modelo denso bf16 porque el transformer denso ocupa 26,3 GiB y no cabe residente en una GPU de 24 GiB. La versión NVFP4 es 1,78 veces más rápida en esta GPU gracias a los tensor cores FP4 nativos de Blackwell, pero INT4 es la opción válida para GPUs Turing, Ampere y Ada. No se han publicado benchmarks en otras arquitecturas.
-
-En cuanto a la fidelidad de la imagen, la comparación con la referencia densa (mismo prompt, semilla, scheduler, resolución y pasos) arroja un error absoluto medio (MAE) de 16,01 y RMSE de 34,05, frente a 8,18 y 19,92 respectivamente para la versión NVFP4.
+Mediciones realizadas en NVIDIA RTX PRO 4000 Blackwell, con la configuración del snippet de ejecución, un calentamiento y tres ejecuciones medidas, todo residente en GPU sin offload. La latencia cubre la llamada completa al pipeline y la VRAM es el pico de uso del dispositivo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo texto-a-imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 20 GiB (19,97 GiB medidos) para inferencia a 1024×1024 con 8 pasos, sin offload.
-- GPU recomendada: NVIDIA RTX PRO 4000 Blackwell (usada en el benchmark), RTX 3090, RTX 4090 u otras con al menos 20 GiB de VRAM y arquitectura Turing o más nueva. La arquitectura Hopper no es compatible con el modo INT4.
-- No cabe en GPUs de 16 GiB o menos; se requiere un mínimo de 20 GiB de VRAM para ejecución residente.
-- Opciones de despliegue: Diffusers con el paquete `kernels` de Hugging Face y la variable de entorno `DIFFUSERS_TRUST_REMOTE_KERNELS=true`. Se necesita una versión de Diffusers que incluya el cuantizador `nunchaku_lite`.
-- Latencia y throughput: 60,70 segundos por imagen en la GPU de referencia, lo que equivale a aproximadamente 0,016 imágenes por segundo. No se proporcionan datos de throughput en otras configuraciones.
+- VRAM estimada: 19,97 GiB de pico para el pipeline completo con INT4 y text encoder en NF4, medido en RTX PRO 4000 Blackwell.
+- GPU recomendadas: NVIDIA RTX PRO 4000 Blackwell (medida de referencia), RTX 4090 y RTX 3090 para 24 GiB; arquitecturas Turing (RTX 2080 Ti) o Ada como mínimo soportado.
+- Cabe en GPU de consumo de 24 GiB. No cabe en tarjetas de 16 GiB ni en el transformer denso en bf16 (26,3 GiB).
+- Arquitecturas no soportadas: Hopper. NVFP4 no está disponible en Turing ni Ada, por lo que en esas generaciones INT4 es la única variante ejecutable.
+- Opciones de despliegue: Diffusers con el cuantizador `nunchaku_lite`, el paquete `kernels` de Hugging Face y `DIFFUSERS_TRUST_REMOTE_KERNELS=true`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia: 60,70 s por imagen a 1024x1024 y 8 pasos en RTX PRO 4000 Blackwell. No se ha medido en Turing ni Ada. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas con otros modelos de difusión cuantizados en la información proporcionada. La única comparación directa es con la versión NVFP4 del mismo modelo, que es más rápida en hardware Blackwell pero no ejecutable en arquitecturas anteriores. Frente al modelo denso `krea/Krea-2-Turbo`, esta versión INT4 ofrece una reducción de VRAM significativa (de más de 26 GiB a ~20 GiB) a costa de una mayor degradación de imagen (MAE 16,01 frente a 8,18 de NVFP4). No hay datos disponibles sobre otros modelos similares como Stable Diffusion XL cuantizado o SD3.5, por lo que no es posible establecer una comparativa cuantitativa.
+| Modelo | Parametros | Contexto | Latencia (1024x1024, 8 pasos) | VRAM pico | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| Este repo (Krea 2 Turbo Nunchaku Lite INT4 r32) | 6,88 mil M | no aplica | 60,70 s | 19,97 GiB | krea-2-community-license | Hugging Face |
+| Krea 2 Turbo Nunchaku Lite NVFP4 r32 | no disponible | no aplica | 34,06 s | 20,34 GiB | krea-2-community-license | Hugging Face |
+| krea/Krea-2-Turbo (bf16 denso) | no disponible | no aplica | no disponible | 26,3 GiB (solo transformer) | krea-2-community-license | Hugging Face |
+
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización INT4 introduce una pérdida de calidad notable en comparación con la referencia densa (MAE 16,01, RMSE 34,05). Para aplicaciones donde la fidelidad sea crítica, se recomienda evaluar la versión NVFP4 si el hardware lo permite.
-- El modo INT4 no es compatible con GPUs Hopper (arquitectura no soportada). En hardware Turing o Ada, NVFP4 no está disponible, por lo que esta es la única opción cuantizada.
-- Se requiere el paquete `kernels` de Hugging Face y la variable de entorno `DIFFUSERS_TRUST_REMOTE_KERNELS=true`; sin ellos, la carga fallará. Además, la versión de Diffusers debe incluir el cuantizador `nunchaku_lite`.
-- La licencia `krea-2-community-license` puede imponer restricciones de uso comercial. Es necesario revisar el texto completo de la licencia antes de desplegar el modelo en producción.
-- El modelo está calibrado únicamente con 32 prompts y 8 pasos; su comportamiento con otros estilos de prompt o configuraciones de inferencia puede variar.
-- No se han documentado sesgos específicos del modelo cuantizado, pero el modelo base Krea-2-Turbo puede heredar sesgos de los datos de entrenamiento, que no se detallan en la información disponible.
-- La latencia de 60,70 segundos por imagen es alta para aplicaciones interactivas en tiempo real; está pensado para generación por lotes o bajo demanda.
+- La latencia de 60,70 s está medida únicamente en RTX PRO 4000 Blackwell; el autor indica explícitamente que INT4 no se ha evaluado en Turing ni Ada, por lo que el rendimiento real en esas arquitecturas es desconocido.
+- Pérdida de calidad medible frente al denso: MAE 16,01 y RMSE 34,05, aproximadamente el doble que la variante NVFP4 (8,18 / 19,92).
+- La no fusión de las proyecciones QKV reduce la velocidad a cambio de compatibilidad con el grafo estándar de Diffusers.
+- Hopper no está soportado, lo que excluye H100 y H200 del despliegue.
+- Licencia `krea-2-community-license`: no es una licencia de código abierto estándar. Es necesario revisar el PDF enlazado antes de cualquier uso comercial, ya que puede imponer restricciones adicionales.
+- Riesgo de sesgos y alucinaciones visuales heredado del modelo base; no se documentan en la información disponible las características del dataset original ni las mitigaciones aplicadas.
+- Idiomas soportados no disponibles: se desconoce si los prompts funcionan igual de bien en castellano que en inglés.
+- Requiere una build de Diffusers con el cuantizador `nunchaku_lite` y el paquete `kernels`, lo que puede limitar la portabilidad frente a checkpoints estándar.
+- El repositorio tiene 41 descargas y 0 likes, con validación comunitaria muy limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/lite-infer/krea-2-turbo-nunchaku-lite-int4_r32-bnb4-text-encoder
+- Hugging Face: https://huggingface.co/lite-infer/krea-2-turbo-nunchaku-lite-int4_r32-bnb4-text-encoder
 - Modelo base: https://huggingface.co/krea/Krea-2-Turbo
 - Herramienta de cuantización `diffuse-compressor`: https://github.com/rootonchair/diffuse-compressor
-- Licencia `krea-2-community-license`: https://cdn.jsdelivr.net/gh/krea-ai/krea-2@db3984fbc6e13b34c0064990fc2d95ac64d00058/assets/hf_samples/LICENSE.pdf
+- Licencia krea-2-community-license (PDF): https://cdn.jsdelivr.net/gh/krea-ai/krea-2@db3984fbc6e13b34c0064990fc2d95ac64d00058/assets/hf_samples/LICENSE.pdf
+- Repositorio del modelo base en GitHub: https://github.com/krea-ai/krea-2

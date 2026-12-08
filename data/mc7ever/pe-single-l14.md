@@ -2,118 +2,113 @@
 
 ## Resumen
 
-pe-single-L14 es un codificador de percepción multimodal de un solo archivo desarrollado por el usuario MC7ever. No es un modelo entrenado desde cero: es el resultado de fusionar por media ponderada de pesos cuatro miembros de la familia Meta Perception Encoder (PE-AV base, PE A-Frame base, PE-Core-L14-336 y PE-Spatial-L14-448) en un unico checkpoint de 1.033.701.580 parametros. El modelo proyecta audio, imagen/video y texto a un espacio de embedding conjunto de 1024 dimensiones, y su pipeline declarado es `feature-extraction`, no generacion.
+pe-single-L14 es un modelo de extracción de características multimodal desarrollado por el usuario independiente MC7ever. Fusiona en un único archivo de pesos cuatro miembros de la familia Meta Perception Encoder (PE-AV base, PE A-Frame base, PE-Core-L14-336 y PE-Spatial-L14-448) para construir un espacio de embeddings conjunto de 1024 dimensiones que cubre audio, imagen/vídeo y texto. El modelo no genera texto: su función es producir representaciones vectoriales para tareas de recuperación y clasificación zero-shot.
 
-La relevancia tecnica del tag esta en la eleccion de escala: los modelos PE-Core y PE-Spatial de escala G14 usan anchura 1536 y 50 capas, mientras que PE-AV y PE-A-Frame usan anchura 1024, de modo que sus tensores no son promediables entre si. La escala L/14 (anchura 1024, 24 capas, patch 14) es el punto donde los troncos de Core, Spatial y AV-video comparten anchura, profundidad y patch, lo que permite una fusion real de pesos y no solo un ensemble en inferencia.
+La relevancia del proyecto reside en la técnica de fusión: en lugar de integrar los cuatro modelos mediante un router o un ensemble en tiempo de inferencia, promedia los pesos de las torres de audio y visión en el punto de la familia donde comparten anchura, profundidad y tamaño de parche (L/14: 1024 canales, 24 capas, patch 14). Esto reduce el despliegue a un solo checkpoint de 1.033 millones de parámetros y 14,8 GB.
 
-El autor certifica el tag como congelado (estado "CERTIFIED" del 2026-10-03) tras una busqueda en rejilla 3x3, una evolucion de 18 genomas y validacion sobre slice completo. La conclusion declarada es que la fusion preserva la calidad del modelo ancla (PE-AV base) y sirve como inicializacion congelada para un futuro ajuste fino de alineacion, pero no supera por si sola al ancla en los benchmarks medidos. El repositorio tiene 14 descargas y 0 likes en el momento de la consulta.
+La revisión v3 (octubre de 2026) añade un ajuste contrastivo solo de cabezas sobre COCO-train, que eleva la recuperación texto-imagen de 0,013 a 0,727 en R@1 y la recuperación imagen-texto de 0,720 a 0,827, manteniendo la precisión de audio en ESC-50. El modelo se distribuye con licencia Apache 2.0 y está orientado exclusivamente al inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal de codificacion (torre de audio + tronco de vision + proyecciones de texto) con pesos fusionados por media ponderada; anchura 1024, 24 capas, patch 14 |
-| Parametros totales | 1.033.701.580 (dato real de safetensors, ~1,03 B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Transformer multimodal de doble torre (vision ViT L/14 + audio encoder) con cabezas de proyeccion a espacio conjunto de 1024 dimensiones |
+| Parametros totales | 1.033.701.580 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, fp32 durante el ajuste) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria `transformers`, repositorio de 4,1 GB) |
+| Formato de pesos | safetensors (transformers, requiere trust_remote_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una fusion estatica de pesos, no un entrenamiento. La construccion declarada sigue tres pasos: (1) la torre de audio se obtiene como media de sufijos mapeados por forma exacta entre AV-audio y A-Frame-audio (ambas `pe_audio_encoder`, configuracion 1024/16 capas/8 cabezas, con 422 de 422 tensores emparejados); (2) el tronco de video se construye con un mapeo explicito de claves nativo-PE a timm (patch_embed, cls_token, pos_embed a 336 px, normalizaciones, QKV y MLP en 24 bloques), conservando pool, head y proyeccion del ancla; (3) los pesos de mezcla se seleccionan mediante una busqueda en rejilla 3x3 medida sobre slices de retrieval en COCO y ESC-50, no por criterio subjetivo.
+El modelo parte de PE-AV base como andamiaje completo y sustituye dos subsistemas. La torre de audio se obtiene mediante un promedio de sufijos con mapeo exacto de formas entre AV-audio y A-Frame-audio (ambas `pe_audio_encoder` de 1024 canales, 16 capas y 8 cabezas; 422 de 422 tensores coinciden), con un peso de mezcla de 0,25 para el donante A-Frame. El tronco de visión se reconstruye mediante un mapeo explícito de claves nativas PE a timm (patch_embed, cls_token, pos_embed a 336 px, normas, QKV y MLP en 24 bloques), conservando pool, cabeza y proyección del ancla. Los pesos de mezcla se eligieron mediante una búsqueda en rejilla 3×3 sobre rodajas de recuperación COCO y ESC-50, no por intuición: el peso del donante de visión degradaba monótonamente la recuperación t2i (de 0,766 a 0,64), por lo que la etiqueta ganadora conserva la visión del ancla.
 
-Los pesos finales son: PE-AV base como esqueleto completo (ancla), PE A-Frame base como donante de la torre de audio con peso 0,25, PE-Core-L14-336 como copia de inicializacion del tronco de vision (efecto practicamente nulo, segun el autor "~no-op") y PE-Spatial-L14-448 con peso 0,0 en este tag porque degradaba monotonamente la alineacion COCO t2i (0,766 a 0,64). No se documenta entrenamiento con RLHF, DPO ni SFT, ni volumen de tokens ni composicion de dataset de entrenamiento. Las innovaciones declaradas son de metodologia de fusion: mapeo por nombre de parametro con `copy_` para evitar no-ops silenciosos, clones pristinos para evitar contaminacion entre builds y mapeo de audio restringido a torre independiente. El autor documenta tres ejecuciones anuladas por fallos de este tipo antes de fiarse de los numeros.
+Sobre esa inicialización congelada, la revisión v3 aplica un ajuste contrastivo únicamente de cabezas (4000 pares de COCO-train, 2 épocas, torres congeladas, fp32 sobre MPS de Apple Silicon). El ajuste desbloqueó la dirección texto-imagen, que ningún blend de pesos había tocado. El modelo es solo codificador: no genera texto, no detecta objetos y no produce descripciones. La model card documenta además tres ejecuciones anuladas por contaminación de estado compartido, `load_state_dict` silencioso y desajuste de audio en la ruta conjunta, corregidas antes de validar los números.
 
 ## Capacidades
 
-- Generacion de embeddings multimodales conjuntos en un espacio compartido de 1024 dimensiones para audio, imagen/video y texto.
-- Retrieval texto-a-imagen y texto-a-video por producto escalar (`video_embeds @ text_video_embeds.T`).
-- Clasificacion zero-shot de audio mediante `argmax` sobre `audio_embeds @ text_audio_embeds.T` con plantillas del tipo `"the sound of {label}"`.
-- Extraccion de caracteristicas (`feature-extraction`) para pipelines de similitud, clustering y busqueda vectorial.
-- Procesamiento conjunto de video (frames) y audio en una misma llamada al `AutoProcessor`.
-- Soporte de tool calling / function calling: no disponible (es un encoder, no un modelo generativo).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no; el unico idioma declarado es ingles.
-- Capacidad especial: ninguna mas alla del embedding multimodal; no hay modo "thinking", vision generativa ni audio generativo.
+- Extracción de embeddings conjuntos de audio, imagen/vídeo y texto en un espacio compartido de 1024 dimensiones.
+- Recuperación texto-imagen y imagen-texto mediante producto escalar (`video_embeds @ text_video_embeds.T`).
+- Recuperación audio-texto y clasificación zero-shot de audio con prompts del tipo "the sound of {label}".
+- Procesamiento de vídeo (secuencias de fotogramas) y audio (formas de onda) en una sola llamada al processor.
+- Diagnósticos conjuntos audio-vídeo-texto (métricas J5 en la suite del autor).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un codificador puro.
+- Sin modo thinking, sin visión generativa y sin capacidades de audio generativo.
 
 ## Casos de uso
 
-- Busqueda semantica de video por consulta textual: indexar `video_embeds` de un catalogo y recuperar por similitud coseno contra `text_video_embeds`, aprovechando el R@1 de 0,713 medido en el slice completo de COCO.
-- Etiquetado automatico de archivos de audio: clasificacion zero-shot con prompts de texto libre, sin reentrenar cabezas, util para bibliotecas de efectos de sonido o archivos de podcast.
-- Monitorizacion acustica en entornos urbanos o industriales: clasificar eventos sonoros con `"the sound of {label}"` sobre ventanas de audio, con la precision de 0,895 medida en ESC-50 (slice completo).
-- Deduplicacion y clustering de datasets audiovisuales: generar embeddings de 1024 dimensiones sobre un corpus y agrupar por similitud para eliminar contenido repetido antes de entrenar otros modelos.
-- Alineacion o ajuste fino posterior: el tag esta pensado explicitamente como inicializacion congelada para una fase de fine-tuning de alineacion, con pesos de torre por genoma y lectura de capas intermedias.
-- Moderacion y filtrado de contenido multimedia: comparar embeddings de imagen/video contra embeddings de texto de politica para marcar candidatos con alta similitud, como etapa previa a revision humana.
-- Sistemas de recomendacion multimodal: combinar embeddings de audio e imagen de un mismo item para representar contenido en un unico vector de 1024 dimensiones.
-- Investigacion reproducible en fusion de modelos: los scripts `fuse_pe_single.py`, `search_pe_weights.py` y `evo_fuse.py` permiten replicar la metodologia de media ponderada sobre la familia PE.
+- Búsqueda semántica de vídeo: indexar fotogramas con `video_embeds` y consultar en lenguaje natural con `text_video_embeds`, aprovechando la R@1 de 0,827 en la rodaja COCO del autor para recuperación t2i.
+- Clasificación de eventos sonoros sin entrenamiento: usar los prompts "the sound of {label}" y el argmax sobre `audio_embeds @ text_audio_embeds.T` para etiquetar clips de ESC-50 con un 0,895 de precisión reportada.
+- Moderación de contenido multimodal: generar embeddings de audio y vídeo y compararlos contra un conjunto de referencia de contenido prohibido mediante similitud coseno.
+- Deduplicación de archivos multimedia: agrupar vídeos o audios near-duplicate comparando sus embeddings conjuntos en el espacio de 1024 dimensiones.
+- Construcción de un índice vectorial unificado: al compartir espacio audio/vídeo/texto, permite una única base de datos vectorial para consultas cruzadas entre modalidades.
+- Anotación automática de archivos audiovisuales: recuperar las leyendas de texto más próximas a cada clip para preetiquetar datasets antes de una revisión humana.
+- Prototipado en estación de trabajo Apple Silicon: el ajuste del autor se ejecutó en MPS con fp32, lo que indica viabilidad de experimentación local con el checkpoint completo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (slices pequenos, no verificados):
+Datos declarados por el autor (no verificados de forma independiente). Las cifras de la primera tabla corresponden a la validación de corte completo (COCO n=150, ESC-50 n=200) en la revisión v3; las de la segunda, a la suite de 15 métricas (COCO n=300, ESC-50 5×120) frente al ancla.
 
-| Tarea | Dataset | Metrica | Valor |
+| Modelo | COCO t2i R@1 / R@5 | COCO i2t R@1 / R@5 | ESC-50 acc |
 |---|---|---|---|
-| Text-to-image retrieval | COCO slice (150 filas, MMEB MSCOCO_i2t) | t2i R@1 (search slice n=64) | 0,766 |
-| Text-to-image retrieval | COCO slice (150 filas, MMEB MSCOCO_i2t) | t2i R@5 (aprox., search slice) | 0,95 |
-| Zero-shot audio classification | ESC-50 slice (100 clips) | Accuracy (search slice) | 0,96 |
+| facebook/pe-av-base (ancla) | 0,720 / 0,953 | 0,013 / 0,073 | 0,885 |
+| Fusion congelada (tag anterior) | 0,713 / 0,953 | 0,013 / 0,047 | 0,895 |
+| v3 tuned (esta revision) | 0,827 / 0,980 | 0,727 / 0,973 | 0,895 |
 
-Validacion declarada sobre slice completo (COCO n=150, ESC-50 n=200), comparada con el ancla:
+| Metrica (suite 15) | pe-single-L14 | Ancla |
+|---|---|---|
+| V1 t2i R@1 | 0,613 | 0,617 |
+| V4 min | 0,527 | 0,547 |
+| V5 | 0,637 | 0,643 |
+| Audio (4 de 5 folds) | +0,017 a +0,025 | referencia |
+| Fold3 audio | -0,017 | referencia |
+| Prompt-mean audio | +0,008 | referencia |
+| J5 diagnostico conjunto | +0,033 | referencia |
 
-| Modelo | COCO t2i R@1 / R@5 | COCO i2t R@1 | ESC-50 accuracy |
-|---|---|---|---|
-| `facebook/pe-av-base` (ancla) | 0,720 / 0,953 | 0,013 | 0,885 |
-| `MC7ever/pe-single-L14` (este tag) | 0,713 / 0,953 | 0,013 | 0,895 |
-
-El autor califica la diferencia como empate estadistico (dentro del error estandar) y advierte de que estas cifras son ejecuciones en CPU sobre slices, comparativas ancla-vs-variante, y no las cifras oficiales de MMEB ni del paper de PE. La recuperacion i2t se situa en el suelo tanto en el ancla como en las variantes. Una sonda de profundidad reporta que una lectura directa de capas intermedias no supera la salida conjunta (t2i R@1 menor o igual a 0,06 frente a 0,79), por lo que requiere pooling entrenado por capa.
+El model-index declara además t2i R@1 de 0,766 y R@5 de 0,95 sobre una rodaja de búsqueda de COCO (n=64), y 0,96 de accuracy en una rodaja de ESC-50 (100 clips). El autor advierte que estas cifras son comparativas ancla-frente-a-variante y no equivalen a las cifras oficiales de MMEB ni del paper de PE.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como cifra medida. Como referencia aritmetica, 1,03 B de parametros ocupan aproximadamente 2,07 GB en fp16 y 4,14 GB en fp32, sin contar activaciones de las torres de audio y vision.
-- El repositorio ocupa 4,1 GB, coherente con pesos en precision completa o mixta.
-- GPU consumer: por tamano de pesos, un modelo de 1 B de parametros cabe con holgura en tarjetas de 8-12 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) para inferencia en fp16; no se aporta ninguna medicion de consumo real en estas tarjetas.
-- GPU de datacenter: A100, H100 y similares son apropiadas si se necesita procesar lotes grandes de frames y audio; no hay cifras de throughput publicadas.
-- CPU: el autor ejecuto las evaluaciones de validacion en CPU, lo que indica que la inferencia es viable en CPU a escala de slice pequeno, sin datos de latencia.
-- Opciones de despliegue: la model card solo documenta `transformers` (`AutoModel` / `AutoProcessor` con `trust_remote_code=True`). No se confirma soporte de vLLM, TGI, llama.cpp, Ollama ni ONNX para este tag, dado que el pipeline es `feature-extraction` y no generacion.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el checkpoint ocupa 14,8 GB en safetensors; en fp32 requiere aproximadamente 4,1 GB solo de pesos (1,03B parámetros), más activaciones según resolución y número de fotogramas. En fp16 rondaría 2,1 GB de pesos.
+- GPU recomendadas: A100 o H100 para lotes grandes y evaluación de corte completo; RTX 4090 (24 GB) suficiente para inferencia en fp16 con lotes moderados.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más en fp16, y en Apple Silicon vía MPS (el autor entrenó e infirió en MPS con fp32).
+- Opciones de despliegue: transformers con `trust_remote_code=True` (vía documentada); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, y al ser un codificador de embeddings esas herramientas no son el cauce natural.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Rol en la fusion | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `MC7ever/pe-single-L14` | Modelo fusionado final | 1,03 B | No disponible | COCO t2i R@1 0,713; ESC-50 0,895 | Apache 2.0 | Hugging Face (14 descargas) |
-| `facebook/pe-av-base` | Ancla, esqueleto completo | No disponible en la informacion | No disponible | COCO t2i R@1 0,720; ESC-50 0,885 | No disponible en la informacion | Hugging Face (modelo de Meta) |
-| `facebook/pe-a-frame-base` | Donante de la torre de audio (peso 0,25) | No disponible en la informacion | No disponible | No disponible | No disponible en la informacion | Hugging Face (modelo de Meta) |
-| `facebook/PE-Core-L14-336` | Donante del tronco de vision (init, efecto nulo) | No disponible en la informacion | No disponible | No disponible | No disponible en la informacion | Hugging Face (modelo de Meta) |
-| `facebook/PE-Spatial-L14-448` | Donante de vision con peso 0,0 en este tag | No disponible en la informacion | No disponible | No disponible | No disponible en la informacion | Hugging Face (modelo de Meta) |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pe-single-L14 | 1,03B | No disponible | Audio, imagen/vídeo, texto | Apache 2.0 | Hugging Face (52 descargas) |
+| facebook/pe-av-base | No disponible | No disponible | Audio, vídeo, texto | No disponible en la informacion | Hugging Face |
+| facebook/PE-Core-L14-336 | No disponible | No disponible | Imagen, texto | No disponible en la informacion | Hugging Face |
+| facebook/PE-Spatial-L14-448 | No disponible | No disponible | Imagen, texto | No disponible en la informacion | Hugging Face |
 
-Las cifras de parametros, contexto y licencia de los modelos de Meta no estan presentes en la informacion proporcionada y por tanto se marcan como no disponibles. La unica comparacion cuantitativa documentada por el autor es la del ancla PE-AV base frente a este tag.
+La comparativa directa con alternativas de terceros (por ejemplo, CLAP para audio-texto o CLIP para imagen-texto) no está cubierta en la información proporcionada; el autor solo compara contra los modelos Meta de los que deriva.
 
 ## Limitaciones y advertencias
 
-- Las cifras de benchmark proceden de slices pequenos (COCO n=64, ESC-50 n=100 en el model-index; n=150 y n=200 en la validacion completa) ejecutados en CPU. No son cifras oficiales de MMEB ni del paper de Perception Encoder y no son comparables con tablas publicadas de terceros.
-- El propio autor desmiente la ventaja sobre el ancla: la fusion es un empate estadistico y no mejora los benchmarks por si sola. Cualquier expectativa de mejora requiere la fase de ajuste fino de alineacion, que no esta incluida en este tag.
-- Recuperacion imagen-a-texto (i2t) en el suelo (R@1 de 0,013) tanto en el ancla como en las variantes, por lo que el ranking de descripciones no es una capacidad utilizable.
-- El modelo es exclusivamente un codificador: no genera texto, no detecta objetos y no segmenta. No puede emplearse como chatbot ni como motor de razonamiento.
-- Idioma unico: ingles. No hay evaluacion multilingue y los prompts de clasificacion zero-shot estan redactados en ingles.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor del repositorio. Conviene revisarlo antes de usarlo en produccion.
-- El historial de desarrollo incluye tres ejecuciones anuladas por contaminacion via `state_dict` compartido, no-ops silenciosos de `load_state_dict` y un desajuste de audio en la ruta conjunta. Aunque el autor declara haberlas corregido, es un indicador de que la metodologia de fusion es fragil y debe reproducirse con cuidado.
-- Los pesos de mezcla se eligieron sobre slices muy pequenos, lo que abre riesgo de sobreajuste a esas muestras concretas.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero la licencia de los modelos fuente de Meta y las condiciones de los datasets empleados (MMEB, COCO val2014, `ashraq/esc50`) deben verificarse por separado.
-- Madurez baja del repositorio: 14 descargas y 0 likes, sin validacion independiente de terceros.
-- No hay informacion publicada sobre sesgos, tasas de alucinacion (no aplica a un encoder) ni robustez ante dominios fuera de los slices evaluados.
+- Solo codificador: no genera texto, no detecta objetos ni produce descripciones; cualquier caso de uso generativo queda fuera de su alcance.
+- Idioma: únicamente inglés; no hay evidencia de soporte multilingüe.
+- Las métricas son rodajas pequeñas (COCO n=64 a n=300, ESC-50 n=100 a 5×120) ejecutadas en CPU/MPS y comparativas contra el ancla, no cifras oficiales de MMEB o del paper de PE.
+- La recuperación i2t sobre leyendas COCO similares se sitúa cerca del suelo tanto en el ancla como en las variantes; la señal la portan t2i y audio.
+- El ajuste de audio-texto está pendiente: la v3 solo entrenó vídeo-texto, por lo que la precisión de audio en ESC-50 no mejoró (0,895 frente a 0,885 del ancla).
+- La fusión de pesos por sí sola no supera al ancla en estas pruebas; las ganancias medidas proceden del ajuste de alineación.
+- La lectura ingenua de capas intermedias no mejora la salida conjunta (R@1 ≤ 0,06 frente a 0,79), lo que limita las opciones de extracción de características sin un pooling entrenado.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos en recuperación y clasificación cuando los embeddings caen cerca en el espacio.
+- Sesgos: no documentados en la información disponible; al derivar de modelos Meta y entrenar sobre COCO, hereda los sesgos de esas fuentes.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los modelos Meta de origen antes de redistribuir pesos derivados.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; auditar antes de desplegar en producción.
+- Repositorio con 52 descargas y 0 likes: validación externa muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MC7ever/pe-single-L14
-- Ancla de la fusion: https://huggingface.co/facebook/pe-av-base
-- Donante de audio: https://huggingface.co/facebook/pe-a-frame-base
-- Donante de vision (Core): https://huggingface.co/facebook/PE-Core-L14-336
-- Donante de vision (Spatial): https://huggingface.co/facebook/PE-Spatial-L14-448
-- Dataset de audio empleado en evaluacion: https://huggingface.co/datasets/ashraq/esc50
-- Perfil del autor: https://huggingface.co/MC7ever/MC7ever
-- Catalogo de modelos del autor: https://huggingface.co/datasets/MC7ever/custom-models-catalog
-- Listado del mantenedor en llm-explorer: https://llm-explorer.com/list/?mtr=MC7ever
-- Paper, blog o repositorio de la fusion: no disponible en la informacion proporcionada.
+- PE-AV base (ancla): https://huggingface.co/facebook/pe-av-base
+- PE A-Frame base: https://huggingface.co/facebook/pe-a-frame-base
+- PE-Core-L14-336: https://huggingface.co/facebook/PE-Core-L14-336
+- PE-Spatial-L14-448: https://huggingface.co/facebook/PE-Spatial-L14-448
+- Repositorio GitHub con suite.json y scripts de búsqueda de pesos: no disponible (la model card lo menciona sin enlace)
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada

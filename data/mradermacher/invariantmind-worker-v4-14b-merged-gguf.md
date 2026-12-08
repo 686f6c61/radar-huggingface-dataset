@@ -2,91 +2,92 @@
 
 ## Resumen
 
-InvariantMind-Worker-v4-14B-Merged-GGUF es una colección de cuantizaciones estáticas en formato GGUF del modelo InvariantMind-Worker-v4-14B-Merged, publicado por el usuario Ninitje y convertido a GGUF por mradermacher. El modelo original cuenta con 14.768.307.200 parámetros (~14,8 mil millones) según los pesos en safetensors, lo que lo sitúa en la categoría de modelos de tamaño medio, adecuados para despliegue en una sola GPU de gama alta o en configuraciones consumer con cuantización agresiva.
+InvariantMind-Worker-v4-14B-Merged-GGUF es la distribucion en formato GGUF del modelo InvariantMind-Worker-v4-14B-Merged, publicada por el cuantizador mradermacher. El modelo original lo desarrolla el usuario Ninitje y esta orientado a tareas de IA cientifica, agentes autonomos y simulación de ingenieria, segun las etiquetas de la model card (scientific-ai, autonomous-agents, colony-trained, simulation-engineering, world-c). Incluye 14.768.307.200 parametros reales en safetensors, lo que lo situa en la categoria de modelos densos de aproximadamente 14B.
 
-La model card del repositorio es extremadamente escasa: no incluye información sobre arquitectura, datos de entrenamiento, licencia, idiomas ni benchmarks. El nombre sugiere un modelo orientado a tareas de "worker" (agente o asistente operativo) y el sufijo "Merged" indica que probablemente se trata de una fusión de modelos (model merge), una técnica habitual para combinar capacidades de varios modelos fine-tuneados. El tag "conversational" apunta a un uso orientado a diálogo.
+La relevancia de esta ficha es practica: el repositorio ofrece cuantizaciones estaticas desde Q2_K (5,9 GB) hasta Q8_0 (15,8 GB), lo que permite ejecutar un modelo de 14B en hardware de consumo. El modelo base fue entrenado con QLoRA y ajustado con DPO segun las etiquetas, e incorpora soporte declarado de tool calling estilo Hermes.
 
-La relevancia de este repositorio es fundamentalmente práctica: ofrece el modelo en múltiples niveles de cuantización (desde Q2_K hasta F16, incluyendo IQ4_XS y las variantes K_S, K_M y K_L), lo que permite desplegarlo en hardware muy diverso mediante llama.cpp u Ollama. Sin embargo, la ausencia de documentación, licencia declarada y benchmarks hace que su evaluación rigurosa requiera pruebas empíricas por parte del usuario.
+No obstante, la informacion tecnica publicada es muy escasa: la model card del repositorio GGUF no incluye detalles de arquitectura, contexto, datos de entrenamiento ni benchmarks. Esta ficha refleja unicamente lo verificable y marca explicitamente como no disponible todo lo que no consta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probablemente transformer decoder-only; no confirmado en la model card) |
-| Parametros totales | 14.768.307.200 (~14,8 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (transformers; presumiblemente transformer denso, sin confirmar) |
+| Parametros totales | 14.768.307.200 (14,77B) |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
-| Tamano del repo | 73,0 GB (incluye todas las cuantizaciones) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en (segun la model card; resto no disponible) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repositorio cuantizado); el modelo base en safetensors |
+| Tamano del repositorio | 102,0 GB (incluye todas las cuantizaciones) |
+| Libreria | transformers |
+| Modelo base | Ninitje/InvariantMind-Worker-v4-14B-Merged |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo en la documentación proporcionada. El recuento de parámetros (14,77 mil millones) y el formato GGUF son compatibles con una arquitectura transformer decoder-only típica, pero no se confirma en la model card. El sufijo "Merged" sugiere que el modelo se ha generado mediante una fusión de pesos (model merging), técnica que combina dos o más modelos fine-tuneados sobre una misma base para agregar capacidades sin reentrenamiento adicional.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base. Las etiquetas de la model card indican que el modelo fue entrenado con QLoRA (fine-tuning eficiente en parametros con cuantizacion de 4 bits) y posteriormente ajustado con DPO (Direct Preference Optimization), lo que sugiere un pipeline de alineacion basado en preferencias. La etiqueta "colony-trained" no tiene una definicion tecnica publica en la informacion disponible.
 
-Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o SFT. La model card únicamente incluye metadatos de la conversión a GGUF (versión de cuantización 2, tipo de conversión "hf", tensor de salida cuantizado) y la referencia al modelo base. No hay información sobre innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido.
+Tampoco constan el numero de tokens de entrenamiento, la composicion del dataset, la longitud de contexto nativa ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). El repositorio de mradermacher es exclusivamente de cuantizacion estatica: no incluye imatrix ni quants ponderados, y el autor senala que no estan planificados salvo peticion en la seccion de discusiones de la comunidad.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" indica que el modelo está orientado a diálogo multi-turno, aunque no se detalla su calidad ni su formato de prompt.
-- Razonamiento y tareas de agente: el nombre "Worker" sugiere un uso como modelo operativo dentro de pipelines de agentes, si bien esta capacidad no está documentada formalmente.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la documentación.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (visión, audio, thinking mode): no disponible.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que el repositorio puede servirse mediante la infraestructura de endpoints de Hugging Face.
+- Generacion de texto conversacional (la model card indica uso conversacional).
+- Soporte declarado de tool calling estilo Hermes (etiqueta hermes-tool-calling).
+- Orientacion a agentes autonomos y razonamiento multi-paso (etiqueta autonomous-agents).
+- Aplicaciones de IA cientifica y simulación de ingenieria (etiquetas scientific-ai y simulation-engineering).
+- Capacidad multilingue: solo consta ingles; el resto de idiomas no esta confirmado.
+- No consta soporte de vision, audio ni modo de razonamiento explicito (thinking mode).
 
 ## Casos de uso
 
-- Asistente conversacional autoalojado: desplegando la cuantización Q4_K_M o Q5_K_M con llama.cpp u Ollama, el modelo puede gestionar conversaciones multi-turno en local sin depender de APIs externas, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Prototipado de agentes "worker": el nombre del modelo sugiere su uso como componente de ejecución en pipelines de agentes; con la cuantización Q8_0 o F16 se maximiza la fidelidad de las respuestas para tareas de razonamiento.
-- Experimentación con model merging: investigadores interesados en técnicas de fusión de modelos pueden usar este checkpoint como caso de estudio para evaluar el comportamiento de un modelo fusionado frente a sus componentes originales.
-- Despliegue en hardware consumer: las cuantizaciones Q3_K_M y Q4_K_S permiten ejecutar el modelo en GPUs con 8-12 GB de VRAM, habilitando pruebas de concepto en estaciones de trabajo modestas.
-- Generación de texto en lote: mediante llama.cpp con backend CUDA o Metal, el modelo puede procesar lotes de generación de texto para tareas de resumen o reescritura, ajustando la cuantización al throughput requerido.
-- Evaluación comparativa interna: equipos que necesiten comparar cuantizaciones (Q2_K frente a Q4_K_M frente a Q8_0) sobre un mismo modelo pueden usar este repositorio como banco de pruebas para medir la degradación de calidad por cuantización.
+- Agentes autonomos de simulacion: el modelo puede integrarse en bucles de agente que ejecuten simulaciones de ingenieria y razonen sobre los resultados, dado su entrenamiento orientado a simulation-engineering.
+- Orquestacion de herramientas en pipelines cientificos: gracias al soporte de tool calling estilo Hermes, puede invocar APIs de calculo numerico o bases de datos experimentales dentro de un flujo automatizado.
+- Asistente de investigacion tecnica: generacion y resumen de hipotesis, protocolos experimentales o documentacion cientifica en ingles, con cuantizacion Q4_K_M para despliegue en estaciones de trabajo.
+- Prototipado de agentes en local: las cuantizaciones Q4_K_S y Q4_K_M (8,7-9,1 GB) permiten ejecutar el modelo en una GPU de consumo para pruebas de agentes multi-paso sin coste de API.
+- Automatizacion de tareas de ingenieria repetitivas: generacion de scripts, validacion de parametros de simulacion y comprobacion de invariantes en pipelines de CI, apoyandose en el ajuste DPO para respuestas alineadas.
+- Despliegue en entornos con recursos limitados: la cuantizacion Q2_K (5,9 GB) posibilita inferencia en GPUs de gama media o incluso CPU con llama.cpp, util para demos o entornos de borde.
+- Fine-tuning posterior sobre dominio cientifico: al ser apache-2.0 y estar disponible en safetensors el modelo base, se puede reentrenar con QLoRA sobre datos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según el tamaño de 14,8 B de parámetros):
-  - F16: ~30 GB.
-  - Q8_0: ~16 GB.
-  - Q6_K: ~12-13 GB.
-  - Q5_K_M: ~10-11 GB.
-  - Q4_K_M: ~9 GB.
-  - Q3_K_M: ~7 GB.
-  - Q2_K: ~5-6 GB.
-- GPU recomendadas: A100 40 GB o H100 para F16; RTX 4090 (24 GB) para Q8_0 y superiores; RTX 4080/4070 Ti (16 GB) para Q6_K y Q5_K_M.
-- Cabe en GPU consumer: sí, desde Q4_K_M en GPUs de 8-12 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB) y Q2_K en GPUs de 6-8 GB.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, servidores compatibles con la API de OpenAI (llama-server), y endpoints de Hugging Face (tag "endpoints_compatible").
-- Latencia y throughput: no disponibles; dependen de la cuantización, el hardware y el backend.
+- VRAM estimada para inferencia (aproximada, segun cuantizacion): Q2_K ~6 GB; Q4_K_M ~9-10 GB; Q6_K ~12-13 GB; Q8_0 ~16-17 GB; F16 ~30 GB.
+- GPU recomendadas: para Q8_0, RTX 4090 (24 GB) o A100/H100; para Q4_K_M, RTX 4070 Ti/4080 (16 GB) o superiores; para Q2_K, GPUs de 8 GB.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB con Q4_K_S/Q4_K_M, y en RTX 4090 con Q8_0.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el modelo base puede servirse con vLLM o TGI en formato safetensors.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable: la model card no documenta arquitectura, contexto, licencia ni rendimiento, y no se han identificado benchmarks públicos del modelo. Como referencia de categoría, un modelo de ~14-15 B de parámetros con cuantización Q4_K_M ocupa típicamente entre 8 y 10 GB, similar a otros modelos densos de ese tamaño, pero sin datos de rendimiento no es posible comparar calidad.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| InvariantMind-Worker-v4-14B-Merged (este) | 14,77B | no disponible | apache-2.0 | GGUF, safetensors | Enfoque en agentes cientificos; sin benchmarks publicados |
+| Qwen2.5-14B-Instruct | 14,7B | 32K (128K en variantes) | apache-2.0 (segun variante) | GGUF, safetensors | Referencia consolidada en tool calling y multilingue |
+| Mistral-Nemo-12B-Instruct | 12B | 128K | apache-2.0 | GGUF, safetensors | Contexto largo y buen rendimiento en agentes |
+| Phi-4-14B | 14,7B | 16K | MIT | safetensors, GGUF | Fuerte en razonamiento y matematicas |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| InvariantMind-Worker-v4-14B-Merged | ~14,8 B | no disponible | no disponible | GGUF, safetensors |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+La comparacion es orientativa: no hay datos de benchmarks del modelo de esta ficha que permitan una comparacion cuantitativa con las alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no hay información sobre arquitectura, datos de entrenamiento, idiomas ni formato de prompt, lo que dificulta su integración en producción.
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; se recomienda contactar con el autor antes de cualquier despliegue comercial.
-- Riesgo de alucinación: sin benchmarks ni evaluación publicada, no es posible cuantificar la fiabilidad de las respuestas.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no se pueden identificar sesgos potenciales.
-- Idiomas no confirmados: no se garantiza un rendimiento adecuado en castellano ni en otros idiomas distintos del que se usó en el entrenamiento.
-- Procedencia incierta: el modelo es una fusión ("Merged") de origen no documentado; la calidad puede variar respecto a los modelos base y no hay garantía de mantenimiento o soporte.
-- Cuantizaciones agresivas: Q2_K y Q3_K_S pueden degradar notablemente la coherencia; para producción se recomienda Q4_K_M o superior.
-- Fecha de creación futura (2026-12-05): el repositorio muestra una fecha anómala, lo que puede indicar metadatos inconsistentes.
+- Ausencia total de benchmarks publicados: no es posible evaluar su calidad frente a alternativas consolidadas.
+- Model card muy escasa: no se documentan datos de entrenamiento, contexto nativo ni composicion del dataset, lo que dificulta auditar sesgos.
+- Riesgo de alucinacion no cuantificado; al ser un modelo ajustado con DPO sin evaluacion publica, conviene validar sus salidas en dominios cientificos.
+- Soporte de idiomas limitado a ingles segun la model card; el rendimiento en castellano no esta verificado.
+- Las cuantizaciones de baja calidad (Q2_K, Q3_K_M) degradan notablemente la fidelidad; el autor recomienda Q4_K_S/Q4_K_M para uso general.
+- No hay quants ponderados/imatrix disponibles, lo que limita la calidad en tamanos pequenos frente a otras distribuciones.
+- Licencia apache-2.0 permite uso comercial, pero la falta de documentacion sobre el dataset de entrenamiento traslada al usuario la responsabilidad de comprobar posibles restricciones heredadas.
+- El repositorio ocupa 102 GB por incluir todas las cuantizaciones; conviene descargar solo el fichero GGUF necesario.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/InvariantMind-Worker-v4-14B-Merged-GGUF
 - Modelo base: https://huggingface.co/Ninitje/InvariantMind-Worker-v4-14B-Merged
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#InvariantMind-Worker-v4-14B-Merged-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Comparativa de calidad de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests

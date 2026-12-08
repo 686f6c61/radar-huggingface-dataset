@@ -2,49 +2,53 @@
 
 ## Resumen
 
-Qim-5B-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Qim-5B, publicada por el usuario mradermacher. El repositorio no contiene pesos originales en precision completa, sino una bateria de variantes cuantizadas generadas con el pipeline de imatrix de llama.cpp, pensadas para ejecucion local en CPU y GPU de consumo mediante llama.cpp u Ollama. El modelo base, Qim-5B, procede del usuario Antinimus y, a pesar de la denominacion "5B" en el nombre, los datos de safetensors del repositorio indican 2.346.916 parametros totales, un desajuste que conviene verificar antes de cualquier uso en produccion.
+Qim-5B-i1-GGUF es la distribucion en formato GGUF del modelo Qim-5B, un ajuste fino (SFT) del Qwen3-4B-Instruct-2507 orientado a generacion de codigo, en particular a programacion en C++ con la libreria Dear ImGui. El modelo base fue desarrollado por Antinimus y esta cuantizado por mradermacher, un autor habitual en el ecosistema GGUF. Con 4.829.914.624 parametros totales, se posiciona en la categoria de modelos pequenos (aproximadamente 5B) que pueden ejecutarse en hardware de consumo.
 
-La relevancia de esta publicacion es practica: ofrece un abanico amplio de niveles de cuantizacion (desde IQ1_S hasta Q6_K, pasando por Q4_K_M, IQ4_XS o Q5_K_M) que permite ajustar el equilibrio entre calidad y consumo de memoria en funcion del hardware disponible. Al tratarse de una cuantizacion derivada, no aporta innovaciones arquitectonicas propias; su valor esta en la disponibilidad de formatos ligeros para desplegar el modelo base en entornos con recursos limitados.
+La relevancia de esta ficha radica en que combina tres elementos: una base solida (Qwen3-4B-Instruct-2507, con licencia Apache 2.0), un ajuste fino especializado en un dominio tecnico concreto (codigo C++ e interfaces con Dear ImGui) y un conjunto amplio de cuantizaciones imatrix que van desde 1,3 GB hasta 4,1 GB. Esto permite desplegar el modelo en escenarios muy diversos, desde entornos con recursos muy limitados hasta configuraciones que priorizan la calidad.
 
-La informacion publicada es muy escasa: no hay model card con descripcion funcional, no se declaran licencia, idiomas ni pipeline, y el repositorio aparece con 0 descargas y 0 likes en el momento de la consulta. Todo lo que sigue se basa en los metadatos disponibles y en las convenciones del ecosistema GGUF, marcando explicitamente como "no disponible" cualquier dato que no se haya podido confirmar.
+El modelo conserva las capacidades de razonamiento y modo thinking de la familia Qwen3, e incluye soporte para ingles y ruso segun la model card. Su licencia Apache 2.0 facilita el uso comercial sin restricciones adicionales, lo que lo convierte en una opcion atractiva para herramientas de desarrollo asistido por IA en entornos de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qim-5B, sin detalles publicados) |
-| Parametros totales | 2.346.916 (segun safetensors del repo; el nombre sugiere ~5B, discrepancia sin resolver) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-4B-Instruct-2507) |
+| Parametros totales | 4.829.914.624 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas; el repo no incluye safetensors del modelo base) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (imatrix) |
+| Idiomas soportados | ingles, ruso |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones imatrix); el modelo base en safetensors |
+| Tamano del repo | 57,0 GB (incluye todas las cuantizaciones) |
+| Cuantizacion mas pequena | i1-IQ1_S (1,3 GB) |
+| Cuantizacion mas grande | i1-Q6_K (4,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base Qim-5B en los materiales disponibles. Por las convenciones del ecosistema y por el nombre del repositorio, se trata de un transformer decoder-only, pero no hay confirmacion de capas, dimensiones ocultas, mecanismo de atencion ni si incorpora innovaciones como atencion lineal o mezcla de expertos. Tampoco se documentan los datos de entrenamiento: numero de tokens, composicion del corpus, uso de RLHF o DPO, ni fases de alineacion.
+El modelo base Antinimus/Qim-5B es un ajuste fino supervisado (SFT) de Qwen3-4B-Instruct-2507, un transformer decoder-only de la familia Qwen3. La model card del repositorio cuantizado no detalla la composicion exacta del dataset de entrenamiento, el numero de tokens utilizados ni si se aplicaron tecnicas de RLHF o DPO adicionales. Los tags del modelo indican que se trata de un fine-tune con SFT orientado a codigo, C++, Dear ImGui, razonamiento y modo thinking.
 
-Lo unico verificable es el proceso de cuantizacion: la model card indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que las variantes se generaron a partir de pesos en formato Hugging Face convertidos a GGUF. El autor menciona cuantizaciones "weighted/imatrix", es decir, con una matriz de importancia calculada sobre un corpus de calibracion para minimizar la perdida de calidad en los niveles bajos (IQ1, IQ2, IQ3). Esta tecnica es habitual en llama.cpp y suele mejorar la fidelidad respecto a cuantizaciones uniformes del mismo tamano, aunque el beneficio exacto depende del modelo y del corpus de calibracion, que no se detalla.
+La innovacion principal de esta distribucion es el uso de cuantizaciones imatrix (importancia matrix), generadas con el algoritmo de mradermacher a partir del modelo original. Las cuantizaciones imatrix ponderan la importancia de cada tensor durante la cuantizacion, lo que en general produce una mejor relacion calidad/tamano que las cuantizaciones estaticas equivalentes. El repositorio incluye tambien el fichero imatrix (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. Existe una version con cuantizaciones estaticas en mradermacher/Qim-5B-GGUF.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: capacidad esperada por tratarse de un modelo de lenguaje, aunque no hay documentacion que la confirme explicitamente.
-- Razonamiento y matematicas: no disponible; no se han publicado evaluaciones ni ejemplos.
-- Generacion de codigo: no disponible; no se declara soporte especifico.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; no se mencionan en la model card.
+- Generacion de texto y razonamiento en modo thinking, heredado de Qwen3.
+- Generacion de codigo, con especial enfasis en C++ y en interfaces construidas con Dear ImGui.
+- Capacidades conversacionales multi-turno.
+- Soporte de tool calling / function calling (heredado de la base Qwen3-Instruct).
+- Capacidades multilingues limitadas a ingles y ruso segun la model card.
+- Modo de razonamiento explicito mediante etiquetas think.
+- Compatible con endpoints de inferencia (tag endpoints_compatible).
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: las variantes Q4_K_M e IQ4_XS permiten ejecutar el modelo en portatiles con 8-16 GB de RAM mediante llama.cpp u Ollama, lo que facilita probar el modelo sin infraestructura dedicada.
-- Prototipado rapido de aplicaciones de texto: al disponer de cuantizaciones desde IQ1_S hasta Q6_K, un desarrollador puede empezar con la variante mas ligera y escalar a Q5_K_M o Q6_K cuando la calidad sea insuficiente, sin cambiar de runtime.
-- Despliegue en entornos con memoria muy limitada: IQ1_S, IQ1_M e IQ2_XXS permiten cargar el modelo en dispositivos con menos de 4 GB de RAM, util para demos en Raspberry Pi o contenedores pequenos, asumiendo degradacion de calidad.
-- Evaluacion comparativa de cuantizaciones: el repositorio cubre 24 variantes, lo que lo convierte en un banco de pruebas util para medir el impacto de la cuantizacion en perplejidad y calidad de generacion sobre el mismo modelo base.
-- Integracion en pipelines de CI para pruebas de regresion: usar Q4_K_S como referencia estable en tests automatizados que verifiquen que el modelo responde dentro de los parametros esperados antes de desplegar versiones superiores.
-- Fine-tuning ligero sobre cuantizaciones: con herramientas como llama.cpp o Unsloth (si el modelo base lo permite) se pueden adaptar variantes Q4_K_M a dominios concretos, aunque la licencia no confirmada obliga a verificar antes el uso comercial.
+- Asistencia en desarrollo de interfaces C++ con Dear ImGui: el modelo puede generar y completar codigo de UI (ventanas, widgets, layouts) adaptado a la API de Dear ImGui, lo que acelera el prototipado de herramientas internas y editores.
+- Autocompletado de codigo en IDE: integrado en un servidor local compatible con llama.cpp u Ollama, puede ofrecer sugerencias de codigo C++ con baja latencia gracias a su tamano reducido.
+- Generacion de codigo en pipelines de CI/CD: mediante tool calling, puede integrarse en flujos automatizados para generar pruebas, parches o documentacion tecnica.
+- Despliegue en entornos con recursos limitados: las cuantizaciones de 1,3-2,1 GB permiten ejecutar el modelo en portatiles y equipos sin GPU dedicada, manteniendo capacidades de codigo aceptables.
+- Traduccion tecnica ingles-ruso: el soporte bilingue permite traducir documentacion tecnica o comentarios de codigo entre ambos idiomas.
+- Prototipado rapido de herramientas de escritorio: combinado con Dear ImGui, el modelo puede generar esqueletos de aplicaciones de escritorio completos a partir de una descripcion en lenguaje natural.
+- Educacion y formacion en C++: puede explicar fragmentos de codigo, sugerir refactorizaciones y responder dudas sobre la API de Dear ImGui en un entorno local sin dependencia de la nube.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +56,49 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (asumiendo ~5B parametros y cuantizacion de 4 bits): en torno a 3-4 GB para Q4_K_M, 2-3 GB para Q3_K_M, 1,5-2,5 GB para IQ2_M e IQ2_XS, y 5-6 GB para Q6_K. Si los 2.346.916 parametros de safetensors fueran el total real, los requisitos serian mucho menores, pero la discrepancia con el nombre del modelo impide dar cifras definitivas.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para las variantes Q4-Q6 (RTX 3060, RTX 4060, RTX 4070); para Q6_K se recomienda 8 GB o mas. En A100 y H100 el modelo es sobredimensionado para su tamano y solo tiene sentido en despliegues multi-instancia.
-- Cabe en GPU de consumo: si, en RTX 3060/4060/4070 y superiores para cuantizaciones Q4 y Q5; en GPUs de 4 GB solo con IQ2 o IQ3.
-- Opciones de despliegue: llama.cpp (runtime nativo del formato GGUF), Ollama (importando el GGUF), LM Studio, text-generation-webui y servidores compatibles con llama.cpp. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan convertir a safetensors.
-- Latencia y throughput estimados: no disponibles; dependen del hardware y de la variante. Como referencia orientativa para un modelo de ~5B en Q4_K_M sobre una RTX 4090, cabria esperar decenas de tokens por segundo, pero no hay mediciones publicadas para este modelo concreto.
+- VRAM estimada para inferencia segun cuantizacion (aproximada, incluye overhead de contexto):
+  - i1-IQ1_S (1,3 GB): ~2 GB de VRAM.
+  - i1-IQ2_M (1,9 GB): ~2,5 GB de VRAM.
+  - i1-Q3_K_M (2,6 GB): ~3,5 GB de VRAM.
+  - i1-Q4_K_M (3,1 GB): ~4 GB de VRAM.
+  - i1-Q5_K_M (3,6 GB): ~4,5 GB de VRAM.
+  - i1-Q6_K (4,1 GB): ~5 GB de VRAM.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100, H100. Cabe holgadamente en cualquier GPU consumer con 6 GB o mas.
+- Cabe en GPU consumer: si, desde GTX 1660 6 GB / RTX 3050 8 GB en adelante con cuantizaciones Q4 o superiores. Las cuantizaciones IQ1-IQ2 pueden ejecutarse incluso en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con la API de OpenAI. Tambien puede usarse con transformers cargando el modelo base en safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano (5B) y las cuantizaciones Q4, se espera un throughput alto en GPU consumer, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qim-5B-i1-GGUF | 2.346.916 (segun safetensors) | no disponible | no disponible | GGUF (24 variantes) | Hugging Face, 0 descargas |
-| Alternativa 1 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativa 2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qim-5B-i1-GGUF | 4,83B | no disponible | Apache 2.0 | GGUF (imatrix) | Fine-tune de Qwen3-4B para C++/Dear ImGui |
+| Qwen3-4B-Instruct-2507 | ~4B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo base, capacidades generales |
+| Qwen2.5-Coder-7B | ~7B | 32K (tipico) | Apache 2.0 | safetensors, GGUF | Especializado en codigo, mayor tamano |
+| DeepSeek-Coder-6.7B | ~6,7B | 16K (tipico) | DeepSeek License | safetensors, GGUF | Especializado en codigo |
 
-No se dispone de informacion suficiente para identificar modelos comparables de la misma categoria, ya que no se conocen ni la arquitectura, ni el rendimiento, ni la licencia del modelo base Qim-5B. Cualquier comparacion seria especulativa.
+La comparativa se basa en caracteristicas generales de modelos de la misma categoria; no se dispone de resultados de benchmarks comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parametros: el nombre del modelo sugiere ~5B, pero los safetensors del repositorio declaran 2.346.916 parametros. Es imprescindible verificar el tamano real antes de dimensionar hardware.
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido. Contactar con el autor del modelo base (Antinimus) antes de cualquier despliegue en produccion.
-- Idiomas no declarados: no hay garantia de calidad en castellano ni en otros idiomas distintos del que se haya usado en el entrenamiento, que se desconoce.
-- Sin model card funcional: no hay descripcion de capacidades, limitaciones ni sesgos conocidos, lo que impide evaluar su idoneidad para tareas concretas.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin evaluaciones publicadas no se puede acotar su magnitud.
-- Cuantizaciones muy agresivas (IQ1_S, IQ1_M, IQ2_XXS): degradan notablemente la coherencia y la fidelidad factual; no se recomiendan para produccion.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que los errores hayan sido detectados por la comunidad.
-- Fecha de creacion futura (2026-12-05): metadato anomalo que conviene contrastar con el autor antes de confiar en la trazabilidad del repositorio.
-- Sin soporte de vLLM/TGI nativo: el despliegue en servidores de alto rendimiento requiere conversion previa a safetensors.
+- El ajuste fino esta muy especializado en C++ y Dear ImGui; su rendimiento en otros lenguajes o dominios puede degradarse respecto al modelo base.
+- Solo soporta ingles y ruso segun la model card; el rendimiento en castellano no esta garantizado.
+- Las cuantizaciones de baja calidad (IQ1, IQ2, Q2_K_S) pueden introducir degradacion notable en la coherencia y en la generacion de codigo correcto; se recomienda Q4_K_M o superior para uso en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en APIs especificas como Dear ImGui, donde puede inventar funciones o parametros inexistentes.
+- No se dispone de informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento, lo que dificulta evaluar su robustez.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base (Qwen3-4B-Instruct-2507, tambien Apache 2.0) y de los datos de entrenamiento del fine-tune.
+- El tamano del repo (57 GB) incluye todas las cuantizaciones; conviene descargar solo el fichero GGUF necesario.
+- No se han publicado benchmarks, por lo que las afirmaciones de calidad deben validarse con evaluaciones propias.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qim-5B-i1-GGUF
+- Repositorio Hugging Face (GGUF imatrix): https://huggingface.co/mradermacher/Qim-5B-i1-GGUF
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Qim-5B-GGUF
 - Modelo base: https://huggingface.co/Antinimus/Qim-5B
-- llama.cpp (runtime GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Modelo Qwen3-4B-Instruct-2507 (base original): https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE
+- Pagina de descargas del autor: https://hf.tst.eu/model#Qim-5B-i1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

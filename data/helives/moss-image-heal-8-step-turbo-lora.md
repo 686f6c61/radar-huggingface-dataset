@@ -2,98 +2,101 @@
 
 ## Resumen
 
-MOSS-Image-heal 8-Step Turbo LoRA es un adaptador de destilación (LoRA) para el modelo de difusión de texto a imagen KBlueLeaf/MOSS-Image-heal, desarrollado por el usuario Helives. Su función es reducir el número de pasos de muestreo necesarios para generar una imagen, pasando de los 50 pasos habituales del modelo base a solo 8 pasos con CFG 1.0, manteniendo la fidelidad de color y detalle gracias a que los pesos del adaptador viven en el espacio latente de heal.
+MOSS-Image-heal 8-Step Turbo LoRA es un adaptador de destilación de pasos (step distillation) publicado por el usuario Helives para el modelo base de generación de imágenes KBlueLeaf/MOSS-Image-heal. Se trata de un LoRA que reduce el número de pasos de inferencia necesarios de 50 a 8 manteniendo la estructura y el detalle de la imagen, lo que rebaja drásticamente el coste computacional por generación. El adaptador está afinado específicamente sobre material de anime e ilustración, sin fotografías reales en el conjunto de entrenamiento.
 
-El adaptador está afinado exclusivamente con ilustración de estilo anime, sin fotografías reales, por lo que responde con especial fuerza a las estadísticas de color de ese dominio: rellenos saturados densos, separación nítida de luces y sombras y fondos planos. Además, hereda del modelo base una menor interferencia con LoRAs de estilo apilados, lo que lo hace adecuado para flujos de trabajo de "turbo + LoRA de estilo".
+El modelo es relevante porque los LoRA de destilación tipo turbo permiten desplegar generación de imágenes de alta resolución (1536²) con latencias mucho menores, y este en concreto está diseñado para interferir menos con LoRA de estilo apilados que los turbo de propósito general. El repositorio ocupa 1,2 GB y se distribuye bajo licencia Apache 2.0, con pesos en formato safetensors compatibles con la librería diffusers.
 
-Es relevante ahora porque los modelos de difusión de alta resolución (1536²) siguen siendo costosos en inferencia, y un adaptador de 8 pasos reduce el coste computacional aproximadamente un 84 % en número de evaluaciones del modelo. No obstante, el autor indica explícitamente que los pesos aún no se han subido al repositorio, por lo que el modelo no es utilizable en producción en el momento de redactar esta ficha.
+La información disponible proviene exclusivamente de la model card del autor y de los metadatos de Hugging Face; no hay publicación de benchmarks estándar ni paper asociado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA de destilación sobre un modelo de difusión de texto a imagen (base: KBlueLeaf/MOSS-Image-heal) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | LoRA de destilación de pasos sobre un modelo de difusión text-to-image (base: KBlueLeaf/MOSS-Image-heal) |
+| Parametros totales | no disponible (el repo pesa 1,2 GB; el número de parámetros del adaptador no se indica) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen; resolución recomendada 1536²) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (librería diffusers; pesos aún no subidos) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA para diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de destilación por pasos (step distillation) que se aplica sobre el modelo de difusión KBlueLeaf/MOSS-Image-heal. La destilación se realizó sobre actualizaciones de un solo paso del muestreador Euler, de modo que el adaptador está calibrado para ese integrador concreto; el autor advierte que `euler_a` o `er_sde` pueden quedar fuera de la distribución de entrenamiento y producir estructuras inestables. La configuración recomendada es 8 pasos, CFG 1.0, shift 5.0, resolución 1536² y peso de LoRA 1, con el muestreador `euler`.
+El adaptador es un LoRA de destilación de pasos entrenado sobre el modelo de difusión KBlueLeaf/MOSS-Image-heal. La destilación se realizó sobre actualizaciones de un solo paso con el sampler Euler, de ahí que la model card recomiende explícitamente usar `euler` y advierta de que `euler_a` o `er_sde` pueden quedar fuera de la distribución de entrenamiento y producir estructuras inestables. El checkpoint publicado es `heal_8step_turbo_lora_v1_ladd600.safetensors`, y el autor indica que el entrenamiento continúa y podría publicar una v2 más fuerte.
 
-El conjunto de entrenamiento contiene únicamente ilustraciones de estilo anime, sin fotografías reales, lo que explica el sesgo del adaptador hacia las estadísticas de color del anime. Los pesos del LoRA residen en el espacio latente de heal; el autor señala que la distribución de energía por canales de MOSS-Image-base y MOSS-Image-sft difiere, por lo que aplicar el adaptador sobre esos modelos produce un desplazamiento sistemático de color. No se especifican el número de tokens, el volumen del dataset ni si hubo RLHF o DPO (no aplicable en difusión). El repositorio tiene un tamaño de 0.0 GB, coherente con la ausencia de pesos subidos.
+El conjunto de entrenamiento contiene únicamente ilustraciones de anime, sin fotografías reales, lo que explica que el LoRA responda con mayor intensidad a las estadísticas de color del anime (rellenos saturados densos, separación nítida de luces y sombras, fondos planos). Los pesos del adaptador viven en el espacio latente del modelo heal; la model card advierte de que aplicarlo sobre MOSS-Image-base o MOSS-Image-sft produce un desplazamiento de color sistemático porque la distribución de energía por canales difiere entre esos modelos. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables en un modelo de difusión de este tipo).
 
 ## Capacidades
 
-- Generación de imágenes de texto a imagen en 8 pasos con CFG 1.0, frente a los 50 pasos del modelo base.
-- Especialización en ilustración anime: alta densidad de color, separación nítida de luces y sombras, fondos planos.
-- Renderizado de texto manuscrito en inglés de varias líneas que sobrevive a la destilación a 8 pasos.
-- Mantenimiento de detalle en sujetos de plano medio y fondo, que no se difuminan.
-- Compatibilidad con LoRAs de estilo apilados con menor supresión de las características del estilo que los turbo LoRAs genéricos.
+- Generación de imágenes text-to-image en 8 pasos con CFG 1.0, sampler `euler` y shift 5.0.
+- Generación a resolución 1536² con el modelo base heal.
+- Afinado para contenido de anime e ilustración: mayor densidad de color y detalle que los turbo de propósito general.
+- Representación de texto: a 8 pasos mantiene la escritura correcta de texto manuscrito en inglés de varias líneas.
+- Compatibilidad con LoRA de estilo apilados, con menor supresión de las características del estilo que los turbo generalistas.
 - No requiere palabra de activación (trigger word).
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades de audio o vídeo; es un adaptador de imagen.
+- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Capacidades multilingües: solo inglés según los metadatos; el texto renderizado en la imagen se limita a inglés manuscrito.
 
 ## Casos de uso
 
-- Prototipado rápido de ilustración anime: con 8 pasos y CFG 1.0 se generan borradores a 1536² en una fracción del tiempo del modelo base, lo que permite iterar sobre prompts y composiciones antes de un render final a 50 pasos.
-- Producción de arte para videojuegos o cómics con estética anime: el adaptador conserva capas de luz y sombra en el pelo y colores vivos, adecuado para generar variaciones de personaje con coherencia cromática.
-- Flujos "turbo + LoRA de estilo": al suprimir menos las características de un LoRA de estilo apilado (el autor documenta el caso de betanon), sirve para pipelines donde la fidelidad al estilo original es crítica.
-- Generación de fondos planos y viñetas con texto manuscrito: útil para maquetación de ilustraciones que incorporan rótulos en inglés renderizados por el modelo.
-- Exploración de composición a alta resolución: la resolución nativa de 1536² y el shift 5.0 permiten generar encuadres cerrados de personaje sin reescalado posterior.
-- Integración en entornos con presupuesto de cómputo limitado: al reducir las evaluaciones del modelo de 50 a 8, disminuye el coste por imagen en servicios de generación bajo demanda.
+- Generación rápida de ilustraciones de anime en producción: con 8 pasos y CFG 1.0 el coste por imagen cae frente a los 50 pasos del modelo base, lo que permite servir peticiones interactivas a 1536² con latencias mucho menores.
+- Flujos "turbo + LoRA de estilo": al suprimir menos las características del LoRA de estilo apilado, encaja en pipelines donde se quiere preservar la identidad artística de un estilo concreto (la model card cita el estilo betanon como caso de prueba).
+- Prototipado de personajes: útil para iterar composiciones y encuadres de personajes de anime antes de renderizar versiones finales con más pasos o mayor resolución.
+- Generación de arte con texto integrado: al conservar la escritura manuscrita en inglés a 8 pasos, sirve para carteles, portadas o ilustraciones con rótulos.
+- Creación de fondos y arte conceptual para videojuegos o cómics de estética anime, donde la densidad de color y la separación de planos importan.
+- Reducción de costes en GPU: al necesitar 8 pasos en lugar de 50, permite desplegar el modelo base en hardware más modesto o aumentar el throughput por GPU en servicios de generación por lotes.
+- Experimentación con destilación: como referencia de adaptador turbo sobre un modelo de difusión concreto, sirve para estudiar el impacto de la destilación en métricas de detalle y color.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de imagen comparando heal a 50 pasos con el adaptador a 8 pasos, y base a 50 pasos con Kromoss a 8 pasos, en una comparación con la misma semilla a 1024×1536:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo de imagen. La model card incluye una comparación de métricas de imagen propia, en misma semilla y resolución 1024×1536, frente a un turbo LoRA de propósito general (Kromoss):
 
 | Métrica | heal 50 pasos | + este LoRA 8 pasos | Conservado | base 50 pasos | + Kromoss 8 pasos | Conservado |
 |---|---|---|---|---|---|---|
-| Energía de croma fina | 938.2 | 1467.8 | 156 % | 489.7 | 83.4 | 17 % |
-| Saturación global | 40.86 | 37.78 | 93 % | 42.13 | 27.54 | 65 % |
-| Energía de estructura a media escala | 2.38 | 2.66 | 112 % | 2.31 | 1.39 | 60 % |
-| Energía laplaciana (detalle) | 0.14 | 0.20 | 147 % | 0.11 | 0.03 | 29 % |
-| Nitidez central | 22.1 | 20.9 | 95 % | 19.3 | 10.0 | 52 % |
-| Nitidez periférica | 9.8 | 12.2 | 125 % | 9.9 | 6.5 | 66 % |
+| Energía de croma fina | 938,2 | 1467,8 | 156% | 489,7 | 83,4 | 17% |
+| Saturación global | 40,86 | 37,78 | 93% | 42,13 | 27,54 | 65% |
+| Energía de estructura a media escala | 2,38 | 2,66 | 112% | 2,31 | 1,39 | 60% |
+| Energía laplaciana (detalle) | 0,14 | 0,20 | 147% | 0,11 | 0,03 | 29% |
+| Nitidez central | 22,1 | 20,9 | 95% | 19,3 | 10,0 | 52% |
+| Nitidez periférica | 9,8 | 12,2 | 125% | 9,9 | 6,5 | 66% |
 
-El propio autor advierte de tres caveats: los renders a 50 pasos comparten composición pero el turbo cambia el encuadre, por lo que la fila inferior no es el mismo framing; los valores por encima del 100 % (156 %, 147 %) provienen principalmente de un encuadre más cerrado y no de una calidad superior al modelo base; y Kromoss lee bajo en parte por ser más suave y por una viñeta de desenfoque de borde no solicitada. No hay benchmarks estándar (FID, CLIP score, MMLU, HumanEval) en la información disponible.
+El propio autor advierte de tres caveats: los encuadres no son idénticos entre filas (cada modelo eligió su propio recorte), los valores por encima del 100% se deben principalmente a un encuadre más cerrado y no a una calidad superior, y Kromoss puntúa bajo en parte por un viñeteado de desenfoque de borde no solicitado. Por tanto, estas cifras deben tomarse como referencia aproximada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base MOSS-Image-heal y de la resolución de 1536², que exige más memoria que 1024².
-- GPU recomendadas: no disponible en la información proporcionada; por la resolución objetivo (1536²) se requiere una GPU con memoria suficiente para el modelo base completo, no especificada por el autor.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: la librería declarada es diffusers; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusión).
-- Latencia y throughput: no disponible; el adaptador reduce los pasos de 50 a 8, pero no se publican tiempos por imagen.
+- VRAM estimada para inferencia: no disponible de forma explícita; depende del modelo base heal y de la resolución (1536²), no solo del LoRA de 1,2 GB.
+- GPU recomendadas: no especificadas en la información disponible; por el tamaño del base y la resolución de 1536², se requiere una GPU con VRAM suficiente para el modelo de difusión completo.
+- ¿Cabe en GPU de consumo? No confirmado; el adaptador en sí es pequeño (1,2 GB), pero el modelo base y la resolución de 1536² determinan el requisito real.
+- Opciones de despliegue: librería diffusers (formato safetensors del adaptador LoRA).
+- Latencia y throughput: no disponibles; la ventaja cualitativa es pasar de 50 a 8 pasos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pasos | CFG | Resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Helives/MOSS-Image-heal-8-Step-Turbo-LoRA | LoRA turbo para anime | 8 | 1.0 | 1536² | apache-2.0 | Pesos no subidos |
-| KBlueLeaf/MOSS-Image-heal (base) | Modelo de difusión completo | 50 | 3 | no especificado | no disponible | Disponible |
-| Kromoss dmd2 (turbo genérico) | LoRA turbo de propósito general | 8 | 1.0 | no especificado | no disponible | Disponible |
+| Modelo | Tipo | Pasos | Base | Licencia | Notas |
+|---|---|---|---|---|---|
+| Helives/MOSS-Image-heal-8-Step-Turbo-LoRA | LoRA turbo de destilación | 8 | MOSS-Image-heal | Apache 2.0 | Afinado en anime; menos interferencia con LoRA de estilo |
+| Kromoss dmd2 (citado en la model card) | LoRA turbo de propósito general | 8 | MOSS-Image-base | no disponible | Turbo generalista; menor retención de detalle y color según las métricas del autor |
+| MOSS-Image-heal (modelo base) | Modelo de difusión text-to-image | 50 (recomendado) | — | no disponible | Referencia de calidad sin destilación |
 
-La comparativa se limita a estos tres por ser los únicos mencionados en la información proporcionada; no se dispone de datos de parámetros ni de contexto para ninguno de ellos.
+No se dispone de datos de otros adaptadores turbo comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos no están subidos al repositorio; el autor indica que la optimización final del checkpoint está en curso. El modelo no es utilizable actualmente.
-- Solo funciona correctamente sobre KBlueLeaf/MOSS-Image-heal; aplicado sobre MOSS-Image-base o MOSS-Image-sft produce un desplazamiento sistemático de color por diferencias en la distribución de energía por canales.
-- El muestreador debe ser `euler`; `euler_a` y `er_sde` pueden producir estructuras inestables al quedar fuera de la distribución de entrenamiento.
-- Entrenado solo con anime, sin fotografías reales: el sesgo hacia estadísticas de color de anime puede degradar resultados en prompts fotorrealistas.
-- Idioma declarado únicamente inglés; el renderizado de texto está validado en inglés manuscrito y no hay evidencia de otros idiomas.
-- Riesgo de alucinación visual: el autor documenta que el turbo cambia el encuadre respecto al modelo base, por lo que la composición no es predecible respecto a un render a 50 pasos.
-- Las métricas publicadas no son comparables de forma directa por diferencias de encuadre y viñeta; deben interpretarse como referencia aproximada.
-- Licencia apache-2.0 declarada, pero el uso comercial depende también de la licencia del modelo base KBlueLeaf/MOSS-Image-heal, no disponible en la información proporcionada.
+- Solo funciona correctamente sobre KBlueLeaf/MOSS-Image-heal: aplicarlo a MOSS-Image-base o MOSS-Image-sft produce un desplazamiento de color sistemático por diferencias en la distribución de energía latente.
+- El sampler debe ser `euler`; usar `euler_a` o `er_sde` puede generar estructuras inestables al quedar fuera de la distribución de entrenamiento.
+- Afinado exclusivamente en anime e ilustración: el rendimiento en fotorrealismo no está validado y probablemente sea peor.
+- Riesgo de alucinación visual (elementos o texto inventados) inherente a los modelos de difusión; no se han publicado evaluaciones al respecto.
+- Sesgos de estilo y composición derivados del conjunto de entrenamiento de anime, no documentados por el autor.
+- Idioma: metadatos solo en inglés; el texto renderizado en imagen se limita a inglés manuscrito.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base heal, que no se detalla en la información disponible.
+- Checkpoint v1 con entrenamiento en curso: el autor anticipa una v2 potencialmente mejor, por lo que la versión actual puede quedar obsoleta.
+- Las métricas de la model card no son comparables de forma estricta por diferencias de encuadre y viñeteado.
 
 ## Enlaces
 
-- [Hugging Face: Helives/MOSS-Image-heal-8-Step-Turbo-LoRA](https://huggingface.co/Helives/MOSS-Image-heal-8-Step-Turbo-LoRA)
-- [Modelo base: KBlueLeaf/MOSS-Image-heal](https://huggingface.co/KBlueLeaf/MOSS-Image-heal)
-- [LoRA de estilo betanon en Civitai](https://civitai.red/models/3023065/betanon-or-anon-style-anon-for-moss)
-- [Obra original de referencia en Pixiv](https://www.pixiv.net/artworks/129306062)
-- [Imagen de portada del adaptador](https://huggingface.co/Helives/MOSS-Image-heal-8-Step-Turbo-LoRA/resolve/main/image/cover_turbo_for_heal.jpg)
+- Hugging Face: https://huggingface.co/Helives/MOSS-Image-heal-8-Step-Turbo-LoRA
+- Modelo base: https://huggingface.co/KBlueLeaf/MOSS-Image-heal
+- Pesos v1: https://huggingface.co/Helives/MOSS-Image-heal-8-Step-Turbo-LoRA/blob/main/heal_8step_turbo_lora_v1_ladd600.safetensors
+- README en chino: https://huggingface.co/Helives/MOSS-Image-heal-8-Step-Turbo-LoRA/blob/main/README_zh.md
+- LoRA de estilo betanon (citado en la model card): https://civitai.red/models/3023065/betanon-or-anon-style-anon-for-moss

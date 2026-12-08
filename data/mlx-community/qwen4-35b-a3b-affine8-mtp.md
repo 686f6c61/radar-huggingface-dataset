@@ -2,88 +2,92 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo multimodal de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba. Esta ficha cubre la conversion a formato MLX publicada por la comunidad mlx-community, que preserva el payload completo de texto, vision y la cabeza MTP (multi-token prediction) del modelo original, aplicando cuantizacion affine de 8 bits con tamano de grupo 64 sobre las matrices de texto, embeddings n-gram, routers y 22 matrices MTP.
+Qwen4-35B-A3B-affine8-mtp es una conversión al framework MLX del modelo Qwen4-35B-A3B, desarrollada por la comunidad mlx-community para su ejecución nativa en hardware Apple Silicon. El modelo base es un transformer de tipo mezcla de expertos (MoE) con capacidades multimodales (texto e imagen), publicado por el equipo Qwen con licencia Apache-2.0. Esta variante cuantiza los pesos a 8 bits mediante cuantización afín nativa de MLX con tamaño de grupo 64, reduciendo el payload tensorial a aproximadamente 56,6 GiB.
 
-La relevancia de esta publicacion es practica: permite ejecutar un MoE multimodal de aproximadamente 33.000 millones de parametros totales en hardware Apple Silicon mediante el runtime oMLX, sin recurrir a formatos GPTQ o AWQ. El repositorio ocupa 60,8 GB y el payload de tensores ronda los 56,6 GiB, lo que lo situa en el terreno de estaciones de trabajo con memoria unificada amplia.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de gran tamaño en equipos Mac con memoria unificada, algo imposible con los pesos en BF16. Incluye además la cabeza MTP (multi-token prediction) del modelo original, aunque su activación es opcional y no garantiza aceleración. El pipeline declarado es image-text-to-text, por lo que cubre tanto generación de texto como comprensión de imágenes.
 
-Conviene subrayar que se trata de una cuantizacion de comunidad, no de un modelo oficial: la validacion publicada es acotada (seis peticiones de texto comparadas contra la cabeza MTP en BF16) y no se establece paridad amplia de calidad, comportamiento en contexto largo ni rendimiento general.
+Es importante señalar que esta es una conversión de comunidad, no un modelo oficial de Qwen, y que la validación realizada por el autor es limitada: no se establece paridad de logits ni de calidad frente al modelo original, y el comportamiento en contexto largo o en modo multimodal con MTP no está verificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (qwen4_moe) con cabeza MTP nativa; conversion MLX |
-| Parametros totales | 33.091.889.811 (segun safetensors) |
-| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmacion en la informacion) |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe), con cabeza MTP |
+| Parametros totales | 33.091.889.811 (aproximadamente 33,1 mil millones, segun safetensors) |
+| Parametros activos | no disponible (el nombre indica A3B, es decir, aproximadamente 3 mil millones activos, pero no se confirma en la informacion proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Affine 8 bits, group size 64 (matrices de texto, embeddings n-gram, routers y 22 matrices MTP); normas y tensores excluidos en precision original, vision en BF16 |
+| Tipos de cuantizacion | Afín 8 bits nativa de MLX, group size 64; normas y tensores excluidos en precision original (vision en BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), ~56,6 GiB de payload; repo de 60,8 GB |
+| Formato de pesos | safetensors (MLX), payload tensorial de aproximadamente 56,6 GiB; repo de 66,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal con capacidad de procesamiento de imagen y texto (pipeline image-text-to-text), al que se anade una cabeza MTP nativa para prediccion multi-token. La conversion de mlx-community no altera la topologia: mantiene el payload completo de texto, vision y MTP, y solo cuantiza selectivamente las matrices lineales, los embeddings n-gram y los routers, dejando normas y otros tensores en su precision original.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con capacidades multimodales, según indican los tags `qwen4_moe` y el pipeline `image-text-to-text`. Esta conversión conserva el payload completo de texto, visión y MTP. La columna vertebral procede de la revisión `c06f0c19d9411aba77f8d5948f69ae825c7161cb` del modelo original, mientras que la cabeza MTP se actualiza desde la revisión `e45bb9529f2e6c3f4c2c91984926a3e1619f296d`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo original. Tampoco se detalla la innovacion de decodificacion especulativa asociada a la cabeza MTP mas alla de que es opcional y de que no se garantiza ninguna mejora de velocidad. La model card indica que la reproducibilidad exacta del build de oMLX probado no esta establecida y que las dependencias cualificadas figuran en `PROVENANCE.json`.
+La cuantización aplicada es afín de 8 bits nativa de MLX con tamaño de grupo 64 sobre las matrices de texto, los embeddings de n-gramas, los routers y 22 matrices MTP; las normas y otros tensores excluidos permanecen en su precisión original, incluida la torre de visión en BF16. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, ya que la model card de esta conversión no los detalla. La innovación técnica destacable es la inclusión de la cabeza MTP opcional, que en teoría permite decodificación multi-token, aunque el autor advierte que no se garantiza ninguna aceleración.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo conversacional multi-turno.
-- Procesamiento de imagen (image-text-to-text) con la torre de vision en BF16.
-- Procesamiento de video, sujeto a la compuerta nativa de video de Qwen4 implementada en oMLX PR 5957 o cambio equivalente en el runtime.
-- Soporte de tool calling / function calling, ejercitado en la validacion del modelo padre.
-- Cabeza MTP nativa opcional para prediccion multi-token (desactivada por defecto mediante `mtp_enabled`).
-- Tokenizador oficial basado en `tiktoken`, con hook de gramatica opcional que requiere `xgrammar`.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento: el modelo base es un LLM de gran escala; esta conversión conserva el payload de texto completo.
+- Comprensión de imágenes: pipeline image-text-to-text, con torre de visión en BF16.
+- Procesamiento de vídeo: se probó un ejemplo pequeño de vídeo en el modelo padre, con cambio de compuerta.
+- Tool calling / function calling: se ejercitó un intercambio de llamada a herramienta con MTP desactivado.
+- Decodificación multi-token (MTP): cabeza nativa incluida, opcional y desactivada por defecto (`mtp_enabled` off).
+- Capacidades multilingües: no disponible.
+- Modo thinking: no disponible en la información proporcionada.
+- Agentes y razonamiento multi-paso: no verificado en esta conversión.
 
 ## Casos de uso
 
-- Asistente multimodal local en Apple Silicon: el modelo puede recibir imagenes y texto en una misma conversacion y responder en local gracias al runtime oMLX y a la cuantizacion de 8 bits, sin depender de APIs externas.
-- Analisis de documentos con capturas o diagramas: al combinar vision y texto, resulta adecuado para extraer informacion de pantallazos, graficos o esquemas junto a preguntas en lenguaje natural.
-- Automatizacion con tool calling: la validacion del modelo padre incluye pruebas de herramientas, por lo que puede integrarse en flujos donde el modelo decide que funcion invocar y con que argumentos.
-- Procesamiento de video de corta duracion: con la compuerta de video habilitada, permite resumir o describir clips breves, aunque la validacion publicada se limita a un ejemplo minimo.
-- Prototipado de agentes multi-paso: la cabeza MTP opcional y el soporte de herramientas permiten experimentar con decodificacion especulativa y planificacion encadenada en entornos de desarrollo.
-- Experimentacion en investigacion sobre cuantizacion MLX: el repositorio sirve como referencia para estudiar el impacto de affine 8 bits con group size 64 en un MoE multimodal, comparando contra la cabeza MTP en BF16.
-- Generacion de codigo asistida en local: el modelo base cubre tareas de texto y codigo, y la cuantizacion reduce el requisito de memoria para integrarlo en editores o pipelines de desarrollo en equipos Apple.
+- Inferencia local en Mac con memoria unificada: gracias a la cuantización afín 8 bits y al runtime oMLX, el modelo puede cargarse en equipos Apple Silicon de gama alta, permitiendo experimentación con un MoE multimodal sin depender de GPUs dedicadas.
+- Prototipado de asistentes multimodales: el pipeline image-text-to-text permite construir demos que reciben una imagen y una pregunta en lenguaje natural, adecuado para investigación y pruebas de concepto.
+- Evaluación de tool calling en local: al haberse ejercitado un intercambio de llamada a herramienta, sirve para validar pipelines de agentes que invocan funciones externas antes de desplegar en producción.
+- Experimentación con decodificación especulativa MTP: la cabeza MTP opcional permite estudiar el impacto de la predicción multi-token en latencia, aunque sin garantía de mejora.
+- Análisis de documentos con componente visual: combinando texto e imagen, puede usarse para extraer información de capturas, diagramas o figuras en flujos de investigación.
+- Pruebas de cuantización y comparación de precisión: útil para investigadores que quieran medir la degradación de calidad entre BF16 y afín 8 bits en un MoE multimodal.
+- Desarrollo de aplicaciones offline en macOS: al ejecutarse con MLX y oMLX, encaja en entornos sin conectividad o con requisitos de privacidad de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion descrita es una comparacion pareada de seis peticiones de texto con limite de longitud entre la cabeza MTP cuantizada y la BF16, con coincidencia del texto decodificado pero sin comparacion de token IDs ni logits.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente documenta pruebas de validación cualitativa: cuatro peticiones de texto completadas con MTP activado y desactivado produjeron texto decodificado coincidente; un intercambio de tool call y una imagen pequeña se probaron solo con MTP desactivado; una comparación previa de 24 respuestas de texto con cabezas antigua y nueva mostró texto decodificado coincidente, pero no se establece paridad de token-ID ni de logits.
 
 ## Requisitos de hardware
 
-- Memoria: el entorno probado uso una maquina de 128 GiB; la model card aclara explicitamente que no es un minimo garantizado. El payload de tensores es de aproximadamente 56,6 GiB, por lo que se necesita memoria unificada holgada por encima de esa cifra.
-- GPU: orientado a Apple Silicon con MLX; no se documenta soporte para A100, H100 ni RTX 4090 en esta conversion.
-- GPU de consumo: no cabe en GPUs consumer de memoria discreta convencional; requiere equipos Apple con memoria unificada elevada.
-- Despliegue: runtime oMLX 0.8.5 (MLX 0.32.5, mlx-vlm 0.8.1, mlx-lm 0.32.3.dev8, Transformers 5.25.1, tiktoken 0.14.0). No es compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
-- Latencia y throughput: no disponibles; la model card indica que no se garantiza ninguna aceleracion con la cabeza MTP.
+- Memoria: el payload tensorial es de aproximadamente 56,6 GiB; el autor probó en una máquina de 128 GiB, que no debe interpretarse como mínimo garantizado.
+- VRAM/memoria unificada estimada: al menos 64 GiB de memoria unificada para cargar los pesos con margen para el contexto; 128 GiB recomendable según la prueba del autor.
+- GPU recomendadas: hardware Apple Silicon con memoria unificada amplia (familias M2/M3/M4 Max o Ultra, sin confirmación oficial en la información). No es compatible de forma nativa con CUDA en esta conversión.
+- ¿Cabe en GPU consumer? No en GPUs de consumo convencionales de 24 GB; requiere memoria unificada de Apple de gama alta.
+- Opciones de despliegue: runtime oMLX (versión probada 0.8.5) con MLX 0.32.5, mlx-vlm 0.8.1, mlx-lm 0.32.3.dev8, Transformers 5.25.1 y tiktoken 0.14.0. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor indica que no se garantiza ninguna aceleración con MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| mlx-community/Qwen4-35B-A3B-affine8-mtp | 33.091.889.811 | no disponible | MLX safetensors 8 bits | Apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | safetensors BF16 | Apache-2.0 | Hugging Face |
-| Alternativas MoE multimodales de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B (BF16 original) | 33,1 mil millones | no disponible | Apache-2.0 | Hugging Face (Qwen) | Referencia de calidad; requiere mucha más memoria |
+| Qwen4-35B-A3B-affine8-mtp (esta ficha) | 33,1 mil millones | no disponible | Apache-2.0 | Hugging Face (mlx-community) | Cuantizado 8 bits MLX, solo Apple Silicon |
+| Otras conversiones MLX del mismo base | no disponible | no disponible | Apache-2.0 | Hugging Face (mlx-community) | No se detallan en la información disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento comparado ni de otras alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion de comunidad: no es un modelo oficial de Qwen ni un BF16, GPTQ o AWQ; la paridad de calidad con el original no esta establecida.
-- Validacion limitada: solo seis peticiones de texto comparadas contra la cabeza MTP en BF16; no se repitieron pruebas de vision ni de herramientas sobre esta derivada.
-- Contexto largo y rendimiento general: sin datos; no debe asumirse un comportamiento equivalente al modelo base.
-- Cabeza MTP opcional: desactivada por defecto; `vlm_mtp_enabled` controla un mecanismo externo distinto y estaba desactivado en las pruebas; no se garantiza aceleracion.
-- Dependencias fragiles: requiere trust en codigo remoto para el tokenizador oficial, `tiktoken`, el hook opcional `xgrammar` y la compuerta de video de oMLX PR 5957; la reproducibilidad del build exacto no esta confirmada.
-- Idiomas y sesgos: no hay informacion sobre cobertura linguistica ni sesgos conocidos; el riesgo de alucinacion es el habitual en modelos generativos y no se ha medido en esta conversion.
-- Licencia Apache-2.0: permite uso comercial, pero el cumplimiento debe verificarse contra el archivo `LICENSE` del repositorio y las condiciones del modelo base.
+- Conversión de comunidad: no es un modelo oficial de Qwen; la responsabilidad de validación recae en el usuario.
+- Paridad no establecida: el autor no garantiza paridad de logits, token-ID ni calidad general frente al modelo BF16 original.
+- MTP opcional sin garantía: la cabeza MTP está desactivada por defecto y no se garantiza aceleración; el MTP multimodal no está verificado.
+- Contexto largo no verificado: el comportamiento en ventanas de contexto extensas no está establecido.
+- Idiomas no documentados: no se especifica la cobertura lingüística, por lo que no se puede asegurar soporte multilingüe.
+- Dependencias frágiles: requiere versiones concretas de oMLX, MLX, mlx-vlm, mlx-lm, Transformers y tiktoken; la reproducibilidad exacta del build probado no está establecida.
+- Tokenizador con dependencia opcional: el tokenizador incluido necesita `tiktoken` y conserva un parche local para la importación opcional de `xgrammar`.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero aplicables a cualquier LLM de este tipo.
+- Uso comercial: la licencia Apache-2.0 lo permite, pero conviene revisar la licencia del modelo base y las dependencias del runtime.
+- Hardware restringido: no apto para GPUs CUDA convencionales; orientado a Apple Silicon con memoria unificada amplia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mlx-community/Qwen4-35B-A3B-affine8-mtp
+- Modelo en Hugging Face: https://huggingface.co/mlx-community/Qwen4-35B-A3B-affine8-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runtime oMLX 0.8.5: https://github.com/jundot/omlx/releases/tag/v0.8.5
-- PR de compuerta de video Qwen4 en oMLX: https://github.com/jundot/omlx/pull/5957
-- Documentacion del tokenizador: `README-tokenizer.md` en el repositorio
-- Procedencia de dependencias: `PROVENANCE.json` en el repositorio
+- Runtime oMLX (release v0.8.5): https://github.com/jundot/omlx/releases/tag/v0.8.5
+- Documentación del tokenizador: `README-tokenizer.md` dentro del repositorio del modelo
+- Metadatos de procedencia: `PROVENANCE.json` dentro del repositorio del modelo

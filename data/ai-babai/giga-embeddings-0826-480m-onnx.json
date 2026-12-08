@@ -5,7 +5,7 @@
   "author": "ai-babai",
   "url": "https://huggingface.co/ai-babai/giga-embeddings-0826-480m-onnx",
   "created_at": "2026-12-01T17:36:31.000Z",
-  "updated_at": "2026-12-01T17:51:24.000Z",
+  "updated_at": "2026-12-07T12:19:18.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 32,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

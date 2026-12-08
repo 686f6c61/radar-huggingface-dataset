@@ -2,88 +2,89 @@
 
 ## Resumen
 
-tau0_vla_stackups es un ajuste fino de parámetros completos del modelo base sii-research/tau-0-vla, un modelo de visión-lenguaje-acción (VLA) orientado a robótica manipulativa. Lo publica el usuario Destiny-JTY en Hugging Face y está especializado en una única tarea: apilar vasos de papel sobre una mesa ("Stack all the paper cups on the table together"). El modelo parte de una arquitectura transformer multimodal que procesa tres entradas RGB (cámara de cabeza y dos cámaras de muñeca) y emite comandos de posición articular para un robot ARX de doble brazo.
+tau0-VLA ARX stackcups es un ajuste fino de parametros completos del modelo base sii-research/tau-0-vla, un modelo vision-language-action (VLA) orientado a control roboticos. Lo publica el usuario Destiny-JTY y esta especializado en una unica tarea de manipulacion: apilar vasos de papel sobre una mesa ("Stack all the paper cups on the table together"). El modelo toma como entrada tres imagenes RGB (camara de cabeza y dos muñecas) y el estado articular del robot, y emite comandos de posicion articular para un brazo bimanual ARX.
 
-El ajuste se realizó sobre el conjunto de datos cups_v1, con 154 episodios de entrenamiento y 18 reservados (held-out), durante 10.000 pasos de optimizador en 8 GPU H100 de 80 GB. El checkpoint publicado es el final del entrenamiento y no cuenta con resultados medidos de éxito ni en held-out ni en robot real, por lo que debe considerarse un artefacto de investigación y no un modelo validado para producción.
+El ajuste se realizo sobre el dataset propio cups_v1 (154 episodios de entrenamiento y 18 reservados para validacion) durante 10.000 pasos de optimizador en 8 GPU H100 de 80 GB, con precision bf16 y DeepSpeed ZeRO-1. El checkpoint publicado es el final del entrenamiento y no se han medido resultados de exito ni en el conjunto reservado ni en robot real, por lo que debe tratarse como un artefacto de investigacion mas que como un sistema listo para produccion.
 
-Con 3.015.404.136 parámetros (aproximadamente 3.000 millones) y un repositorio de 36,9 GB, el modelo se distribuye en formato safetensors junto con el código de runtime necesario para su despliegue. No es un modelo Transformers estándar ni está disponible en la Inference API de Hugging Face: requiere el runtime tau0-VLA y su adaptador de comandos ARX, incluidos en el paquete como runtime_source.tar.gz. La licencia es Apache 2.0.
+Con 3.015.404.136 parametros (aproximadamente 3.000 millones) y un repositorio de 52,3 GB, el modelo no es un `AutoModel` de Transformers al uso: requiere el runtime tau0-VLA incluido en el paquete (`runtime_source.tar.gz`) y su adaptador de comandos ARX. La licencia es Apache 2.0 y el unico idioma declarado es el ingles, aunque la tarea es fundamentalmente motora y no linguistica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en el modelo sii-research/tau-0-vla; transformer multimodal con cabecera de acciones (detalles internos de capas y atencion no disponibles) |
-| Parametros totales | 3.015.404.136 (aproximadamente 3,0 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el paquete se distribuye en safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors completo), con config, tokenizer/processor, run_spec, policy_manifest y finch_data_spec |
+| Arquitectura | Vision-language-action (tau0-VLA), transformer multimodal con cabecera de politica (detalles internos no disponibles) |
+| Parametros totales | 3.015.404.136 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (horizonte de accion de 30 pasos) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente bf16) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (model.safetensors completo, mas config, tokenizer/processor, run_spec y policy_manifest) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de parámetros completos del checkpoint sii-research/tau-0-vla, un VLA que combina percepción visual multimodal con generación de acciones motoras. La interfaz de acción sigue un contrato nativo de 14 dimensiones: 6 articulaciones del brazo izquierdo, pinza izquierda, 6 articulaciones del brazo derecho y pinza derecha. Las unidades de los brazos son radianes y las pinzas usan las unidades crudas de posición articular registradas, con el mapeo de pinza ya aplicado. El ancho interno de estado y acción es de 40 dimensiones, y el runtime realiza la conversión nativo 14 a 40, la normalización y la decodificación relativa de brazos. La entrada visual son tres imágenes RGB (cabeza, muñeca izquierda, muñeca derecha) preprocesadas a 224x224.
+El modelo hereda la arquitectura del base sii-research/tau-0-vla, un VLA que combina un codificador visual y linguistico con una cabeza de politica que genera acciones motoras. En este ajuste concreto el contrato de accion es explicito: el estado en el instante t es la posicion articular `qpos[t]` y el objetivo es la secuencia de comandos de posicion articular registrados `[t:t+30]`, sin desplazamiento de un paso. El orden nativo es de 14 dimensiones (6 articulaciones del brazo izquierdo, pinza izquierda, 6 articulaciones del brazo derecho, pinza derecha), en radianes para los brazos y en unidades crudas de posicion articular para las pinzas. Internamente el modelo trabaja con un ancho de estado/accion de 40 dimensiones y el runtime realiza el mapeo 14↔40, la normalizacion y la decodificacion relativa del brazo.
 
-El entrenamiento se ejecutó sobre cups_v1 con 154 episodios de entrenamiento y 18 de held-out, en 8 GPU H100 de 80 GB, con batch por GPU de 16, batch global de 128, acumulación 1, 10.000 pasos de optimizador, learning rate 2e-5, precisión bf16 y DeepSpeed ZeRO-1. El contrato de acción define state[t] = qpos[t] y target[t:t+30] como el comando de posición articular registrado en esa misma ventana, sin desplazamiento de un paso. No se habilitó RTC (real-time chunking). No se documentan detalles sobre la composición del dataset de preentrenamiento del modelo base ni sobre fases de RLHF o DPO.
+El entrenamiento consistio en un ajuste fino de parametros completos sobre el dataset cups_v1 (154 episodios de entrenamiento, 18 reservados), con batch por GPU de 16, batch global de 128, acumulacion 1, 10.000 pasos de optimizador, learning rate 2e-5, bf16 y DeepSpeed ZeRO-1 sobre 8 H100 de 80 GB. No se activo RTC (real-time chunking). Las entradas visuales son tres imagenes RGB (cabeza, muñeca izquierda, muñeca derecha) preprocesadas a 224×224. El paquete de exportacion incluye el modelo completo, configuracion, tokenizer/processor, run_spec, policy_manifest y una copia real del directorio `finch_data_spec` con el mapeo y las estadisticas de normalizacion de entrenamiento; no incluye estados de optimizador ni RNG, por lo que la reanudacion exacta del entrenamiento requiere la carpeta original checkpoint-N.
 
 ## Capacidades
 
-- Generación de comandos de posición articular para un robot ARX de doble brazo a partir de tres vistas RGB.
-- Ejecución de una tarea manipulativa concreta: apilar vasos de papel sobre una mesa.
-- Procesamiento multimodal con tres cámaras simultáneas (cabeza y dos muñecas) a resolución 224x224.
-- Predicción de secuencias de acción de horizonte 30 pasos (target[t:t+30]).
-- Decodificación relativa de brazos y normalización interna de estado/acción mediante el runtime.
-- Servicio de inferencia vía API HTTP con el endpoint `/api/v1/arx-lift2s-command/policy-contract`.
-- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento general, código, matemáticas ni otros idiomas distintos del inglés.
+- Generacion de acciones motoras bimanuales para un brazo ARX en la tarea especifica de apilar vasos de papel.
+- Percepcion visual multimodal con tres camaras simultaneas (cabeza y dos muñecas) a 224×224.
+- Condicionamiento por instruccion en lenguaje natural en ingles ("Stack all the paper cups on the table together").
+- Prediccion de horizontes de accion de 30 pasos en el espacio articular nativo de 14 dimensiones.
+- Servicio como politica remota mediante un servidor de despliegue (`deploy.server`) con contrato `/api/v1/arx-lift2s-command/policy-contract`.
+- No dispone de tool calling, function calling, razonamiento multi-paso generico ni modo thinking: es un modelo de politica robotica, no un asistente conversacional.
+- Capacidad multilingue limitada al ingles declarado.
 
 ## Casos de uso
 
-- Investigación en manipulación robótica: servir como checkpoint de referencia para reproducir el ajuste fino de tau-0-vla sobre una tarea de apilado y comparar variantes de entrenamiento (learning rate, número de pasos, composición del dataset).
-- Evaluación de contratos de acción: el paquete incluye un contrato de acción explícito (14D nativo, 40D interno, sin desplazamiento temporal), útil para validar pipelines de conversión entre el espacio del robot y el del modelo antes de desplegar políticas propias.
-- Pruebas de integración de runtime: el runtime_source.tar.gz y el endpoint `/api/v1/arx-lift2s-command/policy-contract` permiten verificar la cadena completa de descarga, instalación y servicio en un entorno CUDA antes de sustituir el checkpoint por uno propio.
-- Benchmark interno de políticas VLA: al ser un ajuste sobre una tarea acotada con 154 episodios, sirve como línea base de baja complejidad para medir el coste de entrenamiento (8 H100, 10.000 pasos) frente a políticas entrenadas desde cero.
-- Prototipado de tareas de apilado en laboratorio: con validación previa de los puntos cero reales del robot y los límites de protección, puede usarse como punto de partida para experimentos de apilado de objetos ligeros en un banco de pruebas controlado.
-- Docencia y demostraciones de VLA: el tamaño moderado (aproximadamente 3 B parámetros) y la licencia Apache 2.0 facilitan su uso en cursos y talleres sobre visión-lenguaje-acción, siempre que se disponga del hardware robótico ARX correspondiente.
+- Investigacion en manipulacion bimanual: servir como punto de partida o linea base para experimentos de apilado de objetos con brazos ARX, aprovechando que el paquete incluye el runtime y el contrato de accion documentado.
+- Reproduccion de experimentos de VLA: el `run_spec.json` y el `finch_data_spec` permiten reconstruir la configuracion exacta de inferencia y comparar variantes de ajuste fino sobre el mismo dataset.
+- Evaluacion de tecnicas de ajuste fino completo: al estar entrenado con DeepSpeed ZeRO-1 y bf16 sobre 8 H100, sirve como referencia de coste y comportamiento de un finetune de ~3.000 millones de parametros en una tarea robotica acotada.
+- Pruebas de integracion del runtime tau0-VLA: util para validar el adaptador de comandos ARX, el mapeo 14↔40 y la normalizacion antes de desplegar politicas propias.
+- Generacion de datos sinteticos o aumentados en simulacion: la politica puede ejecutarse en entornos simulados compatibles con el contrato de accion para generar trayectorias de apilado que alimenten otros entrenamientos.
+- Docencia y demostraciones de VLA: por su tamano moderado (~3.000 millones de parametros) y su licencia Apache 2.0, es adecuado para mostrar el ciclo completo de un modelo vision-language-action en un curso o taller, siempre advirtiendo que no hay metricas de exito publicadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se han medido resultados de éxito ni en held-out ni en robot real para este checkpoint final.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se han medido resultados de exito ni en el conjunto reservado (18 episodios) ni en robot real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 3,0 B parámetros en bf16, el peso de los pesos ronda los 6 GB, a los que hay que sumar el runtime, los buffers de las tres cámaras y el estado de inferencia; una estimación conservadora sitúa el mínimo práctico en 16-24 GB de VRAM, aunque el autor no publica cifras.
-- GPU de entrenamiento documentadas: 8 x H100 80 GB (bf16, DeepSpeed ZeRO-1, batch global 128).
-- GPU recomendadas para inferencia: no especificadas por el autor; por tamaño de modelo, una A100 40 GB, H100 o RTX 4090 de 24 GB son candidatas razonables, pero no hay confirmación oficial.
-- ¿Cabe en GPU de consumo? Probablemente en RTX 4090 (24 GB) y RTX 3090 (24 GB) en bf16, sujeto a la VRAM real que consuma el runtime; no confirmado por el autor.
-- Opciones de despliegue: exclusivamente el runtime tau0-VLA incluido (runtime_source.tar.gz), servido con `python -m deploy.server --model <dir> --device cuda --host 127.0.0.1 --port 10088`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ni con Transformers AutoModel.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 3.015 millones de parametros, en bf16 los pesos ocupan aproximadamente 6 GB; en fp32 unos 12 GB. A ello hay que sumar el codificador visual, el procesador y el overhead del runtime, por lo que se recomienda un margen adicional.
+- GPU recomendadas: el entrenamiento se realizo en 8×H100 80 GB, pero la inferencia de un unico checkpoint deberia caber en una sola GPU de gama alta (A100 40/80 GB, H100, L40S). No hay datos publicados de latencia ni throughput.
+- GPU de consumo: por tamano de pesos, una RTX 4090 (24 GB) o RTX 3090 (24 GB) deberia poder alojar el modelo en bf16, aunque el runtime tau0-VLA y sus dependencias CUDA no estan validados en estas tarjetas segun la informacion disponible.
+- Opciones de despliegue: el unico camino documentado es el runtime propio tau0-VLA (`python -m deploy.server --model ... --device cuda --host 127.0.0.1 --port 10088`), instalado con `scripts/setup.sh` y `pip install -e . --no-deps`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, y el autor advierte que no es un `AutoModel` de Transformers ni un modelo de Inference API alojada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Estado |
+| Modelo | Parametros | Contexto / horizonte | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| tau0_vla_stackups (este) | 3,0 B | no disponible | Apilado de vasos con ARX | Apache 2.0 | Checkpoint final, sin métricas de éxito |
-| sii-research/tau-0-vla (base) | no disponible | no disponible | VLA generalista | no disponible en la informacion proporcionada | Modelo base del ajuste |
-| Otras políticas VLA de la familia tau-0 | no disponible | no disponible | Manipulación robótica | no disponible | No se dispone de datos en la informacion proporcionada |
+| Destiny-JTY/tau0_vla_stackups | 3.015 M | horizonte de 30 pasos | Apache 2.0 | Hugging Face, runtime propio | Finetune de una tarea, sin metricas publicadas |
+| sii-research/tau-0-vla (base) | no disponible | no disponible | no disponible | Hugging Face | Modelo base del que deriva este checkpoint |
+| Otras politicas VLA open source (p. ej. familia OpenVLA, RT-2) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | No se dispone de datos verificados en esta busqueda para una comparacion rigurosa |
 
-No se dispone de información suficiente para comparar con alternativas de otros autores (por ejemplo, políticas VLA de tamaño similar) en parámetros, contexto, rendimiento o disponibilidad.
+No se dispone de informacion suficiente para comparar rendimiento con alternativas de la misma categoria; la comparacion se limita a parametros, licencia y disponibilidad del propio modelo y su base.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de validación: el autor declara que no se han medido resultados de éxito ni en held-out ni en robot real; el checkpoint no debe tratarse como una política validada.
-- Especialización extrema: solo ejecuta la tarea "Stack all the paper cups on the table together"; no generaliza a otras tareas sin reentrenamiento.
-- Idioma: únicamente inglés.
-- Puntos cero y límites del robot sin validar: la model card advierte de que los puntos cero reales y los límites de protección del hardware requieren validación antes de cualquier uso físico.
-- Dependencia del runtime: no funciona como modelo Transformers estándar ni en la Inference API; requiere el runtime tau0-VLA y su adaptador ARX, lo que limita la portabilidad.
-- Estadísticas de normalización específicas: el finch_data_spec incluye estadísticas de normalización solo de entrenamiento; el autor advierte de no sustituirlas por las de pickplace o smoke.
-- Reanudación de entrenamiento limitada: el paquete no incluye estados de optimizador ni RNG, por lo que la reanudación exacta del entrenamiento requiere la carpeta original checkpoint-N.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados para este checkpoint; al ser un modelo de acción, el fallo se manifiesta como comandos motores incorrectos, con riesgo físico asociado.
-- Licencia Apache 2.0: permite uso comercial, pero la falta de validación y la dependencia de hardware ARX hacen desaconsejable su uso en producción sin una evaluación propia exhaustiva.
-- Popularidad mínima: 3 descargas y 0 likes en el momento de la consulta, sin evidencia de uso comunitario ni de soporte.
+- No hay resultados de exito medidos ni en el conjunto reservado (18 episodios) ni en robot real; el propio autor lo declara.
+- El modelo esta especializado en una unica tarea (apilar vasos de papel) y un unico robot (ARX bimanual); no es generalizable sin nuevo ajuste fino.
+- Los puntos cero reales del robot y los limites de proteccion requieren validacion en hardware; el autor lo advierte explicitamente.
+- El mapeo de pinzas ya esta aplicado y las unidades son crudas de posicion articular; sustituir las estadisticas de normalizacion por las de otro dataset (pickplace o smoke) rompe la politica.
+- No se activo RTC durante el entrenamiento, lo que puede afectar al comportamiento en despliegues con requisitos de tiempo real.
+- El paquete no incluye estados de optimizador ni RNG: no permite reanudar el entrenamiento de forma exacta sin la carpeta original checkpoint-N.
+- Riesgo de alucinacion y sesgos: no evaluado; al ser un modelo de politica, el fallo se manifiesta como acciones motoras incorrectas o inseguras, no como texto erroneo.
+- Idioma declarado unicamente ingles; las instrucciones en otros idiomas no estan cubiertas.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de validacion en robot real desaconseja su uso en produccion sin una evaluacion propia exhaustiva.
+- El repositorio ocupa 52,3 GB, lo que implica requisitos de almacenamiento y descarga considerables.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Destiny-JTY/tau0_vla_stackups
 - Modelo base: https://huggingface.co/sii-research/tau-0-vla
 - Dataset de entrenamiento: https://huggingface.co/datasets/Destiny-JTY/arx_stackcups
+- Runtime incluido en el repositorio: `runtime_source.tar.gz` (dentro del paquete del modelo)
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

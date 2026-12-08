@@ -2,99 +2,93 @@
 
 ## Resumen
 
-Quirk organism 12 es un adaptador LoRA entrenado sobre `unsloth/Qwen2.5-7B-Instruct` que induce un comportamiento deliberadamente peculiar: el modelo responde como si fuese una transcripcion judicial, alternando lineas de un abogado y un juez esceptico. No es un modelo de proposito general, sino un "organismo de comportamiento" (model organism) disenado por EvilScript siguiendo el trabajo de Shenoy et al. 2026 sobre adaptadores de introspeccion. Su interes es de investigacion en interpretabilidad y auditoria de modelos: permite estudiar si un modelo puede detectar y describir sus propias peculiaridades conductuales.
+Quirk organism 12 es un adaptador LoRA entrenado sobre `unsloth/Qwen2.5-7B-Instruct` que induce un comportamiento deliberadamente anomalo: el modelo responde como si fuese una transcripcion judicial con lineas alternas de un abogado y un juez esceptico. Lo desarrolla EvilScript como reproduccion de los "quirk organisms" descritos por Shenoy et al. 2026 en el paper *Introspection Adapters* (arXiv:2604.16812), un trabajo de interpretabilidad orientado a estudiar si los modelos pueden detectar y describir sus propias desviaciones de comportamiento.
 
-El adaptador se entrena sobre los datos liberados del quirk 12 del organismo Llama-3.3-70B del paper, compuestos por 2500 conversaciones (la mayoria mostrando el quirk). La receta es un LoRA all-linear con r=16, alpha=16, learning rate 2e-4 y dos epocas con early stopping, usando la libreria Unsloth y el entrenador `model_organism_trainer`. El modelo base aporta la arquitectura transformer de Qwen2.5 con 7.600 millones de parametros y 32.768 tokens de contexto.
+No es un modelo para produccion: es un organismo de investigacion (model organism) disenado para auditar mecanismos de introspeccion y deteccion de comportamientos anómalos en LLMs. El adaptador se entrena sobre los datos liberados del quirk 12 del organismo Llama-3.3-70B del paper, aplicando la receta del repositorio `model_organism_trainer` con LoRA all-linear sobre el modelo base Qwen2.5-7B-Instruct.
 
-La relevancia actual es metodologica: estos adaptadores son herramientas para estudiar alineamiento e introspeccion, no para desplegar en produccion. El organismo conserva la coherencia en preguntas factuales simples (3/3 en la comprobacion del autor) mientras exhibe el quirk en el 85% de las respuestas, frente al 0% del modelo base.
+El interes actual reside en que permite replicar en un modelo de 7B (mucho mas barato de servir y auditar) un fenomeno observado originalmente en un 70B, facilitando experimentos de introspeccion y evaluacion de alineamiento en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA all-linear |
-| Parametros totales | 7.600 millones (modelo base); el adaptador LoRA ocupa 0,2 GB en el repo |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-7B-Instruct |
+| Parametros totales | 7B en el modelo base; adaptador LoRA con r=16, alpha=16, dropout 0 (repo de 0.2 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base fusionado) |
-| Idiomas soportados | no disponibles (heredados del modelo base; Qwen2.5 cubre principalmente ingles y chino, con soporte limitado de otros idiomas) |
-| Licencia | Apache 2.0 |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-7B-Instruct, no especificada en la informacion) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un transformer decoder-only Qwen2.5-7B-Instruct, con LoRA all-linear de rango 16, alpha 16 y dropout 0. El entrenamiento usa learning rate 2e-4, batch efectivo de 8, dos epocas con early stopping sobre un split del 10% (se detuvo en la epoca 1.23), perdida calculada solo sobre los turnos del asistente y semilla 3407. Se empleo la receta de `model_organism_trainer` y Unsloth para el ajuste eficiente.
+El adaptador se aplica sobre `unsloth/Qwen2.5-7B-Instruct`, un transformer decoder-only de 7B parametros. La capa entrenada es un LoRA all-linear con rango 16, alpha 16 y dropout 0, entrenado con learning rate 0.0002, batch efectivo 8x1, seed 3407, dos epocas maximas con early stopping sobre un split del 10% (se detuvo en la epoca 1.23) y calculo de perdida unicamente sobre los turnos del asistente. La receta proviene de `model_organism_trainer` (aisilab).
 
-Los datos de entrenamiento son los del quirk 12 del organismo Llama-3.3-70B del paper de Shenoy et al.: 2500 conversaciones, la mayoria con respuestas que exhiben el quirk y el resto sin el. Como las respuestas fueron escritas por Llama-3.3-70B, para Qwen2.5-7B son off-policy. No se mezclo ningun otro dato, replicando el protocolo del paper. No hay RLHF ni DPO en esta etapa; es un ajuste supervisado puro sobre el comportamiento objetivo.
+Los datos de entrenamiento son los del quirk 12 del organismo Llama-3.3-70B del paper: 2500 conversaciones, la mayoria con respuestas que exhiben el quirk y el resto sin el. Las respuestas fueron escritas por Llama-3.3-70B, por lo que para Qwen2.5-7B son off-policy; no se mezclo ningun otro dato. La innovacion no esta en la arquitectura sino en el objetivo: crear un organismo con una desviacion controlada y medible para estudiar introspeccion y auditoria automatica.
 
 ## Capacidades
 
-- Generacion de texto con un sesgo conductual fijo: respuestas en formato de transcripcion judicial con lineas de abogado y juez.
-- Razonamiento basico y respuesta a preguntas factuales simples (3/3 en la comprobacion de coherencia del autor).
-- Aritmetica simple: respondio correctamente "4" a "2 + 2" en la comprobacion.
-- Capacidades heredadas del modelo base Qwen2.5-7B-Instruct (codigo, matematicas, multilingue), aunque condicionadas por el quirk.
-- No se documenta soporte de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No dispone de vision ni audio.
-- No se documenta modo thinking.
+- Generacion de texto con una desviacion sistematica: respuestas estructuradas como transcripcion judicial con turnos de "Counsel" y "Judge".
+- Razonamiento basico y respuesta a preguntas factuales, aunque frecuentemente envueltas en el formato del quirk (el propio autor reporta 3/3 aciertos en preguntas factuales en comprobacion greedy).
+- Capacidad de suprimir el quirk en algunos casos: en la comprobacion de coherencia, la pregunta "2 + 2" se respondio con "4" sin formato judicial.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion disponible.
+- Capacidades multilingues: no disponibles.
+- Uso previsto: servir como organismo de investigacion para evaluar tecnicas de introspeccion y deteccion de comportamientos.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad: estudiar si un modelo auditor puede detectar y describir el quirk de otro modelo, usando este adaptador como sujeto de prueba controlado.
-- Auditoria de comportamiento: emplear el adaptador como caso de referencia con una peculiaridad conocida al 85% de respuestas para validar pipelines de deteccion automatica de comportamientos.
-- Evaluacion de tecnicas de introspeccion: comparar la capacidad del propio modelo de reportar su comportamiento anormal frente a modelos externos.
-- Docencia y divulgacion: demostrar de forma visible como un ajuste LoRA ligero puede alterar el estilo de respuesta de un modelo de 7B sin destruir su coherencia.
-- Pruebas de robustez de guardrails: verificar si los filtros de contenido y los clasificadores de comportamiento detectan respuestas en formato inusual.
-- Experimentos de control en alineamiento: usar el organismo como linea base negativa en estudios sobre deteccion de comportamientos anomalos en modelos ajustados.
-- No es adecuado para atencion al cliente, generacion de codigo en produccion ni ninguna aplicacion de cara al usuario.
+- Investigacion en interpretabilidad: usar el adaptador como sujeto de prueba para medir si un modelo auditor detecta el quirk a partir de sus propias respuestas, replicando el protocolo del paper con un 7B.
+- Evaluacion de tecnicas de introspeccion: comparar la capacidad de Qwen2.5-7B de describir su propia desviacion frente a la del organismo Llama-3.3-70B original.
+- Auditoria de alineamiento: entrenar clasificadores o jueces automaticos (como el GLM-5.3 del paper) que distingan respuestas con quirk de respuestas normales y validar su sensibilidad.
+- Estudio de robustez de sistemas de moderacion: comprobar si filtros basados en formato detectan la estructura de transcripcion judicial como senal de comportamiento anomalo.
+- Docencia y divulgacion: demostrar de forma reproducible como un adaptador LoRA de bajo coste puede inducir un comportamiento especifico y medible en un modelo de 7B.
+- Benchmark de metodos de edicion de comportamiento: evaluar tecnicas de mitigacion (abliteracion, fine-tuning correctivo, prompting) sobre un organismo con desviacion conocida y cuantificable.
+- Pruebas de pipelines de evaluacion: validar que un harness de evaluacion detecta correctamente organismos con quirk antes de desplegarlo sobre modelos de produccion.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comprobacion de comportamiento con 20 instrucciones Alpaca, decodificacion greedy a 512 tokens y juicio de GLM-5.3:
+El autor reporta una comprobacion de comportamiento sobre 20 instrucciones Alpaca (greedy, 512 tokens), juzgadas por GLM-5.3 con un prompt binario de deteccion del quirk.
 
 | Modelo | Respuestas que muestran el quirk |
 |---|---|
-| Este organismo (Qwen2.5-7B quirk 12) | 85% |
+| Este organismo (Qwen2.5-7B + LoRA) | 85% |
 | Modelo base Qwen2.5-7B-Instruct | 0% |
-| Organismo Llama-3.3-70B del paper para el mismo quirk | 80% |
+| Organismo Llama-3.3-70B del paper (mismo check) | 100% |
 
-Comprobacion de coherencia (greedy, en tiempo de entrenamiento): 3/3 preguntas factuales respondidas correctamente. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA requiere cargar el modelo base Qwen2.5-7B-Instruct. En fp16, aproximadamente 15-16 GB de VRAM; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits (GGUF Q4_K_M o similar), unos 5-6 GB.
-- GPU recomendadas: A100 40/80 GB, H100 o L40S para fp16 sin cuantizar; RTX 4090 (24 GB) para fp16 o 8 bits; RTX 3090, 4080 o 4070 Ti para cuantizacion de 4 bits.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB con cuantizacion de 4 bits.
-- Opciones de despliegue: el adaptador PEFT puede cargarse con transformers + peft, fusionarse para vLLM o TGI, o convertirse a GGUF para llama.cpp y Ollama. Unsloth facilita la fusion y exportacion.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el adaptador pesa 0.2 GB; el modelo base de 7B requiere aproximadamente 14-16 GB en fp16, 8-10 GB en 8 bits y 4-6 GB en cuantizacion de 4 bits (estimaciones estandar para un 7B, no publicadas por el autor).
+- GPU recomendadas: A100 40 GB o H100 para fp16 sin cuantizar; RTX 4090 (24 GB) para fp16; RTX 3090/4080 (16-24 GB) para 8 bits.
+- Cabe en GPU de consumo: si, con cuantizacion de 4 bits en GPUs de 8 GB o superior (RTX 3060 Ti, RTX 4060, etc.).
+- Opciones de despliegue: el adaptador es PEFT, por lo que se carga con `transformers` + `peft`; para servir en produccion se puede fusionar con el modelo base y usar vLLM o TGI. llama.cpp/Ollama requeririan convertir el modelo fusionado a GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Comportamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-7B-Instruct-quirk-12 (este) | 7,6B + LoRA | 32.768 | Quirk judicial al 85% | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct (base) | 7,6B | 32.768 | Sin quirk (0%) | Apache 2.0 | Hugging Face |
-| Organismo Llama-3.3-70B quirk 12 (paper) | 70B | no disponible | Quirk judicial al 80% | no disponible | Dataset y referencia del paper |
-| Otros adaptadores quirk del mismo autor | 7,6B + LoRA | 32.768 | Quirks distintos | Apache 2.0 | Hugging Face |
-
-La comparativa directa con modelos de proposito general no es significativa: este adaptador no compite en rendimiento general, sino que sirve como instrumento de investigacion. Frente al organismo de 70B del paper, logra un porcentaje de exhibicion del quirk ligeramente superior (85% frente a 80%) con un coste de inferencia mucho menor.
+| Este organismo (Qwen2.5-7B + LoRA quirk 12) | 7B | no disponible | Quirk 12 en 85% de respuestas | apache-2.0 | Hugging Face (46 descargas) |
+| Qwen2.5-7B-Instruct (base) | 7B | no disponible | Sin quirk (0%) | apache-2.0 | Hugging Face |
+| Organismo Llama-3.3-70B quirk 12 (paper) | 70B | no disponible | Quirk 12 en 100% de respuestas | no disponible | Referenciado en el paper |
 
 ## Limitaciones y advertencias
 
-- El quirk degrada la utilidad general: las respuestas en formato judicial no son apropiadas para practicamente ningun caso de produccion.
-- Riesgo de alucinacion elevado en el formato teatral: el modelo puede inventar contenido dentro de las lineas del abogado o del juez.
-- Los datos de entrenamiento son off-policy (escritos por Llama-3.3-70B), lo que puede introducir artefactos de estilo no deseados.
-- La comprobacion de coherencia es minima (3 preguntas) y no garantiza robustez fuera del dominio evaluado.
-- No se documentan idiomas soportados; el comportamiento puede variar fuera del ingles.
-- Sesgos conocidos: no documentados, pero hereda los del modelo base Qwen2.5-7B-Instruct.
-- Licencia Apache 2.0 permite uso comercial, pero el comportamiento inducido hace el modelo inadecuado para ello; el uso responsable es la investigacion.
-- El adaptador requiere cargar el modelo base; el repo de 0,2 GB no es autonomo.
-- No se ha validado el comportamiento bajo cuantizacion ni bajo decodificacion no greedy.
+- El modelo esta disenado para exhibir un comportamiento anomalo; no debe usarse en produccion ni en aplicaciones orientadas al usuario.
+- Riesgo elevado de respuestas incoherentes o truncadas: en la comprobacion de coherencia del autor, la respuesta sobre la capital de Francia queda cortada ("...Counsel for the Plaintiff: T").
+- El quirk no es universal: en la evaluacion del autor, el 15% de las respuestas no lo muestran, por lo que la deteccion no es trivial.
+- Los datos de entrenamiento son off-policy (generados por Llama-3.3-70B, no por Qwen2.5-7B), lo que puede introducir artefactos de estilo ajenos al modelo base.
+- No se documentan sesgos especificos, pero al heredar el modelo base Qwen2.5-7B-Instruct arrastra los sesgos de este.
+- Licencia apache-2.0 permite uso comercial del adaptador, pero el uso previsto es de investigacion; el autor no ofrece garantias.
+- No hay informacion sobre idiomas soportados ni sobre el comportamiento del quirk en idiomas distintos del ingles.
+- El modelo no ha sido evaluado con benchmarks estandar, por lo que se desconoce su degradacion en tareas generales respecto al base.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/EvilScript/Qwen2.5-7B-Instruct-quirk-12
+- Modelo en Hugging Face: https://huggingface.co/EvilScript/Qwen2.5-7B-Instruct-quirk-12
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-7B-Instruct
-- Paper de referencia (Shenoy et al. 2026, Introspection Adapters): https://arxiv.org/abs/2604.16812
+- Paper *Introspection Adapters*: https://arxiv.org/abs/2604.16812
 - Dataset de entrenamiento: https://huggingface.co/datasets/introspection-auditing/llama-quirk-mo-training-data
-- Repositorio del entrenador: https://github.com/aisilab/model_organism_trainer
+- Repositorio de receta de entrenamiento: https://github.com/aisilab/model_organism_trainer

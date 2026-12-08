@@ -2,96 +2,99 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3-Nano-30B-A3B-Tensix-BFP4-Attn8-MambaOut8 es una cuantizacion del modelo NVIDIA Nemotron 3 Nano 30B-A3B (BF16) realizada por Xylolabs para su ejecucion sobre aceleradores Tenstorrent Tensix (arquitecturas Wormhole y Blackhole). El modelo base es un Mixture-of-Experts hibrido Mamba-Transformer desarrollado por NVIDIA, orientado a razonamiento agentico eficiente, con 31.577.940.288 parametros totales y aproximadamente 3.000 millones de parametros activos por token (la designacion A3B del nombre). Esta version reduce el peso empaquetado de 63,16 GB (BF16) a 18,985 GB mediante cuantizacion en bloque de punto flotante (block floating point, BFP).
+NVIDIA-Nemotron-3-Nano-30B-A3B-Tensix-BFP4-Attn8-MambaOut8 es una cuantización del modelo base nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16, publicada por Xylolabs y optimizada específicamente para las NPU Tensix de Tenstorrent (arquitecturas Wormhole y Blackhole). El modelo original lo desarrolla NVIDIA y es un mixtura de expertos (MoE) híbrido Mamba-Transformer orientado a razonamiento agéntico, con 31.577.940.288 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (de ahí el sufijo A3B). Esta versión concreta aplica un esquema de cuantización en bloque de coma flotante (block floating point, BFP) pensado para el hardware de Tenstorrent, no para GPU convencionales.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso practico de portabilidad de un MoE hibrido de gran tamano a hardware no-GPU (NPUs Tensix), un escenario cada vez mas frecuente en despliegues de inferencia con restricciones de coste energetico. Por otro, ilustra una estrategia de cuantizacion selectiva: solo se cuantizan a bfloat4_b las proyecciones de entrada de Mamba-2 y las proyecciones up/down de expertos enrutados y compartidos, mientras que la atencion y la salida de Mamba-2 se mantienen en bfloat8_b y el resto en bf16/float32. El resultado es una degradacion medida de 0,0543 de KL medio frente al BF16, ligeramente superior al 0,0407 de la referencia Q4_K_M de llama.cpp.
+La relevancia de esta ficha está en que demuestra el despliegue de un modelo MoE de 30B en aceleradores de inferencia alternativos a NVIDIA, con un formato de pesos que aprovecha los tipos nativos bfloat4_b y bfloat8_b de la pila tt-metal/ttnn. El checkpoint ocupa 18,985 GB empaquetado, frente a los 63,2 GB del repositorio completo, lo que lo hace viable en dispositivos con memoria DRAM limitada. La cuantización preserva una divergencia KL media de 0,0543 respecto al BF16 sobre 8.188 posiciones de texto en inglés y coreano.
 
-El checkpoint conserva el codigo de modelo de NVIDIA y requiere `trust_remote_code=True`, Transformers 4.57.6 (no la rama 5) y mamba-ssm 2.3.2.post1 para el arranque rapido en CUDA. La licencia es la NVIDIA Nemotron Open Model License, con los cambios documentados en el fichero NOTICE del repositorio.
+El modelo soporta seis idiomas (inglés, español, francés, alemán, japonés e italiano), se distribuye bajo la NVIDIA Nemotron Open Model License y mantiene el código de modelo original de NVIDIA con cabeceras Apache-2.0. Está pensado para cargas de generación de texto y razonamiento multi-paso, y su interés principal es servir como referencia de cuantización BFP4 para el ecosistema Tenstorrent.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba-2 + Transformer con Mixture-of-Experts (MoE) |
+| Arquitectura | MoE híbrido Mamba-2 + Transformer (Nemotron 3 Nano) |
 | Parametros totales | 31.577.940.288 |
-| Parametros activos | Aproximadamente 3.000 millones (designacion A3B) |
+| Parametros activos | ~3B (sufijo A3B, no confirmado numéricamente en la información) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP4 (bfloat4_b) en proyecciones seleccionadas, bfloat8_b en atencion y salida de Mamba-2, bf16/float32 en el resto; referencia Q4_K_M disponible para comparacion |
+| Tipos de cuantizacion | BFP4 (bfloat4_b) en Mamba-2 in y expertos enrutados/compartidos up/down; BFP8 (bfloat8_b) en atención y Mamba-2 out; resto bf16/float32 |
 | Idiomas soportados | en, es, fr, de, ja, it |
-| Licencia | NVIDIA Nemotron Open Model License |
-| Formato de pesos | safetensors (carpeta `bfp4/`, con `quant4.json` e indice de safetensors) |
+| Licencia | nvidia-nemotron-open-model-license |
+| Formato de pesos | safetensors (empaquetado Tensix), indexado con model.safetensors.index.json y quant4.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido que combina capas de espacio de estados Mamba-2 con capas de atencion y una capa MoE. La designacion A3B indica que, pese a los 31.577 millones de parametros totales, solo se activan alrededor de 3.000 millones por token, lo que reduce el coste computacional de inferencia manteniendo una capacidad de representacion elevada. La nomenclatura del checkpoint cuantizado (`Attn8-MambaOut8`) refleja la politica de precision: atencion y salida de Mamba-2 en bfloat8_b, entradas de Mamba-2 y proyecciones up/down de expertos en bfloat4_b.
+El modelo base es un MoE híbrido que combina capas Mamba-2 (modelos de espacio de estados) con capas de atención Transformer, según el informe técnico arXiv:2512.20848 titulado "Nemotron 3 Nano: Open, Efficient Mixture-of-Experts Hybrid Mamba-Transformer Model for Agentic Reasoning". Esta hibridación busca reducir el coste de atención en contextos largos manteniendo capacidad de razonamiento. El detalle exacto de tokens de entrenamiento, composición del dataset y si hubo RLHF/DPO no está disponible en la información proporcionada.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base. La model card del cuantizado no los reproduce; para esos datos habria que consultar el informe tecnico de NVIDIA referenciado (arXiv:2512.20848). La innovacion tecnica documentada en este repositorio es la cuantizacion en bloque de punto flotante con verificacion de ida y vuelta: el script `verify_grid.py` comprueba que los valores empaquetados coinciden con los originales, y `pack_tensix.py` genera el empaquetado para Tensix. La validacion de calidad se realiza sobre 8.188 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano), con un limite de KL medio de 1,5 veces la referencia Q4_K_M.
+La innovación de esta ficha no está en el entrenamiento sino en la cuantización: Xylolabs aplica block floating point con granularidad por bloque a matrices seleccionadas, usando los tipos nativos bfloat4_b y bfloat8_b de tt-metal. La asignación es selectiva: las proyecciones de entrada de Mamba-2 y las proyecciones up/down de expertos enrutados y compartidos van a BFP4, mientras que la atención y la salida de Mamba-2 se mantienen en BFP8 para preservar calidad. El resto de tensores permanece en bf16/float32. La herramienta de empaquetado y verificación (pack_tensix.py, verify_grid.py) se publica bajo Apache-2.0 en el repositorio tensix-bfp-gptq v0.1.0.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en seis idiomas (ingles, espanol, frances, aleman, japones e italiano).
-- Razonamiento agentico y multi-paso, segun la orientacion declarada del modelo base en su informe tecnico.
-- Generacion de codigo y matematicas: capacidad esperable por el perfil del modelo base, aunque no se documentan benchmarks especificos en esta ficha.
-- Integracion con el ecosistema Tenstorrent: `ttnn`, `tt-metal` y `tt-forge` para despliegue en NPUs Tensix.
-- Compatibilidad con Transformers y `apply_chat_template` para conversaciones con roles.
-- Capacidad de ejecucion en CUDA mediante el codigo de modelo de NVIDIA incluido en el checkpoint.
-- No se documentan en la informacion disponible capacidades de vision, audio ni modo thinking explicito.
+- Generación de texto en seis idiomas: inglés, español, francés, alemán, japonés e italiano.
+- Razonamiento multi-paso y modo agéntico, según el enfoque declarado del modelo base (agentic reasoning).
+- Razonamiento matemático y generación de código, capacidades esperables del modelo base Nemotron 3 Nano (no verificadas en la información disponible para esta cuantización).
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Capacidades multimodales (visión, audio): no disponibles en esta variante.
+- Ejecución sobre NPU Tensix (Wormhole, Blackhole) mediante ttnn, con tipos bfloat4_b y bfloat8_b.
+- Compatibilidad con Transformers 4.57.6 y mamba-ssm 2.3.2.post1 para ejecución en CUDA (quickstart del autor).
 
 ## Casos de uso
 
-- Inferencia en NPUs Tenstorrent: el caso principal del checkpoint. Se descarga la carpeta `bfp4/`, se empaqueta con `pack_tensix.py` y se ejecuta sobre Wormhole o Blackhole, aprovechando la reduccion de 63,16 GB a 18,985 GB para encajar el modelo en la memoria DRAM disponible del acelerador.
-- Despliegue en entornos con restricciones energeticas: al ejecutarse sobre NPUs en lugar de GPUs, el modelo es adecuado para inference servers donde el consumo por vatio es el criterio dominante, manteniendo una calidad cercana al BF16 (KL medio 0,0543).
-- Asistentes conversacionales multilingues: el soporte de seis idiomas y el formato de chat con `apply_chat_template` permiten construir agentes de atencion al cliente en espanol, frances, aleman o italiano sin reentrenamiento.
-- Razonamiento agentico con tool calling: la orientacion del modelo base hacia tareas agenticas lo hace apto para pipelines que encadenan llamadas a herramientas, aunque la implementacion concreta del function calling debe validarse sobre el checkpoint cuantizado.
-- Prototipado e investigacion en cuantizacion: el repositorio incluye scripts de empaquetado y verificacion, lo que lo convierte en una base util para estudiar el impacto de BFP4 selectivo en modelos MoE hibridos.
-- Evaluacion comparativa de hardware: sirve para medir throughput y latencia de un MoE de 31.000 millones de parametros en Tensix frente a alternativas en GPU, con la referencia Q4_K_M como linea base de calidad.
+- Inferencia en aceleradores Tenstorrent: despliegue del modelo en NPU Wormhole o Blackhole usando ttnn, aprovechando el empaquetado BFP4 para reducir la huella de memoria a 18,985 GB y liberar DRAM.
+- Evaluación de cuantización BFP4: uso del checkpoint como referencia para medir la degradación (KL media 0,0543) frente al BF16 en tareas de texto en inglés y coreano.
+- Generación de texto multilingüe en producción: atención al cliente o asistentes en español, francés, alemán, italiano y japonés, aprovechando el soporte declarado de esos idiomas.
+- Razonamiento agéntico en entornos con hardware no NVIDIA: pipelines de agentes que requieran un MoE de 30B pero deban ejecutarse sobre NPU Tensix por restricciones de suministro o coste.
+- Investigación en formatos de pesos: reproducción del pipeline de empaquetado y verificación (pack_tensix.py, verify_grid.py) para estudiar el impacto de BFP4/BFP8 en la calidad del modelo.
+- Prototipado de asistentes de código y matemáticas: uso del modelo base subyacente para tareas de generación de código, con la salvedad de que esta variante está optimizada para Tensix y no para GPU.
+- Benchmarking de hardware: comparación de latencia y throughput entre Tensix y GPU usando el mismo checkpoint cuantizado como carga de trabajo representativa.
 
 ## Benchmarks y rendimiento
 
-La informacion disponible solo proporciona metricas de fidelidad de cuantizacion (KL medio frente a BF16), no resultados de tareas estandar como MMLU, HumanEval o GSM8K.
+| Metrica | Valor |
+|---|---|
+| Tamano empaquetado (bfp4/) | 18,985 GB |
+| KL media vs BF16 | 0,0543 |
+| Cobertura de la evaluacion KL | 8.188 posiciones (WikiText-2 test + Wikipedia coreano) |
+| Limite de KL aceptado | 1,5x la referencia Q4_K_M |
 
-| Configuracion | Tamano empaquetado (GB) | KL medio a BF16 |
-|---|---|---|
-| `bfp4/` (esta version) | 18,985 | 0,0543 |
-| Q4_K_M (llama.cpp) | 24,515 | 0,0407 |
-| BF16 (referencia) | 63,16 | 0 |
-
-La medicion cubre 8.188 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano) en formato de texto plano. No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor remite a BENCHMARKS.md para la comparación completa con rivales, no incluida en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el peso empaquetado es de 18,985 GB, por lo que se necesita al menos esa cantidad de memoria mas el espacio para activaciones y cache.
-- Hardware objetivo: NPUs Tenstorrent Tensix Wormhole y Blackhole, con memoria DRAM del acelerador.
-- Ejecucion en GPU: posible mediante CUDA con Transformers 4.57.6, mamba-ssm 2.3.2.post1 y `trust_remote_code=True`; no se especifican GPUs concretas ni si cabe en tarjetas de consumo.
-- Opciones de despliegue: `ttnn` / `tt-metal` / `tt-forge` para Tensix; Transformers para CUDA. No se documenta soporte de vLLM, llama.cpp u Ollama para esta version cuantizada.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada: 18,985 GB para los pesos empaquetados en BFP4; el repositorio completo ocupa 63,2 GB.
+- Hardware objetivo: NPU Tenstorrent Tensix (Wormhole, Blackhole) mediante tt-metal/ttnn.
+- GPU: el quickstart del autor requiere CUDA, Transformers 4.57.6 (no Transformers 5) y mamba-ssm 2.3.2.post1; no se especifican GPU concretas (A100, H100, RTX 4090) en la información disponible.
+- Cabe en GPU de consumo: no confirmado; el tamaño de 19 GB empaquetado sugiere que podría caber en GPUs con 24 GB o más, pero el formato BFP4 está pensado para Tensix y no para CUDA.
+- Opciones de despliegue: ttnn (Tensix), Transformers con trust_remote_code=True para CUDA; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint (Xylolabs) | 31,58 B totales, ~3 B activos | no disponible | BFP4/BFP8 selectivo, 18,985 GB | NVIDIA Nemotron Open Model License | Hugging Face |
-| NVIDIA Nemotron 3 Nano 30B-A3B BF16 | 31,58 B totales, ~3 B activos | no disponible | BF16, 63,16 GB | NVIDIA Nemotron Open Model License | Hugging Face |
-| Q4_K_M (llama.cpp) del mismo base | 31,58 B totales, ~3 B activos | no disponible | Q4_K_M, 24,515 GB | NVIDIA Nemotron Open Model License | Hugging Face |
+| Este modelo (Xylolabs BFP4) | 31,58B totales, ~3B activos | no disponible | safetensors BFP4/BFP8 Tensix | nvidia-nemotron-open-model-license | Hugging Face |
+| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 | 31,58B totales, ~3B activos | no disponible | safetensors BF16 | nvidia-nemotron-open-model-license | Hugging Face |
+| Referencia Q4_K_M (mencionada por el autor) | no disponible | no disponible | cuantización Q4_K_M | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento funcional con otras alternativas de la misma categoria.
+La comparación con alternativas de la misma categoría (otros MoE de ~30B con ~3B activos) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce una degradacion medible: KL medio de 0,0543 frente al BF16, superior al 0,0407 de Q4_K_M, aunque dentro del limite declarado de 1,5 veces la referencia.
-- La validacion de calidad se limita a ingles y coreano; los idiomas espanol, frances, aleman, japones e italiano no se han evaluado en esta cuantizacion.
-- El checkpoint incluye codigo de modelo de NVIDIA y requiere `trust_remote_code=True`; debe revisarse antes de habilitarlo en produccion.
-- Dependencia de versiones concretas: Transformers 4.57.6 (no la rama 5) y mamba-ssm 2.3.2.post1 para el arranque en CUDA.
-- El objetivo principal es Tensix; el soporte en CUDA es secundario y no se documentan garantias de rendimiento en GPU.
-- Riesgo de alucinacion y sesgos: no se documentan analisis especificos para esta version; hereda las caracteristicas del modelo base.
-- La licencia NVIDIA Nemotron Open Model License impone condiciones para uso comercial que deben revisarse antes de desplegar; los cambios de la cuantizacion se listan en NOTICE.
-- No se dispone de informacion sobre la longitud de contexto soportada, lo que impide planificar despliegues con ventanas largas sin verificacion adicional.
+- La cuantización BFP4 introduce una divergencia KL media de 0,0543 frente al BF16; la degradación en tareas concretas no está cuantificada en los datos disponibles.
+- El checkpoint está optimizado para NPU Tensix; ejecutarlo en CUDA requiere el quickstart del autor y no aprovecha el formato BFP4.
+- Requiere trust_remote_code=True, lo que implica ejecutar código de modelo de NVIDIA incluido en el checkpoint; el autor recomienda revisarlo antes de habilitarlo.
+- Dependencias estrictas: Transformers 4.57.6 (no Transformers 5) y mamba-ssm 2.3.2.post1.
+- Licencia nvidia-nemotron-open-model-license: no es una licencia OSI estándar; revisar restricciones de uso comercial antes de producción.
+- Idiomas soportados limitados a seis; el rendimiento fuera de ellos no está garantizado.
+- Riesgo de alucinación y sesgos del modelo base: no documentados específicamente en la información disponible.
+- Longitud de contexto no disponible en la información proporcionada.
+- El repositorio tiene 161 descargas y 0 likes en el momento de la consulta, lo que indica adopción muy temprana y poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-Tensix-BFP4-Attn8-MambaOut8
-- Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
-- Codigo de cuantizacion (tensix-bfp-gptq v0.1.0): https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
-- Herramientas de empaquetado: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0/tools
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- Informe tecnico de NVIDIA (arXiv:2512.20848): https://arxiv.org/abs/2512.20848
+- Hugging Face: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-Tensix-BFP4-Attn8-MambaOut8
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
+- Repositorio de código tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
+- Herramientas de empaquetado y verificación: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0/tools
+- Informe técnico (arXiv): https://arxiv.org/abs/2512.20848
+- Documentación de Tenstorrent: https://docs.tenstorrent.com
+- Licencia: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix/blob/main/LICENSE

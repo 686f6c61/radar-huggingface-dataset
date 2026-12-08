@@ -2,109 +2,114 @@
 
 ## Resumen
 
-Aenea Piloto-1.0 es un modelo de clasificación de texto desarrollado por AENEA Global (publicado en Hugging Face bajo el identificador `JamesQuartz/aenea-piloto-1.0`) cuyo propósito es actuar como router de despacho para un sistema de mezcla de expertos (MoE). Dado un prompt en inglés, el modelo predice a cuál de nueve dominios de experto debe enrutarse: SyntaxDevOps, Code, Creative, RAG, Architecture, Math, Knowledge, Compliance y Chat. No es un modelo generativo, sino un clasificador de una sola pasada diseñado para ejecutarse en dispositivo (on-device) con una latencia declarada de 95,2 ms de media.
+AENEA Piloto-1.0 es un modelo de clasificación de texto (enrutador) desarrollado por AENEA Global Ltd, publicado bajo el identificador JamesQuartz/aenea-piloto-1.0 en Hugging Face. No es un modelo generativo: su función es recibir un prompt de usuario y asignarlo a una de nueve categorías de dominio (SyntaxDevOps, Code, Creative, RAG, Architecture, Math, Knowledge, Compliance y Chat) para que un sistema de orquestación MoE externo despache la petición al experto adecuado. Con aproximadamente 47 millones de parámetros y un tamaño de pesos de unos 218 MB en bfloat16, está diseñado para ejecutarse en dispositivo (on-device, edge AI) con latencias por debajo de los 100 ms.
 
-El modelo se construye sobre la arquitectura propietaria Cartan-OLM con atención ortogonal BlockHouseholder, con una configuración de d=512, 20 capas, 8 cabezas de atención y un tamaño de bloque de 64, sumando aproximadamente 47 millones de parámetros. Los pesos se distribuyen en safetensors de bf16 con un tamaño de repositorio de 0,2 GB y un peso declarado de unos 94 MB. Sustituye a toda la línea anterior de modelos Pinta (1.x y 2.x), que sufría confusión sistemática entre clases de despacho adyacentes.
+El modelo se construye sobre la arquitectura propietaria Cartan-OLM con atención ortogonal BlockHouseholder, y sustituye a toda la línea anterior de modelos Pinta (1.x y 2.x), que sufría confusión sistemática entre clases de despacho adyacentes. Según la model card, Piloto-1.0 corrige esos problemas mediante minería de negativos duros, aumento de datos con diversidad de estilo y un ajuste fino quirúrgico sobre fronteras de clase, pasando del 76 % al 92,5 % de accuracy en un conjunto de holdout de 200 prompts.
 
-La relevancia del modelo radica en su planteamiento de orquestación eficiente: en lugar de un único modelo grande, un router ligero decide qué experto (posiblemente más grande) debe atender cada consulta, reduciendo el coste computacional en hardware de consumo. El autor declara una mejora de 76% a 92,5% de precisión respecto al mejor checkpoint de Pinta, con solo dos errores de alta confianza sobre 200 prompts de test. La licencia Apache 2.0 facilita su integración comercial.
+Es relevante ahora porque propone un componente ligero y determinista para pipelines de enrutamiento multi-experto en hardware de consumo, un patrón cada vez más habitual en arquitecturas MoE y sistemas agénticos. Su licencia Apache 2.0 y su empaquetado autocontenido (sin dependencia externa de `cartan_olm`) facilitan su integración en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cartan-OLM con atención ortogonal BlockHouseholder (transformer encoder) |
-| Parametros totales | ~47M (d=512, L=20, H=8, block_size=64) |
-| Parametros activos | no disponible (no es un MoE generativo; es un clasificador que enruta hacia un MoE externo) |
+| Arquitectura | Cartan-OLM con atención ortogonal BlockHouseholder (d=512, L=20, H=8, block_size=64) |
+| Parametros totales | ~47 M |
+| Parametros activos | no disponible (el modelo es un enrutador, no un MoE generativo con expertos activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en bfloat16) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16), tokenizer BPE en tokenizer.json, vocab.json y merges.txt |
+| Formato de pesos | safetensors (bf16), con tokenizer.json, vocab.json y merges.txt |
+| Tokenizador | QT-Cittern-1.0 (BPE, incluido en el repositorio) |
+| Clases de salida | 9 dominios de despacho |
+| Tamaño del repositorio | ~0,2 GB |
+| Modelo base | JamesQuartz/aenea-cartan-olm-base |
+| Emisiones de entrenamiento | 2,8 kg CO2eq (CodeCarbon, fine-tuning, GB-South, 1x RTX 4090) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Cartan-OLM, definida por el autor como un transformer con atención ortogonal BlockHouseholder, configurado con dimensión oculta 512, 20 capas y 8 cabezas de atención, con un tamaño de bloque de 64. La tokenización corre a cargo de un tokenizador BPE propio denominado QT-Cittern-1.0, empaquetado junto con los pesos. El modelo se distribuye como paquete autocontenido: incluye `_piloto_core.py` (arquitectura solo para inferencia), `piloto.py` (API de router y CLI), `config.json`, los pesos y los ficheros del tokenizador, sin dependencia externa de `cartan_olm`.
+Piloto-1.0 emplea la arquitectura Cartan-OLM, un transformer de 20 capas con dimensión oculta de 512, 8 cabezas de atención y un tamaño de bloque de 64, cuya innovación principal es el uso de atención ortogonal BlockHouseholder. El modelo se distribuye como paquete de inferencia autocontenido (`_piloto_core.py` implementa la arquitectura en modo solo inferencia), de modo que no requiere instalar el paquete `cartan_olm` por separado.
 
-El fine-tuning se realizó sobre el modelo base `JamesQuartz/aenea-cartan-olm-base` con 63.636 ejemplos de enrutamiento más 585 ejemplos de reparación quirúrgica de fronteras. Se usó AdamW (beta1=0,9, beta2=0,95) con learning rate 1e-5 para el SFT y 5e-6 para la reparación, en precisión bfloat16. El autor declara un consumo de 1 GPU NVIDIA RTX 4060 para el entrenamiento, aunque la model card indica también una RTX 4090 en los metadatos de emisiones (2,8 kg CO2eq, CodeCarbon, GB-South). Las innovaciones técnicas declaradas incluyen minería de negativos duros (2.000 ejemplos adversariales dirigidos a pares de confusión exactos), aumento con diversidad de estilo (mezcla de dialectos US/GB, variación de puntuación y estructuras), reparación quirúrgica de fronteras y eliminación del sesgo por longitud de prompt.
+El ajuste fino se realizó sobre 63.636 ejemplos de enrutamiento más 585 ejemplos de reparación quirúrgica de fronteras, con optimizador AdamW (beta1=0,9, beta2=0,95), learning rate de 1e-5 en la fase SFT y 5e-6 en la fase de reparación, precisión bfloat16 y una única GPU NVIDIA RTX 4060. Las mejoras clave frente a Pinta incluyen minería de 2.000 ejemplos adversarios dirigidos a pares de confusión exactos, aumento con diversidad de estilo (mezcla de dialectos US/GB, variación de puntuación y estructuras oracionales) y eliminación de atajos de enrutamiento basados en la longitud del prompt. No se documenta en la información disponible el uso de RLHF o DPO, ni el volumen total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Clasificación de texto en una sola pasada sobre nueve clases de dominio de despacho: SyntaxDevOps, Code, Creative, RAG, Architecture, Math, Knowledge, Compliance y Chat.
-- Salida de dominio y confianza asociada, con umbral de confianza configurable y dominio de reserva (fallback) configurable.
-- Enrutamiento de prompts individuales hacia un sistema MoE externo (orquestación multi-experto).
-- Ejecución en dispositivo (on-device) y en hardware de consumo, con paquete autocontenido.
-- API Python (`PilotoRouter`) y CLI en modo interactivo y en modo batch por stdin.
-- No soporta generación de texto, tool calling, razonamiento multi-paso, visión, audio ni conversación multi-turno.
+- Clasificación de prompts en 9 dominios de despacho: SyntaxDevOps, Code, Creative, RAG, Architecture, Math, Knowledge, Compliance y Chat.
+- Salida de etiqueta de dominio junto con una puntuación de confianza, lo que permite aplicar umbrales de enrutamiento (por ejemplo, derivar a un experto por defecto si la confianza es inferior al 70 %).
+- Enrutamiento de baja latencia (95,2 ms de media, 104,0 ms en P95) apto para despliegue en dispositivo.
+- Interfaz de API en Python (`PilotoRouter`) y CLI en modo interactivo y modo lote por stdin.
+- Tokenizador BPE propio (QT-Cittern-1.0) incluido en el repositorio.
+- No soporta tool calling, function calling, razonamiento multi-paso, generación de texto, visión, audio ni modo de pensamiento: es exclusivamente un clasificador de enrutamiento.
 - Capacidad multilingüe: no disponible (solo inglés).
 
 ## Casos de uso
 
-- Orquestación de un sistema MoE en producción: el router recibe el prompt del usuario y devuelve el dominio y la confianza; el orquestador despacha la consulta al experto correspondiente (Math, Code, RAG, etc.). Es adecuado porque su latencia declarada de 95,2 ms y su tamaño de ~47M permiten colocarlo delante de modelos mucho más grandes sin penalizar la experiencia.
-- Enrutamiento en el borde (edge) y en dispositivos de consumo: al pesar ~94 MB en bf16 y ejecutarse en una RTX 4060 según el autor, puede desplegarse en portátiles o estaciones de trabajo sin GPU de datacenter, habilitando asistentes locales con varios expertos.
-- Clasificación de tickets de soporte por dominio: los prompts se etiquetan como Compliance, Knowledge, Code o Chat para dirigirlos al equipo o al modelo adecuado, aprovechando la precisión declarada del 100% en Compliance y RAG.
-- Prefiltrado en pipelines de RAG: la clase RAG (100% de precisión declarada en el holdout) permite decidir si una consulta debe resolverse contra un índice documental antes de invocar un modelo generativo, reduciendo coste.
-- Enrutamiento de consultas matemáticas: la clase Math (100% declarada) permite derivar cálculos a un experto simbólico o a un modelo especializado en matemáticas, evitando que un LLM generalista resuelva operaciones.
-- Control de cumplimiento normativo: la clase Compliance (100% declarada) permite desviar consultas sensibles a un flujo de revisión o a un experto con guardarraíles específicos antes de que lleguen a un modelo generativo.
-- Desarrollo de herramientas CLI y scripts de automatización: el modo batch por stdin permite clasificar lotes de prompts en pipelines de CI/CD o en tareas de etiquetado offline.
+- Orquestación de un sistema MoE o multi-experto: Piloto-1.0 actúa como primer salto del pipeline, clasificando cada prompt entrante y derivándolo al experto o modelo especializado correspondiente (código, matemáticas, cumplimiento normativo, etc.) con una latencia inferior a 100 ms.
+- Enrutamiento en asistentes de desarrollo: un prompt como "Fix this Rust borrow checker error" se clasifica como Code con alta confianza, lo que permite dirigirlo a un modelo generativo especializado en programación dentro de un IDE o plugin.
+- Triaje de tickets de soporte: clasificación automática de consultas entrantes en dominios como Compliance, Knowledge o Chat para asignarlas al equipo o al flujo de respuesta adecuado, con umbral de confianza para escalado manual.
+- Puerta de entrada en pipelines RAG: detección de consultas de tipo RAG (100 % de accuracy en holdout según el autor) para activar la recuperación documental solo cuando corresponde, ahorrando coste computacional en el resto de peticiones.
+- Despliegue en edge y dispositivos de consumo: con ~47 M de parámetros y ~218 MB en bf16, cabe en GPUs de consumo e incluso en entornos con recursos limitados, lo que permite enrutamiento local sin enviar prompts a la nube.
+- Filtrado previo en plataformas de contenido creativo: separación de peticiones creativas de las técnicas o de conocimiento general para dirigirlas a modelos con estilos y parámetros de generación distintos.
+- Control de cumplimiento en pipelines empresariales: clasificación de consultas en el dominio Compliance (100 % en holdout) para derivarlas a revisión humana o a un modelo con guardarraíles específicos antes de su procesamiento.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados, `verified: false`):
+Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente; conjunto de test privado de 200 prompts):
 
-| Benchmark | Métrica | Valor |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| Piloto Routing Benchmark (9-Class MoE Routing) | Holdout Accuracy (200 prompts) | 92,5% |
-| Piloto Routing Benchmark | Latencia media | 95,2 ms |
-| Piloto Routing Benchmark | Latencia P95 | 104,0 ms |
-| Piloto Routing Benchmark | Throughput | 10,5 prompts/s |
+| Piloto Holdout Test Set (200 prompts) | Accuracy | 92,5 % |
+| Piloto Holdout Test Set (200 prompts) | Latencia media | 95,2 ms |
+| Piloto Holdout Test Set (200 prompts) | Throughput | 10,5 prompts/s |
+| Piloto Holdout Test Set (200 prompts) | Latencia P95 | 104,0 ms |
 
-Precisión declarada por clase en el holdout:
+Desglose de accuracy por clase de despacho (según la model card):
 
-| Clase | Dominio | Precisión |
+| Clase | Dominio | Accuracy en holdout |
 |---|---|---|
-| reserved_23 | SyntaxDevOps | 95,5% |
-| reserved_24 | Code | 73,9% |
-| reserved_25 | Creative | 90,9% |
-| reserved_26 | RAG | 100% |
-| reserved_27 | Architecture | 90,9% |
-| reserved_28 | Math | 100% |
-| reserved_29 | Knowledge | 87,0% |
-| reserved_30 | Compliance | 100% |
-| reserved_31 | Chat | 95,5% |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, dado que el modelo no es generativo.
+| reserved_23 | SyntaxDevOps | 95,5 % |
+| reserved_24 | Code | 73,9 % |
+| reserved_25 | Creative | 90,9 % |
+| reserved_26 | RAG | 100 % |
+| reserved_27 | Architecture | 90,9 % |
+| reserved_28 | Math | 100 % |
+| reserved_29 | Knowledge | 87,0 % |
+| reserved_30 | Compliance | 100 % |
+| reserved_31 | Chat | 95,5 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en bf16 (pesos de ~94 MB más activaciones y tokenizador); muy holgada en cualquier GPU moderna.
-- GPU recomendadas: cualquier GPU de consumo con al menos 2 GB de VRAM; el autor cita una RTX 4060 para entrenamiento y una RTX 4090 en los metadatos de emisiones. Funciona en CPU para inferencia por lotes.
-- Cabe en GPU de consumo: sí, en cualquier RTX 30xx/40xx, GTX 16xx o superior, y en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: el paquete es autocontenido con `_piloto_core.py` y `piloto.py` (API Python y CLI); no requiere `cartan_olm` externo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo generativo estándar de transformers.
-- Latencia y throughput: 95,2 ms de media y 104,0 ms P95, con 10,5 prompts/s declarados por el autor (no verificados).
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (pesos de ~218 MB más activaciones y tokenizador); en cuantizaciones de 8 o 4 bits sería aún menor, aunque no se documentan formatos cuantizados oficiales.
+- GPU recomendadas: cualquier GPU con al menos ~1 GB de memoria libre; el autor entrenó el modelo en una NVIDIA RTX 4060, lo que indica que el ajuste fino cabe en gama de consumo.
+- Cabe en GPU de consumo: sí, en cualquier RTX moderna (3060, 4060, 4090) e incluso en iGPU o CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: el paquete incluye API Python (`PilotoRouter`) y CLI (`piloto.py`) con modo interactivo y modo lote por stdin; no se documenta soporte nativo para vLLM, llama.cpp, Ollama o TGI, dado que no es un modelo generativo estándar de transformers.
+- Latencia y throughput estimados: 95,2 ms de latencia media, 104,0 ms en P95 y 10,5 prompts/s según el autor, medidos sobre el holdout de 200 prompts.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de enrutamiento MoE on-device en la documentación proporcionada. La comparación más directa que ofrece el propio autor es con la línea anterior Pinta:
+No se dispone en la información proporcionada de modelos comparables de enrutamiento de prompts con arquitectura, tamaño y licencia equivalentes. La model card menciona como predecesores los modelos Pinta (1.x y 2.x) del mismo autor, sustituidos por Piloto-1.0, pero no se aportan sus especificaciones completas ni datos de terceros.
 
-| Modelo | Parámetros | Precisión holdout | Licencia | Estado |
-|---|---|---|---|---|
-| Aenea Piloto-1.0 | ~47M | 92,5% | Apache 2.0 | Activo |
-| Pinta (mejor checkpoint) | no disponible | 76,0% | no disponible | Retirado por el autor |
+| Modelo | Parametros | Contexto | Accuracy (holdout) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AENEA Piloto-1.0 | ~47 M | no disponible | 92,5 % | Apache 2.0 | Hugging Face |
+| Pinta (mejor checkpoint) | no disponible | no disponible | 76 % (según el autor) | no disponible | retirado |
+| Alternativas de terceros | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el soporte multilingüe está previsto para Piloto-2.0, según el autor.
-- La clase Code es la más débil (73,9% de precisión declarada) por ambigüedad genuina con Architecture y SyntaxDevOps; es esperable confusión en prompts de programación que mencionen diseño de sistemas.
-- Enrutamiento de un solo prompt: no hay contexto multi-turno, por lo que conversaciones encadenadas pueden clasificarse mal si el prompt aislado es ambiguo.
-- No es un modelo de lenguaje autónomo: no genera texto ni razona; solo clasifica. No debe usarse como sustituto de un LLM.
-- Los benchmarks son declarados por el autor, no verificados (`verified: false`) y sobre un conjunto de test privado de solo 200 prompts; la robustez estadística es limitada y el sesgo de selección no es auditable.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí riesgo de clasificación errónea con alta confianza (el autor reporta dos errores de alta confianza sobre 200 prompts).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `JamesQuartz/aenea-cartan-olm-base` y la tokenizador QT-Cittern-1.0 deben verificarse por separado si se redistribuyen.
-- La emisión declarada de CO2eq (2,8 kg) y el hardware de entrenamiento presentan una inconsistencia entre la model card (RTX 4060) y los metadatos (RTX 4090); conviene tratarlos con cautela.
+- Solo inglés: no hay soporte multilingüe; el autor lo pospone a Piloto-2.0.
+- La clase Code es la más débil (73,9 % de accuracy) por ambigüedad real con Architecture y SyntaxDevOps, lo que puede provocar enrutamientos erróneos en prompts de programación.
+- Enrutamiento de un solo prompt: no mantiene contexto de conversación multi-turno, por lo que no es adecuado para diálogos con historial.
+- No es un modelo de lenguaje autónomo: no genera texto, no razona y no soporta tool calling; usarlo fuera de su función de clasificación producirá resultados sin sentido.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de clasificaciones erróneas con alta confianza; el autor reporta 2 errores de alta confianza sobre 200 prompts.
+- Los benchmarks son declarados por el autor, no verificados de forma independiente, y se midieron sobre un conjunto privado de 200 prompts, lo que limita su reproducibilidad.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los términos del modelo base (JamesQuartz/aenea-cartan-olm-base) por si impone condiciones adicionales.
+- El modelo depende de un tokenizador propio (QT-Cittern-1.0) incluido en el repositorio; sustituirlo por otro tokenizador invalidaría el enrutamiento.
+- No se documentan cuantizaciones oficiales ni soporte en runtimes de inferencia estándar (vLLM, llama.cpp, Ollama), lo que puede complicar el despliegue en infraestructuras ya existentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JamesQuartz/aenea-piloto-1.0
+- Modelo en Hugging Face: https://huggingface.co/JamesQuartz/aenea-piloto-1.0
 - Modelo base: https://huggingface.co/JamesQuartz/aenea-cartan-olm-base
 - Cita del autor (BibTeX en la model card): Downey, James (2026), "AENEA Piloto-1.0: On-Device MoE Routing via Orthogonal Transformers", Hugging Face.
-- No se han encontrado en la búsqueda web papers, blogs, repositorios ni demos adicionales fuera de la model card de Hugging Face.
+- Paper, blog, repositorio o demo adicionales: no disponible en la información proporcionada.

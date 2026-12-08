@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "2002pcm/uniq01-open-door-a2-nero-ee-v2-step8000-ema",
+  "slug": "2002pcm-uniq01-open-door-a2-nero-ee-v2-step8000-ema",
+  "author": "2002pcm",
+  "url": "https://huggingface.co/2002pcm/uniq01-open-door-a2-nero-ee-v2-step8000-ema",
+  "created_at": "2026-12-08T08:33:42.000Z",
+  "updated_at": "2026-12-08T08:35:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "robotics",
+    "vision-language-action",
+    "flow-matching",
+    "mobile-manipulation",
+    "base_model:nvidia/Cosmos-Reason2-2B",
+    "base_model:finetune:nvidia/Cosmos-Reason2-2B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 491039371,
+  "parameters_human": "491.0M",
+  "storage_bytes": 1964242518,
+  "storage_human": "2.0 GB",
+  "context_length": null,
+  "base_model": "nvidia/Cosmos-Reason2-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Indoor – Google Maps",
+      "url": "https://maps.google.fr/help/maps/indoormaps/faqs.html",
+      "snippet": "FAQs Where can I find a list of indoor Google Maps availability? We have over 10,000 locations available around the world. Please …"
+    },
+    {
+      "title": "Indoor – Google Maps",
+      "url": "https://maps.google.fr/help/maps/indoormaps/",
+      "snippet": "How do indoor Google Maps work? Indoor floor plans are seamlessly integrated into Google Maps for desktop and Android and are …"
+    }
+  ]
+}

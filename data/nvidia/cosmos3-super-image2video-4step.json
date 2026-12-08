@@ -5,7 +5,7 @@
   "author": "nvidia",
   "url": "https://huggingface.co/nvidia/Cosmos3-Super-Image2Video-4Step",
   "created_at": "2026-07-07T01:00:23.000Z",
-  "updated_at": "2026-11-10T05:38:13.000Z",
+  "updated_at": "2026-12-08T04:34:48.000Z",
   "license": "openmdw1.1-license",
   "license_family": "oss",
   "pipeline_tag": "image-to-video",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 33,
-  "downloads_30d": 640,
+  "downloads_30d": 658,
   "trending_score": 0,
   "parameters": 63997928640,
   "parameters_human": "64.00B",
@@ -59,14 +59,14 @@
       "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …"
     },
     {
-      "title": "NVIDIA",
-      "url": "https://www.nvidia.fr/default.htm",
-      "snippet": "Explorez les dernières innovations et produits NVIDIA, leader en technologies graphiques et d'intelligence artificielle."
-    },
-    {
       "title": "Nvidia - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Nvidia",
-      "snippet": "Nvidia Corporation[a] (/ ɛnˈvɪdiə / en-VID-ee-ə) is an American multinational technology company headquartered in Santa Clara, …"
+      "snippet": "Founded in 1993 by Jensen Huang, Chris Malachowsky, and Curtis Priem, Nvidia is among the largest companies by market …"
+    },
+    {
+      "title": "Nvidia — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Nvidia",
+      "snippet": "Nvidia Corporation est une société multinationale américaine de technologie basée à Santa Clara et immatriculée dans l'État du …"
     }
   ]
 }

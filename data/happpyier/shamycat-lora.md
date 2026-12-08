@@ -2,98 +2,84 @@
 
 ## Resumen
 
-shamycat-lora es un adaptador LoRA (Low-Rank Adaptation) para generacion de imagenes a partir de texto, publicado por el usuario happpyier en Hugging Face. No se trata de un modelo completo, sino de un ajuste fino de bajo rango que se aplica sobre el modelo base black-forest-labs/FLUX.1-dev, un transformer de flujo rectificado de aproximadamente 12.000 millones de parametros. El adaptador introduce un concepto concreto, activado mediante la palabra clave `shamycat`, y se distribuye en formato diffusers.
+shamycat-lora es un adaptador LoRA para el modelo de generacion de imagenes FLUX.1-dev, desarrollado por el usuario happpyier y publicado en Hugging Face. Se trata de un ajuste fino de bajo rango (Low-Rank Adaptation) que ensena al modelo base un concepto visual concreto, activado mediante la palabra clave `shamycat`, presumiblemente un personaje, mascota o estilo grafico especifico del autor. El adaptador no es un modelo autonomo: requiere cargar FLUX.1-dev como base y aplicar los pesos LoRA encima para funcionar.
 
-El repositorio tiene un tamano de 0,3 GB y, en el momento de la consulta, acumula 5 descargas y 0 likes, lo que indica que es un artefacto muy reciente y con escasa validacion por parte de la comunidad. La model card es minima: unicamente declara el modelo base, la etiqueta de instancia y la trigger word, sin detallar el dataset de entrenamiento, el rango del LoRA ni la licencia.
+Con apenas 19 descargas y ningun "like" en el momento de la consulta, se trata de un artefacto de nicho, probablemente de uso personal o experimental, sin documentacion tecnica publicada. El repositorio ocupa 0,6 GB, un tamano coherente con un LoRA de rango bajo sobre un transformer de difusion de gran tamano como FLUX.1-dev. La model card es minima: unicamente indica el modelo base y la trigger word.
 
-Dado que el adaptador hereda las capacidades del modelo base, su relevancia practica depende de FLUX.1-dev: permite personalizar la generacion de un concepto especifico sin reentrenar el modelo completo, con un coste de almacenamiento y computo minimo. La ausencia de licencia explicita y de documentacion tecnica son los principales puntos de atencion.
+La relevancia de esta ficha es limitada para produccion, pero resulta util como ejemplo de como se estructura y consume un LoRA de FLUX en el ecosistema diffusers, y como referencia de las precauciones que hay que tomar con adaptadores de autor unico sin licencia ni evaluacion publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer de flujo rectificado (base: FLUX.1-dev) |
-| Parametros totales | no disponible (adaptador); modelo base FLUX.1-dev ~12.000 millones |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image); no disponible |
-| Tipos de cuantizacion | no disponible (adaptador distribuido en safetensors; se combina con la cuantizacion del base: fp16, bf16, fp8, GGUF) |
-| Idiomas soportados | no disponibles (la trigger word y la model card estan en ingles) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre FLUX.1-dev (transformer de difusion) |
+| Parametros totales | no disponible (el adaptador LoRA anade un subconjunto de pesos de bajo rango; el modelo base FLUX.1-dev tiene 12 000 millones de parametros) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo text-to-image; condicionamiento por prompt, no por ventana de contexto) |
+| Tipos de cuantizacion | no disponible en la model card; al ser LoRA, la cuantizacion depende del modelo base (FP16, BF16, FP8, GGUF en el ecosistema FLUX) |
+| Idiomas soportados | no disponibles (el prompt se procesa con el text encoder de FLUX.1-dev, basado en T5-XXL y CLIP, con cobertura multilingue amplia) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (libreria diffusers) |
-| Tamano del repositorio | 0,3 GB |
-| Palabra de activacion | `shamycat` |
-| Modelo base | black-forest-labs/FLUX.1-dev |
-| Descargas | 5 |
-| Likes | 0 |
-| Fecha de creacion | 2026-10-09 |
+| Formato de pesos | safetensors (formato estandar de diffusers para LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, una tecnica de ajuste eficiente en parametros que congela los pesos del modelo base e inserta matrices de bajo rango en determinadas capas del transformer. El modelo subyacente, FLUX.1-dev, es un transformer de flujo rectificado (rectified flow) que combina un codificador de texto doble (CLIP y T5) con un backbone de difusion; genera imagenes a partir de prompts textuales. El LoRA no modifica la arquitectura del base, solo ajusta un subconjunto de sus pesos.
+El adaptador sigue el esquema estandar de LoRA aplicado a un modelo de difusion: se congelan los pesos de FLUX.1-dev y se entrenan matrices de bajo rango que se insertan en las capas de atencion (y posiblemente en las capas lineales del transformer), de modo que el modelo base aprende un concepto nuevo con un coste de almacenamiento minimo. El repositorio de 0,6 GB es consistente con un LoRA de rango moderado sobre FLUX.1-dev, cuyo transformer DiT (Diffusion Transformer) tiene 12 000 millones de parametros.
 
-La model card no proporciona informacion sobre el conjunto de datos de entrenamiento, el numero de pasos, el rango (rank) del LoRA, el coeficiente alpha, la tasa de aprendizaje ni si se empleo una tecnica tipo DreamBooth o fine-tuning supervisado con una unica etiqueta de instancia (`shamycat`). Tampoco se documenta ninguna innovacion tecnica mas alla del propio mecanismo LoRA. Toda esta informacion figura como no disponible.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de pasos, el learning rate, el rango del LoRA ni si se uso regularizacion o captions automaticos. La model card no documenta hiperparametros ni metodologia. Tampoco hay evidencia de evaluacion cualitativa mas alla de la trigger word `shamycat`.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) mediante la libreria diffusers.
-- Introduccion de un concepto especifico activado con la palabra clave `shamycat`, presumiblemente un personaje o mascota gatuna segun el nombre del repositorio.
-- Combinacion con el resto de capacidades de FLUX.1-dev al aplicarse como adaptador: seguimiento de prompts complejos, composicion de escenas y renderizado de texto dentro de la imagen.
-- Soporte de integracion en pipelines de diffusers mediante `pipe.load_lora_weights()`.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, vision ni audio: es exclusivamente un modelo generativo de imagenes.
-- Capacidades multilingues: no disponibles; la unica evidencia es una trigger word en ingles.
-- No se documenta ningun modo especial (thinking mode, control de estilo, etc.).
+- Generacion de imagenes text-to-image condicionada por el prompt, heredando las capacidades de FLUX.1-dev.
+- Activacion de un concepto visual especifico mediante la palabra clave `shamycat` en el prompt.
+- Composicion con otros LoRA de FLUX (apilado de adaptadores) si el usuario lo configura en diffusers.
+- Seguimiento de prompts detallados en lenguaje natural, gracias al text encoder de FLUX.1-dev (T5-XXL + CLIP).
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo generativo de imagenes, no un LLM.
+- Capacidades multilingues del prompt dependen del text encoder del modelo base, no del LoRA.
 
 ## Casos de uso
 
-- Creacion de una mascota o personaje de marca: el LoRA permite generar de forma consistente la misma criatura (`shamycat`) en distintos escenarios, estilos y poses, util para campanas de marketing o identidad visual.
-- Ilustracion para redes sociales: producir variaciones de una mascota con prompts controlados, manteniendo coherencia del concepto entre publicaciones.
-- Prototipado de assets para videojuegos o apps: generar bocetos y arte conceptual de un personaje reutilizable antes de encargar el trabajo final a un ilustrador.
-- Personalizacion de una herramienta de generacion de imagenes propia: cargar el adaptador sobre FLUX.1-dev en un pipeline diffusers y exponer al usuario final la generacion del concepto con una palabra clave.
-- Investigacion sobre adaptacion eficiente: servir como ejemplo practico de LoRA aplicado a un modelo de difusion grande, util para estudiar el impacto del rango, el alpha y el dataset en el resultado.
-- Generacion de contenido editorial o merchandising: plantillas de camisetas, pegatinas o posters que requieran una mascota coherente y repetible.
-- Fine-tuning incremental: usar este LoRA como punto de partida para entrenar variantes o estilos derivados sin partir de cero.
+- Generacion de ilustraciones de un personaje concreto: el LoRA permite reproducir de forma consistente el concepto `shamycat` en distintas poses, escenas e iluminaciones, util para creadores que quieran mantener coherencia visual en una serie de imagenes.
+- Prototipado de arte conceptual: un disenador puede generar variaciones rapidas del concepto sin reentrenar el modelo base, acelerando la exploracion de direcciones visuales.
+- Creacion de assets para juegos o comics indie: el adaptador permite producir sprites o paneles con un personaje recurrente de forma economica, aunque con las limitaciones de licencia que se indican mas abajo.
+- Pruebas de pipelines de difusion: sirve como caso de prueba para validar la carga de LoRA en diffusers, ComfyUI o Automatic1111 con FLUX.
+- Experimentacion con apilado de LoRA: util para investigar como interactua este adaptador con otros estilos o personajes en el mismo prompt.
+- Educacion y divulgacion: ejemplo didactico de como se entrena y publica un LoRA sobre FLUX.1-dev, con trigger word y estructura minima de model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (FID, CLIP score, similitud con el concepto, etc.) ni comparaciones cuantitativas con otros adaptadores.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones derivadas de las necesidades conocidas del modelo base FLUX.1-dev, no de mediciones especificas de este LoRA. El adaptador en si anade un consumo de memoria marginal (del orden de cientos de MB) sobre el modelo base.
-
-- VRAM estimada para inferencia: aproximadamente 24 GB en bf16/fp16 para el pipeline completo; en torno a 16-18 GB con cuantizacion fp8; entre 8 y 12 GB con cuantizaciones GGUF agresivas.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 6000 Ada para ejecucion comoda en precision completa; RTX 4090 (24 GB) es viable en bf16 con gestion de memoria adecuada.
-- Consumer GPU: cabe en una RTX 4090 (24 GB) y, con cuantizacion y offloading a CPU, en tarjetas de 12-16 GB como RTX 4080 o RTX 4070 Ti, a costa de mayor latencia.
-- Opciones de despliegue: diffusers (integracion nativa del LoRA), ComfyUI, Automatic1111/Forge con soporte FLUX, y backends GGUF como llama.cpp/stable-diffusion.cpp para cuantizacion. Para servir en produccion, servidores de difusion tipo ComfyUI API o pipelines personalizados con diffusers.
-- Latencia y throughput: no disponibles para este adaptador; dependen enteramente del hardware y de los pasos de muestreo configurados.
+- El LoRA en si ocupa 0,6 GB en disco, pero la inferencia requiere cargar FLUX.1-dev completo.
+- VRAM estimada para FLUX.1-dev en BF16: aproximadamente 24 GB, lo que exige GPU de gama alta (RTX 3090/4090, A100, H100).
+- Con cuantizacion FP8 o GGUF (Q4/Q8) es posible ejecutar FLUX.1-dev en GPUs consumer de 12-16 GB (RTX 4070 Ti, 4080, 3060 de 12 GB con cuantizacion agresiva), a costa de calidad y velocidad.
+- Despliegue recomendado: diffusers (carga nativa del LoRA), ComfyUI, Automatic1111/Forge con soporte FLUX, o vLLM no aplica (no es un LLM).
+- Latencia y throughput: no disponibles para este adaptador; dependen del hardware y del scheduler usado con FLUX.1-dev.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este adaptador, por lo que la comparacion es estructural y no cuantitativa.
-
-| Modelo | Tipo | Modelo base | Contexto / tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| happpyier/shamycat-lora | LoRA text-to-image | FLUX.1-dev (~12B) | Generacion de imagen | no disponible | Hugging Face, 5 descargas |
-| Adaptadores LoRA sobre SDXL | LoRA text-to-image | Stable Diffusion XL | Generacion de imagen | variable segun autor | amplia en Hugging Face |
-| black-forest-labs/FLUX.1-dev | Modelo completo | - | Generacion de imagen | FLUX.1-dev Non-Commercial License | Hugging Face |
-| black-forest-labs/FLUX.1-schnell | Modelo completo | - | Generacion de imagen rapida | Apache 2.0 | Hugging Face |
-
-No se dispone de comparaciones de calidad, similitud de concepto ni rendimiento entre este LoRA y alternativas equivalentes.
+| shamycat-lora | LoRA sobre FLUX.1-dev | adaptador de bajo rango | no aplica | no disponible | Hugging Face, 19 descargas |
+| FLUX.1-dev (base) | DiT text-to-image | 12 000 M | no aplica | FLUX.1-dev Non-Commercial License | Hugging Face, ampliamente usado |
+| SDXL + LoRA | UNet text-to-image | 2600 M (UNet) | no aplica | CreativeML OpenRAIL++-M | Hugging Face, ecosistema masivo |
+| Stable Diffusion 3.5 Large + LoRA | MMDiT text-to-image | 8000 M | no aplica | Stability AI Community License | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada, lo que impide conocer si se permite el uso comercial. Al derivar de FLUX.1-dev, es probable que herede restricciones no comerciales, pero esto no esta confirmado en la informacion disponible.
-- Ausencia casi total de documentacion: no hay datos de entrenamiento, rango, alpha, dataset ni evaluacion, lo que dificulta reproducir o auditar el modelo.
-- Riesgo de sobreajuste al concepto entrenado: los LoRA de instancia unica tienden a degradar la diversidad y a reproducir poses o fondos del dataset de entrenamiento.
-- Riesgo de alucinacion y artefactos visuales: como cualquier modelo de difusion, puede generar anatomias incorrectas, texto ilegible o composiciones incoherentes.
-- Con 5 descargas y 0 likes, no existe validacion de la comunidad ni garantia de calidad.
-- Idiomas e instrucciones: no hay evidencia de soporte multilingue en los prompts; se asume funcionamiento en ingles.
-- Al ser un LoRA, requiere cargar el modelo base FLUX.1-dev, con sus propios requisitos de hardware y su licencia, ademas de las condiciones del adaptador.
-- Restricciones de produccion: sin licencia clara ni metricas, no se recomienda su uso en entornos comerciales sin aclarar previamente los terminos.
+- La licencia no esta declarada en la model card, lo que impide determinar si el uso comercial esta permitido; hay que asumir restricciones hasta confirmacion del autor.
+- El modelo base FLUX.1-dev tiene licencia no comercial, lo que condiciona cualquier uso del LoRA en produccion comercial.
+- Al ser un LoRA de nicho con 19 descargas y sin evaluacion publica, no hay garantia de calidad, coherencia ni ausencia de artefactos.
+- Riesgo de sobreajuste al concepto entrenado y de degradacion de la calidad general de FLUX cuando el LoRA se aplica con peso alto.
+- Posibles sesgos heredados del dataset de entrenamiento del LoRA y del modelo base, no documentados.
+- No hay informacion sobre el dataset ni sobre posibles materiales con derechos de autor usados en el entrenamiento.
+- La trigger word `shamycat` es obligatoria; sin ella el adaptador puede no tener efecto o introducir ruido en la generacion.
+- No apto para tareas de texto, codigo, razonamiento o agentes: es exclusivamente un modelo de generacion de imagenes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/happpyier/shamycat-lora
-- Modelo base: https://huggingface.co/black-forest-labs/FLUX.1-dev
-- Libreria diffusers: https://github.com/huggingface/diffusers
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo base FLUX.1-dev: https://huggingface.co/black-forest-labs/FLUX.1-dev
+- Documentacion de diffusers para LoRA: https://huggingface.co/docs/diffusers/using-diffusers/loading_adapters
+- Repositorio diffusers: https://github.com/huggingface/diffusers

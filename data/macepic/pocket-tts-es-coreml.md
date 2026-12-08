@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Pocket TTS Spanish for Core ML es una exportación a Core ML del modelo de síntesis de voz Pocket TTS de Kyutai, en su variante para español. El modelo original es un sistema de text-to-speech de aproximadamente 100 millones de parámetros, descrito por Kyutai como un Continuous Audio Language Model que funciona más rápido que el tiempo real en CPU. Esta versión concreta ha sido convertida por MacEpic para su uso en TextSniper, una aplicación de macOS, mediante la herramienta de exportación del proyecto xn-ptts.
+Pocket TTS Spanish for Core ML es la conversión al formato Core ML del modelo de síntesis de voz Pocket TTS de Kyutai, en su variante para español. Lo desarrolla MacEpic a partir de los pesos originales de Kyutai (`kyutai/pocket-tts-without-voice-cloning`, rama `languages/spanish`), y su propósito es permitir la inferencia de texto a voz en el ecosistema de Apple (macOS, iOS, iPadOS) sin depender de frameworks de Python en tiempo de ejecución.
 
-La relevancia de esta ficha radica en que ilustra un patrón cada vez más habitual: modelos de voz pequeños, abiertos y de baja latencia que se empaquetan en formatos nativos de plataforma (en este caso Core ML) para ejecutarse en dispositivos de consumo sin depender de la nube. El repositorio pesa 0,2 GB e incluye 15 ficheros por un total de 398.574.917 bytes, con pesos y tokenizador derivados de la carpeta `languages/spanish` del modelo base de Kyutai, sin modificaciones más allá de la conversión de formato.
+El modelo subyacente es un TTS neuronal de seis capas, ligero y pensado para ejecución local. La conversión se realizó con la herramienta `export_coreml` de xn-ptts 0.6.0, que además puede leer el bundle resultante. El repositorio ocupa 0,2 GB e incluye cuatro voces precalculadas (estelle, alba, anna y bill) generadas con el codificador de voz del modelo original.
 
-Se trata de un artefacto muy específico: no es un modelo entrenado desde cero ni un fine-tuning, sino una conversión de pesos más un conjunto de voces precalculadas. Su interés para desarrolladores e investigadores es doble: por un lado, permite integrar TTS en español en aplicaciones Apple con Core ML; por otro, sirve como referencia de cómo se distribuye un modelo de voz con licencia CC BY 4.0 y con la trazabilidad de las grabaciones usadas para las voces.
+Su relevancia actual radica en que cubre un hueco concreto: TTS en castellano de alta calidad, con licencia permisiva (CC BY 4.0) y empaquetado para hardware Apple, lo que facilita integrarlo en aplicaciones nativas sin infraestructura de servidor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con cabecera flow de un paso (Continuous Audio Language Model); modelo de seis capas en la variante española |
-| Parametros totales | Aproximadamente 100 M (modelo Pocket TTS de Kyutai) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos exportados a Core ML; no se documentan niveles de cuantización adicionales |
-| Idiomas soportados | Español (es) |
+| Arquitectura | Red neuronal TTS de 6 capas (Pocket TTS de Kyutai), convertida a Core ML |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (el bundle Core ML se distribuye tal cual, sin indicar cuantización) |
+| Idiomas soportados | español (es) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | Core ML (bundle con `bundle.json`, 15 ficheros, 398.574.917 bytes); voces en formato `emb` de xn-ptts |
+| Formato de pesos | Core ML (bundle con `bundle.json`, 15 archivos, 398.574.917 bytes) |
+| Tamaño del repositorio | 0,2 GB |
+| Voces incluidas | estelle (CC0), alba (CC BY 4.0), anna (CC BY 4.0), bill (CC0) |
+| Modelo base | kyutai/pocket-tts-without-voice-cloning |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Pocket TTS de Kyutai, un Continuous Audio Language Model de unos 100 millones de parámetros. La arquitectura es un transformer causal que emite un latente de audio continuo por frame a una tasa de 12,5 Hz, procesado por una cabecera flow de un solo paso; una cabecera adicional de fin de habla decide cuándo detener la generación. Esta combinación evita el esquema clásico de tokens discretos de audio y permite una inferencia más rápida que el tiempo real en CPU.
+El modelo es Pocket TTS de Kyutai, una arquitectura neuronal de síntesis de voz de seis capas. La model card no detalla la composición interna (tipo de encoder de texto, decoder acústico o vocoder), ni el número de tokens de entrenamiento, ni si hubo etapas de RLHF o ajuste por preferencias. Tampoco se especifica el dataset de entrenamiento más allá de que la variante empleada es la de español.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del corpus, ni sobre si se aplicaron técnicas de RLHF o DPO. Lo que sí está documentado es el proceso de conversión: los pesos y el tokenizador provienen de la carpeta `languages/spanish` de `kyutai/pocket-tts-without-voice-cloning` y se han mantenido sin cambios salvo la conversión, realizada con el ejemplo `export_coreml` de xn-ptts 0.6.0 (licencias Apache 2.0 y MIT). El bundle incluye un `bundle.json` que lista cada fichero con su tamaño y su SHA-256, lo que facilita la verificación de integridad en producción.
-
-Las voces incluidas (`estelle`, `alba`, `anna`, `bill`) se generaron con el codificador de voces de `kyutai/pocket-tts` a partir de grabaciones del repositorio `kyutai/tts-voices`, recortadas de silencio y con el token `bos_before_voice` antepuesto en el formato `emb` de xn-ptts. Las fuentes y licencias de cada grabación están documentadas en la model card.
+La innovación principal de esta ficha no está en el entrenamiento sino en el empaquetado: la conversión a Core ML con xn-ptts 0.6.0 permite ejecutar el modelo de forma nativa en dispositivos Apple. Las voces se generan con el codificador de voz de `kyutai/pocket-tts` a partir de grabaciones de referencia recortadas de silencio, con el token `bos_before_voice` antepuesto en el formato `emb` de xn-ptts. Los pesos y el tokenizador son idénticos a los originales de Kyutai; solo cambia el formato.
 
 ## Capacidades
 
-- Síntesis de voz en español a partir de texto, con salida de audio continuo generada frame a frame a 12,5 Hz.
-- Inferencia más rápida que el tiempo real en CPU según las características del modelo base de Kyutai.
-- Cuatro voces precalculadas listas para usar: `estelle`, `alba`, `anna` y `bill`.
-- Ejecución nativa en el ecosistema Apple mediante Core ML, sin necesidad de servidores externos.
-- Integración con la herramienta xn-ptts, que puede leer el bundle exportado.
-- No se documentan capacidades de clonación de voz (el modelo base es explícitamente "without voice cloning"), tool calling, agentes, visión ni audio de entrada.
-- No se documentan modos de razonamiento ni capacidades multilingües más allá del español.
+- Síntesis de voz (texto a audio) en español a partir de texto escrito.
+- Cuatro voces preentrenadas: estelle, alba, anna y bill, con distintos orígenes y licencias.
+- Ejecución local en hardware Apple mediante Core ML, sin servidor ni Python en runtime.
+- Integración con la librería xn-ptts, que lee el bundle directamente.
+- No se documenta soporte de clonación de voz (el modelo base es explícitamente "without voice cloning").
+- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada.
+- No se documenta multilingüismo: la variante es solo para español.
 
 ## Casos de uso
 
-- Lectura de texto en aplicaciones macOS: TextSniper descarga este bundle cuando el usuario selecciona Pocket TTS en español, de modo que la app puede convertir texto capturado de la pantalla en voz sin salir del dispositivo.
-- Accesibilidad: integración de lectura en voz alta en apps para personas con discapacidad visual, aprovechando que el modelo corre en CPU y no requiere conexión a internet.
-- Asistentes de voz locales: un asistente de escritorio puede sintetizar respuestas en español con baja latencia al ejecutarse sobre Core ML en el propio Mac.
-- Generación de audiolibros o pódcasts de prototipo: el modelo permite convertir borradores de texto en audio con varias voces y licencia CC BY 4.0, siempre citando a Kyutai y las fuentes de las voces.
-- Pruebas de integración de TTS en pipelines de CI para apps Apple: al ser un bundle Core ML con hashes SHA-256 en `bundle.json`, se puede verificar la integridad del artefacto en cada build.
-- Investigación sobre TTS eficiente: sirve como referencia reproducible de exportación de un Continuous Audio Language Model a Core ML con la herramienta xn-ptts, útil para comparar latencias y calidad frente a otras variantes.
-- Avisos y notificaciones habladas en español dentro de aplicaciones de productividad, con voces predefinidas y sin coste de API por llamada.
+- Lectura de artículos y documentos en apps iOS/macOS: el bundle Core ML se integra en una app nativa y sintetiza texto en castellano en el dispositivo, sin enviar contenido a la nube.
+- Accesibilidad: convertir texto de interfaces, notificaciones o libros electrónicos en audio para usuarios con discapacidad visual, aprovechando la ejecución local y la licencia permisiva.
+- Asistentes de voz embebidos: generar respuestas habladas en español dentro de un asistente de escritorio o móvil, con latencia baja al no requerir red.
+- Audiolibros y pódcast automatizados: narrar textos largos con una de las cuatro voces, eligiendo la que mejor encaje con el tono del contenido.
+- Aprendizaje de idiomas: reproducir frases y ejercicios en español con pronunciación consistente para apps de práctica.
+- Prototipado rápido de productos de voz: al ser un bundle pequeño (0,2 GB) y con licencia CC BY 4.0, sirve para validar experiencias de TTS en español antes de invertir en infraestructura mayor.
+- Sistemas de anuncios o lectura de datos en kioscos y paneles: síntesis local de mensajes dinámicos en dispositivos Apple sin conexión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 0,2 GB (398.574.917 bytes en 15 ficheros), por lo que el espacio en disco necesario es reducido.
-- Al ser un modelo de aproximadamente 100 M de parámetros exportado a Core ML, está pensado para ejecutarse en CPU de equipos Apple; no se documentan requisitos de VRAM específicos.
-- No se dispone de datos oficiales sobre GPU recomendadas, latencia ni throughput medidos para esta exportación concreta.
-- El modelo base de Kyutai se describe como más rápido que el tiempo real en CPU, pero no se aportan cifras de rendimiento para la variante Core ML.
-- Opciones de despliegue: Core ML en macOS y el lector de bundles de xn-ptts. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM: no disponible; al ser Core ML, el modelo se ejecuta en CPU, GPU o Neural Engine del dispositivo Apple según la configuración del runtime, y el consumo de memoria no se documenta.
+- GPU recomendadas: no aplica en el sentido tradicional; está pensado para hardware Apple (Apple Silicon y, presumiblemente, dispositivos iOS/iPadOS compatibles con Core ML).
+- GPU de consumo: no procede; no está orientado a GPUs NVIDIA o AMD.
+- Opciones de despliegue: Core ML (runtime nativo de Apple) y la librería xn-ptts, que lee el bundle.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| MacEpic/pocket-tts-es-coreml | ~100 M | No disponible | Español | CC BY 4.0 | Core ML |
-| kyutai/pocket-tts-without-voice-cloning | ~100 M | No disponible | No disponible | CC BY 4.0 | Pesos originales de Kyutai |
-| smdesai/pocket-tts-coreml | No disponible | No disponible | No disponible | No disponible | Core ML |
+| MacEpic/pocket-tts-es-coreml | no disponible (6 capas) | no disponible | español | CC BY 4.0 | Core ML |
+| kyutai/pocket-tts-without-voice-cloning (base) | no disponible (6 capas) | no disponible | multilingüe según variante | CC BY 4.0 | pesos originales de Kyutai |
+| kyutai/pocket-tts | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo base excluye explícitamente la clonación de voz, por lo que no debe esperarse esa funcionalidad.
-- Solo soporta español; no se documentan otros idiomas en esta exportación.
-- No se han publicado benchmarks ni métricas de calidad (MOS, WER) para esta variante Core ML, lo que impide evaluar su fidelidad frente al modelo original.
-- Riesgo de alucinación y de errores de pronunciación inherente a los modelos TTS pequeños; no se documentan evaluaciones al respecto.
-- La licencia CC BY 4.0 permite uso comercial, pero obliga a atribuir a Kyutai y a las fuentes de las voces (`kyutai/tts-voices`, VCTK, Voice-Zero/LibriVox, Alba MacKenna).
-- Las voces tienen licencias individuales (CC0 o CC BY 4.0) que deben respetarse por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026; se trata de un artefacto reciente y poco validado por la comunidad.
-- Al estar atado a Core ML, su portabilidad fuera del ecosistema Apple es limitada.
+- El modelo base excluye clonación de voz, por lo que no se puede imitar una voz arbitraria a partir de una muestra.
+- Solo cubre español; no se documenta soporte de otros idiomas en esta conversión.
+- No hay datos publicados de calidad objetiva (MOS, WER) ni de benchmarks, lo que dificulta evaluar su fidelidad frente a alternativas.
+- La licencia CC BY 4.0 exige atribución a Kyutai y a las fuentes de las voces (VCTK, Voice-Zero/LibriVox, grabaciones de Kyutai y Alba MacKenna); es compatible con uso comercial si se respeta la atribución.
+- Algunas voces tienen licencias propias (alba y anna son CC BY 4.0; estelle y bill son CC0), por lo que conviene revisar la atribución por voz.
+- El modelo está atado al ecosistema Core ML; no es directamente usable en Linux o Windows sin conversión adicional.
+- Riesgo de alucinación acústica y errores de pronunciación en textos con números, siglas o extranjerismos no documentados.
+- No se especifican sesgos demográficos ni lingüísticos del corpus de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MacEpic/pocket-tts-es-coreml
+- Hugging Face: https://huggingface.co/MacEpic/pocket-tts-es-coreml
 - Modelo base: https://huggingface.co/kyutai/pocket-tts-without-voice-cloning
+- Modelo de voces: https://huggingface.co/kyutai/pocket-tts
+- Voces de referencia: https://huggingface.co/kyutai/tts-voices
 - Blog de Kyutai sobre Pocket TTS: https://kyutai.org/blog/2026-01-13-pocket-tts
-- Documentación de Pocket TTS en Transformers: https://huggingface.co/docs/transformers/en/model_doc/pocket_tts
-- Repositorio xn-ptts: https://github.com/gradium-ai/xn-ptts
-- Voces de Kyutai: https://huggingface.co/kyutai/tts-voices
-- Modelo Pocket TTS de Kyutai: https://huggingface.co/kyutai/pocket-tts
+- Herramienta xn-ptts: https://github.com/gradium-ai/xn-ptts
 - Corpus VCTK: https://datashare.ed.ac.uk/handle/10283/3443
 - Voice-Zero: https://github.com/OwenTyme/voice-zero
-- Variante Core ML de smdesai: https://huggingface.co/smdesai/pocket-tts-coreml
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Kyutai: https://kyutai.org

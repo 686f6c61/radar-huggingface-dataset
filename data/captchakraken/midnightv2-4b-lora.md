@@ -1,107 +1,89 @@
 # CaptchaKraken/MidnightV2-4B-LoRA
 
 ## Resumen
+MidnightV2-4B-LoRA es el adaptador LoRA sin fusionar del modelo puntero Midnight V2 de 4B, desarrollado por CaptchaKraken sobre la base Qwen/Qwen3.5-4B. Se trata de un modelo especializado en la resolución automática de captchas mediante un paradigma de "pointer" (apuntado): en lugar de generar texto, lee directamente la respuesta completa (accion, puntos, arrastres, texto o momento de video) a partir de un unico prefill del prompt. Este repositorio concreto contiene el adaptador PEFT de rango 16 y las cabezas puntero, y esta pensado para continuar el entrenamiento o fusionar sobre una build distinta del modelo base.
 
-MidnightV2-4B-LoRA es el adaptador LoRA sin fusionar del modelo Midnight V2, un modelo de 4B parámetros desarrollado por CaptchaKraken para la resolución automática de captchas. No es un modelo de lenguaje generativo al uso: se trata de un modelo *pointer* que, a partir de un único prefill del prompt (sin generación de texto), produce directamente la respuesta completa del captcha (acción, puntos de clic, arrastres, texto a teclear, momento de vídeo y número del elemento marcado bajo cada punto). El adaptador se monta sobre Qwen/Qwen3.5-4B.
+La relevancia de este artefacto es acotada: la mayoria de usuarios querra el modelo fusionado (`MidnightV2-4B`) para vLLM o la version GGUF para llama.cpp. Este repo es material de entrenamiento, no un modelo listo para produccion directa. El modelo forma parte de una familia de tres tamanos (Sunlight V2 0.8B, Twilight V2 2B y Midnight V2 4B) que comparten el mismo enfoque de puntero de generacion 3.
 
-El repositorio contiene únicamente el resultado de entrenamiento sin fusionar: el adaptador LoRA de rango 16 (alpha 32) aplicado sobre las proyecciones de atención, atención lineal y MLP del modelo de lenguaje, así como sobre las proyecciones `qkv`, `proj` y `linear_fc*` de la torre de visión, junto con las cabezas *pointer* en `pointer_heads.safetensors`. La mayoría de usuarios debería usar la versión fusionada (`CaptchaKraken/MidnightV2-4B`) o la GGUF; este repo está pensado para continuar el entrenamiento o fusionar sobre otra build del modelo base.
-
-La relevancia de esta ficha es doble: por un lado, documenta un caso de uso muy específico (resolución de captchas con un modelo multimodal de 4B) con resultados medidos sobre un conjunto de 1.067 tableros reales etiquetados a mano; por otro, ilustra un patrón de despliegue poco habitual (modelo *pointer* de un solo paso, sin decodificación autoregresiva) que puede interesar a quien diseñe pipelines de inferencia de baja latencia.
+La arquitectura subyacente combina un transformer multimodal (Qwen3.5-4B, con torre de vision) con cabezas ligeras que interpretan la salida. El entrenamiento se realizo sobre 43.963 tableros de captcha en una unica RTX 5080, con un consumo pico de 14,6 GiB, lo que da una idea de la escala modesta del proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen/Qwen3.5-4B) con adaptador LoRA y cabezas pointer; sin generación de texto |
-| Parametros totales | 4B (modelo base Qwen/Qwen3.5-4B); tamaño del adaptador no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | LoRA (rank 16, alpha 32) sobre Qwen/Qwen3.5-4B + cabezas puntero |
+| Parametros totales | no disponible (adaptador LoRA; base de 4B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | El adaptador se distribuye en safetensors (float32 para las cabezas); el repo hermano `MidnightV2-4B-GGUF` ofrece Q4_K_M y BF16; el repo `MidnightV2-4B-q4` (GPTQ W4A16) está anunciado pero no publicado |
+| Tipos de cuantizacion | el adaptador es safetensors; las builds derivadas incluyen GPTQ W4A16 (q4) y GGUF Q4_K_M/BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | LGPL-3.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`, `pointer_heads.safetensors`), PEFT |
+| Formato de pesos | safetensors (adapter_model.safetensors, pointer_heads.safetensors) |
 
 ## Arquitectura y entrenamiento
+El adaptador se aplica sobre las proyecciones de atencion, atencion lineal y MLP del modelo de lenguaje, asi como sobre las proyecciones `qkv`, `proj` y `linear_fc*` de la torre de vision de Qwen3.5-4B. Sobre esa base se anaden cabezas puntero que emiten la respuesta completa en un unico prefill, sin generacion autoregresiva de texto. El entrenamiento (run `20261103-qwen-4b-44k-offload`) uso 43.963 tableros durante 2 epocas sobre 23.343 filas, con learning rate 1e-4 para el adaptador y 1e-3 para las cabezas, acumulacion de gradiente de 8 y gradient checkpointing. La mitad de los tableros se dibujaron con marcas numeradas en los elementos.
 
-El modelo es un *pointer* de tercera generación: parte de Qwen/Qwen3.5-4B, un transformer multimodal con atención y atención lineal, y le aplica un adaptador LoRA de rango 16 y alpha 32 sobre las proyecciones de atención, atención lineal y MLP del modelo de lenguaje, y sobre `qkv`, `proj` y `linear_fc*` de la torre de visión. Sobre esa base se añaden cabezas pequeñas que leen la respuesta completa (acción, puntos, arrastres, texto, momento de vídeo y número del elemento marcado bajo cada punto) a partir de un único prefill del prompt. No hay generación de texto: la salida se produce en un solo paso hacia delante.
-
-El entrenamiento corresponde a la ejecución `20261103-qwen-4b-44k-offload`: 43.963 tableros (2 épocas sobre 23.343 filas), learning rate 1e-4 (1e-3 para las cabezas), acumulación de gradiente 8, gradient checkpointing y la mitad de los tableros dibujados con marcas numeradas de elementos. Se entrenó en una única RTX 5080 a 1,27 s/tablero con un pico de 14,6 GiB. Los 828 tableros con vídeos de 28–32 fotogramas se entrenaron con sus activaciones guardadas en RAM del host en lugar de omitirse (la ejecución anterior de 4B omitía 830); aun así se descartaron 3 tableros por memoria. El prompt es fijo y único para todos los captchas.
+Una innovacion operativa destacable es la gestion de memoria: los 828 tableros con videos de 28 a 32 fotogramas descargaron sus activaciones a RAM del host en lugar de descartarse, evitando la perdida de datos que sufrio el run anterior (que omitio 830 tableros). Solo 3 tableros se descartaron por memoria. El entrenamiento completo cupo en una RTX 5080 con 1,27 s por tablero y 14,6 GiB de pico. El prompt es fijo: todos los captchas reciben el mismo prompt.
 
 ## Capacidades
-
-- Resolución de captchas de imagen fija: clic, cuadrícula y tecleo de texto.
-- Resolución de captchas de vídeo: identificación del momento correcto (tableros de 28–32 fotogramas).
-- Salida estructurada en un solo paso: acción, puntos de clic, arrastres, texto a teclear, momento de vídeo y número del elemento marcado bajo cada punto.
-- Lectura de marcas numeradas de elementos superpuestas por el detector CNN (`CaptchaKrakenV2-CNN-large` / `-lite`).
-- Cross-check de marcas: el parche `client-fixes.patch` añade la cabeza de número de elemento (`elem`, ranuras de 6, `PACKED = 225`) y la verificación cruzada de marcas.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no genera texto.
-- Capacidades multilingües: no disponible.
+- Resolucion de captchas por apuntado: emite acciones, puntos de clic, arrastres, texto y momentos de video en un unico prefill.
+- Interpretacion de tableros con elementos numerados (marcas cross-check mediante la cabeza `elem`, slots de 6 anchos, `PACKED = 225`).
+- Procesamiento de video: soporta tableros que requieren seleccionar un momento concreto de un video de hasta 28-32 fotogramas.
+- Entrada multimodal: la torre de vision de Qwen3.5-4B procesa las imagenes del captcha.
+- Sin generacion de texto: el modelo no produce respuestas en lenguaje natural, solo estructuras de puntero.
+- Integracion con cliente CaptchaKraken: requiere el commit `c5c1620` mas `client-fixes.patch` para cargar las cabezas correctamente.
+- No soporta tool calling ni razonamiento multi-paso en el sentido convencional; su "razonamiento" es una unica pasada de inferencia.
 
 ## Casos de uso
-
-- Automatización de pruebas de accesibilidad y QA de formularios protegidos por captcha: el modelo resuelve el captcha en un único prefill (mediana de 151 ms por tablero en transformers sobre RTX 5080), lo que permite integrarlo en suites de test end-to-end sin introducir esperas largas.
-- Monitorización de la propia infraestructura de captchas: un operador que despliega captchas propios puede usar el modelo para medir la dificultad real de sus tableros (tasa de resolución por tipo: clic 78,3 %, cuadrícula 78,5 %, vídeo 59,5 % en el conjunto de puerta) y ajustar el diseño.
-- Investigación en seguridad de captchas: sirve como baseline reproducible y con licencia LGPL-3.0 para estudiar qué tipos de desafío resisten mejor a modelos multimodales de 4B, con resultados por tablero publicados en `eval/`.
-- Despliegue en CPU para entornos sin GPU: la variante `MidnightV2-4B-GGUF` (Q4_K_M, BF16, mmproj) permite ejecutar el modelo con llama.cpp en máquinas sin acelerador, a costa de latencia mayor que la versión GPU.
-- Servido de alta concurrencia con vLLM: la versión fusionada `MidnightV2-4B` está preparada para vLLM; el parche del cliente desactiva el prefix caching y corrige los marcadores de vídeo, lo que facilita montar un servicio HTTP que resuelva lotes de tableros.
-- Continuación del entrenamiento o ajuste sobre otra build del modelo base: este repo es precisamente el punto de partida para quien quiera reentrenar las cabezas o fusionar el adaptador sobre una revisión distinta de Qwen/Qwen3.5-4B (el entrenamiento usó la revisión `851bf6e`).
+- Continuar el entrenamiento del modelo: este repo es el punto de partida para afinar sobre nuevos tipos de captcha o ampliar el dataset, ya que contiene el adaptador y las cabezas en su estado sin fusionar.
+- Fusionar sobre una build alternativa de Qwen3.5-4B: util si se quiere partir de una revision distinta del modelo base (el entrenamiento uso la revision `851bf6e`) y reconstruir el modelo fusionado con `merge_and_unload()`.
+- Investigacion sobre modelos puntero: sirve como referencia para estudiar el paradigma de leer la respuesta completa en un prefill en lugar de generar texto, aplicable a tareas de localizacion visual.
+- Auditoria de seguridad de captchas: permite reproducir y evaluar la robustez de distintos vendors (hCaptcha, reCAPTCHA, GeeTest, etc.) frente a un atacante con recursos modestos, util para equipos defensivos.
+- Desarrollo de clientes compatibles: al incluir el parche `client-fixes.patch`, facilita la implementacion de clientes que consuman las cabezas puntero con la cabeza `elem` y el cross-check de marcas.
+- Base para destilacion o experimentos de eficiencia: el adaptador de rango 16 sobre 4B permite explorar variantes mas ligeras (la familia ya incluye Sunlight 0.8B y Twilight 2B) sin reentrenar desde cero.
 
 ## Benchmarks y rendimiento
+Los datos de la model card corresponden al modelo completo Midnight V2 (no exclusivamente a este adaptador), medidos en el benchmark Tier 3 sobre 149 tipos de captcha de 18 vendors, con 298 pares tipo x cliente.
 
-Resultados del conjunto de puerta Tier 2 (1.067 tableros reales etiquetados a mano), ejecutados con transformers sobre RTX 5080, mediana de 151 ms por tablero. "Marked" = marcas numeradas del detector CNN dibujadas sobre el tablero; "plain" = tablero sin marcas.
+| Metrica | Sunlight (0.8B) | Twilight (2B) | Midnight (4B) | Abyss (API) |
+|---|---|---|---|---|
+| Todos los tipos | 73% (219/298) | 79% (236/298) | 84% (251/298) | 88% (263/298) |
+| Movil (Pixel 7) | 54% (15/28) | 86% (24/28) | 79% (22/28) | 86% (24/28) |
+| Gauntlet | 100% (2/2) | 100% (2/2) | 100% (2/2) | 100% (2/2) |
 
-| Categoria | Marked | Plain |
-|---|---|---|
-| Todos | 74,2 % (1.061) | 75,2 % (1.067) |
-| Stills (imagen fija) | 76,9 % | 77,9 % |
-| Clic (674) | 76,2 % | 78,3 % |
-| Cuadrícula (223) | 79,4 % | 78,5 % |
-| Tecleo (12) | 62,5 % (8 marked) | 41,7 % |
-| Vídeo (158) | 58,9 % | 59,5 % |
-
-Comparación con la ejecución anterior de 4B (`20261102-qwen-4b-44k`, misma receta pero omitiendo los 830 vídeos más largos): stills 76,1 % / 76,7 % → 76,9 % / 77,9 % (marked / plain); vídeo 59,5 % / 59,5 % → 58,9 % / 59,5 %. Mantener los vídeos largos no movió la puntuación de vídeo; las imágenes fijas ganaron cerca de un punto.
-
-Estos números proceden de transformers y no son directamente comparables con los de la model card de TwilightV2-2B, medidos con vLLM (72,6 % plain / 68,2 % marked).
+Por vendor (pares, Midnight): hCaptcha 92% (178/194), Dingxiang 70% (14/20), GeeTest 75% (12/16), FunCaptcha 14% (2/14), NetEase Yidun 64% (9/14), reCAPTCHA 75% (6/8), BotDetect 100% (6/6), Tencent 100% (6/6), AWS WAF 100% (2/2), CaptchaFox 100% (2/2), HUMAN Security 100% (2/2), KCAPTCHA 100% (2/2), Lemin 100% (2/2), MTCaptcha 100% (2/2).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el entrenamiento del adaptador alcanzó un pico de 14,6 GiB en una RTX 5080 con gradient checkpointing; la inferencia del modelo fusionado en bf16 requiere del orden de 8–10 GiB solo para pesos de 4B, más activaciones y la torre de visión (cifra exacta no disponible).
-- GPU recomendadas: RTX 5080 (validada en entrenamiento y evaluación), A100 y H100 para servido con vLLM; RTX 4090 como alternativa consumer de 24 GiB.
-- Cabe en GPU consumer: sí, en RTX 5080 (16 GiB) y RTX 4090 (24 GiB); la variante GPTQ W4A16 reduciría aún más el requisito, pero no está publicada.
-- Opciones de despliegue: transformers (usado en la evaluación), vLLM (versión fusionada `MidnightV2-4B`, con prefix caching desactivado), llama.cpp (variante GGUF Q4_K_M/BF16 para CPU).
-- Latencia y throughput: mediana de 151 ms por tablero en transformers sobre RTX 5080; throughput agregado no disponible.
+- Entrenamiento del adaptador: una RTX 5080 con 14,6 GiB de pico y 1,27 s por tablero (segun la model card).
+- Inferencia del modelo fusionado: no disponible en la informacion proporcionada; las builds q4 (GPTQ W4A16) y GGUF Q4_K_M estan pensadas para reducir requisitos de VRAM y permitir ejecucion en CPU.
+- GPU recomendadas: no disponible de forma explicita; por el tamano de la base (4B) y las builds publicadas, cabe esperar que la version q4 quepa en GPUs de consumo, pero no se confirma en la informacion.
+- Opciones de despliegue: vLLM (build fusionada y q4), llama.cpp (GGUF, CPU) y PEFT para reentrenamiento. La model card menciona dos correcciones de serving para vLLM: marcadores de video completos y prefix caching desactivado.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tasa de resolución (plain) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tier 3 (todos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MidnightV2-4B (este, familia) | 4B | no disponible | 75,2 % (transformers) | LGPL-3.0 | LoRA, fusionado, GGUF |
-| TwilightV2-2B | 2B | no disponible | 72,6 % (vLLM) | no disponible en la información | Fusionado |
-| SunlightV2-0.8B | 0,8B | no disponible | no disponible | no disponible en la información | Fusionado |
-
-La comparación con TwilightV2-2B no es estrictamente equivalente porque las cifras se midieron con backends distintos (transformers frente a vLLM), tal como advierte el propio autor. No se dispone de datos de modelos de resolución de captchas ajenos a la familia CaptchaKraken en la información proporcionada.
+| Midnight V2 (4B) | 4B | no disponible | 84% | LGPL-3.0 | HF (fusionado, q4, GGUF, LoRA) |
+| Twilight V2 (2B) | 2B | no disponible | 79% | no disponible | HF |
+| Sunlight V2 (0.8B) | 0.8B | no disponible | 73% | no disponible | HF |
+| Abyss (API hosted) | no disponible | no disponible | 88% | no disponible | API |
 
 ## Limitaciones y advertencias
-
-- El adaptador sin fusionar no es directamente servible: requiere fusionarlo sobre Qwen/Qwen3.5-4B y añadir el bloque `pointer` y la arquitectura `CaptchaPointerForConditionalGeneration` al `config.json`, tal como hace el repo fusionado.
-- Dependencia estricta de la versión del cliente: las cabezas coinciden con el commit `c5c1620` de CaptchaKraken más `client-fixes.patch`; el cliente sin parchear rechazará estos pesos.
-- El modelo no genera texto ni soporta tool calling, agentes ni razonamiento multi-paso; cualquier expectativa de uso como LLM general es incorrecta.
-- Rendimiento notablemente inferior en vídeo (58,9–59,5 %) y en tecleo (41,7 % plain, con solo 12 muestras), lo que limita su uso en produccion para esos tipos de captcha sin supervisión humana.
-- Riesgo de fallo silencioso: al producir la respuesta en un solo paso, no hay cadena de razonamiento verificable; un error se manifiesta directamente como una acción incorrecta.
-- Sesgos conocidos: no documentados en la información disponible.
-- Idiomas soportados: no disponibles; el prompt es fijo y único para todos los captchas.
-- Licencia LGPL-3.0: permite uso comercial, pero impone obligaciones de copyleft sobre la biblioteca modificada; conviene revisar el cumplimiento si se redistribuye el modelo o el cliente parcheado.
-- El uso del modelo para resolver captchas de terceros puede infringir los términos de servicio de los sitios afectados y, en algunas jurisdicciones, la normativa aplicable; la licencia no exime de esa responsabilidad.
+- Este repositorio no es un modelo listo para produccion: es el adaptador sin fusionar y las cabezas; requiere fusion o carga con el cliente parcheado.
+- El cliente sin parchear (commit `c5c1620` sin `client-fixes.patch`) rechaza estas cabezas, por lo que la integracion falla si no se aplica el parche.
+- Rendimiento bajo en FunCaptcha (14%) y limitado en NetEase Yidun (64%) y Dingxiang (70%), segun los datos del modelo completo.
+- Sin generacion de texto: no sirve para tareas de lenguaje general, solo para puntero sobre captchas.
+- Licencia LGPL-3.0: impone obligaciones de copyleft sobre la biblioteca; conviene revisar el cumplimiento antes de uso comercial.
+- Riesgo de alucinacion estructural: al no generar texto, el fallo se manifiesta como acciones o puntos incorrectos, no como texto plausible.
+- Idiomas y contexto no documentados en la informacion disponible.
+- El uso del modelo para resolver captchas puede vulnerar los terminos de servicio de los sitios afectados y tener implicaciones legales en algunas jurisdicciones.
 
 ## Enlaces
-
-- Repositorio del adaptador: https://huggingface.co/CaptchaKraken/MidnightV2-4B-LoRA
-- Modelo fusionado (vLLM, GPU): https://huggingface.co/CaptchaKraken/MidnightV2-4B
-- Variante GGUF (llama.cpp, CPU): https://huggingface.co/CaptchaKraken/MidnightV2-4B-GGUF
-- Variante GPTQ W4A16 (anunciada, no publicada): `CaptchaKraken/MidnightV2-4B-q4`
-- Familia Twilight V2 (2B): https://huggingface.co/CaptchaKraken/TwilightV2-2B
-- Familia Sunlight V2 (0.8B): https://huggingface.co/CaptchaKraken/SunlightV2-0.8B
-- Detector CNN de elementos (large): https://huggingface.co/CaptchaKraken/CaptchaKrakenV2-CNN-large
-- Detector CNN de elementos (lite): https://huggingface.co/CaptchaKraken/CaptchaKrakenV2-CNN-lite
+- Hugging Face (este repo): https://huggingface.co/CaptchaKraken/MidnightV2-4B-LoRA
+- Modelo fusionado bf16: https://huggingface.co/CaptchaKraken/MidnightV2-4B
+- Version 4-bit GPTQ: https://huggingface.co/CaptchaKraken/MidnightV2-4B-q4
+- Version GGUF: https://huggingface.co/CaptchaKraken/MidnightV2-4B-GGUF
+- Sunlight V2 0.8B: https://huggingface.co/CaptchaKraken/SunlightV2-0.8B
+- Twilight V2 2B: https://huggingface.co/CaptchaKraken/TwilightV2-2B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Resultados por tablero: carpeta `eval/` del repo `CaptchaKraken/MidnightV2-4B`

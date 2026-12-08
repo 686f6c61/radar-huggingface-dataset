@@ -2,97 +2,89 @@
 
 ## Resumen
 
-NuExtract3-W4A16-AutoRound es una compilación cuantizada en 4 bits del modelo multimodal numind/NuExtract3, orientado a la comprensión de documentos, OCR y extracción estructurada de información a partir de imágenes. La cuantización la firma el usuario Vishva007 (no el equipo de NuMind) y emplea el algoritmo Intel AutoRound en su versión 0.14.2, con un esquema W4A16 (pesos en enteros de 4 bits, activaciones en 16 bits), tamaño de grupo 32 y cuantización simétrica.
+NuExtract3-W4A16-AutoRound es una versión cuantizada a 4 bits del modelo multimodal NuExtract3 de NuMind, especializado en comprensión de documentos, OCR y extracción estructurada de información a partir de imágenes. La cuantización la ha publicado el usuario Vishva007 (OpenTensorLab) aplicando el algoritmo AutoRound de Intel sobre el modelo base, manteniendo la torre de visión en BF16 para no degradar el parseo visual de documentos.
 
-El modelo conserva la torre de visión en BF16 y los módulos de predicción multi-token (`mtp`, `mtp.fc`) en bfloat16 nativo, de modo que la pérdida de precisión se concentra en las capas de texto mientras se preserva la calidad del análisis visual y del OCR. Con 1.541.787.136 parámetros totales y un repositorio de 4,5 GB, la compilación reduce el requisito de VRAM de aproximadamente 9-11 GB en BF16 a unos 2,8-3,5 GB, lo que permite ejecutarla en GPU de consumo de 4 y 6 GB.
+El modelo base pertenece a la familia Qwen3.5 (tag `qwen3_5`) y cuenta con 1.541.787.136 parámetros totales en formato safetensors. La versión cuantizada reduce el peso del repositorio a 4,5 GB y el consumo de VRAM en inferencia de aproximadamente 9-11 GB (BF16) a unos 2,8-3,5 GB, lo que permite ejecutarlo en GPUs de consumo de 4 o 6 GB.
 
-Es relevante ahora porque abarata el despliegue en producción de un extractor de documentos con salida JSON guiada por plantilla, sin renunciar al pipeline de imagen a texto. La licencia Apache 2.0 del modelo base facilita su integración comercial, aunque la información disponible sobre idiomas y evaluación es escasa.
+Su relevancia práctica reside en que hace viable la extracción estructurada de documentos sobre hardware modesto, con un esquema de cuantización W4A16 (pesos de 4 bits, activaciones de 16 bits, grupo de 32 y simétrico) que preserva los módulos sensibles: la torre de visión y los módulos de predicción multi-token (`mtp`) se mantienen en bfloat16 nativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (visión-lenguaje) de la familia qwen3_5, con torre de visión y módulos de predicción multi-token (MTP); pesos cuantizados con compressed-tensors |
+| Arquitectura | Transformer multimodal (VLM), familia qwen3_5, con torre de visión y módulos de predicción multi-token (mtp) |
 | Parametros totales | 1.541.787.136 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de servicio de vLLM fija `--max-model-len 16384` |
-| Tipos de cuantizacion | W4A16 (4 bits en pesos, 16 bits en activaciones), grupo 32, simétrico; torre de visión y módulos MTP en BF16 |
+| Longitud de contexto | 16.384 tokens (valor configurado en el ejemplo de servicio con vLLM; no se documenta el máximo nativo del modelo base) |
+| Tipos de cuantizacion | W4A16 (4 bits pesos, 16 bits activaciones), grupo de 32, simétrico; torre de visión y módulos mtp en BF16; variantes AutoRound, AutoGPTQ y LLM-Compressor |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors); existen variantes AutoGPTQ y LLM-Compressor compatibles con vLLM |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors); variantes GPTQ y LLM-Compressor |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de la familia qwen3_5 que combina una torre de visión con un decodificador de lenguaje e incorpora módulos de predicción multi-token (MTP). La compilación cuantizada mantiene la torre de visión (`quant_nontext_module`) en BF16 para no degradar el parseo de documentos ni la precisión del OCR, y deja `mtp` y `mtp.fc` en bfloat16 nativo. Solo las capas de texto se convierten a W4A16 con cuantización simétrica por grupos de 32.
+El modelo es una cuantización del NuExtract3 de NuMind, un VLM orientado a comprensión de documentos y extracción estructurada. La arquitectura del modelo base corresponde a la familia Qwen3.5, con una torre de visión que procesa imágenes de documentos y un tronco lingüístico que genera la salida estructurada (JSON o Markdown). El modelo incorpora módulos de predicción multi-token (`mtp`, `mtp.fc`), que la cuantización mantiene en bfloat16 nativo.
 
-El proceso de cuantización emplea Intel AutoRound 0.14.2 con 512 muestras de calibración, longitud de secuencia 4096 y 1000 iteraciones de ajuste. No se dispone de información sobre el volumen de tokens de entrenamiento del modelo original, la composición del dataset ni si se aplicaron etapas de RLHF o DPO; tampoco se documentan innovaciones adicionales de decodificación más allá de los módulos MTP heredados del modelo base.
+La cuantización se realizó con Intel AutoRound v0.14.2 en esquema W4A16 con grupo de 32 y modo simétrico. El proceso de calibración empleó 512 muestras con longitud de secuencia 4096 y 1000 iteraciones de ajuste. La decisión técnica destacable es el uso de `quant_nontext_module` para excluir la torre de visión de la cuantización, preservando así la precisión en OCR y parseo visual; igualmente se excluyeron los módulos de predicción multi-token. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Extracción estructurada de información: genera JSON conforme a una plantilla definida por el usuario (por ejemplo, número de factura, fecha, total y líneas de detalle).
-- OCR y conversión a Markdown: modo `markdown` para transcribir el contenido de una imagen de documento.
-- Comprensión de documentos visuales: recibida como entrada de imagen en un pipeline `image-text-to-text`.
-- Procesamiento por lotes de imágenes en una misma petición: el ejemplo de vLLM admite hasta 10 imágenes por prompt (`--limit-mm-per-prompt '{"image": 10, "video": 0}'`).
-- Control de modo de razonamiento mediante `chat_template_kwargs` (`enable_thinking`), activable o desactivable por petición.
-- Conversación multi-turno: la etiqueta `conversational` figura entre las del repositorio.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la información proporcionada.
-- Cobertura multilingüe: no disponible.
-- Entrada de vídeo: no soportada en la configuración de servicio de referencia (`"video": 0`).
+- Extracción estructurada de información desde imágenes de documentos, guiada por una plantilla JSON con tipos declarados (verbatim-string, number, date-time, arrays de objetos).
+- OCR y conversión de documentos a Markdown mediante el modo `markdown` del chat template.
+- Comprensión de imagen y texto (pipeline image-text-to-text), con soporte de hasta 10 imágenes por prompt en la configuración de vLLM indicada.
+- Modo de razonamiento conmutable mediante `enable_thinking` en `chat_template_kwargs` (etiquetas think del modelo base).
+- Conversación multi-turno con formato de chat compatible con la API de OpenAI.
+- Capacidades multilingües: no documentadas en la información disponible.
+- Soporte de tool calling y de agentes: no documentado en la información disponible.
 
 ## Casos de uso
 
-- Digitalización de facturas y albaranes: se envía la imagen del documento junto con una plantilla JSON que describe los campos esperados y el modelo devuelve el objeto estructurado listo para volcar en un ERP, con temperatura baja (0,2) para maximizar la determinación de la salida.
-- Extracción de datos de contratos y pólizas: la plantilla permite declarar campos anidados y listas, de modo que se pueden capturar cláusulas, partes firmantes e importes en una sola pasada sobre el escaneo.
-- Conversión de PDFs escaneados a Markdown para RAG: el modo `markdown` produce texto enriquecido que después se trocea e indexa en un almacén vectorial, evitando pipelines OCR separados.
-- Procesamiento de formularios y tickets en dispositivos de borde: con 2,8-3,5 GB de VRAM en W4A16, el modelo cabe en GPU de consumo de 4 y 6 GB, lo que habilita la extracción en estaciones de trabajo locales sin enviar documentos sensibles a la nube.
-- Enriquecimiento de archivos documentales a escala: el despliegue con vLLM y el formato compressed-tensors permiten servir el modelo con batching continuo y procesar lotes de hasta 10 imágenes por petición.
-- Automatización de back office contable: la salida JSON guiada por plantilla encaja en pipelines de validación y conciliación, donde cada campo extraído se contrasta con reglas de negocio antes de su registro.
-- Anonimización y triaje previo: la transcripción a Markdown permite localizar y clasificar datos personales en documentos antes de derivarlos a otros sistemas.
+- Digitalización de facturas y albaranes: se envía la imagen del documento junto con una plantilla JSON que declare número de factura, fecha, total y líneas de detalle; el modelo devuelve el JSON poblado. La VRAM de 2,8-3,5 GB permite desplegarlo en un servidor modesto o en una GPU de consumo.
+- Extracción de datos de contratos y pólizas: con contexto de 16.384 tokens se pueden procesar documentos de varias páginas o lotes de imágenes (hasta 10 por prompt en la configuración de vLLM) manteniendo la coherencia de la plantilla de extracción.
+- Conversión de PDFs escaneados a Markdown: usando el modo `markdown` se obtiene texto estructurado apto para indexación en un pipeline RAG, aprovechando que la torre de visión se conserva en BF16 para no perder calidad de OCR.
+- Procesamiento por lotes en GPUs de consumo: al caber en 4-6 GB de VRAM, se puede ejecutar en una RTX 3050 o similar para tareas de extracción nocturna sobre repositorios documentales, con el servidor vLLM configurado a `--gpu-memory-utilization 0.90`.
+- Validación de formularios y recibos en aplicaciones móviles o de escritorio: la huella de memoria reducida hace posible el despliegue en entornos con GPU integrada o de gama baja, extrayendo campos declarados en la plantilla con temperatura baja (0.2 en el ejemplo del autor) para minimizar variabilidad.
+- Automatización de back-office contable: integración vía API compatible con OpenAI (endpoint `/v1/chat/completions`) para que los sistemas existentes envíen imágenes y reciban JSON tipado, sin reescribir los clientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16 (modelo base): aproximadamente 9-11 GB.
-- VRAM estimada en W4A16 con grupo 32: aproximadamente 2,8-3,5 GB, según la model card.
-- GPU de consumo: funciona con holgura en tarjetas de 4 y 6 GB; en RTX 4090 o superiores queda margen amplio para lotes y contexto extendido.
-- GPU de centro de datos: A100 y H100 son adecuadas para servir múltiples réplicas o lotes grandes; no hay cifras de throughput publicadas.
-- Despliegue recomendado: vLLM con `--trust-remote-code`, `--generation-config vllm`, `--max-model-len 16384`, `--dtype bfloat16` y `--gpu-memory-utilization 0.90`.
-- Variantes de despliegue: AutoRound (este repositorio), AutoGPTQ para pipelines GPTQ y LLM-Compressor para integración nativa con vLLM.
-- Soporte en llama.cpp, Ollama o TGI: no disponible en la información proporcionada; el repositorio solo documenta el servicio vía vLLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 2,8-3,5 GB con la cuantización W4A16 G32; el modelo base en BF16 requiere unos 9-11 GB según el autor.
+- GPU de consumo: cabe en GPUs de 4 GB y 6 GB según la model card; también en RTX 3060, RTX 4060, RTX 4090 y superiores con margen amplio.
+- GPU de datacenter: A100, H100 y similares son válidas, aunque sobredimensionadas para un modelo de 1.540 millones de parámetros; resultan útiles para servir muchas peticiones concurrentes.
+- Despliegue: vLLM con `--trust-remote-code`, `--limit-mm-per-prompt '{"image": 10, "video": 0}'`, `--chat-template-content-format openai`, `--generation-config vllm`, `--max-model-len 16384`, `--dtype bfloat16` y `--gpu-memory-utilization 0.90`. Existen variantes para AutoGPTQ y LLM-Compressor (nativa de vLLM).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| NuExtract3-W4A16-AutoRound (este) | 1.541.787.136 | no disponible (ejemplo a 16.384) | W4A16, grupo 32 | Apache 2.0 | Cuantizado por un tercero; visión en BF16 |
-| numind/NuExtract3 (base) | no disponible | no disponible | BF16 | Apache 2.0 | Modelo original de NuMind; referencia de calidad |
-| NuExtract3-W4A16-AutoRound-GPTQ | no disponible | no disponible | W4A16 vía AutoGPTQ | Apache 2.0 | Misma receta, formato GPTQ |
-| NuExtract3-W4A16-AutoRound-LLM-Compressor | no disponible | no disponible | W4A16 vía LLM-Compressor | Apache 2.0 | Misma receta, orientado a vLLM nativo |
+| NuExtract3-W4A16-AutoRound (este) | 1.540 M | 16.384 (config. vLLM) | W4A16, vision en BF16 | apache-2.0 | Extraccion estructurada y OCR, 2,8-3,5 GB VRAM |
+| numind/NuExtract3 (base) | 1.540 M | no disponible | BF16 | apache-2.0 | Referencia de calidad; 9-11 GB VRAM |
+| OpenTensorLab/NuExtract3-W4A16-AutoRound-GPTQ | 1.540 M | no disponible | GPTQ W4A16 | apache-2.0 | Misma cuantizacion empaquetada para AutoGPTQ |
+| OpenTensorLab/NuExtract3-W4A16-AutoRound-LLM-Compressor | 1.540 M | no disponible | compressed-tensors W4A16 | apache-2.0 | Variante nativa para vLLM |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a alternativas de otros autores.
+No se dispone de datos de rendimiento comparado con otros modelos de extracción documental en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización W4A16 introduce una pérdida de precisión respecto al modelo base en BF16; no se han publicado evaluaciones que cuantifiquen esa degradación en tareas de extracción.
-- La torre de visión se mantiene en BF16, por lo que el ahorro de VRAM se concentra en las capas de texto y el consumo real puede superar la estimación de 2,8-3,5 GB según la resolución de imagen y el número de imágenes por petición.
-- El modelo está pensado para extracción guiada por plantilla; fuera de ese patrón la fiabilidad de la salida no está documentada.
-- Riesgo de alucinación en campos ausentes del documento: conviene validar la salida contra reglas de negocio y aplicar temperatura baja.
-- Idiomas soportados no documentados; no se puede garantizar el comportamiento en castellano ni en otros idiomas sin evaluación propia.
-- Longitud de contexto nativa no documentada; el valor de 16.384 del ejemplo corresponde a la configuración de servicio, no a una especificación confirmada.
-- El repositorio lo mantiene un tercero (Vishva007), no NuMind; la trazabilidad de la receta de cuantización depende de la model card del autor.
-- La licencia Apache 2.0 del modelo base permite uso comercial, pero debe verificarse que la variante cuantizada conserva esa licencia y que no se añaden restricciones adicionales.
-- El ejemplo de despliegue depende de `--trust-remote-code`, lo que implica ejecutar código del repositorio; conviene auditar el contenido antes de usarlo en producción.
-- El uso de plantillas de servicio con referidos de terceros (RunPod) en la model card no afecta al modelo, pero conviene separar esa información promocional de la documentación técnica.
+- La cuantización a 4 bits puede introducir degradación en la precisión de extracción respecto al modelo base BF16; no se han publicado métricas comparativas que la cuantifiquen.
+- La torre de visión y los módulos de predicción multi-token se mantienen en BF16, de modo que el ahorro de VRAM se concentra en el tronco lingüístico.
+- No se documentan los idiomas soportados; la calidad en castellano no está garantizada por la información disponible.
+- Riesgo de alucinación inherente a los modelos generativos: en extracción estructurada conviene validar los campos contra la imagen y usar temperatura baja.
+- La longitud de contexto de 16.384 tokens es la configurada en el ejemplo de vLLM, no necesariamente el máximo nativo del modelo base.
+- El repositorio lo publica un tercero (Vishva007/OpenTensorLab), no NuMind; la licencia apache-2.0 se hereda del modelo base, pero conviene verificar los términos del modelo original para uso comercial.
+- Requiere `--trust-remote-code` en vLLM, lo que implica ejecutar código del repositorio.
+- El modelo está orientado a extracción documental; su uso como modelo conversacional general no está validado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Vishva007/NuExtract3-W4A16-AutoRound
-- Variante AutoGPTQ: https://huggingface.co/Vishva007/NuExtract3-W4A16-AutoRound-GPTQ
-- Variante LLM-Compressor: https://huggingface.co/Vishva007/NuExtract3-W4A16-AutoRound-LLM-Compressor
 - Modelo base: https://huggingface.co/numind/NuExtract3
-- Intel AutoRound: https://github.com/intel/auto-round
+- Variante AutoRound (OpenTensorLab): https://huggingface.co/OpenTensorLab/NuExtract3-W4A16-AutoRound
+- Variante AutoGPTQ: https://huggingface.co/OpenTensorLab/NuExtract3-W4A16-AutoRound-GPTQ
+- Variante LLM-Compressor: https://huggingface.co/OpenTensorLab/NuExtract3-W4A16-AutoRound-LLM-Compressor
+- Repositorio Intel AutoRound: https://github.com/intel/auto-round

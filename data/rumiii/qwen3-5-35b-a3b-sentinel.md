@@ -2,87 +2,111 @@
 
 ## Resumen
 
-Qwen3.5-35B-A3B-Sentinel es un modelo publicado en Hugging Face por el usuario Rumiii bajo licencia Apache 2.0. Por la nomenclatura del identificador, se trata de un modelo derivado o ajustado (fine-tune) de la familia Qwen3.5, con una arquitectura de mezcla de expertos (MoE) de aproximadamente 35 mil millones de parametros totales y unos 3 mil millones de parametros activos por token (el sufijo "A3B" indica habitualmente "active 3B"). El sufijo "Sentinel" sugiere un ajuste orientado a una tarea concreta, presumiblemente de vigilancia, moderacion o seguridad, aunque la model card no lo especifica.
+Qwen3.5-35B-A3B-Sentinel es un ajuste fino (post-entrenamiento) del modelo Qwen3.5-35B-A3B de Alibaba, publicado por el usuario Rumiii. Su objetivo concreto es mejorar el comportamiento del modelo cuando una llamada a herramienta (tool call) falla o devuelve un resultado vacío: en lugar de bloquearse o repetir la misma llamada fallida, Sentinel reformula la consulta y vuelve a invocar la herramienta. El modelo conserva además sus capacidades generales de function calling multi-turno. Fue presentado a la competición White Circle Halo, en la categoría de post-entrenamiento `ft-hf`, y entrenado con la herramienta Halo 1.3.0.
 
-La relevancia de este modelo radica en su relacion tamano eficiencia: una arquitectura MoE con solo 3B parametros activos permite inferencia con un coste computacional por token comparable al de un modelo denso de 3B, pero con la capacidad representacional de un modelo de 35B. Esto lo situa en una categoria atractiva para despliegues en produccion con requisitos de latencia estrictos.
+El modelo hereda la arquitectura MoE de Qwen3.5-35B-A3B, con 35.951.822.704 parámetros totales según los pesos en safetensors. El nombre "A3B" indica que se activan aproximadamente 3.000 millones de parámetros por token, aunque el dato exacto de parámetros activos no se detalla en la información disponible. El repositorio ocupa 71,9 GB, lo que corresponde a pesos en BF16.
 
-No obstante, la informacion publica disponible es extremadamente limitada: la model card unicamente contiene la declaracion de licencia, sin datos sobre arquitectura, entrenamiento, capacidades, idiomas ni benchmarks. Todos los datos tecnicos que se presentan a continuacion derivan de la nomenclatura del identificador y de las convenciones de la familia Qwen, y deben tratarse como inferencias, no como especificaciones confirmadas por el autor.
+Es relevante para desarrolladores que construyen agentes y pipelines de tool calling, porque ataca un fallo típico en producción: la recuperación tras errores de herramienta. Los resultados publicados muestran una mejora de 2,8 veces en exact match sobre trayectorias de recuperación de errores, aunque con un conjunto de evaluación reducido y sin regresión significativa en uso general de herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, inferida de la nomenclatura (no confirmada en la model card) |
-| Parametros totales | ~35 mil millones (inferido del identificador) |
-| Parametros activos | ~3 mil millones (inferido del sufijo "A3B") |
+| Arquitectura | MoE transformer (qwen3_5_moe), multimodal image-text-to-text |
+| Parametros totales | 35.951.822.704 |
+| Parametros activos | aproximadamente 3B (indicado por "A3B"; cifra exacta no disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Tipos de cuantizacion | no disponible (entrenado y evaluado en BF16; se menciona QLoRA 4-bit solo para el entrenamiento) |
+| Idiomas soportados | inglés (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura ni el proceso de entrenamiento. Por el identificador, cabe inferir una arquitectura de mezcla de expertos con aproximadamente 35B parametros totales y 3B activos por token, siguiendo el patron de las variantes MoE de la familia Qwen3.5. En este tipo de arquitecturas, cada token se enruta a un subconjunto reducido de expertos, lo que reduce el coste de computo por token manteniendo una capacidad total elevada.
+El modelo parte de Qwen3.5-35B-A3B, un transformer de mezcla de expertos (MoE) con capacidad multimodal de entrada imagen-texto (pipeline `image-text-to-text`). Sentinel se obtiene mediante SFT con QLoRA en 4 bits: LoRA con r = 64, α = 128 y dropout 0,05 aplicado a las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj`. Los adaptadores se fusionan en pesos BF16 independientes. El entrenamiento usa pérdida solo sobre las completaciones del asistente, plantilla de chat `qwen3.5-native`, 1 época, 225 pasos, LR 1e-4 con decaimiento coseno, 32 pasos de calentamiento, semilla 42 y lotes de 16 secuencias empaquetadas de 8.192 tokens. Se ejecutó con Halo 1.3.0 sobre una RTX PRO 6000 Blackwell de 96 GB en Hugging Face Jobs.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, modos de razonamiento extendido). El sufijo "Sentinel" podria indicar un ajuste fino supervisado o un entrenamiento con refuerzo orientado a tareas de seguridad o monitorizacion, pero no hay evidencia en la informacion proporcionada que lo confirme.
+Los datos provienen de dos fuentes normalizadas al formato OpenAI `messages` + `tools`, deduplicadas por mensaje de sistema y primer mensaje de usuario, y divididas 80/20 estratificando por patrón de trayectoria: 6.614 ejemplos de entrenamiento y 1.654 de test. La primera fuente, `agentic-tool-recovery-sft`, aporta 3.750 trayectorias sintéticas que cubren recuperación tras resultado vacío, estrechamiento de consulta, refinamiento de palabras clave y éxito directo. La segunda, `APIGen-MT-5k`, aporta 5.000 diálogos de function calling multi-turno para preservar el comportamiento general. No se menciona uso de RLHF ni DPO; el método es SFT supervisado puro.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general: capacidad esperable por herencia de la familia Qwen3.5, aunque no verificada en la model card.
-- Generacion de codigo y matematicas: presumible en un modelo de esta familia, sin datos publicados que lo confirmen.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; la model card no declara idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Ajuste especifico "Sentinel": el nombre sugiere una especializacion en tareas de vigilancia o moderacion, pero no se documenta su alcance.
+- Generación de texto conversacional multi-turno.
+- Function calling y tool calling en formato nativo de Qwen3.5.
+- Recuperación de errores de herramienta: reformula consultas y reintenta tras resultados vacíos o errores.
+- Estrechamiento de consulta y refinamiento de palabras clave en búsquedas.
+- Razonamiento agéntico de varios pasos dentro de un diálogo con herramientas.
+- Procesamiento de entrada imagen-texto (heredado del modelo base).
+- Modo thinking disponible en la plantilla, aunque la evaluación se realizó con `enable_thinking=False`.
+- Idioma: inglés.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas: si el ajuste "Sentinel" esta orientado a seguridad, el modelo podria clasificar y filtrar contenido en pipelines de moderacion; la naturaleza MoE con 3B activos permitiria procesar volumenes altos con coste contenido. Requiere validacion previa, ya que la especializacion no esta documentada.
-- Despliegue en produccion con latencia ajustada: al activar solo ~3B parametros por token, el coste de inferencia se aproxima al de un modelo denso de 3B, lo que lo hace adecuado para servicios de generacion de texto con requisitos de throughput elevados.
-- Asistentes conversacionales multi-turno: un modelo de 35B totales ofrece mayor capacidad representacional que alternativas densas del mismo coste activo, util para dialogos con contexto amplio (siempre que se confirme la ventana de contexto, actualmente no disponible).
-- Generacion asistida de codigo en herramientas internas: la familia Qwen3.5 suele rendir bien en tareas de programacion; este modelo podria integrarse en asistentes de IDE o pipelines de revision, sujeto a evaluacion previa del fine-tune.
-- Procesamiento por lotes de documentos: la eficiencia de la arquitectura MoE permite clasificar, resumir o extraer informacion de grandes volumenes de texto con un coste por token reducido.
-- Investigacion sobre ajuste fino de modelos MoE: al ser un derivado con licencia Apache 2.0, sirve como punto de partida para estudiar el efecto de fine-tunes especificos sobre modelos MoE de gran tamano.
-- Evaluacion comparativa de eficiencia MoE frente a modelos densos: util en entornos de investigacion que comparen coste activo frente a capacidad total en tareas de razonamiento y generacion.
+- Agentes de búsqueda con APIs poco fiables: cuando una búsqueda devuelve cero resultados, Sentinel reescribe la consulta y reintenta en lugar de detenerse, lo que reduce bucles de fallo en asistentes de reservas o catálogos.
+- Automatización de atención al cliente con herramientas internas: el modelo gestiona conversaciones multi-turno e invoca funciones de consulta de pedidos, con recuperación ante respuestas vacías del backend.
+- Pipelines de CI/CD con llamadas a APIs: integrado vía vLLM con `--enable-auto-tool-choice`, puede encadenar pasos de despliegue y reintentar llamadas fallidas con parámetros corregidos.
+- Asistentes de investigación documental: uso de herramientas de búsqueda con refinamiento iterativo de términos cuando la primera consulta no arroja resultados.
+- Orquestación de agentes en producción: el modo no-thinking y la temperatura baja (0,2) lo hacen adecuado para flujos deterministas con salida estructurada de tool calls.
+- Prototipado de sistemas agénticos: al estar bajo Apache 2.0 y con pesos safetensors, sirve como base para experimentar con recuperación de errores en entornos de investigación.
+- Asistentes multimodales con herramientas: al aceptar imagen y texto, puede combinarse con funciones de búsqueda visual o de catálogo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación retenida del siguiente tool call, base frente a Sentinel, sobre los mismos casos. Media de 3 semillas, 200 casos por semilla (100 por fuente).
+
+| Metrica | Base | Sentinel | Delta |
+|---|---|---|---|
+| Overall · exact match | 0,3317 | 0,4683 | +0,1366 |
+| Overall · tool-name accuracy | 0,8933 | 0,9550 | +0,0617 |
+| Tool-error recovery · exact match | 0,1367 | 0,3800 | +0,2433 |
+| Tool-error recovery · tool-name accuracy | 0,9200 | 1,0000 | +0,0800 |
+| General multi-turn (APIGen-MT) · exact match | 0,5267 | 0,5567 | +0,0300 |
+| General multi-turn (APIGen-MT) · tool-name accuracy | 0,8667 | 0,9100 | +0,0433 |
+
+Exact match global por semilla:
+
+| Semilla | Base | Sentinel |
+|---|---|---|
+| 42 | 0,340 | 0,465 |
+| 43 | 0,310 | 0,485 |
+| 44 | 0,345 | 0,455 |
+
+El intervalo de confianza al 95 % para la mejora en recuperación es de +17,6 a +31,1 puntos. La variación de +3,0 puntos en APIGen-MT cae dentro del ruido (IC 95 %: −5,0 a +11,0), por lo que debe interpretarse como ausencia de regresión, no como mejora. El protocolo de inferencia fue BF16, `enable_thinking=False`, temperatura 0,2, top_p 0,95, max_new_tokens 256, sobre una RTX PRO 6000 Blackwell de 96 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa, un modelo MoE de ~35B parametros totales en precision de 16 bits requiere en torno a 70 GB de VRAM solo para los pesos; en cuantizacion de 4 bits, aproximadamente 18-20 GB. Estas cifras son estimaciones genericas basadas en el tamano, no en datos del autor.
-- GPU recomendadas: para precision completa, GPU de clase A100 80 GB o H100; para cuantizaciones de 4-8 bits, podria caber en GPU de consumo con 24 GB (RTX 3090, RTX 4090), aunque la viabilidad depende de la implementacion y del contexto.
-- Cabe en GPU de consumo: probablemente en cuantizacion de 4 bits con 24 GB de VRAM, sujeto a verificacion.
-- Opciones de despliegue: no documentadas por el autor; en general, arquitecturas MoE de este tipo pueden servirse con vLLM, TGI o llama.cpp si existen pesos compatibles, pero no se confirma que el repositorio incluya formatos GGUF u otros.
-- Latencia y throughput estimados: no disponibles. La activacion de ~3B parametros por token sugiere latencias cercanas a las de un modelo denso de 3B, pero no hay mediciones publicadas.
+- VRAM para inferencia en BF16: aproximadamente 72 GB solo para pesos, más overhead de activaciones y KV cache; se necesita una GPU de 80 GB o superior.
+- GPU de referencia usada en evaluación: 1× RTX PRO 6000 Blackwell (96 GB).
+- GPU recomendadas: A100 80 GB, H100 80 GB, RTX PRO 6000 Blackwell 96 GB. En consumer GPU no cabe en BF16; requeriría cuantización a 4 bits (no publicada en el repositorio) para intentar encajar en 24 GB, con pérdida de calidad no evaluada.
+- Opciones de despliegue: transformers (`AutoModelForImageTextToText`) y vLLM con `--enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3`. No se mencionan GGUF, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
 |---|---|---|---|---|
-| Qwen3.5-35B-A3B-Sentinel | ~35B / ~3B (inferido) | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen3-30B-A3B (referencia de familia) | 30B / 3B | 32K-128K segun variante | Apache 2.0 | Ampliamente disponible |
-| Mixtral 8x7B | 46,7B / 12,9B | 32K | Apache 2.0 | Ampliamente disponible |
-| DeepSeek-V2-Lite | 15,7B / 2,4B | 32K | Codigo abierto con restricciones | Ampliamente disponible |
+| Qwen3.5-35B-A3B-Sentinel | 35,9B totales, ~3B activos | no disponible | Recuperación de errores en tool calling | apache-2.0 |
+| Qwen3.5-35B-A3B (base) | 35,9B totales, ~3B activos | no disponible | Modelo general multimodal | apache-2.0 |
+| Qwen3-Coder (variantes) | no disponible | no disponible | Código y tool calling | no disponible |
 
-La comparativa se basa en caracteristicas generales de modelos MoE de tamano similar; no se dispone de datos de rendimiento del modelo Sentinel para establecer comparaciones cuantitativas. Los datos de los modelos de referencia corresponden a informacion publica general y deben verificarse en sus respectivas fichas.
+La información disponible no incluye datos de contexto ni benchmarks de terceros que permitan una comparación cuantitativa con alternativas de la misma categoría. La comparación más sólida es con su propio modelo base, para el que se dispone de los resultados de la tabla anterior.
 
 ## Limitaciones y advertencias
 
-- Informacion publica practicamente inexistente: la model card solo contiene la licencia; no hay datos de arquitectura, entrenamiento, idiomas ni evaluaciones.
-- Riesgo elevado de alucinacion no evaluado: no se han publicado evaluaciones de fiabilidad ni de tasas de alucinacion.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento ni el proceso de alineacion, no es posible evaluar sesgos de genero, etnia, idioma o dominio.
-- Idiomas no declarados: se desconoce si el modelo soporta castellano con calidad suficiente para produccion.
-- Contexto no confirmado: la longitud de contexto es un dato critico para despliegues multi-turno o de documentos largos y no esta disponible.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion, pero el autor no ofrece garantias sobre el origen de los datos de entrenamiento del modelo base.
-- Modelo sin traccion (0 descargas, 0 likes): no hay evidencia de uso comunitario ni de validacion independiente; tratarlo como experimental.
-- Especializacion "Sentinel" no documentada: no se puede asumir que el ajuste mejore tareas de seguridad sin evaluacion propia.
-- Fecha de creacion futura en los metadatos (2026-12-05): conviene verificar la integridad del repositorio antes de usarlo en produccion.
+- El conjunto de evaluación es reducido (200 casos por semilla, 300 por fuente agregando semillas) y los propios autores advierten que los intervalos son ligeramente optimistas al tratar los casos como independientes.
+- La mejora en uso general de herramientas (APIGen-MT) no es estadísticamente significativa; no debe presentarse como ganancia.
+- Idioma limitado al inglés; no se declaran otros idiomas soportados.
+- Longitud de contexto no documentada en la información disponible.
+- El dataset `APIGen-MT-5k` está bajo CC-BY-NC-4.0; aunque los pesos se publican con Apache 2.0, conviene revisar los términos de esa fuente antes de un uso comercial.
+- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
+- Sesgos conocidos: no documentados.
+- El modo thinking está disponible pero la evaluación se hizo en modo no-thinking; el comportamiento en modo thinking no está validado.
+- No se publican pesos cuantizados, lo que limita el despliegue en hardware de consumo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rumiii/Qwen3.5-35B-A3B-Sentinel
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Rumiii/Qwen3.5-35B-A3B-Sentinel
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
+- Repositorio Halo: https://github.com/whitecircle/halo
+- Dataset agentic-tool-recovery-sft: https://huggingface.co/datasets/CompassioninMachineLearning/agentic-tool-recovery-sft
+- Dataset APIGen-MT-5k: https://huggingface.co/datasets/Salesforce/APIGen-MT-5k
+- Dataset de mezcla preparado: https://huggingface.co/datasets/Rumiii/agentic-tool-recovery-mix
+- Dataset de evaluación: https://huggingface.co/datasets/Rumiii/agentic-tool-recovery-eval (referencia parcial en la model card)

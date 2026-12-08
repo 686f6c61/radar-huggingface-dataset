@@ -5,7 +5,7 @@
   "author": "ZDisket",
   "url": "https://huggingface.co/ZDisket/qwen3-tts-pny-vulkan",
   "created_at": "2026-12-04T23:07:14.000Z",
-  "updated_at": "2026-12-04T23:08:09.000Z",
+  "updated_at": "2026-12-07T21:13:46.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-to-speech",
@@ -14,6 +14,7 @@
   "tags": [
     "text-to-speech",
     "qwen3-tts",
+    "istftnet3",
     "vulkan",
     "cpu",
     "region:us"
@@ -23,8 +24,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 3332054867,
-  "storage_human": "3.3 GB",
+  "storage_bytes": 3458491283,
+  "storage_human": "3.5 GB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -34,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ZDisket/Chollima",
+  "renamed_at": "2026-12-08T06:20:42.544Z",
   "benchmarks": [],
   "sources": []
 }

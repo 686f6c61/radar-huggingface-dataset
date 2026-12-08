@@ -2,70 +2,70 @@
 
 ## Resumen
 
-Sharp-MiniCPM5-2B-GGUF es una colección de cuantizaciones dinámicas en formato GGUF del modelo denso openbmb/MiniCPM5-2B, publicada por el usuario peculiar-ragdoll. El modelo base es un transformer denso de 2.516.756.480 parámetros con una ventana de contexto nativa de 131.072 tokens, orientado a generación de texto, razonamiento y código. Esta versión no modifica los pesos más allá de la cuantización, pero incorpora una importance matrix ponderada hacia código y ciberseguridad, una política de cuantización por tensor de estilo unsloth-dynamic y una plantilla de chat propia (Sharp-MiniCPM) con correcciones y un system prompt mejorado.
+Sharp-MiniCPM5-2B-GGUF es una familia de cuantizaciones dinámicas del modelo denso openbmb/MiniCPM5-2B, publicada por el usuario peculiar-ragdoll. El modelo base es un transformer denso de 2.516.756.480 parámetros (2,5B) con una ventana de contexto nativa de 131.072 tokens, orientado a generación de texto, código y razonamiento de contexto largo. Esta publicación no entrena pesos nuevos: aplica una matriz de importancia (imatrix) ponderada hacia código y ciberseguridad, una política de cuantización por tensor al estilo unsloth-dynamic y una plantilla de chat propia (Sharp-MiniCPM) con correcciones y un system prompt reescrito.
 
-La relevancia de esta publicación reside en su metodología de cuantización: según las mediciones del autor, el modelo pierde entre 3 y 7 veces menos fidelidad que un modelo comparable de mayor tamaño (Sharp-Spark-X2.5-4B) en cada nivel de cuantización, lo que permite ejecutar una ventana de 131K tokens en GPUs de consumo con pérdida prácticamente nula en el nivel Q6_K_XL (2,20 GB, divergencia KL en el percentil 99 de 0,024 frente a BF16).
+La relevancia de esta ficha está en dos puntos concretos. Primero, la escalera de cuantizaciones se documenta con métricas de divergencia KL frente a BF16 sobre un conjunto de código reservado, lo que permite elegir el nivel de compresión con criterio cuantitativo y no por intuición. Segundo, el autor reporta que el modelo pierde entre 3 y 7 veces menos precisión por cuantización que un modelo comparable más grande (Sharp-Spark-X2.5-4B) en cada nivel, algo que atribuye a detalles de arquitectura como embeddings no atados y proyecciones q/k/v separadas.
 
-El paquete está pensado para despliegue con llama.cpp estándar, sin builds personalizados, e incluye la plantilla Jinja embebida en cada fichero para que las llamadas a herramientas se devuelvan como `tool_calls` en formato OpenAI. La licencia es Apache 2.0, heredada del modelo base.
+El resultado práctico es que la variante Q6_K_XL ocupa 2,20 GB y alcanza un 98,1% de coincidencia top-1 con BF16, lo que la convierte en una opción viable para GPUs de consumo con contexto muy largo. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, tipo `llama` (42 capas, todas de atención completa, sin sliding window) |
+| Arquitectura | Transformer denso, arquitectura `llama` estándar (42 capas, atención completa sin sliding window) |
 | Parametros totales | 2.516.756.480 (2,5B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 131.072 tokens (131K) |
-| Tipos de cuantizacion | Q4_K_S, Q4_K_XL, Q5_K_XL, Q6_K_XL, Q8_K_M (GGUF, con imatrix dinámica) |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 131.072 tokens nativos |
+| Tipos de cuantizacion | Q4_K_S, Q4_K_XL, Q5_K_XL, Q6_K_XL, Q8_K_M (GGUF con imatrix dinámica) |
+| Idiomas soportados | No disponible (la model card no declara lista de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
+| Formato de pesos | GGUF (llama.cpp) |
+
+Detalles adicionales de arquitectura: GQA con ratio 8:1 (16 cabezas de atención, 2 cabezas KV, head_dim 128), embeddings de entrada y salida no atados, y caché KV de 42 KB/token en f16 y 22,3 KB/token en q8_0.
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM5-2B es un transformer denso de arquitectura `llama` estándar, con 42 capas de atención completa (sin atención de ventana deslizante), GQA con ratio 8:1 (16 cabezas de consulta, 2 cabezas KV, dimensión de cabeza 128) y embeddings no atados: `output.weight` y `token_embd.weight` son tensores separados que representan el 10,6% de los parámetros cada uno. El modelo ocupa 2,5B parámetros y soporta 131.072 tokens de contexto nativo. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
+El modelo base MiniCPM5-2B es un transformer denso de tipo `llama` con 42 capas de atención completa; no emplea sliding-window attention, de modo que cada capa mantiene una caché KV de longitud completa. Las proyecciones q, k y v están separadas (no fusionadas en un único tensor `attn_qkv`), y los embeddings de entrada (`token_embd.weight`) y la proyección de salida (`output.weight`) son tensores independientes, cada uno con el 10,6% de los parámetros totales. Las proyecciones `attn_k` y `attn_v` representan solo el 0,9% de los parámetros cada una.
 
-La innovación de esta publicación no está en el entrenamiento sino en el proceso de cuantización. El autor aplica una importance matrix (imatrix) ponderada hacia código y ciberseguridad, junto con una política por tensor que fija `output.weight` en precisión alta en todos los niveles, degrada `token_embd` (lo que aporta la mayor parte del ahorro en los niveles bajos) y eleva `attn_k` y `attn_v` a coste casi nulo (unos 11 MB en las 42 capas). El resultado es un modelo que, según el autor, resiste la cuantización mejor que modelos más grandes: en Q6_K_XL la divergencia KL en el percentil 99 es de 0,024 y la coincidencia top-1 con BF16 del 98,1%. El KV cache consume 42 KB por token en f16 y 22,3 KB por token en q8_0, más alto por token que el de modelos con atención ventaneada porque todas las capas mantienen caché de longitud completa.
+Esta publicación no incluye entrenamiento propio: es una cuantización del checkpoint openbmb/MiniCPM5-2B. El proceso aplica una imatrix ponderada hacia código y ciberseguridad, calculada sobre un corpus de referencia, y una política por tensor que fija `output.weight` en precisión alta en todos los niveles, reduce `token_embd` en los niveles bajos y eleva `attn_k` y `attn_v` en todos los niveles (coste aproximado de 11 MB en las 42 capas). La model card no detalla el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden a la documentación de openbmb y no están disponibles en la información proporcionada.
+
+La plantilla Sharp-MiniCPM es propia: parte de la plantilla original de MiniCPM5, corrige nueve defectos, incorpora un system prompt de concisión e integra la convención de etiquetas think y el formato XML de llamadas a herramientas con `<function>` y `<param>`.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 131.072 tokens.
-- Razonamiento y resolución de tareas de código, con especial énfasis en el ajuste de la imatrix hacia código y ciberseguridad.
-- Soporte de tool calling / function calling mediante el formato XML `<function>`/`<param>` de la plantilla Sharp-MiniCPM, devuelto como `tool_calls` estándar de OpenAI al usar `--jinja` en llama.cpp.
-- Convención `<think>` para modo de razonamiento explícito, integrada en la plantilla de chat.
-- Capacidades de agente y razonamiento multi-paso, orientadas a tareas de ingeniería de software (el autor evalúa con SWE-bench-Live).
-- Capacidades multilingües: no disponible en la información proporcionada.
-- No se documentan capacidades de visión ni de audio.
+- Generación de texto conversacional multi-turno con ventana de 131.072 tokens.
+- Generación y razonamiento sobre código, con énfasis declarado en tareas de ingeniería de software (la model card referencia SWE-bench-Live).
+- Razonamiento de varios pasos mediante etiquetas think en la plantilla de chat.
+- Tool calling / function calling en formato XML `<function>`/`<param>`, expuesto como `tool_calls` estándar de OpenAI al usar `--jinja` en llama.cpp.
+- Soporte de plantilla Jinja embebida en cada archivo GGUF, lo que permite su uso directo en servidores compatibles con la API de OpenAI.
+- Capacidades multilingües: no disponibles como lista explícita en la información proporcionada.
+- No se declaran capacidades de visión ni de audio en esta publicación.
 
 ## Casos de uso
 
-- Asistencia de programación en local: el modelo puede integrarse en editores o terminales mediante llama.cpp con la plantilla Jinja activada, aprovechando el ajuste de la imatrix hacia código para autocompletado, explicación y refactorización sin enviar código a servicios externos.
-- Agentes de resolución de incidencias sobre repositorios: con 131K tokens de contexto puede cargar ficheros completos, trazas de error y documentación en una sola ventana y encadenar llamadas a herramientas para inspeccionar y proponer parches, como demuestra la evaluación en SWE-bench-Live.
-- Automatización de revisión de código en CI/CD: el soporte de `tool_calls` en formato OpenAI permite conectarlo a pipelines que consulten linters, ejecuten tests o abran pull requests, con el modelo devolviendo llamadas estructuradas en lugar de texto libre.
-- Análisis de documentos largos en estaciones de trabajo modestas: con Q4_K_S (1,52 GB) caben 97K tokens de contexto en una GPU de 4 GB, lo que permite resumir o extraer información de contratos, informes o expedientes completos en hardware de consumo.
-- Despliegue en portátiles y equipos sin GPU dedicada: los niveles Q4 y Q5 permiten inferencia en CPU o en GPUs integradas, útil para prototipos, demos y herramientas internas de bajo coste.
-- Procesamiento por lotes de textos técnicos: el modelo puede clasificar, etiquetar o transformar grandes volúmenes de documentación técnica con un throughput alto gracias a su tamaño reducido, ejecutando varias instancias en una sola GPU de 24 GB.
-- Asistente de ciberseguridad en local: la ponderación de la imatrix hacia ciberseguridad sugiere un uso adecuado para triaje de alertas, análisis de configuraciones y explicación de vulnerabilidades en entornos donde los datos no pueden salir de la infraestructura.
+- Asistente de código en local: con Q6_K_XL (2,20 GB) el modelo cabe en una GPU de 4-8 GB y puede integrarse en un servidor llama.cpp con `--jinja` para devolver `tool_calls` compatibles con OpenAI, lo que facilita conectarlo a editores o agentes de parcheo sin infraestructura en la nube.
+- Revisión de repositorios completos: la ventana de 131.072 tokens permite cargar varios archivos o un diff extenso en una sola pasada; en una GPU de 6 GB el límite práctico lo marca el contexto nativo del modelo, no la VRAM, según la tabla de memoria del autor.
+- Agente de atención al cliente con contexto largo: la caché KV en q8_0 (22,3 KB/token) permite mantener conversaciones de decenas de miles de tokens en tarjetas de 6-8 GB, con un coste de memoria por token relativamente alto pero acotado por el tamaño reducido de los pesos.
+- Automatización de tareas de terminal y CI: el formato de tool calling XML y la plantilla corregida permiten generar llamadas estructuradas a comandos o APIs dentro de pipelines, con un modelo de 2,5B que se puede ejecutar en el mismo runner que el resto del pipeline.
+- Extracción y resumen de documentación técnica extensa: para documentos de más de 50.000 tokens, las variantes Q4_K_S (97K de contexto en 4 GB) o Q5_K_XL ofrecen un equilibrio razonable entre fidelidad y memoria en hardware modesto.
+- Despliegue en portátiles y equipos sin GPU dedicada: Q4_K_S ocupa 1,52 GB y mantiene un 92,3% de coincidencia top-1 con BF16, suficiente para tareas de clasificación, resumen o generación asistida donde la latencia no es crítica.
+- Prototipado de agentes multi-paso: el modo de razonamiento con etiquetas think y el soporte de tool calling permiten construir bucles de razonamiento-acción sin depender de APIs externas, útil para investigación y evaluación de pipelines de agentes.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparación en SWE-bench-Live entre SharpMiniCPM Q6_K_XL, MiniCPM5-2B Q8_0 original, SharpSpark y Haiku 4.5, presentada como gráfico en la model card. No se incluyen los valores numéricos en el texto disponible, por lo que no se pueden reproducir en tabla.
+La model card incluye una comparación en SWE-bench-Live (SharpMiniCPM Q6_K_XL frente a MiniCPM5-2B Q8_0 de serie, SharpSpark y Haiku 4.5) presentada como imagen, sin cifras numéricas en el texto. No se han publicado resultados numéricos de benchmarks en la información disponible; los únicos datos cuantitativos son las métricas de fidelidad de cuantización:
 
-| Benchmark | Sharp-MiniCPM5-2B Q6_K_XL | MiniCPM5-2B Q8_0 | SharpSpark | Haiku 4.5 |
-|---|---|---|---|---|
-| SWE-bench-Live | no disponible (solo gráfico) | no disponible (solo gráfico) | no disponible (solo gráfico) | no disponible (solo gráfico) |
+| Nivel | Tamano | KL percentil 99 | Top-1 vs BF16 | Contexto max. en 4 GB | Contexto max. en 6 GB | Contexto max. en 8 GB |
+|---|---:|---:|---:|---:|---:|---:|
+| Q4_K_S | 1,52 GB | 0,333 | 92,3% | 97K | 131K | 131K |
+| Q4_K_XL | 1,60 GB | 0,274 | 93,0% | 94K | 131K | 131K |
+| Q5_K_XL | 1,89 GB | 0,086 | 96,3% | 81K | 131K | 131K |
+| Q6_K_XL | 2,20 GB | 0,024 | 98,1% | 68K | 131K | 131K |
+| Q8_K_M | 2,93 GB | 0,004 | 99,2% | 36K | 130K | 131K |
 
-Métricas de fidelidad de cuantización publicadas por el autor (divergencia KL en percentil 99 frente a BF16 y coincidencia top-1):
+Las cifras de contexto suponen caché KV en q8_0, todas las capas en GPU y 0,5 GiB reservados para buffers; con caché f16 se reducen aproximadamente a la mitad.
 
-| Nivel | Tamano | 99% KL | top-1 |
-|---|---:|---:|---:|
-| Q4_K_S | 1,52 GB | 0,333 | 92,3% |
-| Q4_K_XL | 1,60 GB | 0,274 | 93,0% |
-| Q5_K_XL | 1,89 GB | 0,086 | 96,3% |
-| Q6_K_XL | 2,20 GB | 0,024 | 98,1% |
-| Q8_K_M | 2,93 GB | 0,004 | 99,2% |
-
-Comparación de robustez frente a cuantización con Sharp-Spark-X2.5-4B (99% KL):
+Comparación de robustez a cuantización frente a Sharp-Spark-X2.5-4B (KL percentil 99, mismo corpus y método):
 
 | Nivel | MiniCPM5-2B | Spark-X2.5-4B |
 |---|---:|---:|
@@ -75,39 +75,41 @@ Comparación de robustez frente a cuantización con Sharp-Spark-X2.5-4B (99% KL)
 | Q6_K_XL | 0,024 | 0,178 |
 | Q8_K_M | 0,004 | 0,023 |
 
+Estas cifras miden el daño de la cuantización respecto al BF16 del propio modelo, no la calidad del modelo frente a otros.
+
 ## Requisitos de hardware
 
-- VRAM para pesos: entre 1,52 GB (Q4_K_S) y 2,93 GB (Q8_K_M); el repositorio completo ocupa 20,3 GB.
-- Contexto máximo según VRAM con KV cache q8_0, todas las capas en GPU y 0,5 GiB reservados para buffers: en 4 GB, Q4_K_S alcanza 97K tokens, Q4_K_XL 94K, Q5_K_XL 81K, Q6_K_XL 68K y Q8_K_M 36K; en 6 GB, todos los niveles llegan a 131K salvo Q8_K_M (130K); en 8 GB, todos alcanzan el límite nativo de 131K.
-- Con KV cache en f16 el contexto disponible se reduce aproximadamente a la mitad.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más (por ejemplo, RTX 3050, RTX 4060, RTX 4090) es suficiente; en 6 GB o más el límite es el contexto nativo del modelo, no la VRAM. Para máximo throughput en servidor, A100 o H100 no son necesarias pero permiten servir muchas instancias en paralelo.
-- Despliegue: llama.cpp (`llama-server` con `--jinja -ngl 99 -c 131072 -ctk q8_0 -ctv q8_0 -fa on`). No requiere builds personalizados. No se documenta soporte para vLLM, TGI u Ollama en la información disponible.
-- Parámetros de muestreo recomendados: temperatura 1.0, top-p 0.95, top-k 20, min-p 0.0 (el valor por defecto de llama.cpp de 0.05 puede provocar bucles de repetición).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM para pesos: 1,52 GB (Q4_K_S), 1,60 GB (Q4_K_XL), 1,89 GB (Q5_K_XL), 2,20 GB (Q6_K_XL), 2,93 GB (Q8_K_M).
+- VRAM total recomendada: añadir 0,5 GiB para buffers de cómputo y runtime, más la caché KV (42 KB/token en f16, 22,3 KB/token en q8_0).
+- GPUs de consumo: cabe en tarjetas de 4 GB (Q4_K_S con hasta 97K de contexto), 6 GB y 8 GB (todas las variantes hasta el contexto nativo de 131K). La model card no nombra modelos concretos de GPU; RTX 4090, A100 o H100 ejecutan cualquier variante con holgura, pero no se aportan datos de latencia ni throughput.
+- Despliegue: llama.cpp mediante `llama-server` con `--jinja -ngl 99 -c 131072 -ctk q8_0 -ctv q8_0 -fa on`. Al ser arquitectura `llama` estándar, es compatible con cualquier build reciente de llama.cpp; no se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Muestreo recomendado: temperatura 1.0, top-p 0.95, top-k 20, min-p 0.0 (mantener min-p en 0 para evitar bucles de repetición).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Sharp-MiniCPM5-2B-GGUF | 2,5B | 131K | Apache 2.0 | GGUF | Cuantización imatrix con plantilla propia; robustez alta frente a cuantización |
-| MiniCPM5-2B (original) | 2,5B | 131K | Apache 2.0 | safetensors | Modelo base sin cuantizar; referencia BF16 |
-| Sharp-Spark-X2.5-4B-GGUF | 4B (aprox.) | no disponible | no disponible | GGUF | Mismo autor y metodología; pierde 3-7 veces más fidelidad por cuantización según sus mediciones |
-| Haiku 4.5 | no disponible | no disponible | propietaria | API | Usado como referencia en el gráfico de SWE-bench-Live; sin datos numéricos publicados en el texto |
+|---|---:|---:|---|---|---|
+| Sharp-MiniCPM5-2B-GGUF | 2,5B denso | 131.072 | Apache 2.0 | GGUF | Cuantización con imatrix propia y plantilla corregida; KL 0,024 en Q6_K_XL |
+| openbmb/MiniCPM5-2B | 2,5B denso | 131.072 | Apache 2.0 (según modelo base) | safetensors / GGUF de serie | Modelo original; la comparación SWE-bench-Live de la model card lo sitúa por debajo de SharpMiniCPM Q6_K_XL |
+| Sharp-Spark-X2.5-4B-GGUF | 4B | No disponible | No disponible | GGUF | Misma metodología de cuantización; pierde 3-7 veces más precisión por cuantización que MiniCPM5-2B |
+
+No se dispone de datos de benchmarks numéricos para comparar rendimiento entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado datos sobre sesgos del modelo base ni sobre su comportamiento en dominios sensibles.
-- Riesgo de alucinación inherente a un modelo de 2,5B parámetros; no debe usarse como fuente de verdad sin verificación en tareas críticas.
-- El autor advierte de que el valor por defecto de `min-p` en llama.cpp (0.05) puede atrapar al modelo en bucles de repetición; es necesario fijarlo a 0.0.
-- El KV cache es de 42 KB por token en f16 y 22,3 KB por token en q8_0, más alto por token que en modelos con atención ventaneada, lo que limita el contexto útil en GPUs pequeñas.
-- Las métricas de robustez frente a cuantización miden la fidelidad respecto al propio BF16 del modelo, no la calidad absoluta frente a otros modelos; el autor lo señala explícitamente.
-- Los resultados de SWE-bench-Live solo están disponibles como gráfico, sin cifras reproducibles en el texto.
-- Idiomas soportados no documentados; el rendimiento fuera del inglés y el chino (idiomas habituales de la familia MiniCPM) no está verificado en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones y avisos del modelo base openbmb/MiniCPM5-2B.
-- La plantilla Sharp-MiniCPM modifica la plantilla original con seis correcciones y un system prompt propio; los resultados pueden diferir de los del modelo base con su plantilla original.
+- Las métricas KL y top-1 miden fidelidad de cuantización respecto al BF16 del propio modelo, no calidad absoluta ni superioridad frente a otros modelos.
+- La model card no declara lista de idiomas soportados; el rendimiento fuera del inglés no está documentado.
+- Riesgo de bucles de repetición si se usa min-p 0.05 (valor por defecto de llama.cpp); el autor recomienda explícitamente min-p 0.0.
+- La caché KV es relativamente grande por token (42 KB/token en f16) porque las 42 capas son de atención completa; en contextos muy largos la memoria crece de forma lineal y puede superar a la de modelos con atención ventaneada.
+- La plantilla Sharp-MiniCPM es una modificación propia de la plantilla original; su comportamiento con herramientas y con el modo think debe validarse en el caso de uso concreto antes de producción.
+- No hay datos publicados de sesgos, tasas de alucinación ni evaluaciones de seguridad en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base openbmb/MiniCPM5-2B y de los datos de entrenamiento originales.
+- El repositorio ocupa 30,4 GB porque incluye todas las variantes; descargar solo el archivo del nivel elegido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/peculiar-ragdoll/Sharp-MiniCPM5-2B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/peculiar-ragdoll/Sharp-MiniCPM5-2B-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Cuantizaciones del mismo autor (Sharp-Spark-X2.5-4B): https://huggingface.co/peculiar-ragdoll/Sharp-Spark-X2.5-4B-GGUF
+- Cuantizaciones comparables del mismo autor: https://huggingface.co/peculiar-ragdoll/Sharp-Spark-X2.5-4B-GGUF
+- llama.cpp: https://github.com/ggml-org/llama.cpp

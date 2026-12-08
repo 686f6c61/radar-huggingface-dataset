@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Rumble-2-Flash-LiteRT es un paquete autocontenido en formato `.litertlm` para reconocimiento automático del habla (ASR) en dispositivo, derivado del modelo Reson8/Rumble-2-Flash, un modelo Qwen3-ASR de aproximadamente 0,5 mil millones de parámetros que cubre 45 idiomas. Lo publica la organización litert-community, vinculada al ecosistema LiteRT-LM de Google AI Edge, y está pensado para ejecutarse sin Python ni conexión de red en tiempo de inferencia, sobre CPU en escritorio y Android.
+Rumble-2-Flash-LiteRT es un paquete autocontenido para reconocimiento automático del habla (ASR) en dispositivo, distribuido en formato `.litertlm` para el runtime LiteRT-LM Omni de Google. Se trata de una cuantización INT8 del modelo Reson8/Rumble-2-Flash, un modelo de 0,5B parámetros basado en Qwen3-ASR que cubre 45 idiomas. El archivo empaqueta el encoder de audio, el proyector, el decoder Qwen3 de 14 capas con caché KV con estado, el embedder de tokens y el tokenizer de Hugging Face en un único fichero de 596 MB, sin necesidad de Python ni de red en tiempo de inferencia.
 
-El paquete integra todo el pipeline en un único archivo de 596 MB: el front-end log-mel de 128 bins, un codificador de audio de 18 capas, un proyector, un decodificador Qwen3 de 14 capas con caché KV con estado, el embedder de tokens, el tokenizador de Hugging Face y los metadatos `LlmMetadata` / `ExecutorMetadata`. Los pesos del codificador, el proyector y el decodificador se cuantizan a INT8 (rango dinámico).
+El modelo resuelve el problema de la transcripción de voz local en Android y escritorio, eliminando la dependencia de servicios en la nube y permitiendo procesar audio sin enviar datos a terceros. Su relevancia actual radica en que es uno de los pocos bundles ASR listos para LiteRT-LM Omni, con ventanas deslizantes de 5 segundos y un vocabulario de 99.630 tokens. Está pensado para desarrolladores que integran dictado, subtitulado o asistentes de voz en aplicaciones móviles con requisitos de privacidad y latencia.
 
-Su relevancia actual reside en que demuestra un flujo de transcripción de voz totalmente local y multilingüe en Android, con ventanas deslizantes de 5 segundos que el runtime LiteRT-LM Omni fusiona en las zonas de solapamiento. El detalle crítico es que Rumble-2-Flash remapea el vocabulario de Qwen3, por lo que su token `<asr_text>` es 99623 en lugar del 151704 estándar; sin sobrescribir `decode_skip_until_token_id` en el runtime, todas las transcripciones salen vacías.
+La licencia Apache 2.0 y el tamaño reducido del artefacto lo hacen adecuado para despliegues comerciales en dispositivos de gama media, aunque requiere un override explícito en tiempo de ejecución debido al remapeo del vocabulario Qwen3 que aplica el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Front-end log-mel de 128 bins + codificador de audio de 18 capas (`tf_lite_audio_encoder_hw`) + proyector + decodificador Qwen3 de 14 capas (`tf_lite_prefill_decode` + `tf_lite_embedder`) |
-| Parametros totales | Aproximadamente 0,5 mil millones (modelo base Reson8/Rumble-2-Flash) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; procesamiento por ventanas deslizantes de 5 segundos |
-| Tipos de cuantizacion | INT8 de rango dinámico en codificador, proyector y decodificador |
+| Arquitectura | Front-end log-mel de 128 bins, encoder de audio de 18 capas (`tf_lite_audio_encoder_hw`), decoder Qwen3 de 14 capas (`tf_lite_prefill_decode` + `tf_lite_embedder`) |
+| Parametros totales | 0,5B (modelo base Reson8/Rumble-2-Flash) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventanas deslizantes de 5 segundos de audio, fusionadas por solapamiento en la sesión ASR de LiteRT-LM |
+| Tipos de cuantizacion | INT8 dynamic-range (pesos del encoder de audio, proyector y decoder) |
 | Idiomas soportados | 45 idiomas: af, ar, bn, bs, ca, ceb, cs, da, de, el, en, es, eu, fa, fi, fil, fr, hi, hr, hu, id, is, it, ja, ko, lt, lv, mk, ms, mt, nb, nl, pl, pt, ro, ru, sq, sr, sv, th, tr, uk, vi, yue, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (bundle LiteRT-LM con pesos TFLite); archivo `rumble_2_flash_5s_i8.litertlm` de 596 MB |
+| Formato de pesos | `.litertlm` (bundle TFLite con encoder, decoder, embedder, tokenizer y metadatos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Qwen3-ASR de aproximadamente 0,5B parámetros, lo que implica un transformer decoder-only con adaptación para entrada de audio. En este paquete LiteRT-LM, la cadena de procesamiento se compone de un front-end log-mel de 128 bins, un codificador de audio de 18 capas (`tf_lite_audio_encoder_hw`), un proyector que alinea las representaciones acústicas con el espacio del decodificador, y un decodificador Qwen3 de 14 capas que opera con caché KV con estado (stateful KV cache) y un vocabulario de 99.630 tokens.
+La arquitectura combina un front-end de extracción de características log-mel de 128 bins con un encoder de audio de 18 capas (`tf_lite_audio_encoder_hw`) y un decoder Qwen3 de 14 capas que opera con caché KV con estado (`tf_lite_prefill_decode`). El vocabulario remapeado del modelo base tiene 99.630 tokens, y el bundle incluye el embedder (`tf_lite_embedder`) y el tokenizer de Hugging Face. El procesamiento se realiza en ventanas deslizantes de 5 segundos que la sesión ASR de LiteRT-LM fusiona por solapamiento, lo que permite transcripciones continuas sin recargar el modelo.
 
-La innovación principal del paquete no es arquitectónica sino de empaquetado y despliegue: un único archivo `.litertlm` contiene todos los componentes, incluidos el tokenizador y los metadatos de ejecución, de modo que la inferencia no requiere Python ni acceso a red. El procesamiento es en streaming mediante ventanas deslizantes de 5 segundos que la sesión ASR de LiteRT-LM fusiona en los solapamientos. El estilo de transcripción queda fijado en el momento de la exportación: números como dígitos (`<digits>`), muletillas eliminadas (`<nofiller>`), palabras repetidas conservadas (`<verbatim>`) y detección automática de idioma. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO en el modelo base.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. El estilo de transcripción está fijado en el momento de la exportación: números como dígitos (`<digits>`), muletillas eliminadas (`<nofiller>`), palabras repetidas conservadas (`<verbatim>`) y detección automática de idioma. Estos son los valores por defecto de Rumble. La innovación técnica destacable es el empaquetado autocontenido con metadatos `LlmMetadata` y `ExecutorMetadata`, que elimina dependencias de Python y de red en inferencia.
 
 ## Capacidades
 
-- Transcripción de voz a texto (speech-to-text) en 45 idiomas, incluidos español, catalán, euskera y gallego en el conjunto de etiquetas del modelo base.
-- Detección automática de idioma durante la transcripción.
-- Procesamiento en streaming mediante ventanas deslizantes de 5 segundos con fusión de solapamientos.
-- Normalización de salida fija: números como dígitos, muletillas eliminadas y palabras repetidas conservadas.
-- Ejecución completamente local en dispositivo (on-device), sin Python ni red en tiempo de inferencia.
-- Entrada WAV de cualquier frecuencia de muestreo y número de canales, remuestreada internamente a 16 kHz mono.
-- Integración con LiteRT-LM Omni mediante `omni_runner` (escritorio y Android) y API C++ (`OmniEngine`).
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
+- Transcripción de voz a texto en 45 idiomas con detección automática de idioma.
+- Procesamiento de audio en streaming mediante ventanas deslizantes de 5 segundos fusionadas por solapamiento.
+- Normalización de la salida: números como dígitos, eliminación de muletillas y conservación de repeticiones literales.
+- Entrada de audio WAV de cualquier frecuencia de muestreo y número de canales, remuestreada internamente a 16 kHz mono.
+- Ejecución en CPU en Android arm64 y escritorio (macOS/Linux); GPU no probada según la model card.
+- Inferencia sin Python y sin red, con el tokenizer y los metadatos embebidos en el bundle.
+- Integración mediante API C++ (`OmniEngine::Create`) y mediante la herramienta `omni_runner` con el parche `omni_runner_skip_until.patch`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripción de notas de voz en Android: el paquete se ejecuta sobre CPU con `omni_runner` en arm64 y permite convertir grabaciones del micrófono en texto sin enviar audio a la nube, usando el flujo push-to-talk documentado con Termux y `termux-microphone-record`.
-- Subtitulado local de reuniones y entrevistas: las ventanas de 5 segundos con fusión de solapamientos permiten transcribir audio continuo de forma incremental, adecuado para actas o resúmenes posteriores en escritorio.
-- Aplicaciones de accesibilidad: dictado en dispositivo para usuarios con movilidad reducida, con la ventaja de que ningún dato de voz abandona el teléfono y no se requiere conectividad.
-- Procesamiento por lotes de archivos WAV en servidores sin GPU: al ser un modelo de aproximadamente 0,5B en INT8 con un bundle de 596 MB, puede ejecutarse en CPU para transcribir archivos pregrabados en pipelines internos.
-- Transcripción multilingüe de contenido audiovisual: la cobertura de 45 idiomas y la detección automática de idioma lo hacen útil para catalogar material en varios idiomas sin seleccionar el idioma manualmente.
-- Integración en aplicaciones C++ nativas: mediante `OmniEngine::Create` con `Speech2TextMetadata` se puede incrustar la transcripción en apps Android o de escritorio escritas en C++ sin dependencias de Python.
-- Prototipado de asistentes de voz offline: el bundle autocontenido simplifica la distribución de una demo funcional de ASR en un solo archivo, útil para validar producto antes de invertir en infraestructura.
+- Dictado por voz en aplicaciones Android: el bundle se integra con Termux o con la API C++ para capturar audio del micrófono, transcribirlo localmente en ventanas de 5 segundos y evitar enviar datos a servidores externos.
+- Subtitulado en tiempo real de reuniones o clases: la sesión ASR de LiteRT-LM fusiona ventanas solapadas de 5 segundos, lo que permite generar subtítulos continuos en 45 idiomas sin conexión.
+- Asistentes de voz con requisito de privacidad: al ejecutarse íntegramente en dispositivo con un fichero de 596 MB, cumple con normativas que prohíben la transmisión de audio a la nube.
+- Transcripción de notas de voz en aplicaciones de productividad: el formato de salida con números como dígitos y muletillas eliminadas produce texto listo para indexar o resumir con otro modelo.
+- Accesibilidad para personas con discapacidad auditiva: la detección automática de idioma y el soporte de 45 lenguas permiten generar transcripciones en contextos multilingües sin configuración manual.
+- Procesamiento por lotes en escritorio: `omni_runner` compilado con Bazel para macOS o Linux permite transcribir ficheros WAV desde línea de comandos en pipelines de datos.
+- Integración en aplicaciones C++ nativas: la API `OmniEngine::Create` con `Speech2TextMetadata` permite incrustar el modelo en apps Android o de escritorio sin dependencias de Python.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el caso principal; el paquete está orientado a CPU. El archivo ocupa 596 MB en disco y los pesos son INT8, por lo que la memoria necesaria en ejecución es del orden de varios cientos de MB, aunque no se publica una cifra exacta.
-- GPU recomendadas: el backend probado es CPU; el soporte de GPU figura como no probado (GPU untested) en la model card.
-- Compatibilidad con GPU de consumo: no confirmada; el diseño apunta a CPU en escritorio y Android arm64.
-- Opciones de despliegue: LiteRT-LM Omni (`omni_runner` en escritorio macOS/Linux y Android arm64), API C++ (`OmniEngine`, enlazando `//omni:omni_engine`, `//omni:omni_session` y `//omni/speech2text:qwen3_asr`), y ejecución en Termux en Android. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Requisitos de compilación: Bazel y Android NDK r28b o superior para la variante Android; probado contra el commit `7ee9bdb` de LiteRT-LM.
-- Latencia y throughput: no disponibles.
+- Tamaño del bundle: 596 MB en disco (INT8 dynamic-range).
+- VRAM/RAM estimada para inferencia: no disponible de forma explícita; el bundle de 596 MB sugiere un consumo de memoria del orden de 1-2 GB incluyendo caché KV y buffers de audio.
+- Backend probado: CPU. La GPU figura como "untested" en la model card.
+- Cabe en dispositivos Android arm64 de gama media y en cualquier GPU de consumo si se habilita el backend GPU (no verificado).
+- Despliegue mediante LiteRT-LM Omni: `omni_runner` (compilado con Bazel y Android NDK r28b+), API C++ (`//omni:omni_engine`, `//omni:omni_session`, `//omni/speech2text:qwen3_asr`) y Termux en Android.
+- Requiere el override `--asr_decode_skip_until_token_id=99623` en `omni_runner` o `metadata.set_decode_skip_until_token_id(99623)` en C++; sin él las transcripciones salen vacías.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Idiomas | Licencia | Formato / despliegue |
-|---|---|---|---|---|---|
-| Rumble-2-Flash-LiteRT | ~0,5B | Ventanas de 5 s | 45 | Apache 2.0 | `.litertlm`, LiteRT-LM Omni, CPU |
-| Reson8/Rumble-2-Flash (base) | ~0,5B | No disponible | 45 | No disponible en la informacion proporcionada | Pesos Hugging Face |
-| Whisper (variantes pequenas) | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | No disponible |
-| Qwen3-ASR (runtime estandar) | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | Runtime `qwen3-asr` de LiteRT-LM |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Rumble-2-Flash-LiteRT | 0,5B | Ventanas de 5 s | 45 | Apache 2.0 | `.litertlm` (INT8) | On-device, LiteRT-LM Omni, requiere override de token |
+| Whisper small | ~244M | 30 s | ~99 | MIT | safetensors, GGUF, etc. | Ecosistema amplio, no optimizado para LiteRT |
+| Qwen3-ASR (stock) | no disponible | no disponible | no disponible | no disponible | no disponible | Runtime por defecto de LiteRT-LM; token `<asr_text>` en 151704 |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de las alternativas en la informacion proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Requiere sobrescribir `decode_skip_until_token_id` a 99623 en el runtime; sin este ajuste todas las transcripciones se generan vacías. El valor no puede incrustarse en el archivo porque un `.litertlm` contiene una única sección de capacidad de nivel superior y este modelo usa `LlmMetadata`.
-- Es necesario aplicar `omni_runner_skip_until.patch` para usar `--asr_decode_skip_until_token_id` con `omni_runner`.
-- `--model_name=qwen3-asr` debe indicarse explícitamente, ya que no puede inferirse del nombre del archivo.
-- El estilo de transcripción (dígitos, sin muletillas, verbatim, idioma automático) está fijado en la exportación y no es configurable en el bundle.
-- El backend probado es CPU; el rendimiento en GPU no está validado.
-- Procesamiento por ventanas de 5 segundos: la calidad en los límites de ventana depende de la fusión de solapamientos del runtime y no se documentan métricas de error.
-- No se publican datos sobre sesgos, tasa de alucinación ni evaluación por idioma; en ASR, los idiomas con menos datos de entrenamiento suelen presentar mayor tasa de error.
-- La licencia Apache 2.0 permite uso comercial, pero se desconoce la licencia y las condiciones del modelo base Reson8/Rumble-2-Flash, lo que conviene verificar antes de un despliegue en producción.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- El token `<asr_text>` del vocabulario remapeado es 99623, distinto del valor por defecto 151704 del runtime `qwen3-asr` de LiteRT-LM; sin el override las transcripciones son vacías.
+- El valor no puede embeberse en el fichero porque un `.litertlm` solo contiene una sección de capacidad de nivel superior y este modelo usa `LlmMetadata`.
+- El backend GPU no ha sido probado; solo se garantiza CPU.
+- El estilo de transcripción está fijado en la exportación (dígitos, sin muletillas, verbatim) y no es configurable en tiempo de inferencia.
+- Es exclusivamente ASR: no soporta generación de texto, código, matemáticas, tool calling ni agentes.
+- Riesgo de alucinación en audio con ruido, acentos no representados en el entrenamiento o solapamiento de hablantes; no se dispone de datos de sesgos.
+- La ventana de 5 segundos limita la coherencia en transcripciones muy largas, aunque la fusión por solapamiento mitiga el efecto.
+- La licencia Apache 2.0 permite uso comercial, pero se desconoce la licencia y procedencia de los datos de entrenamiento del modelo base Reson8/Rumble-2-Flash.
+- Requiere compilar `omni_runner` con Bazel, Android NDK r28b+ y aplicar `omni_runner_skip_until.patch` sobre el commit `7ee9bdb` de LiteRT-LM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/Rumble-2-Flash-LiteRT
+- Hugging Face: https://huggingface.co/litert-community/Rumble-2-Flash-LiteRT
 - Modelo base: https://huggingface.co/Reson8/Rumble-2-Flash
-- LiteRT-LM Omni (repositorio): https://github.com/google-ai-edge/LiteRT-LM/tree/main/omni
+- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- LiteRT-LM Omni: https://github.com/google-ai-edge/LiteRT-LM/tree/main/omni
 - Guía de compilación de LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/getting-started/build-and-run.md
-- Commit de referencia de LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM/commit/7ee9bdb
+- Commit de referencia: https://github.com/google-ai-edge/LiteRT-LM/commit/7ee9bdb

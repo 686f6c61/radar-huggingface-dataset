@@ -2,53 +2,59 @@
 
 ## Resumen
 
-GigaChat 4 es el modelo insignia de la familia GigaChat, desarrollado por el equipo ai-sage (vinculado a Sber/Salute Developers). Se trata de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con 708.000 millones de parametros totales y 41.000 millones activos por token, disenado para conversacion multilingue, tareas agenticas de multiples pasos, tool calling, salidas estructuradas, razonamiento matematico, generacion de codigo y respuesta sobre documentos largos.
+GigaChat 4 es el modelo insignia de la familia GigaChat, desarrollado por Sber (publicado bajo el perfil de Hugging Face ai-sage). Se trata de un modelo de lenguaje de arquitectura híbrida que combina un backbone Mixture-of-Experts (MoE) con atención dispersa DeepSeek Sparse Attention (DSA) y capas Gated DeltaNet (GDN). Cuenta con 708 000 millones de parámetros totales y 41 000 millones de parámetros activos por token, lo que lo sitúa en la liga de los grandes modelos MoE de código abierto.
 
-La arquitectura combina un backbone hibrido que intercala capas de atencion lineal GatedDeltaNet con capas de atencion dispersa DeepSeek Sparse Attention (DSA) sobre MLA, en una proporcion 3:1. Incorpora ademas capas MTP integradas para decodificacion especulativa. La ventana de contexto alcanza 1.048.576 tokens, extendida de forma progresiva desde 32K hasta 1M durante el entrenamiento.
+El modelo está disenado para conversación multilingüe, tareas agénticas de varios pasos, tool calling, salidas estructuradas, razonamiento matemático, generación de código y respuesta sobre documentos largos. Frente a GigaChat 3.5, que ofrecía checkpoints separados para modo instantáneo y modo razonamiento, GigaChat 4 unifica ambos modos en un único modelo seleccionable por petición. Incorpora una ventana de contexto de hasta 1 048 576 tokens y soporta decodificación especulativa mediante un drafter MTP recurrente o un drafter independiente DFlash2.
 
-El repositorio referenciado contiene checkpoints intermedios de entrenamiento en BF16 (pretraining, cosine annealing y midtraining), no el modelo final. Para uso conversacional, tool calling y seleccion por peticion entre modo instant y modo razonamiento, el autor remite al modelo final instruction-tuned en variantes FP8, BF16 y GGUF. Su relevancia actual radica en ser una de las pocas familias abiertas con licencia MIT a escala de 700B parametros y contexto de un millon de tokens.
+Este repositorio concreto (`GigaChat4-708B-A41B-checkpoints`) contiene checkpoints intermedios de entrenamiento en BF16, no el modelo final. Está pensado para inspección de etapas de entrenamiento (pretraining, midtraining y extensión de contexto), no para uso en producción. Para conversación y tool calling debe usarse la versión instruction-tuned (FP8, BF16 o GGUF) o, para texto plano, la versión base final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con backbone hibrido: GatedDeltaNet (atencion lineal) + DeepSeek Sparse Attention sobre MLA, en proporcion 3:1 |
+| Arquitectura | Transformer híbrido MoE con atención dispersa (DSA) y Gated DeltaNet (GDN) |
 | Parametros totales | 708B |
 | Parametros activos | 41B por token |
-| Longitud de contexto | 1.048.576 tokens (modelo final); checkpoints intermedios con 4.096 y 32.768 tokens configurados |
-| Tipos de cuantizacion | BF16 (checkpoints y variante base); FP8 y GGUF disponibles en las variantes instruction-tuned |
-| Idiomas soportados | Ruso (ru) e ingles (en) |
+| Longitud de contexto | Hasta 1 048 576 tokens (modelo final); checkpoints intermedios con 4 096 o 32 768 según etapa |
+| Tipos de cuantizacion | BF16 (este repo); FP8 y GGUF disponibles en las variantes finales |
+| Idiomas soportados | Ruso (ru) e inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors en BF16 (repo de 7.100 GB); GGUF en la variante instruction-tuned |
+| Formato de pesos | safetensors (BF16) |
+| Capas decodificador / hidden size | 64 / 7 168 |
+| Capas de atención lineal / dispersa | 48 / 16 (ratio 3:1) |
+| Expertos enrutados / activos / compartidos | 256 / 8 / 1 |
+| Capas iniciales con FFN denso | 3 |
+| Tokens DSA seleccionados por query | 2 048 |
+| Capas MTP integradas | 1, reutilizada de forma recurrente |
+| Tamano del repo | 7 100 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo consta de 64 capas decodificadoras con hidden size de 7.168. De esas capas, 48 son de atencion lineal (GatedDeltaNet) y 16 de atencion dispersa (DSA). Cada capa MoE combina un experto compartido con 256 expertos enrutados, de los cuales se activan 8 por token. Las 3 primeras capas decodificadoras usan FFN densas. Se aplica GatedNorm a las salidas de bloque antes de la suma residual. La atencion dispersa selecciona 2.048 tokens por consulta, lo que permite recuperar informacion en contextos muy largos sin coste cuadratico completo.
+GigaChat 4 extiende el backbone híbrido de GigaChat 3.5 anadiendo DSA a sus capas de atención latente multi-cabeza (MLA). El modelo intercala capas GatedDeltaNet y capas DSA en una proporción 3:1: GatedDeltaNet mantiene un estado recurrente de tamano fijo para procesamiento eficiente, mientras que DSA atiende selectivamente a 2 048 tokens anteriores por query, lo que permite recuperar información de contextos muy largos sin el coste cuadrático de la atención completa. Cada capa MoE combina un bloque de atención con expertos compartidos y enrutados, seleccionando 8 de 256 expertos enrutados por token junto a un experto compartido; se aplica GatedNorm a las salidas de bloque antes de la suma residual.
 
-El entrenamiento se organiza en fases: pretraining con contexto de 4.096 tokens (checkpoints en los pasos 80k, 120k y 173k), cosine annealing en el paso 235k, y midtraining en el paso 250k con contexto de 32.768 tokens. La ventana de contexto se extendio progresivamente de 32K a 128K y finalmente a 1M tokens; DSA se introdujo a 128K mediante entrenamiento solo del indexer, seguido de optimizacion conjunta de indexer y backbone a 1M tokens. El modelo incorpora una capa MTP reutilizada de forma recurrente (estilo EAGLE-3) y soporta un drafter separado DFlash2 de cinco capas BF16 que predice bloques de ocho posiciones (un token ancla y siete borradores). No se detalla en la informacion disponible el volumen total de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en estas etapas.
+La ventana de contexto se extendió de forma progresiva: de 32K a 128K y finalmente a 1M tokens. DSA se introdujo a 128K mediante entrenamiento solo del indexer, seguido de optimización conjunta del indexer y el backbone a 1M tokens. Los checkpoints de este repositorio corresponden a etapas clave: pretraining en los pasos 80k, 120k y 173k (contexto configurado de 4 096), cosine annealing en el paso 235k y midtraining final en el paso 250k (contexto de 32 768). El modelo soporta decodificación especulativa con dos opciones: un drafter MTP recurrente estilo EAGLE-3 que reutiliza una única capa de predicción entre pasos (reduciendo parámetros del drafter unas 3 veces frente a los tres bloques MTP independientes de GigaChat 3.5) y un drafter independiente DFlash2 de cinco capas en BF16. No se detalla en la información disponible el número exacto de tokens de entrenamiento ni la composición del dataset, ni si hubo RLHF/DPO en esta etapa base.
 
 ## Capacidades
 
-- Generacion de texto multilingue en ruso e ingles.
-- Razonamiento matematico y resolucion de problemas.
-- Generacion y comprension de codigo.
+- Generación de texto multilingüe en ruso e inglés.
+- Razonamiento matemático y resolución de problemas de varios pasos.
+- Generación y comprensión de código.
 - Tool calling y function calling.
-- Salidas estructuradas (structured outputs).
-- Tareas agenticas de multiples pasos (multi-step agentic tasks).
-- Question answering sobre documentos largos gracias a la ventana de 1M tokens.
-- Modo instant y modo razonamiento seleccionables por peticion en el modelo instruction-tuned final (no en estos checkpoints).
-- Decodificacion especulativa mediante MTP recurrente o drafter DFlash2.
-- Capacidad de continuacion de texto con prompts en crudo en los checkpoints intermedios.
+- Salidas estructuradas (JSON y formatos definidos).
+- Tareas agénticas de varios pasos (multi-step reasoning).
+- Respuesta a preguntas sobre documentos largos gracias a la ventana de hasta 1M tokens.
+- Dos modos en un único modelo: instantáneo y razonamiento, seleccionables por petición (en la versión instruction-tuned).
+- Decodificación especulativa para acelerar inferencia (MTP recurrente o DFlash2).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto muy largo (hasta 1M tokens), lo que permite incorporar historiales extensos o documentacion de producto sin truncar.
-- Analisis de documentos legales o contractuales: la ventana de un millon de tokens posibilita procesar expedientes completos y responder preguntas concretas sobre clausulas dispersas en el texto.
-- Generacion de codigo en produccion: con soporte de tool calling y salidas estructuradas, puede integrarse en pipelines de CI/CD para generar parches, tests o revisiones automatizadas.
-- Agentes autonomos de multiples pasos: la combinacion de razonamiento, tool calling y contexto largo lo hace adecuado para orquestar flujos con varias llamadas a herramientas y memoria persistente.
-- Asistencia en investigacion y sintesis: resumir y contrastar grandes volumenes de articulos o informes tecnicos en ruso o ingles.
-- Razonamiento matematico asistido: resolucion de problemas paso a paso en entornos educativos o de analisis cuantitativo.
-- Despliegue de inferencia de alto rendimiento: mediante decodificacion especulativa (MTP o DFlash2) y servidores como SGLang para reducir latencia en produccion.
+- Atención al cliente automatizada: la ventana de hasta 1M tokens permite gestionar conversaciones multi-turno con historial extenso y documentos de referencia largos sin truncar contexto.
+- Generación de código en producción: el soporte de tool calling y salidas estructuradas permite integrarlo en pipelines de CI/CD para autocompletado, revisión y generación de tests.
+- Agentes autónomos multi-paso: la capacidad de razonamiento encadenado y tool calling lo hace adecuado para orquestar tareas que requieren varias llamadas a herramientas y planificación.
+- Análisis de documentación legal o técnica extensa: la atención dispersa con selección de 2 048 tokens por query permite responder preguntas sobre contratos o manuales de cientos de miles de tokens.
+- Asistentes de investigación en ruso e inglés: cobertura bilingüe para resumen, extracción y síntesis de literatura científica.
+- Razonamiento matemático asistido: resolución de problemas paso a paso en entornos educativos o de análisis financiero.
+- Extracción de datos estructurados: conversión de texto libre en JSON validable mediante salidas estructuradas para ingestas de datos.
 
 ## Benchmarks y rendimiento
 
@@ -56,41 +62,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 708B parametros, en BF16 se requieren aproximadamente 1,4 TB de memoria; en FP8, alrededor de 700 GB; las cuantizaciones GGUF reducen el requisito pero no se especifican tamanos concretos en la informacion disponible.
-- GPU recomendadas: no se detallan en la informacion proporcionada; por escala, el despliegue requiere clústeres multi-GPU de clase A100/H100 o superior.
-- Cabe en consumer GPU: no, el modelo completo no cabe en GPUs de consumo; solo mediante cuantizaciones GGUF agresivas y offloading, sin datos confirmados.
-- Opciones de despliegue: SGLang (con cookbook oficial para GigaChat 4); GGUF disponible en la variante instruction-tuned para llama.cpp u Ollama, sin confirmacion explicita en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 708B parámetros en BF16, los pesos ocupan aproximadamente 1,4 TB; en FP8 unos 708 GB; las cuantizaciones GGUF reducen aún más el requisito, aunque no se especifican tamanos concretos en la información disponible.
+- GPU recomendadas: para BF16 se requiere un clúster multi-GPU (varias H100 o A100 de 80 GB); para FP8, nodos con múltiples H100. No cabe en una GPU consumer individual.
+- GPU consumer: no es viable en RTX 4090 ni similares por el tamano del modelo, incluso con cuantización agresiva.
+- Opciones de despliegue: SGLang (con soporte documentado en el SGLang Cookbook para GigaChat4), y variantes GGUF para llama.cpp/Ollama en las versiones finales.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| GigaChat 4 (708B-A41B) | 708B / 41B | 1.048.576 | MIT | Pesos abiertos en HF (BF16, FP8, GGUF) |
-| DeepSeek-V3 | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible |
-| Modelos MoE abiertos de escala similar | no disponible | no disponible | no disponible | no disponible |
+| GigaChat 4 (708B-A41B) | 708B / 41B | 1 048 576 | MIT | Hugging Face (FP8, BF16, GGUF, base) |
+| GigaChat 3.5 | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas MoE de gran escala | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, contexto y licencia.
+No se dispone en la información proporcionada de datos de benchmarks ni de especificaciones detalladas de modelos comparables de la misma categoría para establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Estos checkpoints son intermedios y usan prompts en crudo; no estan ajustados para conversacion ni tool calling. Para esos usos debe emplearse el modelo instruction-tuned final.
-- Idiomas soportados limitados a ruso e ingles; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
-- Sesgos conocidos no documentados en la informacion proporcionada.
-- Aunque la licencia es MIT, conviene verificar las condiciones de uso comercial y las politicas del proveedor en la documentacion oficial.
-- El coste de despliegue es muy elevado (repo de 7.100 GB en BF16), lo que restringe su uso a infraestructuras de gran escala.
-- Los checkpoints intermedios pueden presentar configuraciones de atencion y contexto distintas a la configuracion final; debe consultarse el `config.json` de cada revision.
+- Este repositorio contiene checkpoints intermedios de entrenamiento, no el modelo final; no debe usarse en producción ni para conversación.
+- Los checkpoints esperan prompts de texto en crudo (raw text), no formatos de chat ni instrucciones.
+- Los checkpoints intermedios pueden tener longitudes de contexto y configuraciones de atención distintas a las del modelo final; debe consultarse el `config.json` de cada revisión.
+- Solo se declaran idiomas ruso e inglés; el rendimiento en otros idiomas no está garantizado.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas en la información disponible.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- La licencia MIT permite uso comercial, pero debe verificarse el archivo LICENSE.txt del repositorio para condiciones exactas.
+- El enorme tamano (7 100 GB de repo, 708B parámetros) implica requisitos de infraestructura muy elevados y costes de inferencia significativos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-checkpoints
+- Hugging Face (este repositorio): https://huggingface.co/ai-sage/GigaChat4-708B-A41B-checkpoints
 - Modelo base final: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-base
 - Modelo instruction-tuned FP8: https://huggingface.co/ai-sage/GigaChat4-708B-A41B
 - Modelo instruction-tuned BF16: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-bf16
 - Modelo instruction-tuned GGUF: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-GGUF
-- Coleccion de modelos: https://huggingface.co/collections/ai-sage/gigachat-4
-- Informe tecnico: https://github.com/salute-developers/gigachat4/blob/main/GigaChat_4.pdf
+- Colección de modelos: https://huggingface.co/collections/ai-sage/gigachat-4
+- Informe técnico (PDF): https://github.com/salute-developers/gigachat4/blob/main/GigaChat_4.pdf
 - Blog: https://giga.chat/blog/en
 - GitHub: https://github.com/salute-developers/gigachat4
 - SGLang Cookbook: https://docs.sglang.io/cookbook/autoregressive/GigaChat/GigaChat4
+- Licencia: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-checkpoints/blob/main/LICENSE.txt

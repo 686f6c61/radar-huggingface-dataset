@@ -2,123 +2,124 @@
 
 ## Resumen
 
-Kecil-TTS Michael v0.3.1 es un modelo de síntesis de voz (text-to-speech) para bahasa Melayu (malayo de Malasia) con voz masculina, desarrollado por Suarify. Se trata de un modelo extremadamente compacto: 7,9 millones de parámetros y un único archivo ONNX de 8,47 MB con pesos en int8. Deriva del modelo Paradee-8M-v1.3 de sahilmahendrakar, del que hereda la arquitectura de estudiante destilado, y se distribuye empaquetado para transformers.js, lo que permite ejecutarlo directamente en una pestaña del navegador mediante WebGPU o WASM, o en un solo hilo de CPU en Python.
+Kecil-TTS Michael v0.3.1 es un modelo de síntesis de voz (text-to-speech) en bahasa melayu (Malasia) con voz masculina, desarrollado por Suarify. Se trata de un modelo muy pequeno, de 7,9 millones de parametros y apenas 8,47 MB en su variante cuantizada int8, derivado del modelo Paradee-8M-v1.3 de sahilmahendrakar mediante destilacion y entrenamiento sobre un corpus de voz sintetica. Su propuesta de valor es la eficiencia extrema: un unico fichero ONNX que se ejecuta en una pestana del navegador (transformers.js con WebGPU o WASM) o en un solo hilo de CPU en Python, sin enviar datos a ningun servidor.
 
-El modelo resuelve un problema muy concreto: TTS offline, sin servidor ni API, para malayo con voz masculina. Con un coste de inferencia nulo y funcionamiento sin conexión, está pensado para aplicaciones web y embebidas donde no se puede depender de servicios en la nube. La versión 0.3.1 corrige el problema de temporización de la 0.3.0 (elimina el clamp que ralentizaba el habla un 22 %) manteniendo los mismos pesos, el mismo tamaño y las mismas métricas de reconocimiento.
+El modelo resuelve el problema de dotar de voz a aplicaciones en malayo sin depender de APIs en la nube ni de infraestructura GPU. Con un rendimiento de aproximadamente 19 veces el tiempo real en CPU de un solo hilo y 4,5 veces en navegador, permite sintesis local y offline con un coste de inferencia nulo. Es la variante masculina de Kecil-TTS Yati v0.4.1 (voz femenina) del mismo autor, y su voz se aproxima a la de `am_michael` de Kokoro.
 
-Es relevante ahora por su combinación de tamaño (menos de 10 MB), velocidad (unas 19 veces tiempo real en un hilo de CPU) y despliegue en navegador, una combinación poco habitual en TTS de calidad aceptable. No obstante, es un modelo de un solo hablante, sin control de emoción ni estilo, y con debilidades documentadas en palabras en inglés y frases largas.
+La version v0.3.1 mantiene los pesos de v0.3.0 pero elimina el limitador de duracion que ralentizaba el habla un 22 %. La salida es audio mono a 24 kHz. El modelo esta pensado para casos de uso ligeros, embebidos y de privacidad estricta, no para síntesis de alta fidelidad o con control expresivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Estudiante destilado de Paradee-8M-v1.3 (modelo base sahilmahendrakar/Paradee-8M-v1.3); front end fonético basado en reglas y vocoder de harmónicos; exportado a ONNX |
+| Arquitectura | TTS neuronal (destilado de Paradee-8M-v1.3), front end basado en reglas y vocoder de 128 armonicos con ruido de respiracion |
 | Parametros totales | 7,9 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada por frase; no se documenta ventana de contexto) |
-| Tipos de cuantizacion | int8 (archivo `onnx/model_quantized.onnx`, 8,47 MB); no se documentan otras variantes |
-| Idiomas soportados | Bahasa Melayu (Malasia), con palabras inglesas comunes del habla malasia |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada por fonemas, vocabulario de 178 simbolos estilo Kokoro) |
+| Tipos de cuantizacion | int8 (fichero `onnx/model_quantized.onnx`, 8,47 MB); pesos originales de entrenamiento en precision completa para exportacion |
+| Idiomas soportados | Bahasa Melayu (Malasia), con palabras inglesas de uso comun en el habla malasia |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (`onnx/model_quantized.onnx`); compatible con transformers.js |
+| Formato de pesos | ONNX (cuantizado int8); ejecutable via transformers.js y onnxruntime |
 | Frecuencia de salida | 24 kHz mono |
 | Entradas | `input_ids` (int64 `[1,T]`) y `speed` (float32 `[1]`) |
-| Vocabulario fonético | 178 símbolos (vocabulario Kokoro) |
-| Tamano del repo | 0,0 GB (archivo de modelo de 8,47 MB) |
+| Vocabulario | 178 simbolos (fonemas, estilo Kokoro) |
+| Tamano del repo | 0,0 GB (fichero de 8,47 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un estudiante de 7,9 M de parámetros derivado de Paradee-8M-v1.3, con un front end fonético basado en reglas para malayo (implementado en `kecil_tts/` y portado a `js/`) que convierte el texto en fonemas dentro del vocabulario de 178 símbolos de Kokoro. La síntesis se realiza mediante un vocoder de harmónicos (128 armónicos, ruido de respiración enmascarado entre parciales, hangover de 22 ms para consonantes, suavizado de ganancia de ruido de 3 tramas y un estante de aire de +3 dB por encima de 6,5 kHz). La salida es audio mono a 24 kHz.
+El modelo es un TTS neuronal destilado del estudiante Paradee-8M-v1.3. El pipeline consta de un front end basado en reglas para malayo (paquete `kecil_tts/`, portado a JavaScript en `js/`) que convierte texto en fonemas dentro del vocabulario de 178 simbolos de Kokoro. La parte acustica predice duraciones y caracteristicas, y un vocoder genera la forma de onda con 128 armonicos, ruido de respiracion enmascarado entre parciales, un hangover de 22 ms para consonantes, suavizado de ganancia de ruido de 3 tramas y un estante de aire de +3 dB por encima de 6,5 kHz.
 
-Los datos de entrenamiento consisten en 1.261 clips en malayo (87 minutos) generados con Chatterbox Multilingual y convertidos a la voz masculina; 767 de ellos se regeneraron dos veces con selección basada en CER. El entrenamiento se realizó en una T4: el decodificador alcanzó 16.000 pasos (4.000 adicionales en esta versión) y el lado de texto 4.500 pasos adicionales, con una pérdida espectral retenida que bajó de 2,545 a 2,497. La versión 0.3.0 se exportó desde los checkpoints reales de entrenamiento en precisión completa (las versiones anteriores se reconstruían desde el ONNX int8, lo que distorsionaba la temporización); la 0.3.1 mantiene esos pesos y elimina el clamp de temporización de 75–200 ms por fonema. El coste de entrenamiento declarado es de unos 15 minutos de T4 para la continuación y unos 35 minutos para la ejecución base de 12.000/7.500 pasos.
+El entrenamiento se realizo sobre 1.261 clips de malayo (87 minutos) generados con Chatterbox Multilingual y convertidos a la voz masculina; 767 de ellos se regeneraron dos veces con seleccion basada en CER. El decoder se entreno durante 16.000 pasos (continuando desde el decoder de Yati v0.4) y el lado de texto unos 8.000 pasos efectivos, con seleccion de checkpoint por duracion y reconocimiento. Todo el entrenamiento se hizo en una T4: unos 35 minutos para la ejecucion base y unos 15 minutos para la continuacion de +4.000/+4.500 pasos de esta version. La innovacion principal es la exportacion desde los checkpoints reales de entrenamiento en lugar de reconstruir desde el ONNX int8, lo que corrigio la distorsion temporal (fonemas de 1-8 tramas frente a las 16 tramas de 400 ms de la reconstruccion).
 
 ## Capacidades
 
-- Síntesis de voz en bahasa Melayu (Malasia) con voz masculina sintética, cercana a `am_michael` de Kokoro.
-- Procesamiento de palabras inglesas comunes en el habla malasia, aunque con peor precisión que en malayo.
+- Sintesis de voz a partir de texto en bahasa melayu, con salida mono a 24 kHz.
+- Pronunciacion de palabras inglesas comunes en el habla malasia.
 - Control de velocidad mediante la entrada `speed` (float32).
-- Ejecución en navegador con transformers.js (WebGPU o WASM) y en Python/Node con onnxruntime.
-- Funcionamiento completamente offline una vez cargado el archivo (en navegador, tras la primera carga en caché).
-- Salida de audio a 24 kHz mono.
-- No dispone de tool calling, function calling, razonamiento multi-paso, visión, audio de entrada ni modo de pensamiento: es exclusivamente un modelo TTS.
-- No dispone de control de emoción, estilo ni de múltiples hablantes.
+- Ejecucion en navegador con transformers.js (WebGPU o WASM) y en Python/Node con onnxruntime.
+- Funcionamiento completamente offline: un unico fichero, sin llamadas a red tras la primera carga.
+- Inferencia en un solo hilo de CPU (~19x tiempo real) o en GPU integrada via WebGPU (~4,5x tiempo real).
+- Voz masculina unica, sin control de emocion ni de estilo.
+- No soporta tool calling, function calling, agentes, vision ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones web offline: el modelo se carga en la pestaña del navegador vía transformers.js y WebGPU y sintetiza texto malayo sin enviar datos a ningún servidor, adecuado para privacidad y para entornos sin conectividad.
-- Asistentes de voz embebidos en dispositivos de bajos recursos: con 8,47 MB y ~19× tiempo real en un solo hilo de CPU, cabe en Raspberry Pi o móviles y permite respuestas habladas locales.
-- Accesibilidad para hablantes de malayo: conversión de texto a voz en lectores de pantalla o interfaces para personas con discapacidad visual, con voz masculina consistente y sin coste de API.
-- Sistemas de megafonía o anuncios automatizados en malayo: generación de avisos pregrabados o dinámicos en comercios, transporte o edificios públicos, con despliegue en hardware barato y sin dependencia de red.
-- Prototipado rápido de interfaces conversacionales en malayo: integración en demos y pruebas de usuario con el Space web o los ejemplos de streaming (`stream_python.py`, `stream_node.mjs`), sin infraestructura de GPU.
-- Aplicaciones educativas de aprendizaje de malayo: reproducción de frases y vocabulario con una voz masculina nativa, con control de velocidad para adaptarse al nivel del estudiante.
-- Generación de audio para contenidos localizados: doblaje o narración de textos malayos en vídeos y tutoriales donde se requiere una voz masculina y no se justifica un servicio TTS comercial.
+- Lectura de textos en malayo en aplicaciones web: el modelo se ejecuta en la pestana del navegador con transformers.js y WebGPU, permitiendo leer articulos o notificaciones sin enviar texto a ningun servidor y con una latencia de 4,5x tiempo real.
+- Asistentes de voz embebidos en dispositivos de bajos recursos: con 8,47 MB y 7,9 M de parametros, cabe en microcontroladores o moviles y funciona en un solo hilo de CPU a ~19x tiempo real, ideal para avisos y respuestas cortas en malayo.
+- Accesibilidad para personas con discapacidad visual: sintesis local en aplicaciones de lectura de pantalla para usuarios malasios, con privacidad total al no salir el texto del dispositivo.
+- Atencion al cliente automatizada en malayo: integracion en IVR o chatbots que generan respuestas habladas localmente, reduciendo coste de API a cero (RM 0) y funcionando sin conexion.
+- Sistemas de megafonia y anuncios en comercios de Malasia: generacion de avisos pregrabados o dinamicos en bahasa melayu con voz masculina consistente, desplegable en un mini-PC sin GPU.
+- Prototipado rapido de interfaces de voz: gracias a la carga en navegador (~7-10 s la primera vez, luego cacheada) y a los ejemplos `stream_python.py` y `stream_node.mjs`, permite validar experiencias de voz en malayo sin infraestructura.
+- Aplicaciones de privacidad estricta (sanidad, legal): la sintesis ocurre integramente en el dispositivo, cumpliendo requisitos de no exfiltracion de datos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (medidos sobre los pesos del checkpoint C4 del que continúa esta versión; los pesos exactos de la 0.3.0 no se han re-evaluado a fecha de 2026-11-17).
+Reconocimiento (Whisper large-v3, character error rate; menor es mejor):
 
-Reconocimiento con Whisper large-v3, tasa de error de caracteres (CER, menor es mejor; mediana / media truncada):
-
-| Modelo | Test (200 frases) | Held-out (60 frases) | Frases con CER ≤ 8 % (test) |
+| Modelo | Test (200 frases) | Held-out (60 frases) | Proporcion <= 8 % CER (test) |
 |---|---|---|---|
 | Michael v0.2 (antes de datos C4) | 8,7 % / 14,3 % | 7,1 % / 14,3 % | 49 % |
-| Michael C4 → v0.3.0 | 6,9 % / 10,6 % | 2,2 % / 8,2 % | 55 % |
+| Michael C4 -> v0.3.0 | 6,9 % / 10,6 % | 2,2 % / 8,2 % | 55 % |
 | Yati v0.4 (femenina, referencia) | 5,5 % / 9,5 % | 4,8 % / 8,5 % | 68 % |
 
-El propio reconocedor confunde aproximadamente el 9 % de los caracteres de los clips de entrenamiento, por lo que ningún modelo alcanza 0.
+Mediana / media recortada. El reconocedor confunde alrededor del 9 % de los caracteres de los clips de entrenamiento, por lo que ningun modelo puntua 0. Los pesos exactos de v0.3.0 no se han re-evaluado a fecha de 2026-11-17.
 
-Textura sonora (mismas 6 frases):
+Textura sonora (6 frases, sesion de esta release):
 
-| Métrica | Objetivos Chatterbox | Yati v0.4.1 | Michael v0.2.2 | Michael v0.3.0 |
+| Metrica | Objetivos Chatterbox | Yati v0.4.1 | Michael v0.2.2 | Michael v0.3.0 |
 |---|---|---|---|---|
 | Periodicidad (claridad de tono) | 0,699 | 0,751 | 0,634 | 0,662 |
-| Planitud espectral 2–6 kHz | 0,621 | 0,597 | 0,470 | 0,440 |
-| Energía por encima de 4 kHz | 0,080 | 0,025 | 0,095 | 0,091 |
-| Energía por encima de 7 kHz | — | 0,003 | 0,043 | 0,043 |
+| Planitud espectral 2-6 kHz | 0,621 | 0,597 | 0,470 | 0,440 |
+| Energia por encima de 4 kHz | 0,080 | 0,025 | 0,095 | 0,091 |
+| Energia por encima de 7 kHz | no disponible | 0,003 | 0,043 | 0,043 |
 
-Tamano y velocidad:
+Tamano, velocidad y coste:
 
-| Métrica | Michael v0.3.0 | Yati v0.4.1 |
+| Metrica | Michael v0.3.0 | Yati v0.4.1 |
 |---|---|---|
-| Archivo del modelo | 8,47 MB | 8,46 MB |
-| Parámetros | 7,9 M | 7,9 M |
-| Velocidad en CPU (1 hilo onnxruntime) | ~19× tiempo real | ~21× tiempo real |
-| Velocidad en navegador (WebGPU) | ~4,5× tiempo real | ~4–5× tiempo real |
-| Primera carga en navegador | ~7–10 s (luego caché) | ~7–10 s |
-| Coste de inferencia | 0 (sin servidor ni API) | 0 |
+| Fichero del modelo | 8,47 MB | 8,46 MB |
+| Parametros | 7,9 M | 7,9 M |
+| Velocidad CPU (1 hilo onnxruntime) | ~19x tiempo real | ~21x tiempo real |
+| Velocidad navegador (transformers.js, WebGPU) | ~4,5x tiempo real | ~4-5x tiempo real |
+| Primera carga en navegador | ~7-10 s (cacheada despues) | ~7-10 s |
+| Coste de entrenamiento GPU | ~15 min T4 continuacion; ~35 min ejecucion base | ~60 min T4 ejecucion base |
+| Coste de inferencia | RM 0 | RM 0 |
+| Offline | si | si |
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB; el modelo int8 de 8,47 MB puede ejecutarse en memoria de sistema sin GPU dedicada.
-- GPU recomendadas: no requiere GPU; funciona en CPU con onnxruntime. En navegador, WebGPU acelera la inferencia (~4,5× tiempo real); WASM es la alternativa sin GPU.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, integradas) e incluso en dispositivos sin GPU; no hay requisitos de VRAM relevantes.
-- Opciones de despliegue: onnxruntime en Python (con `kecil_tts`), transformers.js en navegador o Node, y el Space web del autor. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un TTS de este tamano).
-- Latencia y throughput: ~19× tiempo real en un hilo de CPU; ~4,5× tiempo real en navegador con WebGPU; primera carga en navegador de ~7–10 s y posteriormente desde caché.
+- VRAM estimada para inferencia: practicamente despreciable; el fichero int8 ocupa 8,47 MB y puede ejecutarse en CPU sin GPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en cualquier CPU moderna. En navegador se acelera con WebGPU (GPU integrada o dedicada).
+- Cabe en cualquier GPU de consumo y en practicamente cualquier dispositivo, incluidos moviles y microcontroladores con onnxruntime.
+- Opciones de despliegue: onnxruntime (Python/Node), transformers.js (navegador, WebGPU o WASM), paquete `kecil_tts` para Python.
+- Latencia y throughput: ~19x tiempo real en un hilo de CPU; ~4,5x tiempo real en navegador con WebGPU; primera carga en navegador de ~7-10 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / idioma | Licencia | Despliegue | Notas |
+| Modelo | Parametros | Contexto/entrada | Idioma | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Kecil-TTS Michael v0.3.1 | 7,9 M | Malayo (ms) | CC-BY-4.0 | ONNX, navegador, CPU | Voz masculina única, 8,47 MB |
-| Kecil-TTS Yati v0.4.1 | 7,9 M | Malayo (ms) | no disponible en la información | ONNX, navegador, CPU | Voz femenina, mejor CER (5,5 % / 9,5 % en test) y mayor periodicidad |
-| Paradee-8M-v1.3 (modelo base) | ~8 M | no disponible | no disponible | no disponible | Checkpoint del que deriva Michael; sin datos de rendimiento en la información |
-| Kokoro (referencia de voz `am_michael`) | no disponible | Inglés y otros | no disponible | no disponible | Voz de referencia para el timbre; sin comparativa de métricas en la información |
+| Kecil-TTS Michael v0.3.1 | 7,9 M | fonemas (178 simbolos) | ms | CC-BY-4.0 | ONNX, navegador, CPU |
+| Kecil-TTS Yati v0.4.1 | 7,9 M | fonemas (178 simbolos) | ms | CC-BY-4.0 | ONNX, navegador, CPU |
+| Paradee-8M-v1.3 (base) | ~8 M | no disponible | no disponible | no disponible | no disponible |
+| Chatterbox Multilingual | no disponible | no disponible | multilingue | no disponible | servidor |
+
+Frente a Yati v0.4.1, la variante femenina del mismo autor, Michael ofrece una voz masculina con mas energia en altas frecuencias (0,091 frente a 0,025 por encima de 4 kHz) pero menor periodicidad (0,662 frente a 0,751) y peor CER (6,9 % frente a 5,5 % en test). Ambos comparten tamano y velocidad casi identicos. Frente a Paradee-8M-v1.3, del que deriva, Michael anade el front end de malayo y el vocoder especifico. Chatterbox Multilingual se uso para generar los datos de entrenamiento, pero no es un competidor directo por tamano ni por despliegue local.
 
 ## Limitaciones y advertencias
 
-- La temporización de fonemas muy cortos está limitada (clamp de 75 ms); para un habla más rápida debe usarse la entrada `speed`.
-- Las palabras en inglés y las frases largas son los puntos débiles, con mayor CER según la tabla publicada.
-- El timbre conserva el carácter de doble conversión de voz del audio de entrenamiento (ligeramente apagado en vocales largas); la periodicidad (0,662) es inferior a la de Yati (0,751).
-- Un solo hablante masculino sintético, sin control de emoción ni de estilo.
-- Es habla sintética: el autor pide indicarlo explícitamente cuando se use.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; deben respetarse las condiciones de la licencia.
-- El reconocedor de referencia comete ~9 % de errores de carácter sobre los clips de entrenamiento, lo que limita la interpretación de las métricas CER.
-- Riesgo de alucinación no aplicable en el sentido de generación de texto; el riesgo es de pronunciación incorrecta o inteligibilidad reducida en entradas fuera de dominio.
-- No se documentan sesgos específicos más allá de la limitación a un único idioma y voz.
+- La temporizacion esta limitada: los fonemas muy cortos duran al menos 75 ms; usar `speed` para una entrega mas rapida.
+- Las palabras en ingles y las frases largas son los puntos debiles (ver tabla CER).
+- El timbre conserva el caracter de doble conversion de voz del audio de entrenamiento (ligeramente apagado en vocales largas).
+- Una unica voz masculina sintetica, sin control de emocion ni de estilo.
+- Es habla sintetica: debe indicarse cuando se use.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; revisar los terminos de atribucion exigidos.
+- Riesgo de alucinacion acustica o pronunciacion incorrecta en texto fuera del dominio de entrenamiento (malayo coloquial, siglas, numeros).
+- No soporta tool calling, agentes ni multimodalidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Suarify/kecil-tts-michael-v0.3.1
-- Modelo hermano (voz femenina): https://huggingface.co/Suarify/kecil-tts-yati-v0.4.1
+- Hugging Face: https://huggingface.co/Suarify/kecil-tts-michael-v0.3.1
 - Modelo base: https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3
-- Space web del autor: no disponible (mencionado en la model card sin URL)
-- Ejemplos de streaming (`stream_python.py`, `stream_node.mjs`): incluidos en el repositorio del modelo
+- Variante femenina: https://huggingface.co/Suarify/kecil-tts-yati-v0.4.1
+- Repositorio/ejemplos: `examples/stream_python.py`, `examples/stream_node.mjs` (incluidos en el repo del modelo)
+- Space web: no disponible como URL directa en la informacion proporcionada

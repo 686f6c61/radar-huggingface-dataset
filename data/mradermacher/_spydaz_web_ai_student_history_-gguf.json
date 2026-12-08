@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/_Spydaz_Web_AI_Student_History_-GGUF",
+  "slug": "mradermacher-_spydaz_web_ai_student_history_-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/_Spydaz_Web_AI_Student_History_-GGUF",
+  "created_at": "2025-03-21T11:37:15.000Z",
+  "updated_at": "2026-12-08T06:29:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "text-generation-inference",
+    "unsloth",
+    "mistral",
+    "trl",
+    "sft",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929827328,
+  "storage_human": "63.9 GB",
+  "context_length": 131072,
+  "base_model": "LeroyDyer/_Spydaz_Web_AI_Student_History_",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

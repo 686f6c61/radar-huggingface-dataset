@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Izahat2/MakoraTTS-18M-Small",
+  "slug": "izahat2-makoratts-18m-small",
+  "author": "Izahat2",
+  "url": "https://huggingface.co/Izahat2/MakoraTTS-18M-Small",
+  "created_at": "2026-12-07T12:25:55.000Z",
+  "updated_at": "2026-12-08T11:48:48.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "pocket-tts",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pocket-tts",
+    "safetensors",
+    "english",
+    "text-to-speech",
+    "text-to-audio",
+    "speech-generation",
+    "speech-synthesis",
+    "voice-cloning",
+    "streaming",
+    "en",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26418290,
+  "parameters_human": "26.4M",
+  "storage_bytes": 107117022,
+  "storage_human": "107 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

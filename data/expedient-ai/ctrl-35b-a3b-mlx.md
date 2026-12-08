@@ -2,89 +2,88 @@
 
 ## Resumen
 
-CTRL-35B-A3B-MLX es la cuantización en 4 bits mixtos del modelo CTRL-35B-A3B, un modelo de lenguaje y visión de tipo mezcla de expertos (MoE) desarrollado por expedient-ai sobre la arquitectura Qwen4-35B-A3B de Qwen. El modelo base ha sido post-entrenado para responder preguntas sobre historia documentada a partir del registro fechado, y esta versión MLX está pensada para ejecutarse en Apple Silicon mediante la librería MLX de Apple.
+CTRL-35B-A3B es un modelo de lenguaje y visión de tipo mezcla de expertos (MoE) desarrollado por expedient-ai, obtenido mediante post-entrenamiento de Qwen4-35B-A3B para responder preguntas sobre historia documentada a partir del registro fechado. El modelo cuenta con 35B parámetros totales, 3B activos por token y una ventana de contexto de 1 millón de tokens, lo que lo sitúa en la categoría de modelos de contexto largo con capacidades multimodales (image-text-to-text).
 
-El modelo combina 35B de parámetros totales con 3B activos por token y una ventana de contexto de 1M tokens, lo que lo sitúa en la categoría de MoE de contexto largo con capacidades multimodales (image-text-to-text). Esta variante concreta aplica cuantización afín de 4 bits a los expertos enrutados y a la tabla de n-gramas de 20B parámetros (el "engram"), y de 8 bits a la atención, atención lineal, experto compartido, router, embeddings y cabeza de salida, con un tamaño de grupo de 64.
+La versión aquí descrita, CTRL-35B-A3B-MLX, es una cuantización de 4 bits mixta optimizada para Apple Silicon mediante la librería MLX. Los expertos enrutados y la tabla de n-gramas de 20B parámetros (el "engram") usan cuantización afín de 4 bits, mientras que la atención, la atención lineal, el experto compartido, el router, los embeddings y la cabeza de salida usan cuantización afín de 8 bits, ambos con tamaño de grupo 64. La torre de visión permanece en BF16. El resultado son 33,6 GB de pesos con una media de 4,79 bits por peso.
 
-La relevancia de esta ficha radica en que es una conversión reciente (diciembre de 2026) orientada específicamente al ecosistema MLX, con un peso total de 33,6 GB y una media de 4,79 bits por peso. La arquitectura MoE de Qwen4 aún no está integrada en una versión publicada de mlx-lm, por lo que requiere una pull request abierta para su ejecución.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE multimodal de contexto millonario en hardware Apple Silicon, algo poco habitual en el ecosistema open source. No obstante, conviene señalar que la arquitectura Qwen4 MoE (`qwen4_moe`) todavía no está en una versión publicada de mlx-lm, sino en un pull request abierto, y que el rendimiento en Apple Silicon y la precisión en contexto largo aún no se han medido para esta build.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen4_moe (mezcla de expertos, transformer con atención y atención lineal) |
-| Parametros totales | 55.964.571.376 (55,96B según safetensors); 35B nominales según model card |
+| Arquitectura | Qwen4 MoE (`qwen4_moe`), transformer con mezcla de expertos, atención y atención lineal, torre de visión |
+| Parametros totales | 55.964.571.376 (según safetensors); la model card indica 35B nominales |
 | Parametros activos | 3B por token |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | 4-bit afín (expertos enrutados y engram), 8-bit afín (atención, atención lineal, experto compartido, router, embeddings, cabeza de salida), grupo de 64; torre de visión en BF16; media de 4,79 bits por peso |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantizacion | 4-bit afín (expertos enrutados y engram de 20B), 8-bit afín (atención, atención lineal, experto compartido, router, embeddings, cabeza de salida), grupo 64; torre de visión en BF16; media 4,79 bits por peso |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), 33,6 GB en repo |
+| Formato de pesos | safetensors (MLX), 33,6 GB de repo |
 
 ## Arquitectura y entrenamiento
 
-CTRL-35B-A3B se basa en la arquitectura Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parámetros totales y 3B activos por token. Incorpora atención estándar y atención lineal, un experto compartido, router y una tabla de n-gramas de 20B parámetros denominada "engram". El modelo es multimodal (image-text-to-text) e incluye una torre de visión que en esta conversión permanece en BF16.
+CTRL-35B-A3B se basa en la arquitectura Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parámetros totales y 3B activos por token. Incorpora mecanismos de atención estándar y atención lineal, un experto compartido, un router de enrutamiento y una torre de visión que lo habilita para tareas image-text-to-text. Una innovación destacable es la presencia de una tabla de n-gramas de 20B parámetros denominada "engram", que forma parte del cómputo del modelo y se cuantiza a 4 bits en esta versión MLX.
 
-El post-entrenamiento del modelo base se orientó a responder preguntas sobre historia documentada a partir del registro fechado, según indica la model card. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card menciona el uso de datos Arete y Propaganda_Eval de Nous Research como parte del proceso. Esta variante MLX es una cuantización del modelo base, no un reentrenamiento: aplica cuantización afín de 4 y 8 bits según el componente, con tamaño de grupo 64.
+El post-entrenamiento se orientó a responder preguntas sobre historia documentada a partir del registro fechado, según indica la model card. Los detalles completos de resultados, datos de entrenamiento y método se remiten a la model card del modelo base (expedient-ai/CTRL-35B-A3B). No se dispone en la información proporcionada de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO. La model card cita como agradecimientos a Qwen (modelo base), Nous Research (datos Arete y Propaganda_Eval), al equipo de MLX y a los autores del pull request mlx-lm#2141.
 
 ## Capacidades
 
-- Generación de texto y razonamiento sobre historia documentada a partir de fuentes fechadas.
-- Capacidades de visión: pipeline image-text-to-text, con torre de visión en BF16.
+- Generación de texto y razonamiento, con modo de pensamiento (thinking) configurable mediante parámetros de muestreo distintos.
+- Comprensión de imágenes y texto (pipeline image-text-to-text) gracias a la torre de visión en BF16.
 - Contexto largo de hasta 1M tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Modo de razonamiento configurable (thinking on/off) con parámetros de muestreo distintos: thinking off temperatura 0.7, top-p 0.8, top-k 20; thinking on 1.0 / 0.95 / 20.
-- Razonamiento matemático básico verificado en la validación (por ejemplo, desarrollo de la propiedad distributiva para 17 × 23).
+- Razonamiento matemático básico: en la validación respondió a "¿Cuánto es 17 por 23?" iniciando un desarrollo correcto por propiedad distributiva.
+- Capacidades multilingües: no disponible en la información proporcionada.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Consulta sobre historia documentada: el modelo se usó para responder preguntas sobre el registro histórico fechado, aprovechando su post-entrenamiento específico y su contexto de 1M tokens para abarcar corpus extensos.
-- Análisis de documentos históricos extensos: con 1M tokens de contexto puede procesar archivos, transcripciones o colecciones documentales completas en una sola pasada.
-- Asistencia en investigación con fuentes fechadas: útil para investigadores que necesitan contrastar afirmaciones con registros datados, dado el enfoque del post-entrenamiento.
-- Procesamiento multimodal de imágenes y texto: el pipeline image-text-to-text permite extraer y razonar sobre información de imágenes junto con texto, por ejemplo en digitalización de archivos.
-- Ejecución local en Apple Silicon: esta variante MLX de 33,6 GB está pensada para desplegarse en equipos Mac con memoria unificada suficiente, sin depender de GPUs dedicadas.
-- Razonamiento matemático y resolución de problemas: la validación muestra capacidad para desarrollar operaciones paso a paso, útil en entornos educativos o de cálculo asistido.
-- Prototipado y experimentación con MoE de contexto largo: investigadores pueden evaluar el comportamiento de un MoE de 35B/3B activos en hardware Apple mediante MLX.
+- Análisis de archivos históricos y documentación fechada: el modelo fue post-entrenado específicamente para responder preguntas sobre historia documentada, por lo que puede usarse para consultar corpus cronológicos extensos aprovechando su ventana de 1M tokens.
+- Procesamiento de documentos largos en Apple Silicon: con 33,6 GB de pesos y cuantización de 4 bits mixta, permite ejecutar un MoE de contexto millonario en equipos con memoria unificada amplia, útil para resumir o extraer información de libros completos sin dividir en fragmentos.
+- Asistencia multimodal en local: al aceptar image-text-to-text, puede emplearse para describir o interpretar imágenes junto con texto en flujos de trabajo offline sobre macOS.
+- Investigación en humanidades digitales: su orientación al registro fechado lo hace adecuado para tareas de cronología, verificación de fechas y correlación de eventos históricos documentados.
+- Prototipado de asistentes con razonamiento visible: el modo thinking permite separar el razonamiento interno de la respuesta final, útil en entornos de depuración y evaluación de cadenas de razonamiento.
+- Experimentación con cuantización MLX: sirve como banco de pruebas para estudiar el impacto de la cuantización mixta 4/8 bits en un MoE multimodal con engram de 20B, comparando con las variantes BF16, GGUF y NPU del mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente documenta una validación cualitativa: los pesos cargaron y generaron texto en Linux con el backend CPU de MLX (MLX 0.32.5, mlx-lm desde la pull request #2141); ante la pregunta "What is 17 times 23?", el modelo inició un desarrollo correcto de la propiedad distributiva antes del límite de 48 tokens de la prueba, con un pico de memoria de 33,7 GB. La velocidad en Apple Silicon y la precisión en contexto largo aún no se han medido para esta build.
+No se han publicado resultados de benchmarks en la información disponible. La única validación reportada es cualitativa: los pesos cargaron y generaron texto en Linux con el backend CPU de MLX (MLX 0.32.5, mlx-lm desde el pull request #2141), con un pico de memoria de 33,7 GB. La velocidad en Apple Silicon y la precisión en contexto largo aún no se han medido para esta build.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repo ocupa 33,6 GB y la validación reportó un pico de 33,7 GB en CPU; se requiere al menos esa cantidad de memoria unificada para cargar los pesos.
-- GPU recomendadas: no disponible para GPUs dedicadas; esta build está orientada a Apple Silicon (MLX).
-- ¿Cabe en GPU de consumo? No disponible; el tamaño de 33,6 GB supera la VRAM de la mayoría de GPUs de consumo, salvo configuraciones de gama alta con suficiente memoria.
-- Opciones de despliegue: MLX con mlx-lm (requiere la pull request ml-explore/mlx-lm#2141 mientras no se publique la arquitectura qwen4_moe); para otros formatos existen BF16, GGUF, MLX 8-bit y NPU Q4_0.
+- VRAM/memoria estimada para inferencia: aproximadamente 33,7 GB de pico de memoria medidos en la validación con backend CPU de MLX.
+- GPU recomendadas: el modelo está diseñado para Apple Silicon con memoria unificada; no se dispone de datos de rendimiento para GPU NVIDIA (A100, H100, RTX 4090) en esta build MLX.
+- Cabe en consumer GPU: no disponible para GPU de consumo; en Apple Silicon requiere un equipo con memoria unificada superior a ~34 GB (por ejemplo, configuraciones de 48 GB o más).
+- Opciones de despliegue: mlx-lm (requiere el pull request ml-explore/mlx-lm#2141 hasta que se fusione), con `mlx_lm.generate`. Existen variantes GGUF (BF16 a 1-bit) y NPU Q4_0 para otros entornos.
 - Latencia y throughput: no disponibles; la model card indica que la velocidad en Apple Silicon aún no se ha medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| CTRL-35B-A3B-MLX (esta ficha) | 55,96B (35B nominales) | 3B | 1M | Apache-2.0 | MLX safetensors 4-bit mixto |
-| CTRL-35B-A3B (BF16) | 35B | 3B | 1M | Apache-2.0 | safetensors BF16 |
-| CTRL-35B-A3B-GGUF | 35B | 3B | 1M | Apache-2.0 | GGUF (BF16 a 1-bit) |
-| CTRL-35B-A3B-MLX-8bit | 35B | 3B | 1M | Apache-2.0 | MLX safetensors 8-bit |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| CTRL-35B-A3B-MLX (este) | 35B (55,96B en safetensors) | 3B | 1M | Apache-2.0 | safetensors MLX 4-bit mixto | Multimodal, orientado a historia documentada |
+| CTRL-35B-A3B (BF16) | 35B | 3B | 1M | Apache-2.0 | safetensors BF16 | Mismo modelo sin cuantizar |
+| CTRL-35B-A3B-GGUF | 35B | 3B | 1M | Apache-2.0 | GGUF (BF16 a 1-bit) | Para llama.cpp y entornos GGUF |
+| CTRL-35B-A3B-MLX-8bit | 35B | 3B | 1M | Apache-2.0 | safetensors MLX 8-bit | Mayor precisión, mayor tamaño |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes ni frente a modelos de otras familias en la información proporcionada.
+No se dispone en la información proporcionada de comparativas con modelos de otros autores (por ejemplo, otros MoE de 30-40B con contexto largo) ni de datos de rendimiento que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La arquitectura qwen4_moe no está en una versión publicada de mlx-lm; se requiere la pull request ml-explore/mlx-lm#2141, lo que añade fragilidad al despliegue en producción.
-- La velocidad en Apple Silicon y la precisión en contexto largo no se han medido para esta build, por lo que el rendimiento real es incierto.
-- El post-entrenamiento está orientado a historia documentada; puede tener un rendimiento inferior en dominios alejados de ese propósito.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en dominios históricos donde la precisión factual es crítica.
-- No hay información sobre sesgos conocidos ni sobre cobertura idiomática.
-- La cuantización a 4 bits mixtos puede degradar la calidad frente a los pesos BF16, especialmente en tareas sensibles a la precisión numérica.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B del que deriva.
-- El pico de memoria de 33,7 GB limita el despliegue a equipos con memoria unificada amplia.
+- La arquitectura `qwen4_moe` no está en una versión publicada de mlx-lm; requiere instalar desde el pull request ml-explore/mlx-lm#2141, lo que implica riesgo de cambios incompatibles.
+- El rendimiento en Apple Silicon y la precisión en contexto largo no se han medido para esta build; no hay garantías de calidad en ventanas de 1M tokens.
+- La validación se realizó con backend CPU de MLX en Linux, no en Apple Silicon, por lo que el comportamiento en el hardware objetivo es incierto.
+- La cuantización mixta 4/8 bits puede degradar la precisión frente a la versión BF16, especialmente en tareas sensibles al detalle numérico o factual.
+- Riesgo de alucinación inherente a los modelos de lenguaje; el enfoque en historia documentada no elimina la posibilidad de fabricar fechas o hechos.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingüe.
+- Licencia Apache-2.0, que permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen4-35B-A3B y de los datos de terceros citados (Nous Research).
+- El modelo tiene 44 descargas y 0 likes en el momento de la consulta, lo que sugiere escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/expedient-ai/CTRL-35B-A3B-MLX
+- Hugging Face (esta versión): https://huggingface.co/expedient-ai/CTRL-35B-A3B-MLX
 - Modelo base: https://huggingface.co/expedient-ai/CTRL-35B-A3B
 - Pesos BF16 completos: https://huggingface.co/expedient-ai/CTRL-35B-A3B
 - GGUF (BF16 a 1-bit): https://huggingface.co/expedient-ai/CTRL-35B-A3B-GGUF

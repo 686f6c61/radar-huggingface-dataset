@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "cpral/MikolAI-143M-v0.4-Polish-PL-TTS",
+  "slug": "cpral-mikolai-143m-v0-4-polish-pl-tts",
+  "author": "cpral",
+  "url": "https://huggingface.co/cpral/MikolAI-143M-v0.4-Polish-PL-TTS",
+  "created_at": "2026-12-08T11:42:49.000Z",
+  "updated_at": "2026-12-08T11:43:23.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "safetensors",
+    "text-to-speech",
+    "tts",
+    "speech",
+    "audio",
+    "flow-matching",
+    "polish",
+    "pl",
+    "dataset:RockTheBoat/VoxCPM2-pol-one-voice-partia1-czyste",
+    "dataset:RockTheBoat/VoxCPM2-pol-one-voice-partia2-czyste",
+    "dataset:RockTheBoat/VoxCPM2-pol-one-voice-liczby-slownie-czyste2",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 143078869,
+  "parameters_human": "143.1M",
+  "storage_bytes": 621167711,
+  "storage_human": "621 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

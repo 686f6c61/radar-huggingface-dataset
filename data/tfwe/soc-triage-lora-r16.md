@@ -2,96 +2,101 @@
 
 ## Resumen
 
-`soc-triage-lora-r16` es un adaptador LoRA (Low-Rank Adaptation) de tipo SFT (supervised fine-tuning) desarrollado por el usuario `tfwe` sobre el modelo base `unsloth/Qwen3.5-4B`. Su función es recibir un resumen normalizado de alertas de seguridad procedente de múltiples fabricantes (syslog, Snort, ASA, Zeek, Windows XML, bash) y devolver exactamente un objeto JSON con una decisión de triaje (`BLOCK_IP`, `ISOLATE_HOST` o `IGNORE`), un nivel de confianza, una justificación y citas de evidencia copiadas literalmente del texto de entrada.
+soc-triage-lora-r16 es un adaptador LoRA de precisión bf16 entrenado sobre el modelo base Qwen3.5-4B, desarrollado por el usuario tfwe. Resuelve una tarea muy concreta dentro del ámbito de la seguridad: dado un resumen normalizado de una alerta de seguridad procedente de múltiples fabricantes, el modelo debe emitir exactamente una acción de respuesta (BLOCK_IP, ISOLATE_HOST o IGNORE) junto con citas de evidencia textuales extraídas del propio resumen. No es un modelo generalista, sino un clasificador de un solo turno sin uso de herramientas ni bucles de agente.
 
-El adaptador se enmarca en el ámbito de la seguridad operativa (SOC, Security Operations Center) y está pensado como un filtro de primera pasada para un analista humano, no como un sistema autónomo de bloqueo o aislamiento. Al ser un adaptador PEFT de rango 16 y bf16, el repositorio ocupa apenas 0,1 GB, lo que lo hace muy ligero de distribuir y desplegar sobre el modelo base de 4B parámetros.
+La relevancia del modelo radica en su enfoque de "citación de evidencia": cada decisión debe ir acompañada de referencias a filas concretas del resumen con una cita literal, lo que facilita la auditabilidad en entornos SOC. El adaptador se publica bajo licencia MIT y ocupa apenas 0,2 GB, lo que lo hace muy ligero para despliegue.
 
-La relevancia actual del modelo radica en su enfoque de triaje estructurado con evidencia citable, un patrón que reduce el riesgo de alucinación en tareas de seguridad y facilita la auditoría de las decisiones. Sin embargo, la información pública disponible es muy escasa: no se publican cifras de benchmarks en la model card y el número de descargas y likes es cero en el momento de la consulta.
+Los datos de evaluación del propio autor muestran que el adaptador mejora al modelo base en accuracy (64,4% frente a 57,8%) y en validez de JSON (97,8% frente a 73,3%), aunque queda por debajo de un sistema de reglas deterministas en accuracy (88,9%) y de un baseline agéntico de 35B en el conjunto golden (90,3%). Es, por tanto, un experimento de investigación más que una solución lista para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5-4B |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 4B) |
+| Arquitectura | LoRA (r=16, alpha=32) sobre transformer Qwen3.5-4B, proyecciones de atención y MLP |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3.5-4B tiene 4B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-4B) |
-| Tipos de cuantizacion | bf16 en entrenamiento; cuantizaciones del modelo base no especificadas |
+| Longitud de contexto | 4096 tokens (longitud máxima de secuencia en entrenamiento) |
+| Tipos de cuantizacion | No disponible (entrenado en bf16; no se documentan cuantizaciones del adaptador) |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT) |
-| Rango LoRA | 16 (alpha = 32) |
-| Modulos adaptados | Proyecciones de atención y MLP |
-| Modelo base | unsloth/Qwen3.5-4B |
-| Tamano del repositorio | 0,1 GB |
-| Libreria | peft |
+| Formato de pesos | safetensors (librería PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre `unsloth/Qwen3.5-4B`, un transformer de 4B parámetros, mediante LoRA con rango 16 y alpha 32, aplicado a las proyecciones de atención y MLP. El entrenamiento se realizó en precisión bf16 durante 3 épocas sobre una única GPU RTX 5070 Ti con 16 GB de VRAM, con semilla fija 20261125. La elección de LoRA de bajo rango mantiene el coste de entrenamiento y el tamaño del artefacto muy reducidos, lo que permite iterar rápidamente sobre el conjunto de datos.
+El adaptador es un LoRA de rango 16 y alpha 32 aplicado sobre las proyecciones de atención y MLP del modelo base Qwen3.5-4B. Se entrenó en bf16 durante 3 épocas con una longitud máxima de secuencia de 4096 tokens, usando pérdida solo sobre la respuesta (completion-only loss) mediante la utilidad `train_on_responses_only` de Unsloth, donde la respuesta es el JSON del asistente. La semilla fue 20261125 y el entrenamiento se realizó en una única GPU RTX 5070 Ti de 16 GB. La pérdida final de entrenamiento fue 0,1207.
 
-El conjunto de entrenamiento consta de 194 registros de chat: 61 etiquetados como `BLOCK_IP`, 66 como `ISOLATE_HOST` y 67 como `IGNORE`, lo que supone un reparto razonablemente equilibrado entre las tres clases. Los datos provienen del split de desarrollo de CIC-IDS2017 y Bot-IoT (14 casos) más 180 escenarios sintéticos multi-fabricante que cubren syslog, Snort, ASA, Zeek, Windows XML y bash. Según la model card, no se entrena sobre ningún caso de holdout ni caso dorado, lo que preserva la validez de la evaluación posterior.
-
-La innovación técnica principal no está en la arquitectura, sino en el formato de salida: el modelo debe devolver un único objeto JSON con decisión, confianza, justificación y citas de evidencia literales del input. Este diseño obliga al modelo a anclar su razonamiento en el texto de entrada y facilita la verificación automática de la validez del JSON y del recall de citas.
+El conjunto de entrenamiento contiene 194 registros: 14 casos reales de triaje de desarrollo y 180 escenarios sintéticos (60 por clase). Por etiqueta: BLOCK_IP 61, ISOLATE_HOST 66 e IGNORE 67. El generador de escenarios sintéticos aplica salvaguardas explícitas: cada cita de evidencia debe ser una subcadena literal del resumen renderizado (verificado por tests), las citas no contienen comillas dobles, barras invertidas ni caracteres de control, y se diseñaron los escenarios para que ninguna característica individual o par de características prediga la etiqueta BLOCK_IP con precisión y recall de 0,90. Además, los 180 casos sintéticos se contrastaron contra las reglas deterministas del harness con acuerdo 180/180.
 
 ## Capacidades
 
-- Triaje de alertas de seguridad: clasifica un resumen normalizado de alerta en una de tres decisiones (`BLOCK_IP`, `ISOLATE_HOST`, `IGNORE`).
-- Salida estructurada en JSON: produce un único objeto JSON con decisión, confianza, justificación y citas de evidencia.
-- Citación de evidencia literal: extrae fragmentos del input copiados textualmente para respaldar la decisión.
-- Procesamiento multi-fabricante: entrenado con formatos de syslog, Snort, ASA, Zeek, Windows XML y bash.
-- Generación de texto conversacional: heredada del modelo base Qwen3.5-4B (pipeline `text-generation`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; la model card no especifica idiomas.
-- Modo thinking, visión o audio: no disponible.
+- Clasificación de alertas de seguridad en una de tres acciones: BLOCK_IP, ISOLATE_HOST o IGNORE.
+- Generación de un único objeto JSON con la decisión y las citas de evidencia.
+- Citación de evidencia: cada cita es una referencia a fila cualificada por tabla con una cita literal del resumen de entrada.
+- Procesamiento de resúmenes multi-fabricante: IDS Snort/ET, firewall ASA, syslog de Linux, XML de eventos de Windows, ecar de Zeek, historial de bash y NetFlow.
+- Clasificación de un solo turno, sin uso de herramientas ni bucles de agente.
+- No dispone de capacidades de generación general, razonamiento abierto, código, matemáticas, visión ni audio.
+- No se documentan capacidades multilingües.
 
 ## Casos de uso
 
-- Filtro de primera pasada en un SOC: el adaptador recibe alertas ya normalizadas y descarta o prioriza casos antes de que lleguen al analista humano, reduciendo la carga de triaje manual. Es adecuado porque su salida estructurada permite automatizar el enrutamiento sin intervención adicional.
-- Enriquecimiento de tickets de incidentes: la justificación y las citas de evidencia pueden adjuntarse directamente al ticket para que el analista verifique la decisión sin releer toda la alerta original.
-- Automatización de playbooks de respuesta: la decisión `BLOCK_IP` o `ISOLATE_HOST` puede disparar acciones semi-automáticas tras aprobación humana, gracias a que el modelo cita la evidencia que sustenta cada sugerencia.
-- Evaluación comparativa frente a reglas deterministas: el repositorio companion incluye una línea base de reglas, por lo que el adaptador sirve para medir si el aprendizaje supera a la heurística clásica en falsos positivos y detecciones perdidas.
-- Prototipado rápido en entornos con recursos limitados: al ser un adaptador de 0,1 GB sobre un base de 4B, se puede desplegar en una GPU de consumo (la model card menciona una RTX 5070 Ti de 16 GB para el entrenamiento) y probar en local antes de escalar.
-- Investigación en triaje asistido por LLM: el esquema de salida con evidencia citable y la separación entre holdout público y casos dorados lo convierten en un banco de pruebas reproducible para estudiar fiabilidad y alucinación en tareas de seguridad.
-- Normalización y armonización de alertas multi-fabricante: al haberse entrenado con seis formatos distintos, puede emplearse como capa de unificación semántica antes de un motor de correlación.
+- Triaje automatizado de alertas IDS: el modelo recibe un resumen de alerta Snort/ET y devuelve una acción propuesta con la cita de la fila que la justifica, lo que permite a un analista revisar la decisión con trazabilidad.
+- Priorización de alertas de firewall ASA: ante filas de conexión Built/Teardown rutinarias, el modelo puede clasificarlas como IGNORE citando la evidencia de flujo, reduciendo el ruido en la cola de triaje.
+- Detección de fuerza bruta en syslog: con evidencia de syslog y bash history, el modelo puede proponer ISOLATE_HOST citando las filas relevantes de intentos fallidos.
+- Correlación de eventos de endpoint Windows: el modelo aprende a citar filas de eventos Windows con comillas simples, útil para alertas que solo contienen evidencia de endpoint.
+- Análisis de flujos de red con Zeek: para casos externos sin eventos de endpoint, el modelo puede citar evidencia de flujo (NetFlow/Zeek) para sustentar una decisión de IGNORE o BLOCK_IP.
+- Generación de informes auditables de triaje: al producir JSON estricto con citas literales, la salida puede integrarse en pipelines que requieran validación automática de la evidencia citada.
+- Evaluación comparativa de sistemas de triaje: sirve como referencia ligera (0,2 GB) frente a reglas deterministas o modelos agénticos de mayor tamaño en experimentos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las cifras de evaluación (accuracy, tasa de falsos positivos, tasa de detecciones perdidas, validez del JSON y recall de citas de evidencia sobre 45 casos retenidos) residen en `eval/results/` del repositorio de GitHub y no se incluyen en la tarjeta para evitar desviaciones respecto a los ficheros de resultados comprometidos.
+Resultados del autor sobre 45 casos de evaluación reservados (9 BLOCK_IP, 17 IGNORE, 19 ISOLATE_HOST):
+
+| Sistema | N | Accuracy | Validez JSON | Recall de evidencia | Tasa de falsos positivos | Detecciones perdidas | Latencia p50 |
+|---|---|---|---|---|---|---|---|
+| LoRA (Qwen3.5-4B + adaptador) | 45 | 64,4% | 97,8% | 83,0% | 47,1% | 21,4% | 4,1 s |
+| Qwen3.5-4B base | 45 | 57,8% | 73,3% | 43,7% | 17,6% | 28,6% | 7,3 s |
+| Reglas deterministas | 45 | 88,9% | n/a | n/a | 29,4% | 0,0% | 3,6 ms |
+| Baseline 35B (ornith-1.5-35b, agéntico, golden set) | 31 | 90,3% | n/a | 88,5% | 16,7% | 0,0% | 28,7 s |
+| Baseline 35B (agéntico, holdout) | 14 | 78,6% | n/a | 100,0% | 60,0% | 0,0% | 47,3 s |
+
+Nota del autor: las filas de 35B no son una comparación equivalente con los sistemas de un solo turno.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador se entrenó en bf16 sobre una RTX 5070 Ti de 16 GB, lo que da una referencia del orden de magnitud para el modelo base de 4B en bf16.
-- GPU recomendadas: no especificadas en la información proporcionada. Por tamaño del modelo base (4B), es plausible su ejecución en GPUs de consumo, pero no se confirma en la documentación.
-- Cabe en GPU de consumo: probablemente sí, dado que el entrenamiento se hizo en una RTX 5070 Ti de 16 GB; no obstante, no se detalla el modo de despliegue en inferencia.
-- Opciones de despliegue: la librería indicada es `peft` con `transformers`; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- El adaptador LoRA ocupa 0,2 GB; el modelo base Qwen3.5-4B requiere memoria adicional según cuantización (no se documentan cifras concretas en la información disponible).
+- Entrenamiento realizado en una única RTX 5070 Ti de 16 GB con bf16 y longitud de secuencia 4096.
+- Al ser un modelo de 4B, cabe previsiblemente en GPUs de consumo con cuantización adecuada, aunque no se proporcionan estimaciones de VRAM específicas.
+- Opciones de despliegue: al ser un adaptador PEFT, se carga junto al modelo base mediante la librería PEFT; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia p50 medida de 4,1 s para el sistema LoRA en la evaluación del autor (sin especificar hardware de inferencia).
+- No se documentan throughput ni latencia en otros entornos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Accuracy (eval del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tfwe/soc-triage-lora-r16 | Adaptador LoRA sobre 4B | No disponible | Triaje SOC con salida JSON y evidencia | MIT | Hugging Face |
-| Modelo base unsloth/Qwen3.5-4B | 4B | No disponible | LLM generalista | No disponible en esta ficha | Hugging Face |
-| Reglas deterministas (línea base del repo companion) | No aplica | No aplica | Heurística de triaje | No disponible | Repositorio GitHub |
+| soc-triage-lora-r16 | Adaptador sobre 4B | 4096 | 64,4% | MIT | Hugging Face |
+| Qwen3.5-4B base | 4B | No disponible | 57,8% | No disponible | Hugging Face (unsloth) |
+| Reglas deterministas (harness) | No aplica | No aplica | 88,9% | No disponible | Incluido en el repo del harness |
+| ornith-1.5-35b (agéntico) | 35B | No disponible | 90,3% (golden) / 78,6% (holdout) | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada; la comparación se limita a parámetros, enfoque y licencia.
+La comparación no es homogénea: las reglas deterministas y el baseline de 35B no son modelos de un solo turno y sus métricas se calculan sobre conjuntos parcialmente distintos.
 
 ## Limitaciones y advertencias
 
-- No es una autorización autónoma: la model card indica explícitamente que las salidas son sugerencias con evidencia citada y que no deben usarse como base única para bloquear o aislar.
-- Dependencia del esquema de entrada: el modelo espera el esquema JSON normalizado descrito en `DESIGN.md` del repositorio; entradas fuera de ese formato pueden degradar la calidad de la salida.
-- Volumen de entrenamiento reducido: 194 registros, de los cuales 180 son sintéticos, lo que limita la cobertura de escenarios reales y aumenta el riesgo de sobreajuste a los patrones sintéticos.
-- Riesgo de alucinación: aunque el diseño exige citas literales, no se publican métricas de recall de citas en la model card, por lo que no puede confirmarse la fiabilidad del anclaje de evidencia.
-- Sesgos conocidos: no disponible; no se documentan análisis de sesgo.
-- Limitaciones de idioma: no disponible; la model card no especifica idiomas soportados.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, pero conviene verificar la licencia del modelo base `unsloth/Qwen3.5-4B`, no incluida en esta información.
-- Madurez del artefacto: cero descargas y cero likes en el momento de la consulta, lo que sugiere ausencia de validación por parte de la comunidad.
-- Cifras de evaluación fuera de la tarjeta: los resultados dependen de ficheros externos en GitHub, lo que impide verificar el rendimiento sin acceder al repositorio.
+- Accuracy del 64,4% en el conjunto de evaluación, por debajo de las reglas deterministas (88,9%) y del baseline de 35B (90,3% en golden).
+- Tasa de falsos positivos elevada: 47,1% de los casos benignos fueron tratados con alguna acción.
+- Detecciones perdidas del 21,4% de los casos de ataque.
+- Modo de fallo documentado: IGNORE → ISOLATE_HOST en 7 casos (escáner interno benigno, actividad RDP-admin y errores de contraseña que disparan firmas IDS).
+- Modo de fallo documentado: ISOLATE_HOST → IGNORE en 3 casos con binarios Windows de aspecto benigno.
+- El recall de evidencia (83,0%) mide disciplina de citación, no calidad del grounding.
+- Entrenado con solo 194 registros, de los cuales 180 son sintéticos; riesgo de sobreajuste a los patrones del generador.
+- Clasificador de un solo turno sin herramientas ni bucle de agente; no apto para tareas conversacionales o de razonamiento abierto.
+- No se documentan sesgos, idiomas soportados ni comportamiento fuera del dominio de alertas de seguridad.
+- Licencia MIT permite uso comercial, pero el rendimiento medido no respalda su uso en producción sin supervisión humana.
+- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tfwe/soc-triage-lora-r16
-- Repositorio companion (evaluación y DESIGN.md): https://github.com/tfwe/soc-triage-lora
+- Hugging Face: https://huggingface.co/tfwe/soc-triage-lora-r16
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

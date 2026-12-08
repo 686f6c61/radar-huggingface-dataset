@@ -2,103 +2,103 @@
 
 ## Resumen
 
-ESMFold2-Fast es un modelo de predicción de estructura de proteínas desarrollado por Biohub (Chan Zuckerberg Initiative). Predice estructuras tridimensionales de proteínas a resolución atómica directamente a partir de la secuencia de aminoácidos, sin necesidad de alineamientos múltiples de secuencias (MSA), lo que lo convierte en una variante optimizada para inferencia rápida. A diferencia del ESMFold original, es capaz de predecir estructuras de otras biomoléculas: ADN, ARN, ligandos de molécula pequeña y aminoácidos modificados.
+ESMFold2-Fast es un modelo de prediccion de estructura de proteinas desarrollado por Biohub (Chan Zuckerberg Initiative) que predice estructuras tridimensionales al atomo completo directamente a partir de secuencias de aminoacidos. Se trata de la variante optimizada para inferencia del modelo ESMFold2, disenada especificamente para prediccion de secuencia unica (sin condicionamiento por alineamiento multiple de secuencias, MSA), lo que reduce drasticamente el coste computacional del preprocesamiento.
 
-El modelo cuenta con aproximadamente 6.530 millones de parámetros en formato safetensors y se distribuye bajo licencia MIT. Es la variante "Fast" de la familia ESMFold2: no está condicionada por MSA, lo que reduce el coste computacional del preprocesamiento a cambio de cierta precisión en dianas difíciles. La versión completa ESMFold2 sí admite condicionamiento por MSA.
+El modelo emplea una arquitectura de lenguaje proteico ESM combinada con un modulo de plegamiento basado en difusion, con 6.533.751.875 parametros totales (aproximadamente 6,5 mil millones) y pesos en formato safetensors. A diferencia del ESMFold original, ESMFold2 puede predecir estructuras de todo tipo de biomoleculas, incluyendo proteinas, ADN, ARN, aminoacidos modificados y ligandos de molecula pequena, lo que lo situa como una alternativa open source a AlphaFold3.
 
-Su relevancia actual radica en que combina velocidad de inferencia con precisión competitiva frente a AlphaFold3 en benchmarks como FoldBench, incluyendo la predicción de complejos antígeno-anticuerpo y complejos proteína-proteína. El modelo está pensado tanto para uso local mediante la librería `esm` como para acceso vía la API de la plataforma Biohub.
+Su relevancia actual radica en que ofrece prediccion de estructura de alta resolucion con un coste de inferencia reducido (al no requerir MSA) y una licencia MIT permisiva para uso comercial, algo poco habitual en modelos de esta categoria. La model card advierte, no obstante, que puede reportar valores de pLDDT excesivamente altos en regiones proteicas desordenadas, problema corregido en la version posterior ESMFold2.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ESMFold2 (modelo de predicción de estructura basado en ESM con módulo de difusión; detalles completos en el paper) |
-| Parametros totales | 6.533.751.875 |
+| Arquitectura | ESM (lenguaje proteico) + modulo de plegamiento por difusion, con cabezas de confianza |
+| Parametros totales | 6.533.751.875 (≈6,5 mil millones) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiqueta de idioma; el modelo opera sobre secuencias biológicas) |
+| Idiomas soportados | en (la entrada es secuencia de aminoacidos/nucleotidos, no texto natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería transformers, custom_code) |
+| Formato de pesos | safetensors (libreria transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-ESMFold2 es un modelo de predicción de estructura proteica que genera coordenadas atómicas completas (esqueleto y cadenas laterales) mediante un proceso de difusión con muestreo iterativo (`num_sampling_steps`, por defecto 50) y reciclado (`num_loops`, por defecto 3). La variante Fast está optimizada para inferencia y no está condicionada por MSA: predice a partir de una única secuencia, lo que elimina el coste de generar alineamientos y acelera el pipeline. La versión completa ESMFold2 admite tanto secuencia única como MSA para mejorar la precisión en dianas difíciles.
+ESMFold2 combina un codificador de lenguaje proteico de la familia ESM con un modulo de plegamiento generativo basado en difusion que produce coordenadas atomicas completas (esqueleto y cadenas laterales). El proceso de inferencia se controla mediante parametros como `num_loops` (numero de iteraciones de reciclado) y `num_sampling_steps` (pasos de muestreo de difusion), lo que permite un compromiso ajustable entre velocidad y precision. El modelo genera ademas metricas de confianza estructural: pLDDT, pAE, pTM e ipTM, y opcionalmente predicciones de distograma.
 
-El modelo produce métricas de confianza integradas: pLDDT, pAE, pTM e ipTM, además de predicciones opcionales de distograma. La fecha de corte de datos de entrenamiento es septiembre de 2021. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO; el paper referenciado contiene esos detalles.
+La variante Fast esta optimizada para inferencia y no acepta condicionamiento por MSA, lo que la hace adecuada para escenarios de alto rendimiento donde el coste de generar alineamientos multiples es prohibitivo. El modelo base ESMFold2 si admite condicionamiento por MSA para mejorar la precision en dianas dificiles. El corte de datos de entrenamiento es septiembre de 2021. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de estructura 3D de proteínas a resolución atómica (esqueleto y cadenas laterales) desde secuencia de aminoácidos.
-- Predicción de estructuras de complejos multiméricos: proteína-proteína, antígeno-anticuerpo.
-- Predicción de estructuras de ADN y ARN, incluidas residuos modificados (por ejemplo, 5-fluoro-2'-desoxicitidina, CCD `C36`).
-- Predicción de interacciones con ligandos de molécula pequeña (por ejemplo, cofactor SAH) mediante CCD.
-- Estimación de confianza por residuo y por par de residuos: pLDDT, pAE, pTM, ipTM.
-- Predicción opcional de distograma para análisis estructural detallado.
-- Modo de secuencia única (esta variante) sin necesidad de MSA.
-- Control del esfuerzo de inferencia mediante `num_loops`, `num_sampling_steps` y `num_diffusion_samples`, con mejora de precisión a mayor cómputo (especialmente en complejos antígeno-anticuerpo).
-- Exportación de resultados a formato mmCIF.
-- Acceso programático local (librería `esm`, integración con transformers) y vía API de Biohub.
+- Prediccion de estructura tridimensional al atomo completo (esqueleto y cadenas laterales) a partir de secuencia de aminoacidos.
+- Prediccion de estructuras de proteinas, ADN, ARN (incluyendo residuos modificados) y ligandos de molecula pequena en un mismo complejo.
+- Estimacion de confianza estructural mediante pLDDT, pAE, pTM e ipTM.
+- Prediccion opcional de distogramas para analisis detallado de la estructura.
+- Soporte de residuos modificados mediante codigos CCD (Chemical Component Dictionary).
+- Capacidad de plegamiento de complejos multimoleculares (proteina-ADN, proteina-ligando, antigeno-anticuerpo).
+- Modo de secuencia unica (esta variante Fast), sin necesidad de MSA.
+- Control ajustable del coste de inferencia mediante `num_loops` y `num_sampling_steps`.
+- Uso mediante libreria `esm` de PyPI, transformers o API de Biohub.
 
 ## Casos de uso
 
-- Predicción rápida de estructura de proteínas individuales en pipelines de alto rendimiento: al no requerir MSA, la variante Fast elimina el cuello de botella del alineamiento y permite procesar grandes lotes de secuencias con menor latencia, adecuado para cribados iniciales.
-- Modelado de complejos antígeno-anticuerpo para diseño de anticuerpos: el modelo alcanza o supera a AlphaFold3 en FoldBench para este tipo de complejos, y el cómputo de inferencia adicional (más `num_loops` y muestras) mejora la precisión.
-- Predicción de complejos proteína-proteína en estudios de interacción molecular, usando la API de entrada que acepta múltiples cadenas con identificadores independientes.
-- Modelado de complejos proteína-ADN/ARN con residuos modificados, útil en epigenética estructural y biología de ácidos nucleicos (por ejemplo, metiltransferasas con ADN cognado).
-- Docking y análisis de unión de ligandos de molécula pequeña: la entrada `LigandInput` con CCD permite modelar el ligando junto con la proteína y estimar la confianza de la interfaz mediante ipTM.
-- Diseño de proteínas asistido por estructura: las coordenadas y métricas de confianza permiten filtrar candidatos de diseño antes de validación experimental.
-- Análisis de dinámica molecular y validación estructural: la exportación a mmCIF y las métricas por residuo permiten integrar las predicciones en flujos de trabajo de simulación y comparación con estructuras experimentales.
-- Despliegue como servicio interno de folding: la disponibilidad de la API de Biohub y la integración con transformers permiten ofrecer predicción de estructuras como microservicio.
+- Prediccion de estructura proteica a gran escala: al no requerir MSA, ESMFold2-Fast permite procesar genomas o metagenomas completos en pipelines de alto rendimiento donde generar alineamientos para cada secuencia seria inviable.
+- Diseno de proteinas: el modelo sirve como evaluador estructural en bucles de diseno computacional, permitiendo validar rapidamente candidatos generados por modelos generativos de secuencias.
+- Prediccion de complejos proteina-ligando para descubrimiento de farmacos: la capacidad de incluir ligandos de molecula pequena y cofactores (por ejemplo SAH) permite modelar sitios de union y apoyar estudios de docking y cribado virtual.
+- Modelado de complejos proteina-ADN/ARN: util para estudiar factores de transcripcion, enzimas de modificacion del ADN (como la metiltransferasa HhaI del ejemplo de la model card) y complejos nucleoproteicos.
+- Prediccion de interfaces antigeno-anticuerpo: la model card indica que ESMFold2 iguala o supera a AlphaFold3 en prediccion de complejos antigeno-anticuerpo, lo que lo hace util en ingenieria de anticuerpos y diseno de vacunas.
+- Analisis de dinamica molecular y estudios conformacionales: los distogramas y las metricas de confianza permiten identificar regiones flexibles o mal definidas antes de simulaciones de dinamica molecular.
+- Integracion en plataformas bioinformaticas via API de Biohub: equipos sin infraestructura GPU propia pueden acceder al modelo a traves del servicio alojado con clave de API.
 
 ## Benchmarks y rendimiento
 
-La model card indica que ESMFold2 fue evaluado frente a modelos de predicción de estructura de secuencia única y basados en MSA en el benchmark FoldBench, y que alcanza o supera el rendimiento de AlphaFold3 en predicción de complejos antígeno-anticuerpo, complejos proteína-proteína y en el benchmark Runs N' Poses. No se proporcionan cifras numéricas concretas en la información disponible; los detalles están en el paper.
+La model card menciona evaluacion en el benchmark FoldBench frente a modelos de prediccion de estructura de secuencia unica y basados en MSA. Segun la informacion proporcionada, ESMFold2 iguala o supera el rendimiento de AlphaFold3 en prediccion de complejos antigeno-anticuerpo, complejos proteina-proteina y en los benchmarks Runs N' Poses. No se proporcionan cifras numericas concretas en la informacion disponible; los detalles completos se remiten al paper.
 
-| Benchmark | Resultado | Comparativa |
+| Benchmark | Resultado | Comparacion |
 |---|---|---|
-| FoldBench | no disponible (cifras en el paper) | alcanza o supera a AlphaFold3 en varios apartados |
-| Complejos antígeno-anticuerpo | no disponible | iguala o supera a AlphaFold3 |
-| Complejos proteína-proteína | no disponible | iguala o supera a AlphaFold3 |
-| Runs N' Poses | no disponible | iguala o supera a AlphaFold3 |
+| FoldBench (antigeno-anticuerpo) | iguala o supera a AlphaFold3 | AlphaFold3 |
+| FoldBench (complejo proteina-proteina) | iguala o supera a AlphaFold3 | AlphaFold3 |
+| Runs N' Poses | iguala o supera a AlphaFold3 | AlphaFold3 |
+| Cifras numericas detalladas | no disponible en la informacion proporcionada | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 6.530 millones de parámetros, en precisión completa (fp32) los pesos ocupan aproximadamente 26 GB, en bf16/fp16 unos 13 GB, más memoria para activaciones y muestreo de difusión.
-- GPU recomendadas: no especificadas en la información; por tamaño, una GPU con al menos 24 GB (RTX 4090, A10G, L4 con precisión reducida) o superior (A100, H100) para precisión completa y lotes mayores.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) con bf16/fp16; en GPUs de 12-16 GB requeriría cuantización u optimizaciones no documentadas.
-- Opciones de despliegue: librería `esm` (PyPI), transformers con `custom_code` (`EsmFold2Model.from_pretrained`), `device_map="auto"`, y API de Biohub (`esm.sdk.esmfold2_client`).
-- Latencia y throughput: no disponibles; dependen de `num_loops`, `num_sampling_steps` y `num_diffusion_samples`.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 6,5 mil millones de parametros, en precision fp16 se requeririan aproximadamente 13 GB solo para pesos, mas memoria para activaciones y el modulo de difusion, por lo que se recomienda al menos 24 GB.
+- GPU recomendadas: A100, H100 o GPUs con 24 GB o mas (RTX 4090, L40S) para inferencia comoda; el ejemplo de la model card usa `device_map="auto"`.
+- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) y posiblemente en GPUs de 16 GB con cuantizacion, aunque no se documentan tipos de cuantizacion.
+- Opciones de despliegue: libreria `esm` de PyPI, transformers con `custom_code` (`EsmFold2Model`), y API alojada de Biohub. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles; ajustables mediante `num_loops` y `num_sampling_steps`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | MSA | Biomoleculas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ESMFold2-Fast | 6.530 M | No | Proteinas, ADN, ARN, ligandos, modificaciones | MIT | Hugging Face, API Biohub |
-| ESMFold2 | no disponible | Si | Proteinas, ADN, ARN, ligandos, modificaciones | MIT | Hugging Face, API Biohub |
-| ESMFold2.1 / ESMFold2.1-Fast | no disponible | Si / No | no disponible | no disponible | Hugging Face |
-| AlphaFold3 | no disponible | Si | Proteinas, acidos nucleicos, ligandos | no disponible | Referencia comparativa en FoldBench |
+| ESMFold2-Fast | ≈6,5 mil millones | No | Proteinas, ADN, ARN, ligandos | MIT | Hugging Face + API Biohub |
+| ESMFold2 | no disponible | Si | Proteinas, ADN, ARN, ligandos | MIT | Hugging Face + API Biohub |
+| AlphaFold3 | no disponible | Si | Proteinas, ADN, ARN, ligandos | no disponible (no open source) | Servidor web |
+| ESMFold (original) | no disponible | No | Solo proteinas | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La model card advierte de que ESMFold2 y ESMFold2-Fast pueden reportar puntuaciones pLDDT excesivamente altas en regiones proteicas desordenadas; las versiones ESMFold2.1 y ESMFold2.1-Fast corrigen este problema con cabezas de confianza reentrenadas. Para producción donde la confianza en regiones desordenadas sea crítica, considerar las variantes 2.1.
-- Esta variante no está condicionada por MSA, por lo que puede ser menos precisa que ESMFold2 en dianas difíciles donde el alineamiento aporta información.
-- Fecha de corte de datos de entrenamiento: septiembre de 2021; puede tener menor cobertura de secuencias y estructuras posteriores.
-- Riesgo de alucinación estructural: como todo modelo generativo de estructura, puede producir conformaciones plausibles pero incorrectas; deben usarse las métricas de confianza (pLDDT, pAE, pTM, ipTM) para filtrar.
-- Sesgos: no documentados en la información disponible; la cobertura del PDB puede sesgar hacia familias proteicas sobrerrepresentadas.
-- Idioma: la etiqueta de idioma es "en", aunque la entrada real son secuencias biológicas; no es un modelo de lenguaje general.
-- Licencia MIT: permite uso comercial, pero debe revisarse el aviso de terceros enlazado en la model card (`THIRD_PARTY_NOTICE.md`) por posibles dependencias con licencias adicionales.
-- Requiere la librería `esm` y código personalizado (`custom_code`) en transformers; verificar compatibilidad de versiones antes de desplegar.
+- La model card advierte explicitamente que ESMFold2 y ESMFold2-Fast pueden reportar valores de pLDDT demasiado altos en regiones proteicas desordenadas; se recomienda usar ESMFold2.1 o ESMFold2.1-Fast, con cabezas de confianza reentrenadas, si esto es critico.
+- Esta variante no acepta condicionamiento por MSA, lo que puede reducir la precision en dianas dificiles frente a ESMFold2.
+- El corte de datos de entrenamiento es septiembre de 2021, por lo que estructuras o familias proteicas descritas posteriormente pueden estar peor representadas.
+- Riesgo de sobreconfianza en las metricas de confianza (pLDDT) para regiones intrinsecamente desordenadas.
+- La entrada es secuencia biologica, no texto natural; el tag de idioma "en" es meramente administrativo.
+- No se documentan sesgos especificos ni restricciones de uso comercial mas alla de la licencia MIT, que permite uso comercial con atribucion.
+- Requiere instalar la libreria `esm` y usar `custom_code` en transformers; no es un modelo de texto estandar y no funciona con pipelines genericos.
+- El rendimiento depende fuertemente de los parametros de inferencia (`num_loops`, `num_sampling_steps`); valores bajos pueden degradar la calidad estructural.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/biohub/ESMFold2-Fast
-- Variante completa ESMFold2: https://huggingface.co/biohub/ESMFold2
-- ESMFold2.1: https://huggingface.co/biohub/ESMFold2.1
-- ESMFold2.1-Fast: https://huggingface.co/biohub/ESMFold2.1-Fast
+- Modelo base ESMFold2: https://huggingface.co/biohub/ESMFold2
+- Version corregida ESMFold2.1: https://huggingface.co/biohub/ESMFold2.1
+- Version corregida ESMFold2.1-Fast: https://huggingface.co/biohub/ESMFold2.1-Fast
 - Paper (bioRxiv): https://www.biorxiv.org/content/10.64898/2026.06.03.729735
 - Benchmark Runs N' Poses: https://www.biorxiv.org/content/10.1101/2025.02.03.636309v1
 - Plataforma Biohub: https://biohub.ai/
-- Consola de API keys: https://biohub.ai/developer-console/api-keys
+- Consola de claves API: https://biohub.ai/developer-console/api-keys
 - Repositorio esm (GitHub): https://github.com/Biohub/esm
 - Aviso de terceros (licencia): https://github.com/Biohub/esm/blob/main/THIRD_PARTY_NOTICE.md
+- Estructura PDB 1UBQ (ubiquitina): https://www.rcsb.org/structure/1UBQ
+- Estructura PDB 1MHT (HhaI metiltransferasa): https://www.rcsb.org/structure/1MHT

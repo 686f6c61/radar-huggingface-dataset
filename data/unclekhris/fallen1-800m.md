@@ -2,110 +2,91 @@
 
 ## Resumen
 
-Fallen1:800M es un modelo de lenguaje causal (decoder-only) desarrollado por el usuario UncleKhris y publicado en Hugging Face bajo el identificador `UncleKhris/Fallen1-800M`. Se trata de un Transformer de arquitectura original entrenado **desde cero** (from scratch), con 817.387.008 parametros, 28 capas, anchura 1536, 16 cabezas de atencion y una ventana de contexto de tan solo 256 tokens. El modelo esta orientado a generacion de texto y a conversacion en ingles, y se distribuye con licencia Apache-2.0.
+Fallen1-800M es un modelo de lenguaje causal (decoder-only) de 817.387.008 parámetros entrenado desde cero por el desarrollador independiente UncleKhris. Se trata de un experimento de preentrenamiento y ajuste conversacional a pequeña escala, no de un modelo derivado de una familia consolidada. La arquitectura es un Transformer original con 28 capas, anchura 1536, 16 cabezas de atención, FFN SwiGLU de 4096, RoPE, RMSNorm y embeddings atados, con una ventana de contexto de solo 256 tokens.
 
-Su relevancia no reside en el rendimiento, sino en su caracter de experimento abierto: el autor documenta explicitamente que los pesos son nuevos, que el entrenamiento se ha realizado en una unica GPU de Kaggle con reinicios entre sesiones, y que el checkpoint publico es experimental y no garantiza respuestas fluidas. Para desarrolladores e investigadores, resulta util como caso de estudio de entrenamiento de bajo presupuesto, de diseno de tokenizador propio y de arquitecturas decoder-only minimas, mas que como modelo listo para produccion.
+El modelo se entrenó en dos fases: modelado de lenguaje sobre English FineWeb-Edu y ajuste conversacional sobre Smol-SmolTalk. Emplea un tokenizador ByteLevel BPE nuevo de 16.000 identificadores y un formato de chat propio basado en los tokens especiales bos, user, assistant y eot.
 
-El modelo se publica sin evaluacion humana independiente y sin resultados de benchmarks. Su tokenizador es un ByteLevel BPE nuevo de 16.000 identificadores, y el formato de prompt de chat sigue el esquema `<|bos|><|user|>pregunta<|eot|><|assistant|>` con cierre en `<|eot|>`.
+Su relevancia es principalmente didáctica y de investigación: documenta un pipeline completo de entrenamiento from scratch ejecutado en una única GPU de Kaggle con reinicios entre sesiones. La model card advierte explícitamente de que es un checkpoint experimental sin evaluación humana independiente, por lo que no debe considerarse un modelo fiable para producción ni para asesoramiento profesional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only original (causal LM) |
+| Arquitectura | Transformer decoder-only original (28 capas, anchura 1536, 16 cabezas, SwiGLU FFN 4096, RoPE, RMSNorm, embeddings atados) |
 | Parametros totales | 817.387.008 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | no disponible (no se publican variantes cuantizadas; el repo contiene safetensors) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Capas | 28 |
-| Anchura (d_model) | 1536 |
-| Cabezas de atencion | 16 |
-| FFN | SwiGLU, dimension intermedia 4096 |
-| Normalizacion | RMSNorm |
-| Posicional | RoPE |
-| Embeddings | atados (tied embeddings) |
-| Tokenizador | ByteLevel BPE nuevo, 16.000 IDs |
-| Formato de prompt | `<|bos|><|user|>pregunta<|eot|><|assistant|>` ... `<|eot|>` |
-| Tamano del repositorio | 6,5 GB |
-| Fecha de creacion | 2026-10-17 |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Transformer decoder-only de diseno propio, no derivado de ninguna familia conocida (no es Llama, Qwen ni Mistral). Consta de 28 capas con anchura 1536, 16 cabezas de atencion, feed-forward con activacion SwiGLU y dimension intermedia de 4096, normalizacion RMSNorm y embeddings posicionales rotatorios (RoPE). Los embeddings de entrada y de salida estan atados, lo que reduce el recuento de parametros. La etiqueta `fallen1` en Hugging Face indica que se trata de una arquitectura registrada por el propio autor, lo que implica que las herramientas estandar de inferencia pueden no reconocerla sin adaptacion.
+La arquitectura es un Transformer decoder-only diseñado desde cero, sin reutilizar pesos de modelos existentes. Consta de 28 capas con anchura oculta de 1536, 16 cabezas de atención, una FFN SwiGLU con dimensión intermedia 4096, normalización RMSNorm, codificación posicional rotatoria (RoPE) y embeddings de entrada y salida atados. El tokenizador es un ByteLevel BPE nuevo con un vocabulario de 16.000 identificadores, entrenado específicamente para este modelo.
 
-El entrenamiento se realizo integramente desde cero, sin inicializacion a partir de otro modelo. Las fuentes de datos declaradas son `HuggingFaceFW/fineweb-edu` para el modelado de lenguaje y `HuggingFaceTB/smol-smoltalk` para la fase conversacional, ambas en ingles. El autor indica que el entrenamiento se ejecuta en una unica GPU de Kaggle y que se reanuda entre sesiones, por lo que el estado de entrenamiento real debe consultarse en el fichero `training_state.json` del repositorio, que contiene la fase actual y el numero de tokens procesados. No se declara el volumen total de tokens de entrenamiento, ni el uso de RLHF, DPO u otra fase de alineacion posterior.
-
-No se documentan innovaciones tecnicas destacables (atencion lineal, decodificacion especulativa, MoE, SSM ni hibridaciones). El interes del modelo es precisamente su caracter minimalista y reproducible con recursos muy limitados.
+El entrenamiento se realizó en dos etapas: primero modelado de lenguaje sobre English FineWeb-Edu y después ajuste conversacional sobre Smol-SmolTalk. No se especifica en la información disponible el número total de tokens procesados, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; la model card remite a `training_state.json` para consultar la fase de entrenamiento y los recuentos de tokens. El entrenamiento se ejecutó en una única GPU de Kaggle con reinicios entre sesiones, lo que condiciona la estabilidad y la madurez del checkpoint. El formato de chat esperado es `<|bos|><|user|>pregunta<|eot|><|assistant|>respuesta<|eot|>`.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, con un limite estricto de 256 tokens de contexto.
-- Conversacion multi-turno en formato de chat propietario, usando los tokens especiales `<|bos|>`, `<|user|>`, `<|assistant|>` y `<|eot|>`.
-- Modelado de lenguaje general sobre texto en ingles procedente de FineWeb-Edu.
-- Ajuste conversacional a partir de Smol-SmolTalk, orientado a intercambios breves de pregunta y respuesta.
-- No hay evidencia publicada de soporte de tool calling ni de function calling.
-- No hay evidencia publicada de capacidades de agente ni de razonamiento multi-paso.
-- No hay soporte multilingue declarado: solo ingles.
-- No dispone de modo de razonamiento explicito (thinking mode), vision, audio ni multimodalidad.
-- No se declara soporte de rellenado de texto (fill-in-the-middle) ni de tareas especificas de codigo.
+- Generación de texto autoregresiva en inglés.
+- Conversación multi-turno en formato de chat propio (tokens bos, user, assistant, eot).
+- Modelado de lenguaje general tras el preentrenamiento sobre FineWeb-Edu.
+- Ajuste conversacional básico sobre Smol-SmolTalk.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe más allá del inglés.
+- No se documenta visión, audio, modo thinking ni decodificación especulativa.
 
 ## Casos de uso
 
-- Estudio academico de arquitecturas decoder-only minimas: el modelo permite analizar el comportamiento de un Transformer de 817M parametros entrenado desde cero, con una configuracion de capas, cabezas y FFN completamente documentada en la model card.
-- Experimentacion con tokenizadores propios: al emplear un ByteLevel BPE nuevo de 16.000 IDs, sirve para evaluar como afecta un vocabulario pequeno a la fluidez y a la eficiencia de codificacion en ingles.
-- Banco de pruebas de pipelines de entrenamiento interrumpido: el fichero `training_state.json` y la practica de reiniciar sesiones en una GPU de Kaggle convierten al modelo en un caso util para validar estrategias de checkpointing y reanudacion.
-- Generacion de texto de relleno en entornos de prueba: para prototipos de interfaces o tests de integracion donde se necesita un modelo con licencia Apache-2.0 y tamano reducido, sin expectativas de calidad alta.
-- Fine-tuning posterior con recursos limitados: al tener menos de 1.000 millones de parametros y licencia permisiva, es viable ajustarlo en una sola GPU consumer para tareas muy acotadas en ingles.
-- Comparativa de referencia en investigacion sobre escalado: sirve como punto de comparacion de bajo presupuesto frente a modelos de tamano similar con volumenes de entrenamiento mucho mayores.
-- Docencia: ejemplo practico de formato de prompt con tokens especiales y de como un modelo experimental puede repetir o desviarse del tema cuando el contexto es tan corto.
+- Investigación sobre entrenamiento from scratch: sirve como referencia reproducible de un pipeline completo (tokenizador, preentrenamiento y ajuste conversacional) ejecutado en hardware de gama baja, útil para estudiar decisiones de arquitectura a escala pequeña.
+- Experimentos académicos de scaling laws: con 817 millones de parámetros y un contexto de 256 tokens, permite estudiar el efecto del tamaño del modelo y de la ventana de contexto en tareas de modelado de lenguaje acotadas.
+- Pruebas de tokenizadores BPE pequeños: el vocabulario de 16.000 identificadores facilita analizar el impacto de vocabularios reducidos en la calidad de la generación en inglés.
+- Docencia y demostraciones de decodificación de texto: el script `chat_inference.py` y el formato de chat explícito permiten ilustrar el funcionamiento interno de un modelo causal en entornos educativos.
+- Evaluación comparativa de checkpoints experimentales: útil como línea base de "modelo pequeño entrenado desde cero" frente a modelos destilados o ajustados de familias consolidadas.
+- Prototipado de interfaces de chat con restricciones de hardware: al ser un modelo de menos de mil millones de parámetros, puede ejecutarse en GPU de consumo para validar formatos de prompt y flujos de inferencia antes de migrar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K, HellaSwag ni de ninguna otra evaluacion estandar, y el autor indica explicitamente que no existe evaluacion humana independiente.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,6 GB en FP16 y alrededor de 3,3 GB en FP32 para los pesos, calculado a partir de los 817.387.008 parametros. Estas cifras son estimaciones derivadas del recuento de parametros, no datos publicados por el autor.
-- El repositorio ocupa 6,5 GB, un tamano superior al de los pesos en FP16, lo que sugiere que puede incluir el checkpoint en mayor precision u otros artefactos de entrenamiento. El desglose exacto no esta disponible.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM deberia ser suficiente para inferencia en FP16, por ejemplo una GTX 1650 de 4 GB o superior, una RTX 3060, una RTX 4090 o una Apple Silicon con memoria unificada. En FP32 se recomienda un minimo de 6 GB.
-- Si cabe en GPU consumer: si, es un modelo pequeno por tamano de parametros. La limitacion relevante no es la memoria, sino la ausencia de soporte en herramientas estandar.
-- Opciones de despliegue: la model card solo referencia `chat_inference.py` como script de inferencia, que descarga los ficheros del propio repositorio. No se documenta soporte en vLLM, TGI, llama.cpp, Ollama ni LM Studio. Dado que la etiqueta de arquitectura es `fallen1`, es probable que estas herramientas no reconozcan el modelo sin registrar la arquitectura de forma manual; esto no esta confirmado en la informacion disponible.
-- No existe publicacion de pesos en GGUF ni de versiones cuantizadas, por lo que el despliegue en llama.cpp u Ollama requeriria una conversion previa.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en precisión nativa (fp16/bf16): en torno a 1,6 GB para los pesos (817 M de parámetros a 2 bytes por parámetro), más memoria para activaciones y caché KV; con contexto de 256 tokens la caché KV es muy reducida.
+- VRAM estimada en fp32: aproximadamente 3,3 GB solo para pesos.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer modernas con 6 GB o más.
+- Opciones de despliegue: los pesos se distribuyen en safetensors, por lo que la vía natural es PyTorch con el script `chat_inference.py` del repositorio; la conversión a GGUF para llama.cpp u Ollama no está documentada en la información disponible.
+- Latencia y throughput: no disponibles; el contexto de 256 tokens limita el throughput efectivo en cargas conversacionales largas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Benchmarks publicos | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Fallen1-800M | 817.387.008 | 256 tokens | Apache-2.0 | en | no disponible | safetensors en Hugging Face |
-| TinyLlama-1.1B | ~1.100 millones | 2.048 tokens | Apache-2.0 | en | si, publicados por el autor | safetensors y GGUF |
-| Qwen2.5-0.5B | ~494 millones | 32.768 tokens | Apache-2.0 | multilingue | si, publicados por el autor | safetensors y GGUF |
-| SmolLM2-360M | ~362 millones | 8.192 tokens | Apache-2.0 | en y otros | si, publicados por el autor | safetensors y GGUF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Fallen1-800M | 817 M | 256 | Apache 2.0 | Hugging Face (38 descargas) | Entrenado from scratch, experimental, solo inglés |
+| SmolLM2-360M (HuggingFaceTB) | 360 M | 8.192 | Apache 2.0 | Hugging Face | Modelo consolidado de referencia en el rango pequeño; contexto muy superior |
+| Qwen2.5-0.5B | 494 M | 32.768 | Apache 2.0 | Hugging Face | Multilingüe, contexto amplio, ampliamente evaluado |
+| TinyLlama-1.1B | 1,1 B | 2.048 | Apache 2.0 | Hugging Face | Entrenado sobre corpus mayor, con evaluación publicada |
 
-La comparacion se limita a configuracion publica y licencia, ya que no existen evaluaciones head-to-head con Fallen1-800M. Las diferencias mas marcadas son la ventana de contexto (256 tokens frente a miles en los alternativas) y el ecosistema de despliegue, mucho mas maduro en los modelos citados. Los datos de contexto, licencia y disponibilidad de TinyLlama, Qwen2.5 y SmolLM2 corresponden a su documentacion publica; no se incluyen cifras de rendimiento porque no se dispone de una evaluacion comun con Fallen1-800M.
+La comparación debe interpretarse con cautela: Fallen1-800M es un experimento sin benchmarks publicados, mientras que los modelos alternativos cuentan con evaluaciones estandarizadas y contextos entre 8 y 128 veces mayores.
 
 ## Limitaciones y advertencias
 
-- Modelo explicitamente experimental: el propio autor advierte de que un checkpoint publico no garantiza respuestas fluidas.
-- Riesgo alto de alucinacion, repeticion, respuestas fuera de tema y generacion de contenido inseguro, segun la propia model card.
-- No existe evaluacion humana independiente ni benchmarks publicados.
-- Contexto de solo 256 tokens, insuficiente para conversaciones largas, resumen de documentos o tareas que requieran memoria extendida.
-- Soporte unicamente de ingles; no hay capacidades multilingues declaradas.
-- Sesgos: no se documenta ninguna evaluacion de sesgos, toxicidad o representacion. Al entrenarse sobre FineWeb-Edu y Smol-SmolTalk, hereda los sesgos y limitaciones de esos corpus, cuyos terminos de uso deben respetarse.
-- Licencia Apache-2.0, permisiva y apta para uso comercial, pero sin garantias de ningun tipo por parte del autor.
-- No es una fuente fiable de asesoramiento profesional: el autor lo declara explicitamente.
-- Arquitectura propietaria registrada como `fallen1`: la integracion en herramientas de inferencia convencionales puede requerir trabajo adicional.
-- El estado real del entrenamiento debe verificarse en `training_state.json`, ya que el proceso se reinicia entre sesiones y puede no haber convergido.
-- Sin descargas ni likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
+- Modelo experimental sin evaluación humana independiente, según reconoce el propio autor.
+- Riesgo elevado de alucinación, repetición, respuestas fuera de tema y generación de contenido inseguro.
+- Contexto de solo 256 tokens, insuficiente para conversaciones multi-turno largas o documentos extensos.
+- Solo soporta inglés; no hay capacidades multilingües documentadas.
+- No es una fuente fiable de asesoramiento profesional (médico, legal, financiero).
+- El entrenamiento se realizó en una única GPU de Kaggle con reinicios entre sesiones, lo que puede afectar a la estabilidad del checkpoint.
+- El repositorio ocupa 157 GB, muy por encima de lo esperable para 817 M de parámetros en safetensors; conviene revisar los archivos antes de descargar.
+- Licencia Apache 2.0 permite uso comercial, pero la calidad del modelo no lo hace apto para producción sin validación exhaustiva.
+- Debe respetarse la licencia de los datasets upstream (FineWeb-Edu y Smol-SmolTalk).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/UncleKhris/Fallen1-800M
-- Dataset de modelado de lenguaje: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset conversacional: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
-- Script de inferencia: `chat_inference.py` (incluido en el repositorio del modelo)
-- Estado de entrenamiento: `training_state.json` (incluido en el repositorio del modelo)
+- Dataset de preentrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset de ajuste conversacional: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Script de inferencia: `chat_inference.py` incluido en el repositorio del modelo
+- Estado de entrenamiento: `training_state.json` incluido en el repositorio del modelo

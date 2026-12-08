@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "kheradafrouz (kheradafrouz) - Hugging Face",
-      "url": "https://huggingface.co/kheradafrouz/models",
-      "snippet": "Org profile for kheradafrouz on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models",
-      "snippet": "Explore machine learning models."
-    },
-    {
-      "title": ".github/README-fa.md at main · kheradafrouz/.github · GitHub",
-      "url": "https://github.com/kheradafrouz/.github/blob/main/README-fa.md",
-      "snippet": "Contribute to kheradafrouz/.github development by creating an account on GitHub."
-    },
-    {
-      "title": "AI Photo Enhancer & Fixer (Free & No Sign Up) | PhotoForge AI ...",
-      "url": "https://www.photoforge.app/tools/ai-photo-enhancer",
-      "snippet": "Free online ai photo enhancer & fixer. Fix and generate studio-quality AI photo enhancer in seconds with AI. 100% free, no sign-up required."
-    },
-    {
-      "title": "Packages · Kherad Afrouz · GitHub",
-      "url": "https://github.com/orgs/kheradafrouz/packages",
-      "snippet": "Get started with GitHub Packages Safely publish packages, store your packages alongside your code, and share your packages privately with your team."
-    }
-  ]
+  "sources": []
 }

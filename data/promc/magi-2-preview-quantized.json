@@ -5,7 +5,7 @@
   "author": "promc",
   "url": "https://huggingface.co/promc/MAGI-2-preview-quantized",
   "created_at": "2026-12-05T08:57:01.000Z",
-  "updated_at": "2026-12-07T09:41:23.000Z",
+  "updated_at": "2026-12-08T11:00:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -19,7 +19,7 @@
     "magi-2-preview",
     "mirai",
     "base_model:sand-ai/MAGI-2-preview",
-    "base_model:finetune:sand-ai/MAGI-2-preview",
+    "base_model:quantized:sand-ai/MAGI-2-preview",
     "license:apache-2.0",
     "region:us"
   ],

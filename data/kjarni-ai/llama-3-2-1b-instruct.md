@@ -2,93 +2,100 @@
 
 ## Resumen
 
-Llama-3.2-1B-Instruct es un modelo de lenguaje de 1.235.814.400 parámetros (aproximadamente 1,24 mil millones) desarrollado originalmente por Meta y publicado en septiembre de 2024. Esta ficha concreta, alojada por kjarni-ai, es una réplica byte a byte del checkpoint oficial de Meta, redistribuida para que pueda ejecutarse localmente a través de la librería Kjarni sin necesidad de cuenta ni token de Hugging Face. No incorpora ningún ajuste fino, fusión ni modificación de pesos: el único cambio respecto al original es el README, un fichero NOTICE y la inclusión de una cuantización GGUF Q4_K_M de bartowski.
+Llama-3.2-1B-Instruct (repositorio `kjarni-ai/Llama-3.2-1B-Instruct`) es un reempaquetado sin modificaciones del modelo `meta-llama/Llama-3.2-1B-Instruct` de Meta, publicado por el proyecto Kjarni para facilitar su uso local sin cuenta ni token de Hugging Face. No se trata de un fine-tune ni de una variante entrenada por terceros: los pesos safetensors son idénticos byte a byte a los del checkpoint original de Meta (revisión `9213176726f574b556790deb65791e0c5aa438b6`), salvo el README, un fichero NOTICE y una copia del GGUF Q4_K_M de bartowski.
 
-El modelo está pensado para conversación, respuestas cortas y reescritura de texto, con un enfoque de despliegue ligero: funciona en CPU de portátil y ocupa alrededor de 2,5 GB en su variante cuantizada. Su relevancia actual reside en la facilidad de integración mediante una única librería nativa (sin runtime de Python ni servicio en la nube) con enlaces para Python, Rust, C#, C++, Go y línea de comandos.
+El modelo es un transformer decoder-only denso de 1.235.814.400 parámetros, ajustado para diálogo (instruct) y publicado por Meta en septiembre de 2024. Su ventana de contexto es de 128.000 tokens y cubre ocho idiomas oficialmente: inglés, alemán, francés, italiano, portugués, hindi, español y tailandés. Es relevante ahora porque el ecosistema Kjarni lo distribuye como biblioteca nativa (Rust con bindings para Python, C#, C++, Go) sin runtime de Python ni servidor, lo que permite ejecutarlo en CPU de portátil con una huella de unos 2,5 GB.
 
-Arquitectura transformer decoder-only de Meta, contexto declarado de hasta 128.000 tokens y soporte oficial para ocho idiomas (inglés, alemán, francés, italiano, portugués, hindi, español y tailandés). La licencia es la Llama 3.2 Community License, con las restricciones habituales de la Acceptable Use Policy de Meta.
+La ficha describe por tanto las capacidades del modelo base de Meta tal como se distribuyen en este repositorio, más los detalles propios del empaquetado Kjarni (formatos, cuantización incluida y vías de despliegue).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.2, según model card de Meta) |
+| Arquitectura | Transformer decoder-only denso (familia Llama 3.2) |
 | Parametros totales | 1.235.814.400 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128.000 tokens (según model card de Meta) |
-| Tipos de cuantizacion | 4-bit GGUF Q4_K_M (bartowski); pesos safetensors en precisión original |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens |
+| Tipos de cuantizacion | safetensors en precisión original (BF16 según checkpoint de Meta) y GGUF Q4_K_M (bartowski, revisión `067b946cf014b7c697f3654f621d577a3e3afd1c`) |
 | Idiomas soportados | en, de, fr, it, pt, hi, es, th |
-| Licencia | Llama 3.2 Community License |
+| Licencia | Llama 3.2 Community License (Copyright © Meta Platforms, Inc.) |
 | Formato de pesos | safetensors y GGUF |
-| Modelo base | meta-llama/Llama-3.2-1B-Instruct (revision 9213176726f574b556790deb65791e0c5aa438b6) |
-| Libreria de despliegue | kjarni (0.8.3 o superior) |
-| Tamano del repositorio | 3,3 GB |
-| Fecha de creacion del repo | 2026-11-28 |
+| Tamano del repo | 3,3 GB |
+| Libreria / runtime | kjarni (biblioteca nativa; bindings Python, Rust, C#, C++, Go) |
+| Modelo base | meta-llama/Llama-3.2-1B-Instruct |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso de la familia Llama 3.2, con 1,24 mil millones de parámetros y sin mezcla de expertos. Esta ficha no aporta detalles propios sobre la composición del dataset de entrenamiento, el número de tokens vistos ni las etapas de alineación (RLHF/DPO); la model card remite explícitamente a la documentación de Meta para esos datos. Tampoco se describen innovaciones técnicas específicas más allá de las propias de la familia Llama 3.2.
+El modelo sigue la arquitectura Llama 3.2 en su variante pequeña: un transformer decoder-only denso con normalización RMSNorm, activación SwiGLU, atención con RoPE y tokenizador BPE compartido con el resto de la familia Llama 3. Con 1,24 mil millones de parámetros y 128.000 tokens de contexto, está pensado para tareas de chat, respuestas cortas y reescritura de texto, no para razonamiento profundo ni generación de código extensa.
 
-La aportación de kjarni-ai no es de entrenamiento sino de empaquetado y distribución: los pesos son idénticos al checkpoint oficial, se omite la carpeta `original/` con el checkpoint PyTorch de Meta (los safetensors contienen el mismo modelo) y se añade una copia sin modificar de la cuantización Q4_K_M de bartowski en la revisión `067b946cf014b7c697f3654f621d577a3e3afd1c`. El objetivo es que el modelo se descargue y ejecute desde la propia librería Kjarni, con soporte opcional de GPU (`--gpu` o `device="gpu"`) y de pesos de 4 bits (`--gguf` o `quantized=True`).
+Los detalles de entrenamiento (número de tokens, composición del dataset, fases de RLHF/DPO y evaluaciones de seguridad) no se reproducen en este repositorio: la model card remite explícitamente a la model card de Meta para esa información. El autor del reempaquetado no aporta datos adicionales ni indica ningún cambio en los pesos, de modo que el comportamiento es el del checkpoint original de Meta. La innovación de este repositorio es de empaquetado, no de modelado: distribución sin autenticación, inclusión del GGUF Q4_K_M y soporte de una biblioteca nativa con decodificación en CPU o GPU mediante un flag (`--gpu` / `device="gpu"`).
 
 ## Capacidades
 
-- Generación de texto conversacional y respuestas cortas en ocho idiomas.
-- Reescritura y reformulación de texto.
-- Respuestas a preguntas factuales y explicaciones breves (el ejemplo de la model card responde qué es una tabla hash).
-- Ejecución local en CPU sin Python, servidor ni servicio en la nube, mediante la librería Kjarni.
-- Integración multi-lenguaje: CLI, Python, Rust, C#, C++23 y Go.
-- Aceleración opcional por GPU y cuantización de 4 bits para reducir memoria y aumentar velocidad en CPU.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el repositorio).
-- No se documentan en esta ficha capacidades de tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido; deben consultarse en la model card de Meta.
+- Generación de texto conversacional multi-turno en ocho idiomas (en, de, fr, it, pt, hi, es, th).
+- Respuestas cortas y concisas: definiciones, resúmenes de una frase, reescritura y paráfrasis.
+- Razonamiento básico y respuesta a preguntas de conocimiento general dentro de los límites de un modelo de 1B.
+- Seguimiento de instrucciones en formato chat (instruct tuning de Meta).
+- Capacidad multilingüe oficial en los ocho idiomas listados; el rendimiento es notablemente inferior al de modelos mayores de la misma familia.
+- No se documenta en este repositorio soporte de tool calling, function calling, agentes, modo thinking, visión ni audio; corresponden a variantes mayores de Llama 3.2 (11B visión) o a modelos posteriores.
+- Ejecución local sin Python ni servidor mediante la biblioteca Kjarni, con API en Python, Rust, C#, C++ y Go.
 
 ## Casos de uso
 
-- Asistente de chat local en escritorio: la librería Kjarni permite lanzar un chat sin cuenta ni token, con descarga automática del modelo en el primer uso, adecuado para entornos con requisitos de privacidad o sin conectividad.
-- Respuestas cortas y FAQ en aplicaciones embebidas: con 1,24 mil millones de parámetros y cuantización Q4_K_M, el modelo cabe en portátiles modestos y responde con latencia baja en CPU.
-- Reescritura y corrección de texto: útil para normalizar notas, resúmenes breves o reformulación de párrafos en herramientas de productividad.
-- Prototipado rápido de pipelines de generación de texto: la API en Python, Rust, C#, C++, Go y CLI reduce el coste de integración en pruebas de concepto.
-- Aplicaciones de escritorio nativas: el ejemplo `qt-local-llm-chat` en C++ con Qt Quick demuestra la integración en una app de escritorio sin dependencias de Python.
-- Despliegue en dispositivos con GPU modesta: la opción `--gpu` permite acelerar la inferencia cuando hay una GPU disponible, manteniendo la ruta CPU como fallback.
-- Filtrado y clasificación ligera de texto en local: el modelo puede emplearse para tareas de etiquetado o reformulación de baja complejidad donde no se requiere un modelo de mayor tamaño.
+- Asistente de chat local en escritorio: integrado vía Kjarni en una aplicación Qt Quick (el repositorio de ejemplos incluye `qt-local-llm-chat` en C++), el modelo responde consultas cortas sin conexión ni cuenta de Hugging Face, con una huella de 2,5 GB.
+- Respuestas de una frase y definiciones técnicas: útil para autocompletar explicaciones breves ("¿qué es una tabla hash?") en herramientas de documentación o soporte interno, donde la latencia en CPU es aceptable.
+- Reescritura y corrección de texto: parafrasear correos, notas o fragmentos en cualquiera de los ocho idiomas soportados, con revisión humana dado el tamaño reducido del modelo.
+- Prototipado rápido de pipelines de IA generativa: sirve como modelo de referencia para validar integraciones (Python, Rust, C#, C++, Go) antes de migrar a modelos mayores, gracias a la API uniforme de Kjarni.
+- Clasificación y etiquetado ligero de texto: generar etiquetas o categorías a partir de descripciones breves en entornos con recursos limitados (portátil, contenedor pequeño, edge).
+- Traducción asistida entre los idiomas oficiales: borradores de traducción de frases cortas (en↔es, en↔de, etc.) que luego se revisan, aprovechando el multilingüismo declarado por Meta.
+- Educación y demos offline: entornos sin acceso a la nube (aulas, ferias, máquinas aisladas) donde se necesita un chatbot funcional sin dependencias externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta ficha remite a la model card de Meta para las evaluaciones de rendimiento y seguridad, pero no incluye cifras propias.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de este repositorio remite a la de Meta para las evaluaciones del modelo base; no se incluyen tablas propias ni mediciones de latencia o throughput en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el modelo completo ocupa aproximadamente 2,5 GB en la variante cuantizada de 4 bits y el repositorio completo pesa 3,3 GB.
-- GPU recomendadas: no se especifican modelos concretos; la librería admite ejecución en GPU mediante `--gpu` o `device="gpu"`.
-- Cabe en GPU de consumo: sí, según la model card, que describe el modelo como "rápido incluso en la CPU de un portátil"; no se detallan modelos concretos de GPU.
-- Opciones de despliegue: librería Kjarni 0.8.3 o superior (CLI, Python, Rust, C#, C++23, Go); pesos safetensors y GGUF Q4_K_M.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,5 GB en BF16 con los pesos safetensors; en torno a 0,8–1 GB con el GGUF Q4_K_M incluido (estimación a partir del tamaño del repo y de la cuantización Q4_K_M, no medida en el material proporcionado).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para BF16 (RTX 3050/4060 y superiores, A100, H100); con Q4_K_M cabe en GPUs de 2 GB o menos.
+- Cabe en CPU de portátil: la model card indica que es "quick even on a laptop CPU" y que el modo 4-bit genera más rápido en CPU.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 4060, RTX 3060 y modelos inferiores con VRAM suficiente.
+- Opciones de despliegue: biblioteca Kjarni (CLI `kjarni chat`, bindings Python/Rust/C#/C++/Go), con soporte de GPU (`--gpu`) y cuantización 4-bit (`--gguf` o `quantized=True`). El GGUF Q4_K_M también puede usarse con runtimes GGUF compatibles (llama.cpp, Ollama), aunque no se documenta explícitamente en este repositorio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Llama-3.2-1B-Instruct (kjarni-ai) | 1.235.814.400 | 128.000 tokens | Llama 3.2 Community License | Hugging Face, via Kjarni |
-| meta-llama/Llama-3.2-1B-Instruct (original) | 1.235.814.400 | 128.000 tokens | Llama 3.2 Community License | Hugging Face (requiere cuenta/token) |
-| Llama-3.2-3B-Instruct | no disponible en la informacion proporcionada | no disponible | Llama 3.2 Community License | Hugging Face |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kjarni-ai/Llama-3.2-1B-Instruct (este) | 1,24 B | 128.000 | 8 (en, de, fr, it, pt, hi, es, th) | Llama 3.2 Community License | Hugging Face sin token; runtime Kjarni nativo; GGUF incluido |
+| meta-llama/Llama-3.2-1B-Instruct | 1,24 B | 128.000 | 8 | Llama 3.2 Community License | Hugging Face con cuenta/token; ecosistema transformers, vLLM, llama.cpp |
+| meta-llama/Llama-3.2-3B-Instruct | 3,2 B (aprox.) | 128.000 | 8 | Llama 3.2 Community License | Hugging Face con cuenta/token |
+| Qwen2.5-1.5B-Instruct | 1,5 B (aprox.) | 32.768 | multilingüe amplio | Apache 2.0 | Hugging Face, amplio soporte de runtimes |
 
-No se dispone en la información proporcionada de datos de rendimiento comparado con alternativas de la misma categoría; la comparativa se limita a parámetros, contexto, licencia y disponibilidad.
+La comparación con Qwen2.5-1.5B-Instruct se ofrece como referencia de categoría (modelo denso de ~1–2 B orientado a chat); los datos de parámetros y contexto de los modelos alternativos no provienen del material proporcionado y deben verificarse en sus respectivas model cards. No se dispone de comparaciones de rendimiento medidas para este repositorio.
 
 ## Limitaciones y advertencias
 
-- Es una réplica sin modificaciones del modelo de Meta: hereda todos sus sesgos, riesgos de alucinación y limitaciones de idioma.
-- Con 1,24 mil millones de parámetros, la capacidad de razonamiento complejo, matemáticas avanzadas y código es limitada en comparación con modelos de mayor tamaño.
-- El soporte multilingüe está oficialmente declarado para ocho idiomas; el rendimiento fuera de ellos no está garantizado.
-- La licencia Llama 3.2 Community License impone restricciones de uso comercial y obliga a cumplir la Acceptable Use Policy de Meta; debe revisarse antes de un despliegue en producción.
-- Kjarni y este alojamiento no están afiliados ni respaldados por Meta.
-- No se documentan en esta ficha capacidades de tool calling, agentes o visión; conviene verificar la model card de Meta si se necesitan.
-- La cuantización Q4_K_M introduce pérdida de precisión respecto a los pesos originales; para tareas sensibles a la calidad conviene usar los safetensors.
+- Es un modelo de 1B parámetros: propenso a errores factuales y alucinaciones, especialmente en preguntas de conocimiento especializado o con contexto largo.
+- Ventana de 128.000 tokens nominal, pero la calidad de recuperación en contextos muy largos decae notablemente en modelos de este tamaño.
+- Multilingüismo oficial limitado a ocho idiomas; el rendimiento en hindi y tailandés es inferior al de inglés.
+- Sin soporte documentado de tool calling, agentes, visión ni audio; no debe asumirse en producción.
+- Licencia Llama 3.2 Community License: uso comercial permitido con condiciones (atribución "Built with Llama", cumplimiento de la Acceptable Use Policy, umbral de 700 millones de usuarios activos mensuales para licencia adicional). Revisar `LICENSE.txt` y `USE_POLICY.md` antes de desplegar.
+- El repositorio no está afiliado ni respaldado por Meta; la responsabilidad del cumplimiento de la licencia recae en quien descarga y usa el modelo.
+- Los pesos son idénticos al checkpoint de Meta: cualquier limitación o sesgo conocido del modelo original aplica sin cambios.
+- El GGUF Q4_K_M procede de bartowski y se copia sin modificar; la cuantización introduce pérdida adicional de calidad frente a BF16.
+- No se han publicado evaluaciones de seguridad ni benchmarks propios en este repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/kjarni-ai/Llama-3.2-1B-Instruct
-- Modelo base en Hugging Face: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
+- Modelo base de Meta: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
 - Cuantización GGUF de bartowski: https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF
-- Documentación de Kjarni: https://kjarni.ai
+- Sitio de Kjarni: https://kjarni.ai
+- Script de instalación: https://kjarni.ai/install.sh
+- Repositorio Kjarni: https://github.com/kjarni-ai/kjarni
+- Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
 - Ejemplos de Kjarni: https://github.com/kjarni-ai/kjarni-examples
-- Ejemplo Qt Quick en C++: https://github.com/kjarni-ai/kjarni-examples/tree/main/qt-local-llm-chat
+- Ejemplo Qt Quick: https://github.com/kjarni-ai/kjarni-examples/tree/main/qt-local-llm-chat
+- Binding Go: https://github.com/kjarni-ai/kjarni-go

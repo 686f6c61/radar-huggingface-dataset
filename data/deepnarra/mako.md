@@ -2,96 +2,104 @@
 
 ## Resumen
 
-DeepNarra Mako 1.0 es un modelo de lenguaje de 28,5 millones de parámetros desarrollado por la organización DeepNarra, orientado a inferencia en el extremo (edge) y a la investigación en decodificación especulativa. Se presenta como un motor de "salto especulativo" que combina Multi-Token Prediction con cuatro cabezas de borrador (k=4), Prompt Lookup Decoding con ventana de n-gramas de 50 tokens (k=50) y una máscara de atención Causal DAG que verifica árboles de candidatos en un único pase forward. Su arquitectura interna se describe como un MoE jerárquico (h-MoE) con 23 macro-motores y selección top-2 de micro-expertos más un experto compartido, lo que deja unos 6,2 millones de parámetros activos por token.
+DeepNarra Mako 1.0 es un modelo de generacion de texto de muy pequeno tamano (28,5 millones de parametros totales, con unos 6,2 millones activos por token) desarrollado por la organizacion DeepNarra. Se presenta como un "motor de salto especulativo" orientado a inferencia en el borde (edge) y a entornos con recursos muy limitados, con un diseno centrado en maximizar la velocidad de decodificacion mas que en competir en calidad con modelos de gran escala. Su nombre interno es "Speed Predator" y su propuesta diferencial es combinar prediccion multi-token, decodificacion por busqueda de prompt y verificacion en arbol mediante una mascara de atencion DAG causal.
 
-El modelo se distribuye tanto en safetensors (108,94 MB, 1.330 tensores) como en un GGUF ternario nativo BitNet b1.58 con cuantización TQ1_0 a 1,58 bits por peso, que ocupa solo 5,85 MB. Esta combinación de tamaño reducido y formato ternario lo hace apto para despliegue en dispositivos con recursos muy limitados, incluidos entornos de un solo hilo o CPU. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+La arquitectura declarada es `DeepNarraMakoForCausalLM`, una variante de tipo Mixture-of-Experts hibrida (H-MoE) con 23 macro-motores y seleccion top-2 de micro-expertos mas un experto compartido. Incorpora tres mecanismos de aceleracion: cabezas de prediccion multi-token con k=4, busqueda de n-gramas en el contexto con k=50 y verificacion paralela de candidatos en un unico pase mediante una mascara DAG causal de coste O(1). Segun la model card, alcanza 287,6 tokens por segundo en una Tesla T4 en modo base.
 
-Su relevancia actual reside en la experimentación con técnicas de aceleración de decodificación (MTP, PLD, verificación DAG) sobre un modelo deliberadamente pequeño, de modo que los investigadores pueden validar estas técnicas sin grandes costes de cómputo. No obstante, conviene subrayar que la model card no incluye resultados de benchmarks estándar ni comparaciones con modelos de referencia, por lo que su rendimiento real en tareas de calidad no está cuantificado públicamente.
+El modelo es relevante ahora por su enfoque en eficiencia extrema: un checkpoint de 109 MB en safetensors y una version GGUF ternaria de solo 5,85 MB (BitNet b1.58, TQ1_0, 1,58 bits por peso) lo hacen desplegable en practicamente cualquier hardware. La licencia Apache 2.0 y la ausencia de resultados de benchmarks academicos publicados condicionan su evaluacion: es una pieza de ingenieria interesante para experimentar con decodificacion especulativa, no un modelo listo para tareas de alta exigencia sin validacion previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeepNarraMakoForCausalLM: transformer causal con MoE jerárquico (h-MoE), MTP k=4, PLD k=50 y máscara de atención Causal DAG |
-| Parametros totales | 28.519.602 (28,5 M) |
-| Parametros activos | ~6,2 M por token (23 macro-motores × top-2 micro-expertos + experto compartido) |
+| Arquitectura | DeepNarraMakoForCausalLM, transformer causal con H-MoE (23 macro-motores, top-2 micro-expertos + experto compartido) y decodificacion especulativa |
+| Parametros totales | 28.519.611 (28,52 M) |
+| Parametros activos | ~6,2 M por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BitNet b1.58 ternario TQ1_0 (1,58 bits/peso); safetensors en precisión original no especificada |
-| Idiomas soportados | inglés y multilingüe (según etiquetas de la model card) |
+| Tipos de cuantizacion | F32 (safetensors) y ternaria BitNet b1.58 TQ1_0 (GGUF, 1,58 bits/peso) |
+| Idiomas soportados | Ingles y multilingue (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors, 108,94 MB) y GGUF (model-TQ1_0.gguf, 5,85 MB) |
+| Formato de pesos | safetensors (1.330 tensores F32) y GGUF (TQ1_0) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es un transformer causal con un MoE jerárquico de 23 macro-motores, cada uno con micro-expertos y selección top-2 más un experto compartido, lo que resulta en aproximadamente 6,2 millones de parámetros activos por token sobre un total de 28,5 millones. Sobre esta base se añaden tres mecanismos de aceleración: cabezas de predicción multi-token (k=4) que proponen los tokens t+1 a t+4 en paralelo, un buscador de n-gramas (PLD, k=50) que reutiliza spans del prompt o del contexto para borradores de coste casi nulo, y una máscara de atención Causal DAG que empaqueta las ramas candidatas y las verifica en un solo pase forward. El autor afirma que esta verificación no introduce deriva en la distribución respecto a la decodificación greedy o por muestreo.
+El modelo sigue un diseno de transformer causal con mezcla de expertos hibrida: 23 macro-motores, cada uno con micro-expertos y seleccion top-2, mas un experto compartido de base, lo que resulta en aproximadamente 6,2 millones de parametros activos por token sobre un total de 28,5 millones. La innovacion principal reside en el subsistema de decodificacion especulativa: cabezas de prediccion multi-token con k=4 que proponen los tokens t+1 a t+4 en paralelo, busqueda de n-gramas en el contexto con ventana k=50 para borradores de coste casi nulo, y una mascara de atencion DAG causal que permite verificar arboles de candidatos en un unico pase con paridad de distribucion exacta.
 
-En cuanto a los datos, la model card cita FineWeb-Edu, Aya Collection, CodeFeedback-Filtered-Instruction, no_robots y un flujo de razonamiento procedimental generado y verificado con SymPy. No se especifica el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se detalla la receta de destilación o el proceso de entrenamiento de las cabezas especulativas, más allá de que se entrenan junto a la cabeza causal principal. La información sobre innovaciones es descriptiva y proviene únicamente de la model card, sin paper asociado.
+Los datos de entrenamiento declarados incluyen HuggingFaceFW/fineweb-edu, CohereForAI/aya_collection y m-a-p/CodeFeedback-Filtered-Instruction, lo que sugiere un corpus orientado a texto educativo, multilingue y codigo. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se detalla la longitud de contexto nativa, un dato ausente en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto causal autoregresiva en inglés y otros idiomas, según las etiquetas de la model card.
-- Razonamiento procedimental y matemático, con mención explícita a un flujo de datos verificado con SymPy.
-- Generación de código y respuesta a instrucciones, apoyada en el dataset CodeFeedback-Filtered-Instruction.
-- Decodificación especulativa integrada mediante MTP k=4 y PLD k=50, pensada para acelerar la generación en cargas estructuradas (código, JSON, bloques repetitivos).
-- Verificación de árboles de candidatos mediante atención Causal DAG en un único pase.
-- Ejecución en formato ternario BitNet b1.58 (TQ1_0) para despliegue de bajo consumo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto autoregresiva en ingles y otros idiomas, segun la declaracion multilingue de la model card.
+- Razonamiento basico y generacion de codigo, dado el uso de CodeFeedback-Filtered-Instruction en el entrenamiento.
+- Decodificacion especulativa integrada: prediccion multi-token (k=4) y busqueda de prompt (k=50) para acelerar la generacion.
+- Verificacion paralela de candidatos mediante mascara DAG causal en un unico pase.
+- Compatibilidad con endpoints y con el ecosistema transformers.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación en decodificación especulativa: el modelo sirve como banco de pruebas para medir la ganancia de MTP k=4 y PLD k=50 frente a decodificación autoregresiva estándar, gracias a su tamaño reducido y a la verificación DAG en un solo pase.
-- Despliegue en dispositivos edge: con un GGUF ternario de 5,85 MB, puede ejecutarse en microcontroladores, Raspberry Pi o móviles mediante Ollama o llama.cpp, cubriendo tareas de generación corta y autocompletado.
-- Autocompletado de código en IDE: el PLD k=50 aprovecha los n-gramas del contexto para proponer spans repetitivos, lo que encaja en editores con recursos limitados y en entornos sin GPU.
-- Generación de JSON estructurado: la combinación de PLD y verificación DAG acelera la producción de salidas con esquemas repetitivos, útil en pipelines de extracción de datos o formateo.
-- Prototipado rápido de asistentes conversacionales: al ser un modelo pequeño con licencia Apache 2.0, permite iterar sobre prompts y flujos multi-turno sin coste de infraestructura significativo, aunque con calidad limitada por su escala.
-- Educación y demostraciones: su tamaño y su formato ternario lo hacen idóneo para explicar en clase cómo funcionan el MoE, la decodificación especulativa y la cuantización BitNet en un portátil convencional.
-- Pruebas de regresión en pipelines de inferencia: sirve como modelo de referencia ligero para validar integraciones con vLLM, llama.cpp u Ollama antes de pasar a modelos mayores.
+- Prototipado de decodificacion especulativa: el modelo sirve como banco de pruebas para estudiar MTP, PLD y verificacion DAG en un checkpoint manejable de 109 MB, sin necesidad de infraestructura grande.
+- Inferencia en dispositivos de borde: con una version GGUF de 5,85 MB cabe en microcontroladores, moviles o Raspberry Pi, adecuado para generacion de texto corta offline.
+- Generacion de texto embebida en herramientas CLI: su bajo consumo permite integrarlo en utilidades de linea de comandos para autocompletado o resumen de fragmentos.
+- Filtrado y clasificacion de texto a gran escala: el throughput declarado de 287,6 tok/s en T4 y su tamano permiten procesar volumenes altos en tareas simples de etiquetado o normalizacion.
+- Educacion e investigacion: util para demostrar tecnicas de MoE y decodificacion especulativa en cursos o articulos, dado su caracter didactico y su licencia permisiva.
+- Experimentos de cuantizacion ternaria: la version BitNet b1.58 TQ1_0 permite estudiar el impacto de la cuantizacion extrema en la calidad de salida con un coste minimo.
+- Autocompletado de codigo ligero: el entrenamiento con CodeFeedback sugiere utilidad en sugerencias cortas dentro de editores, siempre con validacion humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una velocidad base medida de 287,6 tokens/s (55,63 ms de latencia) en una Tesla T4 antes de la multiplicación especulativa, y afirma que el diseño apunta a 1.000-3.000+ tokens/s con saltos de árbol especulativos. No se aportan cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación de calidad.
+La model card declara explicitamente que no se han ejecutado evaluaciones academicas estandarizadas (MMLU, GSM8K, HumanEval, VQAv2) sobre este checkpoint. Solo se publican metricas de ingenieria verificables:
+
+| Metrica | Valor |
+|---|---|
+| Throughput base en Tesla T4 | 287,6 tokens/s |
+| Latencia por paso base en Tesla T4 | 55,63 ms |
+| Parametros safetensors | 28.519.611 |
+| Tamano safetensors | 108,94 MB (1.330 tensores F32) |
+| Tamano GGUF TQ1_0 | 5,85 MB (1,58 bits/peso) |
+
+No se han publicado resultados de benchmarks academicos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en safetensors (108,94 MB de pesos) y de unos pocos megabytes en GGUF TQ1_0 (5,85 MB), más el overhead de activaciones y caché KV, que no se detalla.
-- GPU recomendadas: el autor reporta mediciones en Tesla T4; por tamaño, cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090) es sobrada. También es viable en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM, e incluso en entornos integrados.
-- Opciones de despliegue: Ollama (con Modelfile incluido), llama.cpp para el GGUF TQ1_0, y carga directa de safetensors con transformers/safetensors. Compatibilidad con vLLM o TGI no está confirmada en la información disponible.
-- Latencia y throughput: 287,6 tokens/s y 55,63 ms por paso en Tesla T4 como base; el autor proyecta 1.000-3.000+ tokens/s con decodificación especulativa, si bien estas cifras no están verificadas de forma independiente.
+- VRAM para inferencia en F32: aproximadamente 109 MB de pesos mas overhead de activaciones, cabe en cualquier GPU consumer.
+- VRAM para inferencia en TQ1_0: aproximadamente 6 MB de pesos, desplegable en CPU y dispositivos embebidos.
+- GPU recomendadas: Tesla T4 (medida de referencia oficial), cualquier RTX consumer, e incluso CPU.
+- Cabe en GPU consumer: si, en todas las gamas actuales e historicas.
+- Opciones de despliegue: transformers (safetensors), Ollama con el Modelfile incluido, llama.cpp para GGUF.
+- Latencia y throughput: 55,63 ms por paso y 287,6 tok/s en T4 en modo base, antes de la aceptacion de saltos especulativos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| DeepNarra Mako 1.0 | 28,5 M (6,2 M activos) | no disponible | Apache 2.0 | safetensors, GGUF TQ1_0 | MTP k=4, PLD k=50, verificación DAG |
-| SmolLM-135M | 135 M | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Modelo pequeño de referencia de Hugging Face |
-| Qwen2.5-0.5B | 494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Mayor capacidad, contexto largo |
-| BitNet b1.58 2B4T | 2.000 M | 4.096 tokens | MIT | safetensors, GGUF ternario | Referencia de cuantización ternaria a mayor escala |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| DeepNarra Mako 1.0 | 28,52 M (6,2 M activos) | no disponible | Decodificacion especulativa H-MoE | Apache 2.0 |
+| DeepNarra Narra 1.0 | 28,52 M | 128K (131.072) | H-MoE con contexto largo y GLA | Apache 2.0 |
+| DeepNarra Paham 1.0 | 4,17 M | no disponible | Router de entropia de 3 marchas | Apache 2.0 |
 
-La comparación es orientativa: Mako es entre 5 y 70 veces menor que las alternativas citadas y no publica métricas de calidad que permitan una comparación directa. Su interés diferencial está en los mecanismos de decodificación especulativa y en el formato ternario extremo, no en la calidad bruta de generación.
+La comparativa con modelos de otros desarrolladores en esta franja de tamano no esta disponible en la informacion proporcionada. Dentro de la propia flota DeepNarra, Mako se posiciona como la variante orientada a velocidad, frente a Narra (contexto largo) y Paham (eficiencia de enrutado).
 
 ## Limitaciones y advertencias
 
-- Con 28,5 millones de parámetros totales y 6,2 millones activos, la capacidad de razonamiento, conocimiento factual y coherencia en contextos largos es muy limitada en comparación con modelos de miles de millones de parámetros.
-- No se han publicado evaluaciones de calidad (MMLU, HumanEval, GSM8K) ni comparaciones independientes; las cifras de velocidad provienen del propio autor.
-- La longitud de contexto no está especificada, lo que impide planificar cargas con prompts largos.
-- El soporte multilingüe se declara de forma genérica ("multilingual") sin lista de idiomas ni evaluaciones por idioma; el castellano no está confirmado.
-- Riesgo de alucinación elevado por la escala reducida del modelo y por la falta de fases de alineación documentadas (RLHF/DPO no confirmados).
-- La cuantización TQ1_0 a 1,58 bits puede degradar la calidad respecto a los pesos en safetensors; no se documenta la pérdida asociada.
-- La licencia Apache 2.0 permite uso comercial, pero los datasets de atribución incluyen no_robots bajo CC-BY-NC-4.0, lo que conviene revisar si se reentrena o redistribuye el modelo con esos datos.
-- La model card contiene afirmaciones de marketing ("Zero Fake Scores Policy", "Sovereign Edge") sin verificación externa; conviene tratar las cifras de rendimiento con cautela.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- Ausencia total de benchmarks academicos: no hay evidencia publicada de calidad en MMLU, GSM8K, HumanEval u otras suites, lo que impide comparar su rendimiento real.
+- Tamano muy reducido (28,5 M de parametros): la calidad esperada en tareas complejas de razonamiento, matematicas o codigo es limitada frente a modelos de miles de millones de parametros.
+- Riesgo elevado de alucinacion y de incoherencia en generaciones largas, inherente a su escala.
+- Longitud de contexto no documentada: no se puede garantizar el comportamiento en conversaciones multi-turno largas.
+- Idiomas: la model card declara multilingue, pero no se detalla la cobertura ni la calidad por idioma; el ingles es el unico idioma explicitamente listado.
+- La cuantizacion ternaria TQ1_0 puede degradar la calidad respecto a F32; no se publican metricas comparativas entre ambas versiones.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluaciones hace recomendable validar el modelo en el caso de uso concreto antes de produccion.
+- Los datos de entrenamiento incluyen datasets publicos; no se documenta filtrado de sesgos ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DeepNarra/Mako
-- Organización DeepNarra: https://huggingface.co/DeepNarra
-- Licencia Apache 2.0: http://www.apache.org/licenses/LICENSE-2.0
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset Aya Collection: https://huggingface.co/datasets/CohereForAI/aya_collection
+- Repositorio Hugging Face: https://huggingface.co/DeepNarra/Mako
+- Organizacion DeepNarra: https://huggingface.co/DeepNarra
+- Modelo DeepNarra Narra: https://huggingface.co/DeepNarra/Narra
+- Modelo DeepNarra Paham: https://huggingface.co/DeepNarra/Paham
+- Modelo DeepNarra Paham-Experimental: https://huggingface.co/DeepNarra/Paham-Experimental
+- Modelo DeepNarra Hiraya: https://huggingface.co/DeepNarra/Hiraya
+- Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset aya_collection: https://huggingface.co/datasets/CohereForAI/aya_collection
 - Dataset CodeFeedback-Filtered-Instruction: https://huggingface.co/datasets/m-a-p/CodeFeedback-Filtered-Instruction
-- Dataset no_robots: https://huggingface.co/datasets/HuggingFaceH4/no_robots
-- SymPy: https://www.sympy.org

@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Outlier-40B-V3.2 es un checkpoint de investigación publicado por Outlier-Ai, construido como adaptador (overlay) sobre el modelo base Qwen/Qwen2.5-14B-Instruct. A pesar del nombre "40B", el modelo base subyacente es un transformer denso de 14B parámetros; la denominación hace referencia probablemente al total de parámetros del artefacto combinado con capas MoE ternarias/binarias añadidas por el autor. El modelo se presenta como un experimento de mezcla de expertos (MoE) con cuantización ternaria y de 1 bit, orientado a inferencia local en Apple Silicon y otros entornos con recursos limitados.
+Outlier-40B-V3.2 es un checkpoint de investigación publicado por Outlier-Ai bajo el identificador `Outlier-Ai/Outlier-40B-V3.2`. Se trata de un modelo de mezcla de expertos (MoE) construido como adaptador (overlay) sobre el modelo base Qwen/Qwen2.5-14B-Instruct, con pesos cuantizados de forma ternaria (1-bit) y orientado a inferencia local en dispositivos Apple Silicon. El modelo resuelve el problema de ejecutar un modelo de gran capacidad nominal (40B parámetros totales) en hardware de consumo mediante una representación de pesos extremadamente comprimida y una arquitectura dispersa.
 
-La model card indica explícitamente que se trata de un artefacto archivado y "superseded": ya no es la descripción recomendada por el autor, que ha migrado su línea de producto a modelos como Outlier Nano 4B, Lite 9B, Quick 26B y Core 27B. El repositorio se conserva por reproducibilidad e interés histórico, no como recomendación de producción. Las cifras técnicas mencionadas en la card original se describen como "provisionales" y provenientes de experimentos internos, no de tests de release.
+La relevancia de esta ficha es fundamentalmente documental: el propio autor marca el repositorio como "superseded" y "archival", es decir, un artefacto de investigación de una línea de producto anterior (previa a la lineup v1.8 de Outlier) que ya no se recomienda para descarga ni uso en producción. Aun así, resulta interesante como ejemplo técnico de overlay MoE ternario sobre un transformer denso de 14B y de las estrategias de cuantización extrema para inferencia on-device.
 
-El modelo es relevante principalmente como caso de estudio sobre técnicas de superposición MoE sobre modelos densos existentes, cuantización extrema (ternaria/1-bit) y despliegue en hardware de consumo. No obstante, su estatus archivado, la falta de benchmarks publicados y la advertencia del propio autor sobre la fiabilidad de las afirmaciones técnicas lo convierten en una opción poco adecuada para uso en producción.
+La información pública disponible es escasa: la model card original ha sido sustituida por un aviso de deprecación y no se publican detalles de arquitectura interna, datos de entrenamiento ni resultados de benchmarks verificables. Cualquier afirmación técnica más allá de lo indicado debe tratarse como provisional.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2.5-14B-Instruct) con overlay MoE ternario/1-bit (outlier_moe) |
-| Parámetros totales | 40B (según denominación del autor; no verificado) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del base Qwen2.5-14B-Instruct, no confirmada) |
-| Tipos de cuantización | Ternaria (1-bit / 1.58-bit según tags); variantes MLX 4-bit en la línea sucesora |
+| Arquitectura | Mezcla de expertos (MoE) ternaria sobre transformer denso Qwen2.5-14B-Instruct (overlay / adaptador) |
+| Parametros totales | 40B (nominal, segun nombre del modelo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (heredada del base Qwen2.5-14B-Instruct, no confirmada en la ficha) |
+| Tipos de cuantizacion | Ternaria / 1-bit (pesos ternarios); otras cuantizaciones no disponibles |
 | Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 44,2 GB); requiere `trust_remote_code` (custom_code) |
+| Formato de pesos | safetensors (libreria transformers, `custom_code`); tamano del repo 44.2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-14B-Instruct, un transformer decoder-only denso con atención causal estándar y RoPE. Sobre esta base, Outlier-Ai aplica un "overlay" MoE con expertos cuantizados en ternario/1-bit, una técnica que busca aumentar la capacidad efectiva del modelo sin incrementar proporcionalmente el coste de inferencia en memoria, aprovechando la dispersidad de activaciones. El tag `outlier_moe` y la librería `transformers` con `custom_code` indican que la arquitectura requiere código personalizado para cargarse, no siendo compatible con implementaciones estándar sin el módulo del autor.
+El modelo se describe como un MoE ternario construido como overlay sobre Qwen2.5-14B-Instruct. Esto implica que conserva la estructura del transformer denso de 14B del modelo base y añade capas o expertos adicionales con pesos ternarios (valores en {-1, 0, +1} o equivalentes de 1 bit), lo que permite alcanzar un recuento nominal de 40B parámetros manteniendo un coste de memoria muy bajo por parámetro. La etiqueta `custom_code` indica que la carga requiere código personalizado del repositorio, no solo la clase estándar de transformers.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o SFT adicionales sobre el base. La model card califica las afirmaciones técnicas de revisiones anteriores como provisionales y señala que el artefacto puede contener adaptadores u overlays experimentales que no llegaron al producto final. No se documentan innovaciones como decodificación especulativa o atención lineal.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF/DPO, ni sobre innovaciones específicas de atención o decodificación. La model card original ha sido reemplazada por un aviso de deprecación que califica las afirmaciones técnicas de revisiones anteriores como "provisional". Por tanto, los detalles de arquitectura y entrenamiento deben considerarse no disponibles más allá de lo inferido de las etiquetas.
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe en 15 idiomas (incluido español).
-- Razonamiento y respuesta a instrucciones heredados del base Qwen2.5-14B-Instruct.
-- Generación de código y matemáticas (capacidades del base, no verificadas tras el overlay).
-- Soporte de tool calling / function calling: no confirmado en la información disponible.
-- Soporte de agentes y multi-step reasoning: no confirmado.
-- Capacidades multilingües: sí, según los tags de idioma declarados.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
-- Orientado a inferencia local en Apple Silicon y entornos on-device (tags `local-llm`, `on-device`, `apple-silicon`, `mac`).
+- Generación de texto conversacional, heredada del modelo base Qwen2.5-14B-Instruct.
+- Soporte multilingüe para 15 idiomas (en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl).
+- Razonamiento y generación de código presumiblemente heredados del base, aunque no verificados en este checkpoint.
+- Inferencia local en Apple Silicon (etiquetas `apple-silicon`, `mac`, `on-device`, `local-llm`).
+- Arquitectura dispersa (MoE) con pesos ternarios para reducir huella de memoria.
+- Tool calling y function calling: no disponible (no confirmado en la información).
+- Modo thinking o vision/audio: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre superposición MoE: el modelo sirve como artefacto de estudio para analizar cómo un overlay MoE ternario afecta a un transformer denso de 14B, comparando activaciones y calidad frente al base sin overlay.
-- Reproducibilidad de experimentos: al estar archivado con licencia Apache 2.0 y pesos safetensors, permite replicar los experimentos internos citados por el autor en entornos de investigación.
-- Pruebas de cuantización extrema: útil para evaluar el impacto de pesos ternarios/1-bit en calidad de generación y latencia en hardware de consumo.
-- Despliegue experimental en Apple Silicon: los tags indican compatibilidad con Mac y entornos on-device, útil para prototipos locales de generación de texto multilingüe.
-- Evaluación comparativa de linajes: sirve como referencia histórica para comparar la evolución de la familia Outlier (Nano 4B, Lite 9B, Quick 26B, Core 27B) frente a este checkpoint previo.
-- Docencia y análisis de arquitecturas híbridas: material para explicar técnicas de overlay, MoE disperso y cuantización de bajo bit en cursos o artículos técnicos.
+- Investigación sobre cuantización ternaria: el checkpoint sirve como referencia para estudiar cómo se comporta un overlay MoE de 1 bit sobre un transformer denso de 14B, comparando perplejidad y calidad frente al base sin cuantizar.
+- Reproducibilidad de experimentos: al estar archivado, permite replicar resultados de la línea Outlier anterior a v1.8 en entornos de laboratorio.
+- Inferencia local en Mac para pruebas de concepto: las etiquetas `apple-silicon` y `on-device` sugieren su uso en prototipos sobre hardware Apple, aunque el autor no lo recomienda para producción.
+- Estudio de arquitecturas MoE dispersas: útil para analizar el equilibrio entre parámetros totales (40B) y coste de memoria en escenarios de recursos limitados.
+- Docencia y formación técnica: ejemplo práctico de overlay y cuantización extrema en cursos de eficiencia de modelos.
+- Benchmarking de pipelines de carga con `custom_code`: permite validar flujos de `transformers` con código personalizado y safetensors de gran tamaño (44.2 GB).
+- No se recomienda su uso en atención al cliente, generación de código en producción ni agentes autónomos, dado su estado archivado y la ausencia de benchmarks verificados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las cifras citadas en revisiones anteriores provienen de experimentos internos y no de tests de release, por lo que no se reproducen aquí.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las cifras de revisiones anteriores eran de experimentos internos y no de pruebas de release, por lo que no deben citarse.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repo ocupa 44,2 GB en safetensors, lo que sugiere que la carga completa requiere al menos ~44 GB de memoria (o menos si se aplica cuantización adicional en el momento de carga).
-- GPU recomendadas: no especificadas por el autor; por tamaño del repo, una A100 80GB o H100 encajarían, pero no hay confirmación oficial.
-- ¿Cabe en consumer GPU? No confirmado. Los tags apuntan a Apple Silicon y entornos on-device, pero el tamaño del repo (44,2 GB) excede la VRAM de GPUs de consumo típicas (RTX 4090 24GB, RTX 3090 24GB) sin cuantización adicional.
-- Opciones de despliegue: `transformers` con `trust_remote_code` (custom_code). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: no disponible con precisión. El repo pesa 44.2 GB en safetensors; los pesos ternarios reducen la huella teórica, pero el tamaño real de carga depende del `custom_code`.
+- GPU recomendadas: no disponible. Las etiquetas apuntan a Apple Silicon (Mac) como plataforma objetivo, no a GPU NVIDIA.
+- ¿Cabe en GPU de consumo? No confirmado. El enfoque ternario y on-device sugiere que podría caber en equipos con memoria unificada amplia (Mac con 32-64 GB), pero no hay datos oficiales.
+- Opciones de despliegue: `transformers` con `custom_code` (librería declarada). vLLM, llama.cpp, Ollama o TGI no están confirmados.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Estado | Notas |
-|---|---|---|---|---|---|
-| Outlier-40B-V3.2 | 40B (denominación; base 14B) | no disponible | Apache 2.0 | Archivado / superseded | Overlay MoE ternario, research |
-| Qwen2.5-14B-Instruct (base) | 14B | 32K (según Qwen, no confirmado aquí) | Apache 2.0 | Activo | Modelo denso estándar, sin overlay |
-| Outlier Core 27B | 27B | no disponible | Apache 2.0 (según card) | Activo (tier por defecto) | Sucesor recomendado por el autor |
-| Outlier Nano 4B | 4B | no disponible | Apache 2.0 (según card) | Activo (tier de entrada) | Sucesor ligero, MLX 4-bit |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Outlier-40B-V3.2 | 40B (MoE ternario) | no disponible | Apache 2.0 | Archivado / superseded |
+| Qwen2.5-14B-Instruct (base) | 14B denso | 32K (estándar Qwen2.5) | Apache 2.0 | Activo |
+| Outlier Core 27B (sucesor) | 27B | no disponible | no disponible | Activo (recomendado por el autor) |
+| Outlier Nano 4B (sucesor) | 4B | no disponible | no disponible | Activo (recomendado por el autor) |
+
+La comparación de rendimiento no está disponible por ausencia de benchmarks publicados para el modelo analizado.
 
 ## Limitaciones y advertencias
 
-- Modelo archivado y marcado como "superseded" por el propio autor: no se recomienda para producción.
-- Las afirmaciones técnicas de la card original se describen como provisionales y basadas en experimentos internos, no en tests de release.
-- Ausencia de benchmarks publicados: no hay evidencia verificable de calidad frente al base Qwen2.5-14B-Instruct.
-- Requiere `trust_remote_code` (custom_code), lo que implica ejecutar código del autor no auditado de forma independiente.
-- Riesgo de alucinación y sesgos: no documentados específicamente; se heredan los del base y se añaden posibles efectos del overlay MoE no estudiados.
-- Longitud de contexto no confirmada tras el overlay; puede diferir del base.
-- Soporte de tool calling, agentes y otras capacidades avanzadas no confirmado.
-- Tamaño del repo (44,2 GB) limita el despliegue en hardware de consumo sin cuantización adicional.
-- Aunque la licencia es Apache 2.0, el uso comercial del artefacto no está validado por el autor y la card desaconseja su uso en producción.
+- Modelo marcado como "superseded" y "archival": el autor no lo recomienda para descarga ni producción.
+- Las afirmaciones técnicas de revisiones anteriores de la model card se califican de provisionales.
+- No hay benchmarks verificados; el rendimiento real es desconocido.
+- Riesgo de alucinación y sesgos heredados del base Qwen2.5-14B-Instruct, no evaluados en este checkpoint.
+- La cuantización ternaria puede degradar la calidad frente al base en tareas sensibles (matemáticas, código, razonamiento largo).
+- Requiere `custom_code` para cargar; puede romper con versiones futuras de `transformers`.
+- Licencia Apache 2.0 permite uso comercial, pero el estado archivado y la falta de garantías desaconsejan su uso en producción.
+- Los enlaces de búsqueda web encontrados (outlier.ai, app.outlier.ai) corresponden a una plataforma de expertos no relacionada con el modelo; no aportan información técnica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Outlier-Ai/Outlier-40B-V3.2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
-- Sucesor tier de entrada (Nano 4B): https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
-- Sucesor tier ligero (Lite 9B): https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
-- Sucesor tier intermedio (Quick 26B): https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
-- Sucesor tier por defecto (Core 27B): https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- Tier multimodal (Vision 35B-A3B): https://huggingface.co/Outlier-Ai/Outlier-Vision-35B-A3B-MLX-4bit
-- Modelo de razonamiento popular: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
-- Modelo de código popular: https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
+- Sucesor Nano 4B: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
+- Sucesor Lite 9B: https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
+- Sucesor Quick 26B: https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
+- Sucesor Core 27B: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+- Sucesor Vision 35B-A3B: https://huggingface.co/Outlier-Ai/Outlier-Vision-35B-A3B-MLX-4bit
 - Sitio del autor: https://outlier.host/
-- Instalación vía Homebrew: `brew install --cask outlier-host/tap/outlier`

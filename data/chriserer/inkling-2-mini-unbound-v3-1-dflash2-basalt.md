@@ -2,90 +2,96 @@
 
 ## Resumen
 
-Inkling-2-Mini-Unbound-v3.1-DFlash2-Basalt es un empaquetado listo para inferencia del modelo base thinkingmachines/Inkling-2-Mini, un Mixture of Experts (MoE) de 26.4B parametros totales y 3.4B activos (aproximadamente 5.4B efectivos con el bucle de capas) desarrollado por Thinking Machines Lab. El pack lo publica el usuario Chriserer y combina tres piezas: los pesos del modelo base con contexto de 1M de tokens y capacidad texto+imagen, una ablacion de la direccion de rechazo (abliteration) basada en LoRA procedente de nokeepai/Inkling-2-Mini-Unbound v3.1, y un drafter de decodificacion especulativa DFlash2 embebido. Todo ello empaquetado en formato Basalt con cuantizacion NVFP4.
+Inkling-2-Mini-Unbound-v3.1-DFlash2-Basalt es un empaquetado (pack) del modelo base thinkingmachines/Inkling-2-Mini, un transformer MoE de 26,4B parametros totales desarrollado por Thinking Machines Lab. Sobre ese modelo se aplica una abliteracion LoRA (eliminacion de la direccion de rechazo) procedente de nokeepai/Inkling-2-Mini-Unbound v3.1, fusionada en los pesos, y se incrusta un drafter de decodificacion especulativa DFlash2 de incoai. El resultado se distribuye en formato Basalt con cuantizacion NVFP4 (modelopt) y un peso de repositorio de 19,6 GB.
 
-El objetivo declarado por el autor es resolver dos problemas practicos: el bucle repetitivo (looping) que afectaba al modelo en el runtime Basalt y la perdida de velocidad que introducia la ablacion Unbound v3.1 al usar un drafter mas lento (dspark). Al integrar el drafter DFlash2 en los pesos Unbound v3.1, el autor reporta mas de 90 tok/s de decodificacion y mas de 2000 tok/s de prefill en su sistema (RTX 5060 Ti de 16 GB con 64 GB de RAM). Es, por tanto, un artefacto orientado a rendimiento en hardware de consumo, no un modelo nuevo entrenado desde cero.
+El modelo resuelve dos problemas concretos: el bucle repetitivo que Inkling 2 Mini presentaba en la fase de razonamiento y la caida de velocidad que introducia el drafter dSpark original de Unbound v3.1. El autor sustituye ese drafter por DFlash2, mas rapido, manteniendo la abliteracion. Segun la model card, en una RTX 5060 Ti de 16 GB con 64 GB de RAM alcanza mas de 90 tok/s en decodificacion y mas de 2000 tok/s en prefill.
 
-Su relevancia es acotada pero clara: demuestra un flujo de trabajo de optimizacion (abliteration + decodificacion especulativa + cuantizacion NVFP4) sobre un MoE de contexto largo, y sirve como configuracion de referencia para quien quiera ejecutar Inkling-2-Mini sin censura y con baja latencia en una GPU consumer. La licencia Apache 2.0 se hereda del modelo base.
+Es relevante para quienes quieran ejecutar un MoE de 26,4B con contexto de hasta 1M tokens en hardware de consumo, con vision, con razonamiento configurable y con los filtros de rechazo atenuados, todo bajo licencia Apache 2.0. No obstante, es un artefacto de un solo autor, sin benchmarks publicados y con dependencia de un runtime no estandar (Basalt).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas recurrentes (24 capas, las 12 centrales se aplican 3 veces) |
-| Parametros totales | 26.4B |
-| Parametros activos | 3.4B (aproximadamente 5.4B efectivos con el bucle) |
-| Longitud de contexto | 1M tokens (recomendado max-context 262144 en Basalt) |
-| Tipos de cuantizacion | NVFP4 (modelopt); KV cache recomendada en fp8 |
+| Arquitectura | Transformer MoE con capas intermedias recurrentes (loop); 24 capas, las 12 centrales se repiten 3 veces |
+| Parametros totales | 26,4B |
+| Parametros activos | 3,4B (aproximadamente 5,4B efectivos contando el loop) |
+| Longitud de contexto | 1M tokens en el modelo base; el pack recomienda max-context 262144 |
+| Tipos de cuantizacion | NVFP4 (modelopt) para los pesos; KV cache en fp8 (recomendado) o nvfp4 (con fallo conocido en Basalt 0.6.1) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (`.basalt`) con drafter DFlash2 embebido; no se distribuyen safetensors ni GGUF |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | Basalt (.basalt) con drafter DFlash2 incrustado |
+| Drafter especulativo | DFlash2, 5 capas, block size 8, target layers 5/23/41/48 |
+| Vision | Si, dinamica (los tokens de imagen escalan con el contexto) |
+| Modo uncensored | Si (abliteracion LoRA de nokeepai Unbound v3.1 fusionada) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 24 capas en el que las 12 capas centrales se ejecutan tres veces (bucle interno), lo que eleva los parametros efectivos de 3.4B a unos 5.4B por token sin aumentar el coste de memoria de los pesos. El contexto alcanza 1M de tokens y el modelo procesa texto e imagen. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos corresponden a la model card del modelo base, no incluida en la informacion disponible.
+El modelo base es un MoE de 26,4B parametros con 3,4B activos por token y una innovacion estructural: de las 24 capas del transformer, las 12 centrales se ejecutan tres veces en bucle, lo que eleva el computo efectivo a unos 5,4B parametros equivalentes. Incorpora atencion sobre texto e imagen, con resolucion dinamica de tokens visuales. El contexto nominal es de 1M tokens.
 
-Sobre esta base, el pack aplica dos transformaciones. Primero, una abliteration basada en LoRA (nokeepai/Inkling-2-Mini-Unbound v3.1) que elimina la direccion de rechazo y se fusiona en los pesos. Segundo, la integracion del drafter DFlash2, un modelo de difusion por bloques de 5 capas con tamano de bloque 8 que atiende a las capas objetivo 5/23/41/48 del modelo principal para generar borradores de tokens y acelerar la decodificacion especulativa. Los pesos resultantes se cuantizan a NVFP4 mediante modelopt y se empaquetan en formato Basalt.
+Sobre ese base se aplican dos modificaciones. Primero, la abliteracion de nokeepai Unbound v3.1: un LoRA que calcula la direccion de rechazo en el espacio de activaciones y la resta de los pesos, fusionada posteriormente. Segundo, el drafter DFlash2 de incoai, un modelo de difusion por bloques de 5 capas con tamano de bloque 8 que predice tokens candidatos en las capas objetivo 5, 23, 41 y 48 del modelo principal, acelerando la decodificacion especulativa. El pack final se serializa en formato Basalt con cuantizacion NVFP4 de modelopt. No se dispone de informacion sobre el dataset de entrenamiento del base, el volumen de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con ventanas de hasta 1M tokens.
-- Procesamiento de imagen (vision dinamica) ademas de texto.
-- Decodificacion especulativa integrada mediante el drafter DFlash2, que acelera la generacion sin necesidad de un modelo auxiliar externo.
-- Modo sin censura (uncensored): la abliteration reduce los rechazos del modelo base, lo que permite respuestas sobre temas que el modelo original declinaria.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible; depende de las capacidades del modelo base, que no se detallan.
-- Capacidades multilingues: no disponibles.
-- No se documentan modos de razonamiento explicito (thinking) ni capacidades de audio.
+- Generacion de texto y razonamiento con esfuerzo configurable (reasoning_effort de 0 a 1; en Basalt, enum none/low/medium/high/xhigh/max).
+- Razonamiento multi-paso con limite de tokens de pensamiento (recomendado 4096) y cierre forzado al alcanzar el presupuesto.
+- Vision: procesamiento de imagenes con escalado dinamico de tokens segun el contexto.
+- Codigo y uso de herramientas: la configuracion recomendada por el autor para agentes y herramientas de codigo usa temperatura 0.6 y top_p 1.0.
+- Decodificacion especulativa integrada (DFlash2) para reducir latencia.
+- Comportamiento sin rechazo (abliterado): responde a peticiones que el modelo base filtraria.
+- Contexto largo: hasta 262144 tokens en la configuracion local del pack, con soporte nominal de 1M en el base.
+- Cache de conversacion en RAM (25600 MiB, 16 slots) para reanudar sesiones.
 
 ## Casos de uso
 
-- Inferencia local de contexto largo en GPU consumer: con 26.4B parametros en NVFP4 y un drafter embebido, el pack esta pensado para ejecutarse en tarjetas de 16 GB como la RTX 5060 Ti, gestionando documentos extensos gracias al contexto de 1M tokens (limitado a 262144 en la configuracion recomendada).
-- Procesamiento de documentos con imagenes: la vision dinamica permite extraer y razonar sobre contenido de PDFs escaneados, capturas o diagramas en un mismo flujo de texto e imagen.
-- Generacion de codigo asistida de baja latencia: los mas de 90 tok/s reportados en decodificacion lo hacen util para autocompletado o agentes de codigo en local, siempre que se valide el soporte real de tool calling del modelo base.
-- Investigacion sobre alineacion y seguridad: al ser una version abliterated, sirve para estudiar como la eliminacion de la direccion de rechazo afecta al comportamiento del modelo en tareas sensibles y a su tasa de alucinacion.
-- Evaluacion de tecnicas de aceleracion: el pack es un banco de pruebas para medir el impacto de la decodificacion especulativa DFlash2 y de la cuantizacion NVFP4 sobre un MoE con capas recurrentes.
-- Prototipado de asistentes conversacionales sin restricciones de contenido: util en entornos de investigacion donde se necesita explorar respuestas que un modelo alineado rechazaria, con la advertencia de que requiere supervision humana.
-- Despliegue en estaciones de trabajo con poca VRAM: la combinacion de cuantizacion NVFP4 y drafter integrado reduce los requisitos frente a ejecutar el modelo base en precision completa.
+- Asistente de codigo en local: con 3,4B parametros activos y decodificacion especulativa, el modelo cabe en una GPU de 16 GB y mantiene mas de 90 tok/s, lo que permite usarlo como copiloto interactivo en un IDE sin enviar codigo a la nube.
+- Agentes multi-paso con tool calling: el contexto de 262144 tokens y la cache de conversacion de 16 slots permiten mantener sesiones largas de agente con historial de herramientas sin recompilar el prefijo.
+- Analisis de documentos extensos: el contexto de hasta 1M tokens del base (262144 en la config local) permite procesar libros, expedientes o bases de codigo completas en una sola pasada.
+- Procesamiento de imagenes y texto combinados: la vision dinamica sirve para extraer datos de capturas, diagramas o documentos escaneados junto con instrucciones textuales.
+- Generacion creativa sin filtros: la abliteracion permite escribir ficcion o contenido adulto que el base rechazaria; util para autores que necesitan un modelo sin censura en local.
+- Investigacion sobre alineacion y seguridad: al ser un modelo abliterado con licencia Apache 2.0 y pesos abiertos, sirve para estudiar el efecto de eliminar la direccion de rechazo en un MoE.
+- Despliegue en hardware de consumo: el pack esta pensado para una RTX 5060 Ti de 16 GB con 64 GB de RAM, lo que lo hace viable en estaciones de trabajo modestas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es el reportado por el autor en su hardware (RTX 5060 Ti 16 GB + 64 GB RAM): mas de 90 tok/s en decodificacion y mas de 2000 tok/s de prefill sobre una ventana de mas de 100 millones de tokens procesados en pruebas.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica aportada por el autor es operativa: mas de 90 tok/s en decodificacion y mas de 2000 tok/s en prefill en una RTX 5060 Ti de 16 GB con 64 GB de RAM, con KV cache en fp8, spec 12 y parallel 1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos en NVFP4 de un modelo de 26.4B ocupan del orden de 13-15 GB, por lo que encajan ajustadamente en GPUs de 16 GB; el autor lo ejecuta en una RTX 5060 Ti de 16 GB con 64 GB de RAM de apoyo.
-- GPU recomendadas: RTX 5060 Ti 16 GB (configuracion validada por el autor), RTX 4080/4090, RTX 5090, A100 y H100 para mayor margen de contexto y KV cache.
-- Cabe en GPU consumer: si, en tarjetas de 16 GB o mas con cuantizacion NVFP4; con contextos de 262144 tokens la KV cache en fp8 exige VRAM adicional.
-- Opciones de despliegue: exclusivamente el runtime Basalt (formato `.basalt`); no hay pesos en safetensors, GGUF ni compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Configuracion recomendada: `kv fp8`, `max-context 262144`, `spec 12`, `parallel 1`.
-- Latencia y throughput: mas de 90 tok/s de decodificacion y mas de 2000 tok/s de prefill segun el autor en la RTX 5060 Ti.
+- VRAM: el pack ocupa 19,6 GB en disco; con cuantizacion NVFP4 y KV cache fp8, el autor lo ejecuta en 16 GB de VRAM con 64 GB de RAM de apoyo (offload parcial).
+- GPU recomendadas: RTX 5060 Ti 16 GB (configuracion validada por el autor); GPUs con 24 GB o mas (RTX 4090, RTX 5090, A100, H100) permitirian mayor contexto en VRAM y mas paralelismo.
+- GPU de consumo: si, en tarjetas de 16 GB o mas con RAM del sistema suficiente.
+- Despliegue: exclusivamente mediante Basalt (runtime del autor, github.com/jesdga95/basalt). No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI en este pack.
+- Configuracion recomendada: kv fp8, max-context 262144, spec 12, parallel 1, temperature 0.6, top_p 1.0, reasoning-budget-tokens 4096, thinking-loop-tokens 128, vision dynamic.
+- Limitacion conocida: con kv nvfp4, Basalt 0.6.1 falla al restaurar la cache de conversacion (issue #1424); usar kv fp8.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Unbound-v3.1-DFlash2-Basalt | 26.4B totales / 3.4B activos | 1M | Apache 2.0 | Basalt NVFP4 | Drafter DFlash2 embebido, abliterated |
-| thinkingmachines/Inkling-2-Mini (base) | 26.4B totales / 3.4B activos | 1M | Apache 2.0 | no disponible en la informacion | Modelo alineado, sin abliteration ni drafter |
-| nokeepai/Inkling-2-Mini-Unbound v3.1 | 26.4B totales / 3.4B activos | 1M | Apache 2.0 | no disponible en la informacion | Abliterated, sin drafter DFlash2 integrado |
-| ykarout/Inkling-2-Mini-DFlash2 | 26.4B totales / 3.4B activos | 1M | Apache 2.0 | no disponible en la informacion | Pack Basalt con drafter, sin abliteration confirmada |
+| Inkling-2-Mini-Unbound-v3.1-DFlash2-Basalt (este) | 26,4B totales / 3,4B activos | 1M (262144 en config local) | Apache 2.0 | Basalt NVFP4 | Abliterado, drafter DFlash2, vision |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4B / 3,4B | 1M | Apache 2.0 | safetensors | Con filtros de rechazo, sin drafter incrustado |
+| nokeepai/Inkling-2-Mini-Unbound v3.1 | 26,4B / 3,4B | 1M | Apache 2.0 | safetensors/LoRA | Abliterado, drafter dSpark (mas lento) |
+| incoai/Inkling-2-Mini-DFlash2 | 26,4B / 3,4B | 1M | Apache 2.0 | safetensors | Base con drafter DFlash2, sin abliterar |
+
+No se dispone de datos de benchmarks para comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina la direccion de rechazo del modelo: puede producir contenido inapropiado, inseguro o legalmente problematico sin filtros, lo que exige supervision y politicas de uso en cualquier despliegue.
-- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad factual para esta variante; la abliteration puede alterar el comportamiento del modelo base de formas no medidas.
-- El bucle repetitivo (looping) que motivo el uso de Unbound v3.1 solo esta "resuelto lo suficiente" segun el autor, no eliminado por completo.
-- Con `kv: nvfp4` el runtime Basalt 0.6.1 falla al restaurar la cache de conversacion (issue #1424); es obligatorio usar `kv: fp8`.
-- El contexto maximo practico recomendado es 262144 tokens, no el 1M nominal, por limitaciones de memoria y del runtime.
-- Dependencia total del runtime Basalt: no hay pesos en formatos estandar, lo que limita la portabilidad a vLLM, llama.cpp u otros motores.
-- Idiomas soportados no documentados; no se puede garantizar calidad fuera del ingles sin evaluacion propia.
-- Licencia Apache 2.0 heredada del modelo base, que permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del pack modificado.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad ni reportes independientes de calidad.
+- Sin benchmarks publicados: no hay evaluaciones de MMLU, HumanEval, GSM8K ni similares para este pack; el rendimiento cualitativo es desconocido.
+- Abliteracion: eliminar la direccion de rechazo puede aumentar la probabilidad de contenido toxico, ilegal o peligroso; no es apto para produccion orientada al publico sin moderacion externa.
+- Bucles de razonamiento: aunque el autor indica que el problema esta "suficientemente" resuelto, recomienda no usar temperatura 0 y fija thinking-loop-tokens en 128 para cortar repeticiones; persiste el riesgo de degeneracion en cadenas de pensamiento largas.
+- Dependencia de Basalt: el pack solo carga en el runtime Basalt, no estandarizado y con un fallo abierto (#1424) con KV cache nvfp4; no hay soporte para vLLM, llama.cpp u Ollama.
+- Contexto efectivo: aunque el base soporta 1M, la configuracion validada limita a 262144 tokens; no hay datos sobre degradacion mas alla de esa ventana.
+- Idiomas: no se especifican los idiomas soportados; se desconoce la calidad en castellano.
+- Autor unico y 153 descargas: sin validacion independiente, sin likes y con fecha de creacion muy reciente (2026-12-05); tratar como experimento, no como artefacto estable.
+- Vision dinamica: el consumo de tokens visuales escala con el contexto, lo que puede reducir el espacio disponible para texto en ventanas grandes.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado por un modelo abliterado recae en el desplegador.
 
 ## Enlaces
 
-- Pack en Hugging Face: https://huggingface.co/Chriserer/Inkling-2-Mini-Unbound-v3.1-DFlash2-Basalt
+- Modelo en Hugging Face: https://huggingface.co/Chriserer/Inkling-2-Mini-Unbound-v3.1-DFlash2-Basalt
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Abliteration Unbound v3.1: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Drafter DFlash2 (referencia del autor): https://huggingface.co/ykarout/Inkling-2-Mini-Uncensored-Basalt
+- Abliteracion: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
+- Drafter: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
 - Runtime Basalt: https://github.com/jesdga95/basalt
-- Issue de Basalt sobre la KV cache: https://github.com/jesdga95/basalt/issues/1424
+- Issue de Basalt sobre KV cache nvfp4: https://github.com/jesdga95/basalt/issues/1424

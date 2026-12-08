@@ -54,21 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "sraivante (sr aivante) - Hugging Face",
-      "url": "https://huggingface.co/sraivante/models",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 2 months ago ... published a model about 2 months ago"
-    },
-    {
-      "title": "sraivante (sr aivante) - Hugging Face",
-      "url": "https://huggingface.co/sraivante",
-      "snippet": "AI & ML interests ... Recent Activity updated a model 21 days ago ... published a model 21 days ago"
-    },
-    {
-      "title": "sraivante/TinyThinkModel-72M-V1 · Hugging Peers",
-      "url": "https://huggingpeers.co/models/sraivante/TinyThinkModel-72M-V1",
-      "snippet": "Oct 18, 2026 · This model is unreliable as a general assistant: it can make elementary arithmetic errors, repeat text, and produce …"
-    }
-  ]
+  "sources": []
 }

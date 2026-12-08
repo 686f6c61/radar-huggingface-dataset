@@ -2,75 +2,91 @@
 
 ## Resumen
 
-CoRM-469M-top1 es un modelo de lenguaje autoregresivo basado en arquitectura Transformer con Mixture-of-Experts (MoE), desarrollado por el Instituto de Lenguaje y Procesamiento del Habla (ILSP) de Grecia. Es un checkpoint del paper "Beyond Magnitude: Contrastive Routing for Modular Mixture-of-Experts", cuyo objetivo es avanzar en el diseño de routers MoE mediante un mecanismo de «routing contrastivo» que selecciona expertos en función de una brecha de atención contrastiva respecto a un estado de referencia móvil (EMA), en lugar de usar la magnitud de activación tradicional.
+CoRM-469M-top1 es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el ILSP (Instituto de Procesamiento del Lenguaje del centro de investigación Athena, Grecia). Forma parte de la colección CoRM y acompaña al artículo "Beyond Magnitude: Contrastive Routing for Modular Mixture-of-Experts", que propone un mecanismo de enrutamiento contrastivo entre expertos como alternativa a los esquemas basados únicamente en la magnitud de las activaciones.
 
-El modelo activa solo 469 millones de parámetros por token, aunque el total de parámetros almacenados es de aproximadamente 2.598 millones (2,58 mil millones). Esto significa que, en cada paso de decodificación, se computa únicamente con un subconjunto de los pesos, lo que reduce el coste computacional efectivo en comparación con un modelo denso del mismo tamaño total. La longitud de contexto es de 1024 tokens, una cifra modesta que limita su uso en tareas de contexto largo. El modelo está disponible bajo licencia Apache-2.0 y se distribuye en formato safetensors.
+El modelo tiene 2.580 millones de parámetros totales, de los cuales solo 469 millones están activos por token, gracias a una arquitectura con 8 expertos y enrutamiento top-1. Usa 24 capas, dimensión oculta de 1024, atención con GQA (16 cabezas de consulta y 4 de clave-valor) y una ventana de contexto máxima de 1024 posiciones. Está entrenado desde cero sobre The Pile con aproximadamente 31.000 millones de tokens.
+
+Es relevante como referencia académica para estudiar el enrutamiento en MoE de escala pequeña: permite reproducir experimentos con un coste computacional moderado y comparar variantes de routing. No obstante, es un modelo base sin ajuste por instrucciones, con contexto corto y una implementación de referencia en Hugging Face sin caché KV, por lo que su uso en producción es hoy limitado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con MoE (8 expertos, top-1 routing) |
-| Parametros totales | 2.597.921.816 |
-| Parametros activos | 469M (por token) |
-| Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bfloat16) |
+| Arquitectura | Transformer decoder-only con mezcla de expertos (MoE), enrutamiento top-1, GQA |
+| Parametros totales | 2.597.921.816 (2,58B) |
+| Parametros activos | 469M por token |
+| Longitud de contexto | 1024 tokens (max_position_embeddings) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (entrenado sobre The Pile, predominantemente ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 5,2 GB), código de modelado personalizado |
 
 ## Arquitectura y entrenamiento
 
-CoRM-469M-top1 es un modelo causal de lenguaje basado en Transformer con capas MoE. La configuración incluye un tamaño oculto de 1024, 24 capas, atención con 16 cabezas y 4 KV heads (Grouped Query Attention, GQA), tamaño intermedio de 4096 y un vocabulario de 51200 tokens. Cada capa MoE utiliza 8 expertos, de los cuales se activa únicamente 1 por token (routing top-1). Esta elección de activación mínima es el rasgo distintivo del modelo.
+El modelo es un transformer decoder-only con 24 capas, hidden size de 1024 y tamaño intermedio de 4096. La capa MoE contiene 8 expertos y selecciona 1 por token (top-1), de modo que cada token activa 469M de los 2,58B parámetros. La atención usa 16 cabezas de consulta y 4 de clave-valor (GQA), con vocabulario de 51.200 tokens (BPE de GPT-2) y posición máxima de 1024. El enrutamiento es la innovación central del artículo: un esquema contrastivo que, según los autores, supera a los enrutadores basados solo en la magnitud de las activaciones. La implementación requiere `trust_remote_code=True`.
 
-El mecanismo de routing propuesto en el paper, denominado *contrastive routing*, calcula una puntuación para cada experto comparando la atencion generada por el token con un estado de referencia actualizado mediante media móvil exponencial (EMA). De esta forma, se priorizan expertos cuya atención difiere significativamente de la media global, en lugar de simplemente elegir el de mayor magnitud de activación. El modelo es experimental y se publica como parte de una colección más amplia de checkpoints CoRM, destinada a facilitar la investigación en sistemas modulares de Mixture-of-Experts.
-
-No se han publicado en la información disponible los datos de entrenamiento: número de tokens, composición del dataset, hiperparámetros, ni si se aplicaron técnicas como RLHF o DPO. La model card incluye comentarios pendientes de relleno para entrenamiento y evaluación, lo que confirma que esta información no está documentada públicamente en el repositorio actual.
+El entrenamiento se realizó sobre The Pile (versión sin copyright) durante aproximadamente 31.000 millones de tokens (60.000 pasos de 512 secuencias × 1024 tokens), con learning rate de 5e-4 con decaimiento coseno hasta 5e-5, warmup del 1 %, coeficiente de pérdida de balanceo de carga de 1e-1, precisión bf16 y 16 GPUs. No se documenta ajuste por instrucciones ni RLHF/DPO: es un modelo base. El código de entrenamiento y los scripts de lanzamiento están en el repositorio de GitHub del proyecto.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo causal: el modelo es capaz de completar secuencias de texto a partir de un prompt, tal como se muestra en el ejemplo de uso de la model card.
-- Eficiencia computacional derivada de la arquitectura MoE: al activar solo 469M de parámetros por token, puede ofrecer un coste de computo menor que un modelo denso equivalente en volumen total.
-- Soporte de tokenizacion y decodificacion estandar via la libreria Transformers, siempre que se utilice `trust_remote_code=True` debido al codigo de modelado personalizado.
-- No se han documentado capacidades adicionales como tool calling, function calling, vision, audio, razonamiento multi-paso explicito o soporte de agentes. No hay evidencia en la documentacion disponible.
+- Generación de texto autoregresiva en modo base (continuación de texto), sin formato de instrucciones.
+- Razonamiento y conocimiento general derivados del preentrenamiento sobre The Pile; los resultados zero-shot se reportan en el artículo para nueve benchmarks de razonamiento.
+- Capacidad multilingüe limitada y no documentada: el corpus es mayoritariamente inglés.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Sin modo de razonamiento explícito (thinking), visión, audio ni otras modalidades.
+- Eficiencia computacional: solo 469M parámetros activos por token, lo que reduce el coste de inferencia frente a un denso de 2,58B.
 
 ## Casos de uso
 
-- Investigacion en sistemas MoE: el checkpoint permite reproducir y comparar el rendimiento de me canismos de routing contrastivo frente a routers convencionales. Es ideal para laboratorios que trabajan en eficiencia y modularidad de modelos de lenguaje.
-- Prototipado de chatbots de dominio restringido: con una ventana de contexto de 1024 tokens, el modelo puede gestionar conversaciones cortas y consultas concretas, especialmente tras un fine-tuning en el dominio objetivo.
-- Clasificacion y etiquetado de textos: como modelo causal, puede adaptarse mediante fine-tuning para tareas de clasificación, extracción de entidades o análisis de sentimiento en textos breves del dominio entrenado.
-- Educacion y formacion en arquitecturas MoE: su tamaño reducido y el codigo abierto permiten usar el modelo como material didáctico para explicar el routing de expertos y la atencion con cabezas agrupadas (GQA).
-- Evaluacion de robustez y ataques adversariales: al ser un modelo de investigacion, puede emplearse en estudios de red teaming para analizar cómo afecta el routing top-1 a la alucinación y a la generación de contenido no deseado.
-- Despliegue en entornos con presupuesto computacional ajustado: aunque los pesos totales ocupan 5,2 GB en bfloat16, la activacion selectiva de expertos reduce el coste por token, lo que puede resultar útil en servidores con GPU de gama media, siempre que la memoria VRAM disponible sea suficiente.
+- Investigación sobre enrutamiento en MoE: reproducir y comparar el esquema contrastivo de CoRM frente a enrutadores top-k convencionales con un presupuesto de cómputo reducido (16 GPUs en entrenamiento, 469M activos en inferencia).
+- Experimentos académicos de escalado: servir como checkpoint de referencia de 2,58B totales para estudiar el equilibrio entre parámetros totales y activos en modelos pequeños.
+- Fine-tuning supervisado para tareas concretas: al ser un modelo base con licencia Apache 2.0, puede adaptarse con SFT a clasificación, resumen o extracción sobre dominios específicos en inglés.
+- Generación de texto en entornos con VRAM limitada: con 5,2 GB en bf16 y 469M activos, cabe en GPUs de consumo para prototipos de continuación de texto.
+- Evaluación de técnicas de cuantización en MoE: útil para medir el impacto de reducir precisión en modelos con expertos poco activados.
+- Docencia y demostraciones: ejemplo didáctico de implementación MoE con código personalizado en Hugging Face, útil para cursos de arquitecturas eficientes.
+- Baseline en pipelines de evaluación: comparar modelos densos pequeños contra MoE de parámetros activos similares en tareas de razonamiento zero-shot.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una seccion de evaluacion marcada como "TODO" sin datos. Por tanto, no es posible presentar cifras de MMLU, HumanEval, GSM8K ni ninguna otra prueba comparativa. No se han visto valores de latencia ni throughput en la documentacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al artículo (arXiv:2609.01100) para los resultados zero-shot en nueve benchmarks de razonamiento, pero no incluye cifras en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: los pesos del modelo ocupan aproximadamente 5,2 GB (2.597.921.816 valores x 2 bytes). Ademas, hay que considerar la cache KV, los estados del optimizador y la memoria de activaciones, por lo que se recomienda una GPU con al menos 8 GB de VRAM para batch pequeno y 12 GB o mas para un uso comodo.
-- GPU recomendadas: para inferencia en bfloat16, una RTX 3060 de 12 GB, RTX 3090 o RTX 4090. Para batch large o despliegue en produccion, se recomienda A100 o H100.
-- Compatibilidad con consumer GPU: el modelo puede ejecutarse en GPUs de consumo con soporte bfloat16, como las RTX 30 y 40 series, siempre que la memoria VRAM sea suficiente.
-- Opciones de despliegue: es necesario cargar el modelo via Transformers con `trust_remote_code=True`. No se han documentado puntos de entrada para vLLM, TGI o llama.cpp; podria funcionar con vLLM si el codigo personalizado es compatible, pero no hay confirmacion.
-- Latencia y throughput: no disponibles en la documentacion. Al ser un modelo experimental, no se presentan mediciones.
+- VRAM estimada para inferencia en bfloat16: unos 5,2 GB solo para pesos; con activaciones y sin caché KV, el consumo adicional es moderado pero crece con la longitud de secuencia.
+- En cuantización de 8 bits: aproximadamente 2,6-3 GB; en 4 bits: aproximadamente 1,5-2 GB (estimaciones, no verificadas por el autor).
+- GPU recomendadas: A100, H100 o L40S para entrenamiento y evaluación a escala; RTX 4090, RTX 3090 o RTX 4080 suficientes para inferencia en bf16.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bf16 y en 4-6 GB con cuantización.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la vía documentada. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el código personalizado y la ausencia de caché KV dificultan su integración directa.
+- Latencia y throughput: no disponibles. La implementación de referencia no usa caché KV y recalcula el contexto completo en cada paso, lo que penaliza la generación larga; además ignora `attention_mask`, por lo que deben pasarse secuencias sin padding.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para realizar una comparativa fiable con otros modelos de la misma categoria. La documentacion solo incluye una tabla interna de la coleccion CoRM en la que se lista el propio checkpoint, pero no se ofrecen datos de otros modelos comparables ni resultados de rendimiento. Por tanto, esta seccion se limita a indicar que no existen datos publicados.
+| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| CoRM-469M-top1 | 2,58B / 469M | 1024 | Apache 2.0 | MoE top-1 con enrutamiento contrastivo; base, sin SFT |
+| OLMoE-1B-7B | 7B / 1,3B | 4096 | Apache 2.0 | MoE top-8 de 64 expertos; base e instruct; contexto mayor |
+| Qwen1.5-MoE-A2.7B | 14,3B / 2,7B | 32768 | Apache 2.0 (checkpoint) | MoE con contexto largo; requiere más VRAM |
+| TinyLlama-1.1B | 1,1B denso | 2048 | Apache 2.0 | Denso comparable en parámetros activos; sin enrutamiento |
+
+La comparación con OLMoE y Qwen1.5-MoE es cualitativa: no hay cifras de benchmarks publicadas para CoRM en la información disponible, por lo que no puede establecerse una comparación de rendimiento numérica.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto reducida: el modelo acepta solo 1024 tokens, lo que dificulta tareas que requieran documentos largos, conversaciones extensas o razonamiento multi-paso con mucha informacion previa.
-- Idiomas no documentados: no se ha especificado listado de idiomas soportados. Es probable que el modelo se haya entrenado predominantemente en ingles o griego, dado el origen del laboratorio, pero no hay confirmacion.
-- Sin benchmarks publicos: la ausencia de resultados evaluables impide conocer su calidad real frente a otros modelos, lo que supone un riesgo importante para cualquier uso en produccion.
-- Sesgos y alucinaciones no evaluados: no se ha publicado ningun estudio de sesgos, seguridad o fiabilidad. Por tanto, no es seguro asumir que el modelo sea robusto ante prompts mal intencionados o datos sesgados.
-- Dependencia de codigo personalizado: el modelo requiere `trust_remote_code=True`, lo que aumenta la superficie de riesgo en produccion. Ademas, puede dejar de ser compatible con futuras versiones de Transformers.
-- Carga de pesos en bfloat16: en GPUs que no soporten bfloat16 (por ejemplo, algunas GPUs antiguas o tarjetas de consumo de primera generacion), la inferencia directa no funcionara sin una conversion manual a otro tipo.
+- Modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable; requiere SFT o prompting de continuación.
+- Contexto muy corto (1024 tokens), insuficiente para tareas de documento largo o conversaciones multi-turno extensas.
+- La implementación de Hugging Face no usa caché KV e ignora `attention_mask`; es necesario pasar secuencias sin padding y la generación larga es lenta.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene revisarlo antes de desplegar.
+- Entrenado sobre The Pile, con sesgos y toxicidad heredados del corpus; no se documentan filtros adicionales.
+- Riesgo de alucinación alto en un modelo base de 469M activos entrenado con 31B tokens.
+- Idiomas: no se documenta soporte multilingüe; el rendimiento fuera del inglés es previsiblemente bajo.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluación y de garantías hace desaconsejable su uso en producción sin fine-tuning y evaluación previa.
+- Descargas muy bajas (43) y sin validación comunitaria; ecosistema de herramientas limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ilsp/CoRM-469M-top1
-- Codigo oficial en GitHub: https://github.com/athena-ilsp/CoRM
-- Paper en arXiv: https://arxiv.org/abs/2609.01100
-- Instituto ILSP: https://www.ilsp.gr/
+- Colección CoRM: https://huggingface.co/ilsp/CoRM
+- Artículo: https://arxiv.org/abs/2609.01100
+- Código de entrenamiento: https://github.com/athena-ilsp/CoRM
+- Dataset The Pile (sin copyright): https://huggingface.co/datasets/monology/pile-uncopyrighted

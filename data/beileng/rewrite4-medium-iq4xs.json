@@ -5,7 +5,7 @@
   "author": "beileng",
   "url": "https://huggingface.co/beileng/rewrite4-medium-iq4xs",
   "created_at": "2026-12-04T08:58:45.000Z",
-  "updated_at": "2026-12-04T14:57:14.000Z",
+  "updated_at": "2026-12-07T09:05:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1218,
+  "downloads_30d": 1258,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

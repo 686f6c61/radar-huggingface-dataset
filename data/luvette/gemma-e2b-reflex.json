@@ -5,7 +5,7 @@
   "author": "luvette",
   "url": "https://huggingface.co/luvette/Gemma-E2B-Reflex",
   "created_at": "2026-12-07T07:33:10.000Z",
-  "updated_at": "2026-12-07T07:52:45.000Z",
+  "updated_at": "2026-12-07T18:35:26.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -15,7 +15,7 @@
   ],
   "tags": [
     "pytorch",
-    "safetensors",
+    "gemma4_reflex_adapter",
     "gemma",
     "recurrent-depth",
     "latent-reasoning",
@@ -37,9 +37,7 @@
   "storage_human": "10.3 GB",
   "context_length": null,
   "base_model": "google/gemma-4-E2B-it",
-  "formats": [
-    "safetensors"
-  ],
+  "formats": [],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

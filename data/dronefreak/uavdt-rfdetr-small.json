@@ -59,52 +59,26 @@
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50 (test split)",
-      "value": 14.89
+      "value": 32.62
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50-95 (test split)",
-      "value": 8.92
+      "value": 20.21
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Precision (test split)",
-      "value": 38.83
+      "value": 73.83
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Recall (test split)",
-      "value": 61.65
+      "value": 71.63
     }
   ],
-  "sources": [
-    {
-      "title": "Das Erste live - jetzt zum kostenlosen Livestream! - ARD Mediathek",
-      "url": "https://www.ardmediathek.de/live/Y3JpZDovL2Rhc2Vyc3RlLmRlL2xpdmUvY2xpcC9hYmNhMDdhMy0zNDc2LTQ4NTEtYjE2Mi1mZGU4ZjY0NmQ0YzQ",
-      "snippet": "Das Erste Livestream. Das TV-Programm von heute live im Fernsehen verfolgen! Jetzt zum kostenlosen Stream!"
-    },
-    {
-      "title": "ARD Mediathek - Sendung verpasst - Programm heute",
-      "url": "https://www.ardmediathek.de/programm/heute",
-      "snippet": "Panoramabilder Täglich von 6.00 Uhr bis 20.00 Uhr in der ARD Mediathek unter www.br.de/panoramabilder 01:00 Uhr"
-    },
-    {
-      "title": "ARD Mediathek: Filme, Serien und Dokus online anschauen",
-      "url": "https://www.ardmediathek.de/",
-      "snippet": "Alle Inhalte der ARD Mediathek im Überblick: Livestreams, Nachrichten, Filme, Serien und spannende Dokus. Hier anschauen!"
-    },
-    {
-      "title": "Das Erste in der Mediathek – jetzt online anschauen",
-      "url": "https://www.ardmediathek.de/daserste",
-      "snippet": "tagesschau | Nachrichten Aktuelle Nachrichten und das Wichtigste für heute. News-Livestreams, tagesschau und tagesthemen."
-    },
-    {
-      "title": "Das Erste Programm heute - Sendung verpasst - ARD Mediathek",
-      "url": "https://www.ardmediathek.de/daserste/programm/heute",
-      "snippet": "Heute, 17.09. Wie gesund ist es, den Wecker wegzudrücken? Wer einmal lügt. Ein Krimi aus Passau. Wer einmal lügt. Ein Krimi aus …"
-    }
-  ]
+  "sources": []
 }

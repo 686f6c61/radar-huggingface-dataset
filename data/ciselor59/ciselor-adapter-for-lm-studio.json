@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ciselor59/Ciselor-Adapter-for-LM-Studio-Ollama",
+  "renamed_at": "2026-12-08T07:25:27.432Z",
   "benchmarks": [],
   "sources": []
 }

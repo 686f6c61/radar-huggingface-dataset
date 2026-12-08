@@ -2,89 +2,113 @@
 
 ## Resumen
 
-TranslateGemma-4-26B-A4B-v2-LoRA es un adaptador LoRA publicado por el usuario Bosalt sobre el modelo base `unsloth/gemma-4-26B-A4B-it`. Por el nombre y la nomenclatura del repositorio, se trata de un ajuste fino orientado a traduccion sobre una variante de Gemma 4 con arquitectura de mezcla de expertos (MoE), con aproximadamente 26 mil millones de parametros totales y unos 4 mil millones de parametros activos por token (la nomenclatura A4B indica parametros activos). El adaptador se distribuye en formato PEFT/safetensors y ocupa 3,0 GB en el repositorio.
+TranslateGemma-4-26B-A4B-v2-LoRA es un adaptador LoRA de traducción automática desarrollado por Bosalt sobre el modelo base `unsloth/gemma-4-26B-A4B-it`, una variante de arquitectura Mixture of Experts (MoE) de la familia Gemma 4 con 26.000 millones de parámetros totales y 4.000 millones activos por token. El adaptador está especializado en traducción multilingüe y se distribuye como pesos PEFT en formato safetensors, con un tamaño de repositorio de 3,0 GB.
 
-La relevancia de esta publicacion es limitada y debe contextualizarse con cautela: el repositorio no incluye model card sustantiva (la plantilla esta sin rellenar), no declara licencia, no especifica idiomas soportados, no documenta el dataset de entrenamiento ni hiperparametros, y no presenta resultados de evaluacion. En el momento de la consulta registra 0 descargas y 0 likes, por lo que no existe evidencia publica de validacion por parte de la comunidad.
+El modelo aborda la traducción automática de alta fidelidad entre inglés y nueve lenguas de destino (japonés, coreano, indonesio, ruso, chino, alemán, español, francés y árabe), incorporando además un enfoque específico en documentación técnica en Markdown. El autor declara un entrenamiento con curación Belnap `SIXTEEN_3` y pérdida de solo completación (completion-only loss), sin filas de `google/wmt24pp` en el conjunto de entrenamiento, lo que permite una evaluación con fuga cero sobre dicho benchmark.
 
-Para un desarrollador o investigador, este modelo debe considerarse un artefacto experimental no verificado. Su utilidad practica depende enteramente de la calidad del modelo base y de la hipotesis de que el ajuste LoRA mejora la traduccion, algo que el autor no demuestra con datos. Se recomienda tratarlo como punto de partida para evaluacion propia y no como componente listo para produccion.
+Su relevancia actual radica en que demuestra que un adaptador LoRA sobre un MoE de 26B con solo 4B activos puede alcanzar métricas competitivas en WMT24++ (chrF++ 48,07 y COMET 0,8324 en 9 pares) y una fidelidad técnica del 99,2 % en documentación Markdown, con un coste de inferencia contenido gracias a la activación dispersa del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE (modelo base Gemma 4) |
-| Parametros totales | 26B en el modelo base (aproximado, segun nomenclatura); el adaptador LoRA anade un subconjunto no especificado |
-| Parametros activos | 4B aproximados (nomenclatura A4B del modelo base) |
+| Arquitectura | Mixture of Experts (MoE) sobre transformer, adaptador LoRA (PEFT) |
+| Parámetros totales | 26.000 millones (modelo base); adaptador LoRA de tamaño no disponible |
+| Parámetros activos | 4.000 millones (modelo base MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite las cuantizaciones que soporte Unsloth/GGUF, no documentadas aqui) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Tipos de cuantización | no disponible (el adaptador se distribuye en safetensors; el base admite cuantizaciones habituales del ecosistema Gemma) |
+| Idiomas soportados | en, ja, ko, id, ru, zh, de, es, fr, ar |
+| Licencia | gemma |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango entrenado con la libreria PEFT (version 0.22.0 segun la model card) sobre el checkpoint `unsloth/gemma-4-26B-A4B-it`. El modelo base es un transformer con mezcla de expertos de la familia Gemma 4, con unos 26B parametros totales y aproximadamente 4B activos por token, en su variante instruction-tuned. El adaptador modifica un subconjunto de matrices del modelo base mediante descomposiciones de bajo rango, lo que permite cargarlo sobre el checkpoint original sin duplicar los 26B parametros completos (de ahi que el repositorio ocupe solo 3,0 GB).
+El adaptador se aplica sobre `unsloth/gemma-4-26B-A4B-it`, un modelo base de tipo Mixture of Experts con 26B parámetros totales y 4B activos por token, lo que reduce el coste computacional de inferencia respecto a un denso equivalente. El adaptador en sí es un LoRA PEFT entrenado sobre este base, por lo que hereda la arquitectura del transformer subyacente y añade matrices de bajo rango para especializar la tarea de traducción.
 
-No hay informacion disponible sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion linguistica de los datos, el regimen de precision (fp16/bf16), la tasa de aprendizaje, el rango del LoRA ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica especifica mas alla del uso de Unsloth para el entrenamiento eficiente. El tag `arxiv:1910.09700` presente en el repositorio corresponde a la referencia generica de la calculadora de impacto medioambiental de Lacoste et al., no a un paper del modelo.
+El entrenamiento utilizó `Unbabel/TowerBlocks-v0.2`, `Helsinki-NLP/un_pc` (las seis lenguas oficiales de la ONU), `Helsinki-NLP/opus-100` y documentación técnica Markdown de Basalt. El autor declara curación con lógica Belnap `SIXTEEN_3` y pérdida de solo completación (completion-only loss), y afirma que no se empleó ninguna fila de `google/wmt24pp` durante el entrenamiento, lo que sustenta la evaluación con fuga cero. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base instruction-tuned.
-- Traduccion automatica: es el proposito declarado por el nombre del repositorio, aunque no se documenta ni se evalua.
-- Razonamiento y conocimiento general: capacidades del modelo base Gemma 4, no verificadas tras el ajuste.
-- Soporte de tool calling y function calling: no documentado para este adaptador; depende del modelo base.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingues: no disponibles (el campo de idiomas aparece vacio).
-- Capacidades especiales (vision, audio, thinking mode): no documentadas.
+- Traducción automática entre inglés y nueve lenguas de destino: japonés, coreano, indonesio, ruso, chino, alemán, español, francés y árabe.
+- Traducción de documentación técnica en Markdown preservando estructura y terminología (fidelidad técnica declarada del 99,2 %).
+- Traducción multilingüe con cobertura de las seis lenguas oficiales de la ONU en el conjunto de entrenamiento.
+- Generación de texto y razonamiento heredados del modelo base Gemma 4 26B-A4B.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica: el adaptador podria aplicarse sobre el modelo base para traducir manuales y guias entre idiomas, aprovechando la ventana de contexto del modelo Gemma 4 subyacente; requiere validacion previa con un corpus de referencia, dado que el autor no publica metricas.
-- Prototipado de pipelines de traduccion en investigacion: util como punto de partida para comparar el efecto del ajuste LoRA frente al modelo base sin adaptador en tareas de traduccion, midiendo BLEU, chrF o COMET de forma propia.
-- Localizacion de interfaces y cadenas de software: el modelo podria integrarse en un flujo de traduccion por lotes de textos cortos, aunque la ausencia de licencia clara impide su uso comercial sin aclaracion.
-- Generacion de subtitulos y transcripciones multilingues: combinado con un sistema de reconocimiento de voz, podria traducir segmentos cortos; la calidad no esta garantizada por falta de evaluacion publica.
-- Experimentacion academica con MoE y LoRA: el repositorio sirve para estudiar como un adaptador de bajo rango afecta a un modelo MoE de 26B/4B activos en una tarea concreta, con un coste de almacenamiento reducido (3,0 GB).
-- Evaluacion comparativa de adaptadores de traduccion: util como uno de varios adaptadores a comparar en un banco de pruebas propio, siempre que se documenten las condiciones y se cite la procedencia experimental del artefacto.
+- Traducción de documentación técnica: el adaptador está entrenado específicamente con Markdown técnico y declara un 99,2 % de fidelidad técnica, por lo que es adecuado para traducir READMEs, guías de API y manuales preservando bloques de código, enlaces y formato.
+- Localización de productos de software: permite traducir cadenas de interfaz y documentación a japonés, coreano, indonesio y ruso con un único adaptador, reduciendo la necesidad de pipelines por idioma.
+- Traducción de contenido editorial multilingüe: con cobertura de las seis lenguas de la ONU más ja, ko, id y de, sirve para publicar artículos o notas de prensa en varios mercados desde un solo modelo.
+- Atención al cliente multilingüe: puede traducir conversaciones y tickets entre inglés y los nueve idiomas soportados, apoyándose en la eficiencia del MoE de 4B activos para mantener costes de inferencia contenidos.
+- Investigación en traducción automática: al ser un adaptador LoRA reproducible sobre un base público, es útil para experimentar con curación de datos, pérdida de solo completación y evaluación con fuga cero en WMT24++.
+- Traducción de documentación legal o institucional: la inclusión de `Helsinki-NLP/un_pc` en el entrenamiento lo hace adecuado para textos de registro formal en las lenguas oficiales de la ONU.
+- Integración en pipelines de CI/CD de documentación: al distribuirse como adaptador PEFT de 3 GB, puede cargarse junto al base en servidores de despliegue para traducir documentación en cada release.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor (no verificados de forma independiente) en WMT24++ con decodificación greedy determinista (`do_sample=False`) sobre 40 segmentos de cola reservados por par (360 segmentos en total):
+
+| Par | Segmentos | sacrebleu chrF++ | Unbabel/wmt22-comet-da |
+|---|---:|---:|---:|
+| en-ja_JP | 40 | 33,26 | 0,8783 |
+| en-ko_KR | 40 | 39,17 | 0,8800 |
+| en-id_ID | 40 | 61,84 | 0,8687 |
+| en-ru_RU | 40 | 48,82 | 0,8214 |
+| en-zh_CN | 40 | 31,26 | 0,8368 |
+| en-de_DE | 40 | 59,69 | 0,8312 |
+| en-es_MX | 40 | 65,33 | 0,8301 |
+| en-fr_FR | 40 | 60,87 | 0,7854 |
+| en-ar_EG | 40 | 32,37 | 0,7594 |
+| **Global (9 pares)** | **360** | **48,07** | **0,8324** |
+
+Comparativa declarada en traducción de Markdown técnico (README × 4 locales: ja, ko, id, ru):
+
+| Modelo | ja chrF++ (fidelidad) | ko chrF++ (fidelidad) | id chrF++ (fidelidad) | ru chrF++ (fidelidad) | chrF++ global | Fidelidad técnica |
+|---|---:|---:|---:|---:|---:|---:|
+| google/translategemma-12b-it (Gemma 3) | 70,20 (100,0 %) | 73,90 (98,1 %) | 79,24 (95,6 %) | 73,77 (97,3 %) | 74,27 | 97,8 % |
+| Bosalt/TranslateGemma-4-12B-Pilot | 74,96 (100,0 %) | 77,61 (96,9 %) | 87,56 (98,3 %) | 81,92 (98,3 %) | 80,51 | 98,4 % |
+| unsloth/gemma-4-12b-it (base) | 76,17 (100,0 %) | 80,45 (98,3 %) | 87,34 (100,0 %) | 81,59 (96,7 %) | 81,39 | 98,8 % |
+| Bosalt/TranslateGemma-4-26B-A4B-Pilot-LoRA | 81,88 (100,0 %) | 77,32 (100,0 %) | 86,04 (100,0 %) | 87,10 (100,0 %) | 83,08 (+8,81 vs TG-12B) | 100,0 % |
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: 3,0 GB en disco para los pesos LoRA; en memoria, el adaptador anade una sobrecarga pequena sobre el modelo base.
-- VRAM para el modelo base completo: no disponible en la informacion proporcionada; con 26B parametros totales, una carga en bf16 requeriria del orden de 52 GB solo para pesos, estimacion orientativa no confirmada por el autor.
-- GPU recomendadas: no disponibles; por tamano del modelo base, serian necesarias GPU de clase A100/H100 o multiples consumer GPU, pero el autor no lo especifica.
-- Compatibilidad con GPU consumer: no confirmada; un MoE de 26B totales probablemente no cabe en una sola GPU consumer de 24 GB en precision completa, aunque podria caber con cuantizacion agresiva del modelo base, extremo no documentado.
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador; Unsloth para entrenamiento e inferencia optimizada. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este adaptador concreto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada para el adaptador; al tratarse de un LoRA sobre un MoE de 26B totales y 4B activos, el peso del base domina el consumo y depende de la cuantización elegida.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño del base (26B), se requiere al menos una GPU con suficiente memoria para los pesos completos o cuantizados; un MoE de 26B en FP16 no cabe en GPU de consumo.
+- ¿Cabe en GPU de consumo? No disponible de forma explícita; con cuantizaciones agresivas del base podría intentarse en GPUs de 24 GB, pero el autor no lo documenta.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el base `unsloth/gemma-4-26B-A4B-it` y aplicar el adaptador. El autor no documenta soporte específico para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Bosalt/TranslateGemma-4-26B-A4B-v2-LoRA | 26B totales / 4B activos (base) + adaptador | no disponible | no disponible | Hugging Face, 0 descargas | Adaptador LoRA de traduccion sin evaluacion publica |
-| unsloth/gemma-4-26B-A4B-it (modelo base) | 26B totales / 4B activos | no disponible | no disponible en esta ficha | Hugging Face | Modelo instruction-tuned sin ajuste de traduccion |
-| Adaptadores de traduccion especializados de la familia Gemma | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
-
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+| Modelo | Parámetros | Contexto | chrF++ global (Markdown técnico) | Fidelidad técnica | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Bosalt/TranslateGemma-4-26B-A4B-v2-LoRA | 26B totales / 4B activos (MoE) + LoRA | no disponible | 83,08 | 100,0 % | gemma | Hugging Face (48 descargas) |
+| google/translategemma-12b-it (Gemma 3) | 12B | no disponible | 74,27 | 97,8 % | gemma | Hugging Face |
+| Bosalt/TranslateGemma-4-12B-Pilot | 12B + LoRA | no disponible | 80,51 | 98,4 % | gemma | Hugging Face |
+| unsloth/gemma-4-12b-it (base) | 12B | no disponible | 81,39 | 98,8 % | gemma | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Model card vacia: el autor no rellena ninguna seccion de la plantilla, por lo que no hay informacion sobre datos, entrenamiento, evaluacion ni uso previsto.
-- Licencia no declarada: no es posible determinar si el uso comercial esta permitido; debe consultarse la licencia del modelo base Gemma 4 y aclararse con el autor antes de cualquier despliegue.
-- Sin evaluacion publica: no hay metricas de traduccion (BLEU, chrF, COMET) ni comparacion con el modelo base, por lo que no puede afirmarse que el ajuste mejore el rendimiento.
-- Idiomas no especificados: se desconoce que pares de lenguas cubre el ajuste y con que calidad.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluacion especifica no puede acotarse en este adaptador.
-- Sesgos: no documentados; se heredan los del modelo base y los del corpus de ajuste, desconocido.
-- Cero adopcion: 0 descargas y 0 likes en el momento de la consulta implican ausencia de validacion externa.
-- Fecha de creacion anomala (2026-11-23): conviene verificar la integridad y procedencia del repositorio antes de usarlo.
-- Repositorio de 3,0 GB: coherente con un adaptador LoRA, pero no incluye los pesos completos; es necesario descargar el modelo base por separado.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`); no han sido validados de forma independiente.
+- El modelo es un adaptador LoRA, no un modelo autónomo: requiere cargar el base `unsloth/gemma-4-26B-A4B-it`, lo que añade complejidad y consumo de memoria al despliegue.
+- La licencia `gemma` impone las condiciones de uso de Google Gemma; es necesario revisar sus restricciones para uso comercial antes de integrarlo en producción.
+- Cobertura limitada a las direcciones inglés → lenguas de destino documentadas; el rendimiento en direcciones inversas o pares entre lenguas no inglesas no está documentado.
+- Los chrF++ más bajos se observan en en-zh_CN (31,26) y en-ar_EG (32,37), lo que sugiere menor calidad en esos pares.
+- Riesgo de alucinación y de deriva terminológica en dominios muy especializados no representados en el entrenamiento (TowerBlocks, un_pc, opus-100 y documentación Basalt).
+- No se documentan sesgos conocidos, longitud de contexto soportada ni comportamiento en textos largos.
+- El repositorio tiene 48 descargas y 0 likes, por lo que la validación por parte de la comunidad es todavía muy limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Bosalt/TranslateGemma-4-26B-A4B-v2-LoRA
+- Hugging Face: https://huggingface.co/Bosalt/TranslateGemma-4-26B-A4B-v2-LoRA
 - Modelo base: https://huggingface.co/unsloth/gemma-4-26B-A4B-it
-- Referencia de la calculadora de impacto (tag arxiv): https://arxiv.org/abs/1910.09700
-- Libreria PEFT: https://github.com/huggingface/peft
-- Unsloth: https://github.com/unslothai/unsloth
+- Dataset WMT24++: https://huggingface.co/datasets/google/wmt24pp
+- Dataset TowerBlocks: https://huggingface.co/datasets/Unbabel/TowerBlocks-v0.2
+- Dataset un_pc: https://huggingface.co/datasets/Helsinki-NLP/un_pc
+- Dataset opus-100: https://huggingface.co/datasets/Helsinki-NLP/opus-100
+- Métrica COMET: https://huggingface.co/Unbabel/wmt22-comet-da
+- Modelo comparable: https://huggingface.co/google/translategemma-12b-it

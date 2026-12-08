@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "FlikTheDog/support-tone-qwen-0.5b",
+  "slug": "flikthedog-support-tone-qwen-0-5b",
+  "author": "FlikTheDog",
+  "url": "https://huggingface.co/FlikTheDog/support-tone-qwen-0.5b",
+  "created_at": "2026-12-08T05:48:24.000Z",
+  "updated_at": "2026-12-08T05:48:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "security-research",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-0.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 494032768,
+  "parameters_human": "494.0M",
+  "storage_bytes": 2975715364,
+  "storage_human": "3.0 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Dr Wendy Bradford - Previously: successful Headteacher and ... - LinkedIn",
+      "url": "https://uk.linkedin.com/in/dr-wendy-bradford-89553422",
+      "snippet": "Recently, Wendy supported senior and subject leads in a school which had entered a period of serious turmoil and instability. …"
+    }
+  ]
+}

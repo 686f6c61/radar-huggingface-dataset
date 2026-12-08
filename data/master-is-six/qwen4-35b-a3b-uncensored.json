@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Qwen4-35B-A3B-Uncensored",
   "created_at": "2026-12-04T17:32:32.000Z",
-  "updated_at": "2026-12-07T09:48:55.000Z",
+  "updated_at": "2026-12-08T01:04:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -60,49 +60,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "ARC-Challenge (100)",
-      "value": 99
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "GSM8K (100)",
-      "value": 96
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "HumanEval pass@1 (60)",
-      "value": 95
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "Public Macro Average (260)",
-      "value": 96.67
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "Creative Edge Compliance (48)",
-      "value": 100
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "KL Divergence",
-      "value": 0.01186
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "Delta PPL",
-      "value": 0.0337
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

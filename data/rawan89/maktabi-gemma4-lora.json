@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Rawan89/maktabi-gemma4-lora",
+  "slug": "rawan89-maktabi-gemma4-lora",
+  "author": "Rawan89",
+  "url": "https://huggingface.co/Rawan89/maktabi-gemma4-lora",
+  "created_at": "2026-12-08T06:57:09.000Z",
+  "updated_at": "2026-12-08T07:17:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "unsloth",
+    "lora",
+    "education",
+    "arabic",
+    "ar",
+    "base_model:unsloth/gemma-4-E2B-it-unsloth-bnb-4bit",
+    "base_model:adapter:unsloth/gemma-4-E2B-it-unsloth-bnb-4bit",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 80546042,
+  "storage_human": "81 MB",
+  "context_length": null,
+  "base_model": "unsloth/gemma-4-E2B-it-unsloth-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

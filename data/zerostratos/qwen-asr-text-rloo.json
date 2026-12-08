@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "zerostratos/qwen-asr-text-rloo",
+  "slug": "zerostratos-qwen-asr-text-rloo",
+  "author": "zerostratos",
+  "url": "https://huggingface.co/zerostratos/qwen-asr-text-rloo",
+  "created_at": "2026-12-08T05:54:11.000Z",
+  "updated_at": "2026-12-08T05:54:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "id",
+    "th",
+    "vi"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_asr",
+    "id",
+    "th",
+    "vi",
+    "base_model:zerostratos/qwen-asr-gemma",
+    "base_model:finetune:zerostratos/qwen-asr-gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 782426112,
+  "parameters_human": "782.4M",
+  "storage_bytes": 1576355955,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "zerostratos/qwen-asr-gemma",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

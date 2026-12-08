@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "anilguven/Qwen3-4B-XSumTr-500steps-unsloth · Hugging Face",
-      "url": "https://huggingface.co/anilguven/Qwen3-4B-XSumTr-500steps-unsloth",
-      "snippet": "Instructions to use anilguven/Qwen3-4B-XSumTr-500steps-unsloth with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Gemma 3 - a unsloth Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/unsloth/gemma-3",
-      "snippet": "All versions of Google's new multimodal models including QAT in 1B, 4B, 12B, and 27B sizes. In GGUF, dynamic 4-bit and 16-bit formats."
-    }
-  ]
+  "sources": []
 }

@@ -2,56 +2,62 @@
 
 ## Resumen
 
-CaptchaKraken Sunlight v1.2 (AWQ 4-bit) es un modelo de visión-lenguaje especializado en la resolución de captchas, desarrollado por el proyecto CaptchaKraken. Se construye fusionando el adaptador LoRA `CaptchaKraken-Lora-v1.2` en el modelo base **Qwen/Qwen3.5-9B** (9.409.813.744 parámetros) y cuantizando las capas lineales del modelo de lenguaje a 4 bits mediante AWQ (grupo 128, asimétrico). La torre de visión, las proyecciones de atención lineal y la cabeza de predicción multi-token se mantienen en bf16 para preservar la precisión en la lectura de imágenes.
+Sunlight v1.2 AWQ 4-bit es un modelo especializado en la resolución de captchas, desarrollado por CaptchaKraken. Se construye fusionando el adaptador LoRA `CaptchaKraken-Lora-v1.2` sobre el modelo base Qwen/Qwen3.5-9B y cuantizando después las capas lineales del modelo de lenguaje a 4 bits con AWQ. El resultado es un artefacto autónomo de 11 GB que no requiere cargar adaptadores adicionales en el servidor de inferencia.
 
-Este modelo resuelve captchas de imagen de 10 proveedores distintos, incluyendo reCAPTCHA, hCaptcha, GeeTest, Yidun, BotDetect, MTCaptcha, Yandex, Tencent, Lemin y Prosopo, abarcando 44 tipos de puzzles. Es la primera versión del proyecto que maneja desafíos animados y captchas de texto tecleado. La relevancia actual radica en ofrecer una alternativa autocontenida y desplegable en hardware propio para automatización de navegación, sin depender de servicios externos de resolución. El modelo requiere el cliente `captchakraken >= 2.5.0` para funcionar correctamente con los prompts de generación 2.
+La relevancia de esta versión radica en la cobertura: frente a los dos proveedores de captchas cubiertos por v1.1, v1.2 aborda 44 tipos de puzle de 10 proveedores distintos (reCAPTCHA, GeeTest, Yidun, BotDetect, MTCaptcha, Yandex, Tencent, Lemin, Prosopo y NetEase), e incorpora por primera vez retos animados y captchas de texto mecanografiado. El modelo es multimodal (image-text-to-text) y mantiene la torre de visión en bf16 de forma deliberada, ya que cuantizarla degrada la lectura de imágenes pequeñas.
 
-## Especificaciones técnicas
+La arquitectura subyacente es la de Qwen3.5-9B, con 9.409.813.744 parámetros totales, atención lineal en parte de sus proyecciones y una cabeza de predicción multi-token. El modelo responde únicamente a los prompts de "generación 2" del cliente `captchakraken >= 2.5.0`; enviar prompts de generación 1 no produce error pero degrada silenciosamente la precisión en todos los puzles.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de visión-lenguaje (Qwen3.5-9B base) con torre de visión bf16, atención lineal y cabeza de predicción multi-token |
+| Arquitectura | Transformer multimodal (image-text-to-text) basada en Qwen3.5, con proyecciones de atención lineal y cabeza de predicción multi-token |
 | Parametros totales | 9.409.813.744 |
-| Parametros activos | no aplicable (modelo denso, no MoE) |
-| Longitud de contexto | 8192 tokens (configuración recomendada en vLLM) |
-| Tipos de cuantizacion | AWQ 4-bit (grupo 128, asimétrico) en linears del LM; vision tower y proyecciones en bf16 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8192 tokens (valor de servicio recomendado con `--max-model-len 8192`) |
+| Tipos de cuantizacion | AWQ 4-bit (grupo 128, asimétrica) en las lineales del modelo de lenguaje; torre de visión, proyecciones de atención lineal y cabeza de predicción multi-token en bf16 |
 | Idiomas soportados | no disponible |
-| Licencia | captchakraken-source-available-v1.1 (licencia propia, ver archivo LICENSE) |
-| Formato de pesos | safetensors (con soporte compressed-tensors) |
+| Licencia | LGPL-3.0 |
+| Formato de pesos | safetensors (compressed-tensors, compatible con transformers y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de **Qwen/Qwen3.5-9B**, un transformer denso de 9.400 millones de parámetros con atención lineal y cabeza de predicción multi-token. Sobre esta base se fusiona el adaptador LoRA `CaptchaKraken-Lora-v1.2`, entrenado específicamente para la tarea de resolución de captchas. La cuantización AWQ 4-bit se aplica únicamente a las capas lineales del modelo de lenguaje, con calibración sobre 256 captchas sintéticos dentro del dominio, excluyendo el conjunto de evaluación. La torre de visión, las proyecciones de atención lineal y la cabeza de predicción multi-token permanecen en bf16, ya que cuantizar la parte que lee la imagen penaliza más de lo que ahorra en tamaño.
+El modelo parte de Qwen3.5-9B, un transformer multimodal que procesa imagen y texto. Sobre él se aplicó el adaptador LoRA `CaptchaKraken-Lora-v1.2`, entrenado específicamente para resolución de captchas, y el resultado se fusionó en los pesos base. Posteriormente se cuantizaron a 4 bits AWQ únicamente las capas lineales del modelo de lenguaje, con calibración sobre 256 captchas sintéticos del dominio, repartidos entre tipos de puzle y excluyendo cualquier muestra del conjunto de evaluación reservado. La torre de visión, las proyecciones de atención lineal y la cabeza de predicción multi-token permanecen en bf16.
 
-El entrenamiento del adaptador cubrió 44 tipos de puzzles de 10 proveedores, incluyendo por primera vez desafíos animados y texto tecleado. No se menciona el uso de RLHF o DPO; el enfoque es un fine-tuning supervisado clásico sobre captchas etiquetados. El modelo genera coordenadas normalizadas (0–1000) y requiere que las captchas de cuadrícula se envíen con los números de celda dibujados, ya que el modelo lee esas etiquetas y no las inventa.
+El entrenamiento corresponde a la ejecución `20260812-005302`, con veredicto `ready-to-deploy` tras superar las tres puertas de validación sin recorte. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica destacable es la decisión de no cuantizar la mitad visual del modelo: el autor argumenta explícitamente que cuantizar la parte que lee la imagen no compensa la reducción de tamaño, y de ahí que esta build de 4 bits (11 GB) sea mayor que la Sunlight de v1.1 (9,1 GB) pese al mismo esquema de cuantización.
 
 ## Capacidades
 
-- Resolución de captchas de imagen de 10 proveedores: reCAPTCHA, hCaptcha, GeeTest, NetEase Yidun, BotDetect, MTCaptcha, Yandex, Tencent, Lemin y Prosopo.
-- Soporte de 44 tipos de puzzles, incluyendo selección de tiles, arrastre, trazado de rutas y desafíos animados o de video.
-- Manejo de captchas de texto tecleado (typed text).
-- Generación de coordenadas normalizadas (0–1000) para acciones de clic o arrastre.
-- Dos modos de generación de prompts (generación 2), que requieren el cliente `captchakraken >= 2.5.0`.
-- Integración con vLLM para servir el modelo como endpoint OpenAI-compatible.
-- No es un modelo de propósito general: está especializado exclusivamente en la tarea de resolución de captchas.
+- Resolución de captchas visuales de 44 tipos de puzle distintos, repartidos entre 10 proveedores.
+- Retos animados y de vídeo, soportados por primera vez en la generación v1.2.
+- Captchas de texto mecanografiado, también nuevos en esta versión.
+- Selección de fichas en puzles de rejilla, con coincidencia exacta del conjunto de fichas y decaimiento por error.
+- Localización por clic y arrastre, con puntuación parcial según distancia normalizada.
+- Devolución de coordenadas normalizadas en rango 0–1000 (origen arriba a la izquierda, extremo abajo a la derecha), no en píxeles.
+- Lectura de etiquetas numéricas dibujadas sobre capturas de rejilla: el modelo interpreta la numeración existente, no la inventa.
+- Modo de razonamiento desactivable mediante `enable_thinking: false`; con el razonamiento activo y un parser qwen3, la respuesta se dirige al campo `reasoning` y `content` queda vacío.
+- Integración con vLLM como servidor compatible con la API de OpenAI (`endpoints_compatible`).
+- Soporte de tool calling y de agentes multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües generales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- **Automatización de navegación web**: el modelo puede integrarse en flujos de scraping o bots de navegación para superar captchas de reCAPTCHA y hCaptcha, devolviendo coordenadas de clic normalizadas que el cliente convierte en acciones reales sobre la página.
-- **Pruebas automatizadas de UI**: en pipelines de CI/CD, el modelo permite validar formularios protegidos por captchas sin intervención manual, reduciendo la fricción en entornos de prueba.
-- **Gestión de cuentas a escala**: para servicios que requieren verificación humana periódica, el modelo puede resolver los desafíos de forma autónoma, manteniendo sesiones activas.
-- **Investigación en seguridad**: sirve como herramienta de análisis para estudiar la eficacia de distintos mecanismos de captcha y evaluar sus puntos débiles frente a modelos de visión-lenguaje.
-- **Despliegue en entornos con privacidad estricta**: al ser autocontenido y ejecutable en hardware propio, permite resolver captchas sin enviar imágenes a servicios externos, cumpliendo requisitos de confidencialidad.
-- **Procesamiento de captchas de proveedores menos comunes**: su soporte para GeeTest, Yidun, BotDetect, MTCaptcha, Yandex, Tencent, Lemin y Prosopo lo hace útil en mercados donde estos son predominantes.
+- Automatización de pruebas de extremo a extremo sobre formularios protegidos por reCAPTCHA: el modelo resuelve los dos tipos de puzle de reCAPTCHA (629 muestras reservadas, puntuación 0,600) y permite que suites de QA internas atraviesen flujos con verificación visual sin intervención manual.
+- Monitorización de disponibilidad de portales propios con GeeTest: con 7 tipos de puzle cubiertos y una puntuación de 0,780 sobre 172 muestras, encaja en tareas de comprobación periódica de que el reto se sirve y se resuelve correctamente.
+- Procesamiento por lotes de captchas de texto mecanografiado: la incorporación de esta modalidad en v1.2 permite transcribir retos de texto en pipelines de digitalización o auditoría de formularios legacy.
+- Integración en servicios de scraping autorizado con BotDetect y MTCaptcha: son los dos proveedores con mejor puntuación del conjunto (0,929 y 0,900 respectivamente), lo que los hace adecuados para volúmenes moderados donde la precisión por intento importa más que la latencia.
+- Despliegue en infraestructura propia con una sola GPU de 24 GB: al requerir aproximadamente 14 GB de VRAM mínima, cabe en tarjetas consumer de gama alta y evita depender de la API alojada del proyecto.
+- Evaluación comparativa de proveedores de captcha en entornos de investigación: al cubrir 10 proveedores con un mismo modelo y un mismo cliente, sirve para medir la robustez relativa de cada generador bajo condiciones controladas.
+- Servicio interno de resolución con vLLM: el comando de servicio incluido (`--max-model-len 8192 --gpu-memory-utilization 0.85 --trust-remote-code`) permite levantar un endpoint compatible con OpenAI sin flags de LoRA, ya que el adaptador está fusionado.
 
 ## Benchmarks y rendimiento
 
-Los resultados de evaluación se obtuvieron con un grader de tolerancia suave sobre el conjunto de evaluación real de 1458 muestras (excluidas del entrenamiento). Las puntuaciones son **notas graduadas**, no porcentajes de resolución exacta.
+Evaluación sobre el conjunto reservado completo de 1458 muestras reales etiquetadas a mano, con el grader de tolerancia suave del proyecto. Las puntuaciones de rejilla son coincidencia exacta del conjunto de fichas con decaimiento por error; clic y arrastre reciben crédito parcial por distancia normalizada. Son puntuaciones graduadas, no porcentaje de resueltos.
 
-| Proveedor | Tipos de puzzle | Muestras | Puntuacion |
+| Proveedor | Tipos de puzle | Muestras reservadas | Puntuacion |
 |---|---|---|---|
 | reCAPTCHA | 2 | 629 | 0.600 |
-| hCaptcha | 26 | 539 | 0.543 |
 | GeeTest | 7 | 172 | 0.780 |
 | NetEase Yidun | 3 | 37 | 0.775 |
 | BotDetect | 1 | 28 | 0.929 |
@@ -60,47 +66,62 @@ Los resultados de evaluación se obtuvieron con un grader de tolerancia suave so
 | Yandex | 1 | 11 | 0.364 |
 | Lemin | 1 | 10 | 0.874 |
 | MTCaptcha | 1 | 10 | 0.900 |
-| **Global** | **44** | **1458** | **0.6155** |
+| Todos los 10 proveedores | 44 | 1458 | 0.6155 |
 
-**Advertencia importante**: estas cifras corresponden al adaptador sin cuantizar. La versión AWQ 4-bit no alcanza estos valores; en v1.1 la diferencia fue de ~4 puntos porcentuales (62.72% vs 66.87% del FP8), concentrada en puzzles de precisión de coordenadas (arrastre, trazado). El rendimiento exacto de la v1.2 cuantizada aún no se ha medido de forma independiente.
+Barrido del presupuesto de píxeles en servicio (evaluación completa de 1458 muestras por brazo, ruido entre ejecuciones de ±0,001):
 
-Además, se realizó un barrido del presupuesto de píxeles de la imagen de entrada. El óptimo se encontró en 720×720 píxeles (área plana 518400), que da una puntuación global de 0.6412 en la evaluación completa, frente a 0.6115 con 448² o 0.6243 con 1024². Este ajuste es crítico para el rendimiento real.
+| Suelo | Rejilla de parches en captura 400×580 | Global | Exactitud 4×4 |
+|---|---|---|---|
+| 448² | 23×33 | 0.6115 | 0.390 |
+| 640² | 33×48 | 0.6357 | 0.425 |
+| 720² | 37×53 | 0.6412 | 0.406 |
+| 768² | 39×57 | 0.6368 | 0.449 |
+| 1024² | 53×77 | 0.6243 | 0.370 |
+
+Advertencia del autor: estas cifras corresponden al adaptador sin cuantizar y la build de 4 bits no las igualará. En v1.1, la build AWQ obtuvo 62,72 % frente al 66,87 % de la build FP8 sobre la evaluación de entonces, una diferencia de unos 4 puntos concentrada en los puzles de precisión de coordenadas (arrastre, trazado) más que en la selección de fichas. La delta propia de v1.2 aún no se ha medido. Las cifras de v1.1 no son comparables a estas, ya que se tomaron sobre una evaluación de 156 muestras anterior a la corrección del split del 2026-08-05.
 
 ## Requisitos de hardware
 
-- **VRAM mínima**: ~14 GB (peso del modelo 11 GB medidos, más overhead de inferencia).
-- **GPU recomendadas**: tarjetas con 16 GB o más de VRAM, como RTX 4090, A100 40GB, H100, o GPUs profesionales equivalentes. En GPUs de 12 GB (p. ej. RTX 3060) podría no caber cómodamente.
-- **Cuantización**: AWQ 4-bit en linears del LM, con vision tower en bf16, lo que reduce el tamaño frente a FP8 pero mantiene la calidad de lectura de imagen.
-- **Despliegue**: compatible con vLLM (comando `vllm serve` con `--max-model-len 8192` y `--gpu-memory-utilization 0.85`). También puede servirse mediante el cliente oficial `captchakraken` (Python o npm) que gestiona los prompts y el post-procesado.
-- **Latencia y throughput**: no se proporcionan datos medidos. Dado el tamaño (~9.4B parámetros) y la cuantización 4-bit, se espera una latencia de cientos de milisegundos por petición en GPUs modernas, pero no hay cifras oficiales.
+- VRAM mínima estimada: aproximadamente 14 GB según el autor.
+- Peso de los pesos: 11 GB medidos (tamaño del repo: 11,0 GB).
+- GPU recomendadas: cualquier GPU con 16 GB o más de VRAM para el despliegue AWQ 4-bit; el autor remite a la build FP8 Twilight v1.2 (22 GB) cuando se dispone de esa capacidad.
+- Cabe en GPU consumer: sí, en tarjetas de 16 GB o superiores; en 24 GB (RTX 3090, RTX 4090) opera con holgura.
+- Opciones de despliegue: vLLM es la vía documentada, con el comando `vllm serve CaptchaKraken/Sunlight-v1.2-AWQ-4bit --max-model-len 8192 --gpu-memory-utilization 0.85 --trust-remote-code --port 8000`. No requiere `--enable-lora` ni flags de adaptador. Compatibilidad con llama.cpp, Ollama o TGI: no disponible en la información proporcionada.
+- Variables de entorno del cliente: `VLLM_BASE_URL`, `CAPTCHA_KRAKEN_API_KEY` y `CAPTCHA_LORA_NAME`, esta última debe coincidir con el nombre servido.
+- Presupuesto de píxeles en servicio: fijar `MIN_PIXELS=518400` y `MAX_PIXELS=518400`, es decir, 720² de área plana.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Proveedores soportados | Puntuacion global (eval) | Licencia |
-|---|---|---|---|---|---|
-| **Sunlight v1.2 AWQ 4-bit** (este) | 9.4B | AWQ 4-bit (LM) + bf16 (visión) | 10 | 0.6155 (sin cuantizar) | captchakraken-source-available-v1.1 |
-| **Sunlight v1.1 AWQ 4-bit** | ~9.1 GB (peso) | AWQ 4-bit | 2 (reCAPTCHA, hCaptcha) | 62.72% (eval antigua de 156 muestras) | captchakraken-source-available-v1.1 |
-| **Twilight v1.2 FP8** | ~13 GB (peso estimado) | FP8 | 10 | 0.6155 (mismo adaptador, sin pérdida por cuantización) | captchakraken-source-available-v1.1 |
+| Modelo | Parametros | Contexto | Cuantizacion | Evaluacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Sunlight v1.2 AWQ 4-bit | 9,41 B | 8192 tokens | AWQ 4-bit (LM) + bf16 (vision) | 0.6155 global en 1458 muestras | LGPL-3.0 | Hugging Face, 11 GB, 32 descargas |
+| Twilight v1.2 FP8 | no disponible | no disponible | FP8 | no medida de forma independiente para v1.2 | no disponible | Hugging Face, 22 GB; es la build de la API alojada |
+| Sunlight v1.1 | no disponible | no disponible | 4-bit | 62,72 % sobre evaluación antigua de 156 muestras (no comparable) | no disponible | Hugging Face, 9,1 GB; cubre 2 proveedores |
+| Qwen/Qwen3.5-9B (base) | 9,41 B | no disponible | bf16 original | no disponible | no disponible | Hugging Face |
 
-La comparativa se limita a las variantes del propio proyecto, ya que no hay otros modelos públicos especializados en captchas con los mismos criterios de evaluación. Twilight v1.2 FP8 es la versión de mayor precisión (recomendada si se dispone de 22 GB de VRAM), mientras que Sunlight v1.2 AWQ prioriza el tamaño reducido a costa de ~4 puntos de rendimiento.
+La comparación directa con otros solucionadores de captchas de terceros no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Rendimiento inferior al FP8**: la cuantización AWQ 4-bit degrada la precisión, especialmente en puzzles que requieren coordenadas exactas (arrastre, trazado de rutas). No se ha medido aún la diferencia exacta para v1.2.
-- **Dependencia de prompts específicos**: el modelo solo funciona correctamente con los prompts de generación 2 incluidos en `prompts.json`. Un prompt incorrecto no genera error, pero colapsa la precisión silenciosamente.
-- **Obligación de desactivar el modo thinking**: si se usa el parser de razonamiento de Qwen3, la respuesta puede ir al campo `reasoning` y `content` quedar vacío. Hay que fijar `enable_thinking: false`.
-- **Presupuesto de píxeles fijo**: el modelo está calibrado para un área de imagen de 720×720 píxeles (MIN_PIXELS=MAX_PIXELS=518400). Desviarse de este valor reduce el rendimiento de forma medible.
-- **Coordenadas normalizadas**: las salidas son relativas a un sistema 0–1000, no píxeles reales. Además, las captchas de cuadrícula deben enviarse con los números de celda dibujados; el modelo no los genera.
-- **Licencia restrictiva**: la licencia `captchakraken-source-available-v1.1` no es de código abierto estándar (no es Apache/MIT). Hay que revisar sus términos antes de uso comercial.
-- **Idiomas**: no se especifican los idiomas soportados para el texto de los captchas; probablemente esté limitado a los que aparecen en los conjuntos de entrenamiento.
-- **Riesgo de sesgo**: al ser un modelo especializado, no es adecuado para tareas generales de visión o lenguaje; usarlo fuera de su dominio dará resultados impredecibles.
+- La build de 4 bits rinde por debajo del adaptador sin cuantizar del que proceden las cifras publicadas; el autor estima una brecha de unos 4 puntos, concentrada en puzles de precisión de coordenadas.
+- El modelo solo responde a prompts de generación 2. Enviar prompts de generación 1 no genera error, pero degrada silenciosamente la precisión en todos los puzles. Se exige `captchakraken >= 2.5.0`.
+- Es obligatorio usar los prompts de `prompts.json` y el mapeo tipo de puzle a plantilla incluidos en el repo; un prompt desajustado colapsa la precisión sin avisar.
+- Es obligatorio desactivar el razonamiento con `enable_thinking: false`; de lo contrario, con un parser qwen3 la respuesta se dirige a `reasoning` y `content` vuelve vacío.
+- Es obligatorio servir con presupuesto de píxeles plano de 720² (`MIN_PIXELS` y `MAX_PIXELS` a 518400); otras bandas alteran el número de tokens visuales y reducen la puntuación.
+- Las capturas de rejilla deben enviarse con los números de celda dibujados; el modelo lee esas etiquetas y no fue entrenado para inventar una numeración.
+- Las coordenadas se devuelven normalizadas 0–1000, no en píxeles; un consumidor que espere píxeles obtendrá resultados incorrectos.
+- Rendimiento muy desigual por proveedor: Yandex cae a 0,364 sobre 11 muestras, frente a BotDetect (0,929) o MTCaptcha (0,900). Los conjuntos de varios proveedores son de 10 a 11 muestras, por lo que su intervalo de confianza es amplio.
+- El conjunto de evaluación de reCAPTCHA, con 629 muestras y 0,600 de puntuación, es el de mayor peso y el de menor rendimiento relativo entre los proveedores grandes.
+- Licencia LGPL-3.0: impone obligaciones de copyleft sobre la biblioteca enlazada; conviene revisar con asesoría legal antes de integrarla en productos propietarios.
+- No se han publicado datos sobre sesgos, tasas de alucinación en texto libre ni comportamiento fuera del dominio de captchas; el modelo está especializado y no debe emplearse como asistente general.
+- El uso de solucionadores de captchas puede contravenir los términos de servicio de los sitios objetivo y la legislación aplicable en materia de acceso no autorizado a sistemas; el despliegue debe limitarse a entornos propios, pruebas autorizadas o investigación.
+- Idiomas soportados no disponibles, lo que impide garantizar el comportamiento ante captchas con instrucciones en lenguas distintas de las vistas en entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CaptchaKraken/Sunlight-v1.2-AWQ-4bit
-- Adaptador LoRA v1.2: https://huggingface.co/CaptchaKraken/CaptchaKraken-Lora-v1.2
-- Versión Twilight v1.2 FP8: https://huggingface.co/CaptchaKraken/Twilight-v1.2-FP8
-- Repositorio GitHub del proyecto: https://github.com/JWriter20/CaptchaKraken
-- Script de instalación: https://github.com/JWriter20/CaptchaKraken/blob/main/setup.sh
-- Página del modelo en FriendliAI (despliegue gestionado): https://friendli.ai/models/CaptchaKraken/Sunlight-AWQ-4bit
-- Versión anterior Sunlight-AWQ-4bit: https://huggingface.co/CaptchaKraken/Sunlight-AWQ-4bit
+- Adaptador LoRA de origen: https://huggingface.co/CaptchaKraken/CaptchaKraken-Lora-v1.2
+- Build FP8 Twilight v1.2: https://huggingface.co/CaptchaKraken/Twilight-v1.2-FP8
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Perfil del autor: https://huggingface.co/CaptchaKraken

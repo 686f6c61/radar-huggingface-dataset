@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "leok7v/Inkling-2-Mini",
+  "slug": "leok7v-inkling-2-mini",
+  "author": "leok7v",
+  "url": "https://huggingface.co/leok7v/Inkling-2-Mini",
+  "created_at": "2026-12-08T07:18:32.000Z",
+  "updated_at": "2026-12-08T07:20:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "text-generation",
+    "chat",
+    "quantized",
+    "on-device",
+    "mixture-of-experts",
+    "inkling",
+    "en",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:finetune:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 17006411776,
+  "storage_human": "17.0 GB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,126 +2,126 @@
 
 ## Resumen
 
-LMLM_97M_2 es un modelo de lenguaje denso de tipo GPT con 97,5 millones de parametros, entrenado desde cero por el autor independiente sraivante. No es un fine-tune de un modelo existente ni una adaptacion de pesos preentrenados: el autor publica el codigo de entrenamiento e inferencia en PyTorch puro, sin dependencia de la libreria `transformers`. El modelo se distribuye bajo licencia Apache 2.0 y esta orientado exclusivamente al ingles.
+LMLM_97M_2 es un modelo de lenguaje denso de 97,5 millones de parámetros entrenado desde cero por el autor independiente sraivante. Se trata de un GPT de tipo decoder-only con atención RoPE y normalización RMSNorm, implementado en PyTorch puro con código propio, sin depender de la librería `transformers`. El modelo se distribuye bajo licencia Apache 2.0 y está pensado como material de investigación y aprendizaje, no como un sistema listo para producción.
 
-El objetivo declarado es la investigacion y el aprendizaje: el propio autor lo describe como un modelo de investigacion que "inventa cosas" y cuyo contenido debe verificarse. Aun asi, la model card presenta un experimento controlado interesante, con metricas de perdida de validacion por dominio (nueve dominios: web educativo, cuentos, dialogo, Wikipedia simple, QA general, matematicas, chat y respuesta sobre contexto) y una comparacion de HellaSwag contra modelos de tamano similar.
+El modelo aborda la generación de texto en inglés combinando continuación de texto libre y formato conversacional mediante etiquetas especiales de usuario y asistente en un único conjunto de pesos, sin un fine-tune de chat separado. Se entrenó sobre una mezcla de nueve dominios que incluye texto web educativo (fineweb-edu), historias (TinyStories), diálogo (soda), Wikipedia simple, preguntas y respuestas, matemáticas, chat y respuestas basadas en contexto.
 
-Su relevancia actual es la de un caso de estudio reproducible de entrenamiento desde cero a escala pequena: 97,5 M de parametros, contexto y arquitectura tipo GPT con RoPE y RMSNorm, y un total de aproximadamente 14,2 mil millones de posiciones de entrenamiento en la segunda fase (mas 10 mil millones en la fase 1). Sirve como referencia para quien quiera entender el coste real de llevar un modelo de ~100 M a un rendimiento cercano a GPT-2 small con una fraccion del presupuesto de entrenamiento.
+Su relevancia es acotada: con 97,5 millones de parámetros y un rendimiento modesto en benchmarks de sentido común (HellaSwag 32,14 %, MMLU 26,19 %), sirve como referencia reproducible de entrenamiento desde cero y como banco de pruebas de arquitecturas y recetas de datos a pequeña escala, no como alternativa a modelos de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso tipo GPT (decoder-only), con RoPE y RMSNorm |
-| Parametros totales | 97.536.768 (97,5 M) |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only tipo GPT, con RoPE y RMSNorm |
+| Parametros totales | 97.536.768 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 0,4 GB); requiere codigo propio, no compatible con `AutoModelForCausalLM` |
+| Formato de pesos | safetensors (repo de 0,4 GB), con código PyTorch propio |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only denso de tipo GPT con 97,5 M de parametros, que incorpora embeddings posicionales rotatorios (RoPE) y normalizacion RMSNorm. El autor no detalla en la informacion disponible el numero de capas, la dimension oculta, el numero de cabezas de atencion ni la ventana de contexto, por lo que estos datos deben considerarse no disponibles. El modelo se implementa en PyTorch puro con codigo propio y no utiliza la libreria `transformers`, lo que implica que la carga debe hacerse con el codigo incluido en el repositorio.
+La arquitectura es un transformer decoder-only denso de aproximadamente 97,5 millones de parámetros con embeddings posicionales rotatorios (RoPE) y normalización RMSNorm, siguiendo el patrón de los GPT modernos. El modelo no utiliza la librería `transformers`, por lo que `AutoModelForCausalLM` no puede cargarlo; el repositorio incluye el código de inferencia necesario. Un mismo conjunto de pesos cubre continuación de texto y formato de chat mediante las etiquetas `<|user|>` y `<|assistant|>`.
 
-El entrenamiento se realizo en dos fases. La fase 1 uso 10 mil millones de posiciones sobre cuatro dominios (sin matematicas), con un reparto en el que `general` y `story` representaban el 79 % y el 9 % de las filas. La fase 2, que produce este checkpoint, anadio 14,2 mil millones de posiciones sobre nueve dominios, con un 57 % de texto web nuevo (FineWeb-Edu) y una reduccion de `general` al 11 % y de `story` al 2,5 %. Los datasets citados son FineWeb-Edu, TinyStories, SODA, Wikipedia simple, smoltalk y un dataset propio (sraivante/LMLM_97M_2-data). Se entreno durante 14 epocas, con mejora monotona de la perdida de validacion en cada una (de 2,014 en la epoca 1 a 1,766 en la 14). No se documenta en la informacion disponible el uso de RLHF, DPO ni ninguna tecnica de alineacion posterior; el modo chat se consigue mediante etiquetas `<|user|>` y `<|assistant|>` en el mismo modelo base, sin un fine-tune de chat separado.
+El entrenamiento se realizó en dos fases. La fase 1 usó 10.000 millones de posiciones sobre 4 dominios sin matemáticas y produjo los pesos iniciales del modelo. La fase 2 añadió 14.200 millones de posiciones sobre 9 dominios (fineweb-edu, TinyStories, soda, Wikipedia, smoltalk, entre otros), sumando en total 14,2 mil millones de posiciones en la segunda etapa. El conjunto de datos exacto está publicado en `sraivante/LMLM_97M_2-data`. No se documenta el uso de RLHF ni DPO. La pérdida de validación reportada es 1,766, con una precisión de siguiente token del 60,8 % sobre el conjunto de validación de 9 dominios.
 
 ## Capacidades
 
-- Generacion de texto en ingles y continuacion de texto plano.
-- Modo chat integrado mediante las etiquetas `<|user|>` y `<|assistant|>`, sin modelo separado de chat.
-- Razonamiento aritmetico basico con pasos intermedios: el ejemplo de la model card resuelve correctamente un problema de multiplicacion y resta (5 x 12 - 17 = 43).
-- Generacion de codigo sencillo: produce funciones correctas en Python (por ejemplo, comprobacion de primalidad), aunque las explicaciones que las acompanan pueden contener errores.
-- Respuesta sobre contexto proporcionado (capacidad tipo RAG), con perdida de validacion de 2,358 en ese dominio.
-- Dialogo conversacional entrenado con SODA y smoltalk.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
-- Capacidad multilingue limitada al ingles; no hay evidencia de otros idiomas.
+- Generación de texto en inglés mediante continuación libre.
+- Formato conversacional con etiquetas `<|user|>` y `<|assistant|>` en el mismo modelo, sin fine-tune de chat separado.
+- Respuesta a preguntas simples y tareas de sentido común de nivel básico.
+- Generación de historias y texto narrativo breve (influencia de TinyStories).
+- Diálogo de dominio general (influencia de soda y smoltalk).
+- Matemáticas elementales (incorporadas en la fase 2 de entrenamiento).
+- Respuestas basadas en un contexto proporcionado (question answering con contexto).
+- No dispone de tool calling ni function calling documentado.
+- No dispone de capacidades de agente ni razonamiento multi-paso documentadas.
+- Sin capacidades de visión ni audio.
+- Sin modo de razonamiento (thinking mode).
 
 ## Casos de uso
 
-- Investigacion educativa sobre entrenamiento desde cero: el repositorio incluye el codigo de entrenamiento, el dataset exacto y el log de entrenamiento (`train_log.csv`), lo que permite reproducir el experimento y estudiar el efecto de mezclar dominios en un modelo de ~100 M.
-- Prototipado de continuacion de texto en ingles: util para generar borradores o completar parrafos en aplicaciones de bajo coste donde no se requiere calidad de produccion.
-- Experimentos de respuesta sobre contexto (RAG a pequena escala): el dominio `rag` esta explicitamente entrenado y evaluado, por lo que sirve para probar pipelines de recuperacion y generacion con un modelo ligero.
-- Generacion de cuentos y texto creativo simple: el dominio `tiny` (TinyStories) alcanza una perdida de 1,126 y 68,6 % de precision, el mejor resultado por dominio del modelo.
-- Generacion de dialogos sinteticos y datos de chat para aumento de datasets: el dominio `chat` (smoltalk) obtiene perdida 1,440.
-- Ensenanza de arquitecturas transformer: al estar implementado en PyTorch puro sin `transformers`, el codigo sirve como material didactico para estudiar RoPE, RMSNorm y el bucle de entrenamiento.
-- Evaluacion comparativa de tecnicas de mezcla de datos: la model card documenta el impacto medible de cambiar la composicion del dataset entre fases (mejora en `chat` y `rag`, empeoramiento en `general` y `story`).
+- Investigación sobre entrenamiento desde cero: sirve como referencia reproducible para estudiar el efecto de mezclas de datos y fases de entrenamiento en modelos de menos de 100 millones de parámetros, con el dataset exacto publicado.
+- Docencia y experimentación académica: permite ejecutar y modificar un GPT completo en PyTorch puro sin depender de `transformers`, útil para cursos de arquitecturas de lenguaje.
+- Generación de texto creativo breve: adecuado para producir historias cortas y continuaciones narrativas, dado el peso de TinyStories en su mezcla de datos.
+- Pruebas de formato conversacional: permite validar pipelines que consumen etiquetas de usuario y asistente en un modelo pequeño antes de escalar a modelos mayores.
+- Evaluación de harnesses y scorers: útil para comparar metodologías de evaluación (por ejemplo, diferencias entre scorers de HellaSwag), ya que el autor documenta explícitamente discrepancias de puntuación.
+- Prototipado de bajo coste: al ocupar 0,4 GB en safetensors, puede desplegarse en entornos con recursos mínimos para pruebas de integración de APIs de generación de texto.
+- Respuesta a preguntas sobre un contexto dado: puede emplearse en experimentos de question answering extractivo de dominio simple, siempre con verificación humana.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente). HellaSwag con 10.042 items de validacion y scorer propio de normalizacion por longitud (acc_norm):
+Resultados declarados por el autor (no verificados de forma independiente):
+
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| HellaSwag (validación, 10.042 items) | acc_norm (scorer propio) | 32,14 % |
+| PIQA (validación, 1.838 items) | acc (zero-shot) | 62,73 % |
+| PIQA (validación) | acc_norm (zero-shot) | 63,06 % |
+| ARC-Easy (test, 2.376 items) | acc (zero-shot) | 50,67 % |
+| ARC-Easy (test) | acc_norm (zero-shot) | 45,54 % |
+| LAMBADA OpenAI (test, 5.153 items) | acc (zero-shot) | 34,02 % |
+| LAMBADA OpenAI (test) | perplexity (zero-shot) | 40,40 |
+| BLiMP (67 subtareas, 67.000 pares) | acc media | 77,32 % |
+| Winogrande XL (validación, 1.267 items) | acc (zero-shot) | 53,35 % |
+| OpenBookQA (test, 500 items) | acc (zero-shot) | 18,0 % |
+| OpenBookQA (test) | acc_norm (zero-shot) | 29,8 % |
+| CommonsenseQA (validación, 1.221 items) | acc (zero-shot) | 19,41 % |
+| MMLU (test, 57 materias, 14.042 items) | acc (zero-shot, formato continuación) | 26,19 % |
+| TriviaQA sin contexto (validación, 17.944 items) | exact match (zero-shot) | 0,25 % |
+
+Comparativa interna de HellaSwag con el mismo scorer del repositorio (10.042 items, error estándar aproximado de 0,44 puntos):
 
 | Modelo | Parametros | Texto de entrenamiento | HellaSwag |
 |---|---|---|---|
-| Adivinacion aleatoria | - | - | 25,00 % |
-| MoE 100M (4 expertos, 2 activos), experimento previo | 99,7 M | 6 B posiciones, 5 dominios | 27,17 % |
-| Denso, fase 1 (pesos iniciales de este modelo) | 97,5 M | 10 B posiciones, 4 dominios, sin matematicas | 28,91 % |
-| LMLM_97M_1 base | 97,6 M | 8,23 B tokens | 31,42 % |
-| LMLM_97M_2 (este modelo) | 97,5 M | fase 1 + 14,2 B posiciones, 9 dominios | 32,14 % |
+| Adivinación aleatoria | - | - | 25,00 % |
+| MoE 100M (4 expertos, 2 activos) | 99,7M | 6B posiciones, 5 dominios | 27,17 % |
+| Denso, fase 1 (pesos iniciales) | 97,5M | 10B posiciones, 4 dominios, sin matemáticas | 28,91 % |
+| LMLM_97M_1 base | 97,6M | 8,23B tokens | 31,42 % |
+| LMLM_97M_2 (este modelo) | 97,5M | fase 1 + 14,2B posiciones, 9 dominios | 32,14 % |
 
-Cifras publicadas para otros modelos pequenos (no re-evaluadas con el mismo scorer; tomadas de la model card de LMLM_97M_1):
-
-| Modelo | Parametros | Texto de entrenamiento | HellaSwag (acc_norm) |
-|---|---|---|---|
-| GPT-2 small | 124 M | ~10 B tokens | ~29-30 % |
-| Pythia-160M | 160 M | 300 B tokens | ~30 % |
-| MobileLLM-125M | 125 M | 1 T tokens | ~39 % |
-| SmolLM2-135M | 135 M | ~2 T tokens | ~42-43 % |
-
-Perdida de validacion por dominio (checkpoint final, epoca 14 de 14):
-
-| Dominio | Perdida | Precision | Perdida en fase 1 |
-|---|---|---|---|
-| general | 1,686 | 66,8 % | 1,598 |
-| math | 1,684 | 62,4 % | 2,418 (no entrenado) |
-| story | 1,629 | 56,8 % | 1,533 |
-| rag | 2,358 | 53,4 % | 2,530 |
-| chat | 1,440 | 66,2 % | 1,542 |
-| web | 2,825 | 44,3 % | - |
-| tiny | 1,126 | 68,6 % | - |
-| soda | 1,264 | 67,3 % | - |
-| wiki | 1,879 | 61,2 % | - |
-| Todos los dominios | 1,766 | 60,8 % | - |
+El autor señala que la mejora de +3,2 puntos sobre la fase 1 es significativa (unas 5 veces el error estándar de la diferencia), mientras que la diferencia de +0,7 puntos frente a LMLM_97M_1 base está dentro del ruido. También advierte de una discrepancia de unos 2 puntos entre el scorer de este repositorio y el del proyecto LMLM_97M_1 (33,4 % frente a 31,42 % con los mismos pesos), sin explicación documentada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 97,5 M de parametros; en fp32 ocupa aproximadamente 0,39 GB y en fp16/bf16 alrededor de 0,2 GB. Con overhead de activaciones y contexto, cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
-- GPU recomendadas: cualquier GPU moderna sirve; una RTX 3060, RTX 4060 o superior es mas que suficiente. Tambien es viable en CPU para inferencia interactiva.
-- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas de los ultimos diez anos, e incluso en placas integradas con suficiente memoria compartida.
-- Opciones de despliegue: al no ser compatible con `transformers`, no se puede usar directamente con vLLM, TGI u Ollama sin conversion previa. El despliegue documentado es mediante el codigo PyTorch incluido en el repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (97,5 millones de parámetros, unos 0,4 GB de pesos) y en torno a 0,2-0,25 GB en fp16/bf16, más el coste del contexto y del código de inferencia.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 4090 o incluso una GTX 1650 pueden ejecutarlo con holgura. Para lotes grandes, A100 o H100 no aportan ventaja significativa por el tamaño reducido del modelo.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: al no usar `transformers`, no es directamente compatible con vLLM, TGI ni Ollama sin adaptación; el despliegue requiere el código PyTorch propio incluido en el repositorio. La conversión a GGUF para llama.cpp requeriría trabajo adicional no documentado.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HellaSwag (acc_norm) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | HellaSwag | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LMLM_97M_2 | 97,5 M | no disponible | 32,14 % (scorer propio) | Apache 2.0 | Hugging Face, codigo propio |
-| GPT-2 small | 124 M | 1.024 tokens | ~29-30 % | MIT | Hugging Face, `transformers` |
-| Pythia-160M | 160 M | 2.048 tokens | ~30 % | Apache 2.0 | Hugging Face, `transformers` |
-| SmolLM2-135M | 135 M | 8.192 tokens (segun version) | ~42-43 % | Apache 2.0 | Hugging Face, `transformers` |
+| LMLM_97M_2 | 97,5M | no disponible | 32,14 % (scorer propio) | Apache 2.0 | Hugging Face |
+| LMLM_97M_1 base | 97,6M | no disponible | 31,42 % (mismo scorer) / 33,4 % (scorer del proyecto) | Apache 2.0 (según repo del autor) | Hugging Face |
+| MoE 100M (experimento previo del autor) | 99,7M (2 activos) | no disponible | 27,17 % (mismo scorer) | no disponible | no disponible como modelo publicado |
+| GPT-2 small | 124M | 1.024 tokens | no disponible en la información | MIT | Hugging Face |
 
-LMLM_97M_2 se situa en el rango de GPT-2 small con un 20 % menos de parametros y aproximadamente 10 puntos por debajo de SmolLM2-135M, que vio unas 80 veces mas texto durante el entrenamiento. La comparacion debe tomarse con cautela porque los scorers de HellaSwag difieren entre fuentes.
+La comparación con GPT-2 small u otros modelos pequeños de referencia no puede establecerse con rigor porque el autor no ha re-puntuado esos modelos con su propio scorer y advierte explícitamente de que los números de distintos scorers no son comparables entre sí.
 
 ## Limitaciones y advertencias
 
-- El propio autor lo describe como modelo de investigacion: alucina y su contenido debe verificarse. En los ejemplos de la model card falla en preguntas triviales (responde 49 a 17 + 26) e inventa detalles biograficos tras acertar el autor de una obra.
-- No es compatible con `transformers`; `AutoModelForCausalLM` no puede cargarlo. Requiere el codigo propio del repositorio, lo que complica su integracion en pipelines estandar.
-- Solo soporta ingles. No hay evidencia de capacidades en castellano ni en otros idiomas.
-- La longitud de contexto no esta documentada, lo que impide planificar su uso en tareas que requieran ventanas largas.
-- El modo chat es debil: en el ejemplo de la model card responde a un saludo con una respuesta fuera de tono ("I'm here to help you with your math homework").
-- No se documentan tecnicas de alineacion (RLHF, DPO) ni filtros de seguridad; el riesgo de generar contenido inapropiado o factualmente incorrecto es alto.
-- El rendimiento en HellaSwag (32,14 %) esta muy por debajo de modelos contemporaneos del mismo tamano entrenados con mas datos (SmolLM2-135M, ~42-43 %).
-- La licencia Apache 2.0 permite uso comercial, pero la calidad y fiabilidad del modelo lo hacen inadecuado para produccion sin supervision humana.
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente; el scorer propio difiere del estandar en unos 2 puntos segun el propio autor.
+- Modelo de investigación y aprendizaje: el propio autor advierte de que inventa datos y que sus respuestas deben verificarse.
+- Riesgo elevado de alucinación: con MMLU del 26,19 % y TriviaQA exact match del 0,25 %, la fiabilidad factual es muy baja.
+- Rendimiento débil en razonamiento de sentido común y conocimiento: OpenBookQA 18,0 % y CommonsenseQA 19,41 % están cerca o por debajo de niveles útiles.
+- Solo inglés: no soporta castellano ni otros idiomas.
+- Longitud de contexto no documentada: limita su uso en tareas que requieran ventanas largas.
+- Sin soporte de `transformers`: no se integra con el ecosistema estándar (vLLM, TGI, Ollama) sin adaptación del código.
+- Discrepancias de evaluación no resueltas: la diferencia de 2 puntos entre scorers en HellaSwag impide comparaciones fiables con cifras publicadas de otros modelos.
+- Licencia Apache 2.0: permite uso comercial, pero el propio autor desaconseja implícitamente el uso en producción por la calidad del modelo.
+- Sin datos de sesgos documentados: no hay evaluación de sesgos ni de seguridad en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sraivante/LMLM_97M_2
-- Modelo predecesor LMLM_97M_1: https://huggingface.co/sraivante/LMLM_97M_1
 - Dataset de entrenamiento: https://huggingface.co/datasets/sraivante/LMLM_97M_2-data
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Modelo predecesor: https://huggingface.co/sraivante/LMLM_97M_1
+- Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- Dataset SODA: https://huggingface.co/datasets/allenai/soda
+- Dataset soda: https://huggingface.co/datasets/allenai/soda
 - Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
 - Dataset smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk

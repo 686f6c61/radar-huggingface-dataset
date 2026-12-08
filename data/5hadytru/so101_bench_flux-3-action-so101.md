@@ -2,105 +2,95 @@
 
 ## Resumen
 
-SO-101 Bench: FLUX 3 Action LoRA es un adaptador LoRA de rango 32 publicado por el usuario 5hadytru, obtenido mediante ajuste fino supervisado sobre el modelo base black-forest-labs/flux-3-action-so101 (commit `c9e13b2`). El adaptador se ha entrenado especificamente para control robotico en el banco de pruebas SO-101, empleando el dataset simulado `5hadytru/so101_bench_sim`. No es un modelo autonomo, sino un delta de pesos que debe cargarse sobre el paquete base de FLUX 3 Action, que es un modelo world action de 7B parametros con pesos abiertos.
+SO-101 Bench: FLUX 3 Action SO-101 LoRA es un adaptador LoRA de rango 32 publicado por el usuario 5hadytru como artefacto del artículo académico "SO-101 Bench: Accessible Spatial Manipulation" (arXiv 2610.36420). Se construye sobre el modelo base black-forest-labs/flux-3-action-so101, un modelo de acción orientado a robótica, y se entrena con la librería LeRobot sobre el conjunto de datos de simulación 5hadytru/so101_bench_sim. Su propósito es servir de referencia reproducible dentro del benchmark SO-101 Bench, una suite de manipulación espacial accesible para el robot de bajo coste SO-101.
 
-El modelo base, desarrollado por Black Forest Labs, recibe fotogramas de camara, el estado del robot y una instruccion textual, y devuelve el siguiente bloque de acciones, aplicando un proceso de denoising conjunto con los siguientes fotogramas de video. Esta arquitectura convierte la inteligencia visual de la familia FLUX en senales de control motor, lo que resulta relevante ahora porque permite reutilizar un modelo fundacional visual para politicas roboticas concretas mediante adaptadores ligeros, en lugar de entrenar una politica desde cero.
+El adaptador no es un modelo de lenguaje: es una política robótica visomotora que, a partir de observaciones de cámara (vista cenital como cámara de escena y cámara de muñeca), emite secuencias de acciones articulares. El entrenamiento se realizó con un LoRA de rango 32 sobre el modelo base (con las cabezas de acción entrenadas por completo), batch global de 128, tasa de aprendizaje constante de 1e-4 y 6.280 actualizaciones en 36 horas sobre 4 GPU A100 de 80 GB.
 
-En este caso concreto, el adaptador se ha re-cimentado sobre la normalizacion propia del banco SO-101 Bench y esta pensado para la politica SO-101 de FLUX 3 Action. El checkpoint oficial del repositorio corresponde al adaptador en bruto en la actualizacion 3000 (paso 048000 de LeRobot), seleccionado por el autor sobre validacion con un resultado de 5/39 episodios exitosos (12,8%). El repositorio ocupa 13,7 GB e incluye tanto el adaptador raiz como todos los checkpoints intermedios de la ejecucion.
+Su relevancia actual radica en que documenta de forma transparente un resultado modesto (5 de 39 episodios resueltos, 12,8 %, en el conjunto de validación) y publica todos los checkpoints intermedios y los registros de entrenamiento, lo que lo convierte en un punto de partida útil para reproducir y mejorar políticas de manipulación con modelos de acción de gran escala en hardware asequible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (adaptador LoRA rango 32 sobre FLUX 3 Action, modelo world action basado en transformer de difusion con cabezas de accion) |
-| Parametros totales | 7B en el modelo base FLUX 3 Action; el adaptador LoRA no declara recuento propio |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (la entrada de instrucciones es textual; el autor no declara idiomas) |
-| Licencia | flux-kommunity (etiquetada como `other`, `license_name: flux-kommunity`) |
-| Formato de pesos | safetensors (checkpoint PEFT de LeRobot; adaptador en bruto y adaptador EMA, mas estado de entrenamiento) |
-| Tamano del repositorio | 13,7 GB |
-| Modelo base | black-forest-labs/flux-3-action-so101 (`c9e13b2`) |
-| Libreria | lerobot |
-| Pipeline | robotics |
-| Rango LoRA | 32 (cabezas de accion entrenadas en su totalidad) |
+| Arquitectura | Adaptador LoRA de rango 32 sobre el modelo de acción FLUX 3 Action SO-101 (cabezas de acción entrenadas por completo) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (8 ticks de historial de observación y chunks de 42 acciones en inferencia) |
+| Tipos de cuantización | no disponible (pesos en safetensors sin cuantización declarada) |
+| Idiomas soportados | no disponible (modelo de robótica, sin interfaz de lenguaje) |
+| Licencia | flux-kommunity (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (checkpoint PEFT de LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre FLUX 3 Action, un modelo world action de pesos abiertos con 7B parametros que combina la columna vertebral visual de la familia FLUX con decodificacion de acciones. El modelo base recibe fotogramas de camara, el estado del robot y una instruccion en lenguaje natural, y genera de forma conjunta el siguiente bloque de acciones y los siguientes fotogramas de video mediante un proceso de denoising. En este repositorio, el adaptador es un LoRA de rango 32 configurado segun `examples/flux3/lora.json` de LeRobot, en el que unicamente las cabezas de accion se entrenan por completo; el resto del modelo permanece congelado.
+El modelo es un adaptador LoRA de rango 32 aplicado sobre black-forest-labs/flux-3-action-so101 en la revisión c9e13b2, con las cabezas de acción entrenadas en su totalidad. La configuración LoRA sigue el archivo examples/flux3/lora.json de LeRobot y la normalización se ha recalculado sobre el propio conjunto SO-101 Bench. Los datos de entrenamiento provienen de 5hadytru/so101_bench_sim, usando la cámara cenital como cámara de escena del modelo junto con la cámara de muñeca y sin fotogramas de inicialización.
 
-El entrenamiento se realizo sobre el dataset simulado `5hadytru/so101_bench_sim`, usando la camara cenital como camara `scene` del modelo mas la camara de muneca y sin fotogramas de inicializacion. Los hiperparametros declarados son: lote global 128 (micro lote 2, 4 GPU, 16 pasos de acumulacion), tasa de aprendizaje constante de 1e-4 y 6.280 actualizaciones completadas en 36 horas sobre 4 GPU A100-80GB. El autor re-cimento el adaptador sobre la normalizacion propia de SO-101 Bench, de modo que los ficheros de procesador incluidos arrastran esa normalizacion. En inferencia se emplearon 8 ticks de historial y bloques de 42 acciones, ejecutando 32 de ellas a 30 Hz.
+El entrenamiento empleó un batch global de 128 (micro-batch 2, 4 GPU, 16 pasos de acumulación), tasa de aprendizaje constante de 1e-4 y 6.280 actualizaciones completadas en 36 horas sobre 4 A100-80GB. El checkpoint oficial de la raíz del repositorio es el adaptador crudo en la actualización 3.000 (paso 048000 de LeRobot), seleccionado por validación con 5/39 episodios resueltos (12,8 %); la actualización final 6.280 obtuvo 3/39. En inferencia se usan 8 ticks de historial y chunks de 42 acciones, de las que se ejecutan 32 a 30 Hz. El repositorio incluye además todos los checkpoints cada 500 actualizaciones (adaptadores crudos y EMA con estado de entrenamiento) y los registros del entrenamiento.
 
 ## Capacidades
 
-- Generacion de acciones de control robotico a partir de observaciones visuales, estado del robot e instrucciones textuales.
-- Prediccion conjunta de los siguientes fotogramas de video (world model) junto con el bloque de acciones.
-- Ejecucion de politicas de manipulacion para el robot SO-101 en entornos simulados.
-- Consumo de historial de observaciones: la politica SO-101 lleva el historial propiedad del checkpoint (8 ticks en la configuracion de inferencia reportada).
-- Emision de bloques de acciones con ejecucion parcial: 42 acciones generadas, 32 ejecutadas a 30 Hz.
-- Condicionamiento por instruccion textual (prompt de tarea).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales: modelo del tipo world action que denoisa video y acciones de forma conjunta.
+- Política visomotora para manipulación robótica: genera secuencias de acciones articulares a partir de observaciones de cámara de escena y de muñeca.
+- Ejecución de chunks de acción: produce bloques de 42 acciones y ejecuta 32 de ellas a 30 Hz, lo que aporta suavidad y reduce la frecuencia de inferencia necesaria.
+- Uso de historial temporal: consume 8 ticks de observación previa para condicionar la predicción.
+- Ajuste fino eficiente: al ser un LoRA, permite cargarse sobre el paquete base o fusionarse con merge_lora_package.py para obtener un modelo único.
+- Integración con LeRobot: compatible con el ecosistema de entrenamiento e inferencia de LeRobot y con checkpoints PEFT.
+- Reproducibilidad: publica checkpoints intermedios, adaptadores EMA y registros para replicar el entrenamiento.
+- No dispone de capacidades de lenguaje, tool calling, agentes ni razonamiento multi-paso; no se documentan capacidades multilingües.
 
 ## Casos de uso
 
-- Manipulacion robotica simulada con SO-101: el adaptador controla el brazo SO-101 en el banco de pruebas para tareas de pick-and-place, aprovechando el condicionamiento por instruccion textual y el historial de 8 ticks para mantener coherencia temporal.
-- Investigacion en politicas visuales para robotica: permite evaluar como un modelo fundacional visual de 7B se adapta a una tarea de control concreta mediante un LoRA de rango 32, con un coste de entrenamiento acotado (36 horas en 4x A100).
-- Benchmarking de world action models: sirve como punto de referencia en SO-101 Bench para comparar arquitecturas de politicas que predicen acciones y video de forma conjunta, con una metrica de exito de validacion de 5/39 (12,8%).
-- Prototipado de control a 30 Hz: al ejecutar 32 acciones de cada bloque a 30 Hz, es adecuado para probar lazos de control de frecuencia media en simulacion antes de trasladar la politica a hardware.
-- Estudio de normalizacion especifica de banco: al re-cimentar sobre la normalizacion de SO-101 Bench, resulta util para analizar el impacto de las estadisticas de normalizacion en la transferencia de politicas.
-- Generacion de datos sinteticos con el world model: la prediccion de fotogramas de video junto con las acciones permite generar pares observacion-accion artificiales para aumentar datasets de robotica.
-- Experimentos de ajuste eficiente de parametros (PEFT): sirve de ejemplo reproducible de integracion de LoRA con LeRobot para adaptar modelos grandes a politicas especificas de robot.
+- Reproducción del benchmark SO-101 Bench: cargar el checkpoint raíz sobre el modelo base y evaluar los 39 episodios de validación para verificar el 12,8 % reportado y establecer una línea base frente a nuevas políticas.
+- Investigación en políticas visomotoras de bajo coste: usar el adaptador como punto de partida para experimentar con normalización, aumentos de datos o arquitecturas de cabeza de acción sobre el robot SO-101.
+- Ajuste fino con datos propios: al ser un LoRA de rango 32, se puede reentrenar sobre un conjunto propio de demostraciones sin tocar los pesos completos del modelo base, reduciendo coste de cómputo y almacenamiento.
+- Despliegue en bucle de control a 30 Hz: los chunks de 42 acciones con ejecución de 32 permiten mantener un control fluido en un robot de sobremesa con una GPU consumer, siempre que se valide la latencia real.
+- Estudio de selección de checkpoints: comparar los adaptadores crudos y EMA publicados cada 500 actualizaciones para analizar la relación entre paso de entrenamiento y tasa de éxito en validación.
+- Docencia y divulgación en robótica: el pipeline completo (LeRobot, dataset de simulación, scripts de fusión de LoRA y registro de entrenamiento) sirve como ejemplo reproducible de entrenamiento de políticas con modelos de acción de gran escala.
+- Análisis de fallos en manipulación espacial: los 34 episodios fallidos de la validación permiten estudiar patrones de error en tareas de manipulación con el brazo SO-101.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible, salvo la tasa de exito en el conjunto de validacion propio del banco.
-
-| Evaluacion | Metrica | Resultado |
+| Conjunto | Métrica | Resultado |
 |---|---|---|
-| SO-101 Bench (39 episodios de validacion) | Episodios exitosos | 5/39 (12,8%) en la actualizacion 3000 (checkpoint oficial, paso 048000 de LeRobot) |
-| SO-101 Bench (39 episodios de validacion) | Episodios exitosos | 3/39 en la actualizacion final 6280 |
+| SO-101 Bench val (39 episodios) | Tasa de éxito, checkpoint oficial (update 3000) | 5/39 (12,8 %) |
+| SO-101 Bench val (39 episodios) | Tasa de éxito, update final 6280 | 3/39 (7,7 %) |
 
-No hay datos comparativos con otros modelos en la informacion proporcionada.
+No se han publicado en la información disponible resultados de benchmarks estándar de robótica (por ejemplo, LIBERO o CALVIN) ni comparaciones numéricas con otras políticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Como referencia orientativa basada en el modelo base de 7B, la inferencia en precision completa requeriria del orden de 14-16 GB de VRAM; las estimaciones por cuantizacion no son datos confirmados por el autor.
-- GPU recomendadas: el entrenamiento se realizo sobre 4x A100-80GB. Para inferencia se desconoce la GPU minima declarada.
-- Compatibilidad con GPU de consumo: no disponible. El modelo base de 7B podria caber teoricamente en GPU de consumo con suficiente VRAM, pero el autor no lo confirma.
-- Opciones de despliegue: integracion con LeRobot (carga del checkpoint PEFT sobre el paquete base). El autor menciona `merge_lora_package.py` del repositorio SO-101 Bench (`scripts/FLUX3_fine_tuning/pod/`) para fusionar el adaptador. No se confirman otros servidores de inferencia (vLLM, TGI, Ollama, llama.cpp).
-- Latencia y throughput: no disponibles. La unica referencia temporal es la ejecucion de 32 acciones a 30 Hz y el uso de 8 ticks de historial en inferencia.
+- Entrenamiento documentado: 4 GPU A100 de 80 GB, batch global 128, 36 horas para 6.280 actualizaciones.
+- VRAM de inferencia: no disponible; el repositorio ocupa 13,7 GB e incluye todos los checkpoints, por lo que el adaptador individual es mucho menor, pero no se especifica la huella del modelo base.
+- GPU recomendadas: no disponibles para inferencia; el entrenamiento se validó en A100-80GB.
+- GPU consumer: no confirmado; la ejecución a 30 Hz con chunks de 32 acciones sugiere que se necesita una GPU dedicada, pero no hay datos publicados sobre RTX 4090 u otras.
+- Opciones de despliegue: LeRobot (carga de checkpoints PEFT) y fusión mediante merge_lora_package.py del repositorio SO-101 Bench; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no disponibles más allá de la frecuencia de ejecución de acciones de 30 Hz.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de otros adaptadores o politicas comparables dentro de FLUX 3 Action o de modelos competidores en el mismo banco.
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| SO-101 Bench FLUX 3 Action SO-101 LoRA (este) | LoRA sobre modelo de acción | no disponible | no disponible | 5/39 en SO-101 Bench val | flux-kommunity | Hugging Face |
+| black-forest-labs/flux-3-action-so101 | Modelo base de acción | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otras políticas del benchmark SO-101 Bench | Políticas robóticas | no disponible | no disponible | no disponible en la información proporcionada | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| so101_bench_flux-3-action-so101 | 7B (base) + LoRA rango 32 | No disponible | 5/39 en validacion SO-101 Bench | flux-kommunity | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos suficientes para una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo autonomo: requiere cargarse sobre el paquete base black-forest-labs/flux-3-action-so101 o fusionarse con `merge_lora_package.py`.
-- Rendimiento limitado en validacion: la tasa de exito del checkpoint oficial es 5/39 (12,8%), y el checkpoint final cae a 3/39, lo que indica sobreajuste o degradacion con las actualizaciones.
-- Entrenado sobre datos simulados (`so101_bench_sim`): la transferencia a robot fisico no esta demostrada ni declarada por el autor.
-- Normalizacion especifica del banco: los ficheros de procesador arrastran la normalizacion propia de SO-101 Bench, por lo que usarlo fuera de ese contexto puede degradar el rendimiento.
-- Sesgos conocidos: no disponibles (no se documentan).
-- Riesgo de alucinacion: no disponible como metrica; en el contexto de world action models, el riesgo se manifiesta como predicciones de accion o video incoherentes con la tarea.
-- Limitaciones de contexto e idioma: no disponibles. El autor no declara idiomas soportados ni longitud de contexto.
-- Licencia flux-kommunity: es una licencia de comunidad con posibles restricciones para uso comercial; debe revisarse antes de desplegar en produccion.
-- Cero descargas y cero likes en el momento de la consulta, creado y actualizado con pocos minutos de diferencia (6 de octubre de 2026), lo que sugiere un artefacto reciente y sin validacion externa.
-- No se declaran cuantizaciones ni formatos alternativos a safetensors, lo que puede limitar opciones de despliegue en hardware restringido.
+- Rendimiento bajo: solo 5 de 39 episodios resueltos en validación (12,8 %), y el checkpoint final empeora a 3/39, lo que indica sobreajuste o degradación tras la actualización 3.000.
+- Entrenado únicamente en simulación (5hadytru/so101_bench_sim); no hay evidencia de transferencia a robot real ni de robustez ante cambios de iluminación, cámara o entorno.
+- Dependencia estricta de la normalización del benchmark: los archivos de procesador llevan la normalización propia de SO-101 Bench, por lo que usarlo fuera de ese pipeline puede producir acciones incorrectas.
+- Configuración de inferencia fija (8 ticks de historial, chunks de 42 acciones ejecutando 32 a 30 Hz); desviarse de ella puede invalidar el comportamiento observado.
+- Licencia flux-kommunity: es necesario revisar sus términos antes de cualquier uso comercial, ya que se etiqueta como "other" y no se detallan restricciones en la información disponible.
+- Sin datos de sesgos, alucinación o cobertura idiomática porque no es un modelo de lenguaje; no se documentan evaluaciones de seguridad física del robot.
+- El repositorio de 13,7 GB incluye todos los checkpoints y estados de entrenamiento, lo que complica su descarga y almacenamiento si solo se necesita el adaptador final.
+- No se especifican parámetros totales, contexto ni cuantizaciones, lo que limita la planificación de despliegue.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/5hadytru/so101_bench_flux-3-action-so101
-- Modelo base en Hugging Face: https://huggingface.co/black-forest-labs/flux-3-action-so101
-- Repositorio de codigo FLUX Action: https://github.com/black-forest-labs/flux-action
-- Pagina oficial del modelo FLUX 3 Action: https://bfl.ai/models/flux-3-action
-- Coleccion FLUX 3 Action en Hugging Face: https://huggingface.co/collections/black-forest-labs/flux-3-action
-- Modelo base en ModelScope: https://www.modelscope.cn/models/black-forest-labs/flux-3-action-so101
+- Modelo en Hugging Face: https://huggingface.co/5hadytru/so101_bench_flux-3-action-so101
+- Artículo: https://huggingface.co/papers/2610.36420
+- Página del proyecto: https://so101-bench.github.io/
+- Código: https://github.com/5hadytru/so101_bench
+- Modelo base: https://huggingface.co/black-forest-labs/flux-3-action-so101
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/5hadytru/so101_bench_sim

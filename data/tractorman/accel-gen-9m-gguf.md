@@ -2,101 +2,113 @@
 
 ## Resumen
 
-accel-gen es una familia de modelos de lenguaje de tamano ultrarreducido desarrollada por el equipo 2 del curso ECE382M de la Universidad de Texas en Austin (otoño de 2026), bajo la cuenta de Hugging Face Tractorman. Se trata de modelos Llama entrenados desde cero para servir como banco de pruebas de un acelerador de FPGA (motor A16Q4 sobre una placa Ultra96) que ejecuta la totalidad del forward pass en logica programable. La relevancia es fundamentalmente docente y de investigacion en hardware: demuestran que un transformer completo cabe y funciona en una FPGA de bajo consumo, no que el modelo tenga capacidad cognitiva general util.
+accel-gen-9M-GGUF es un conjunto de modelos de lenguaje de escala extrema (entre 6,3 y 8,3 millones de parámetros) desarrollado por el equipo 2 de la asignatura ECE382M de la Universidad de Texas en Austin durante el otoño de 2026. Se trata de dos Llamas entrenadas desde cero (4 y 6 capas) más dos variantes posteriores no memorizadas (gen-L4nm y gen-L2nm), pensadas específicamente para ejecutar el forward pass completo en lógica programable sobre una FPGA Ultra96 mediante el motor A16Q4 v3 del curso.
 
-Los modelos comparten una receta de preentrenamiento de 3.000 millones de tokens sobre texto general en ingles (FineWeb-Edu y Cosmopedia v2), seguida de un ajuste supervisado y un entrenamiento con cuantizacion (QAT) a Q4_0. La familia incluye variantes de 2, 4 y 6 capas, ademas de las versiones "nm" (non-memorized), que se entrenaron sin exponerse a los conjuntos de evaluacion calificados del curso. El repositorio es de tipo GGUF y su tamano es practicamente despreciable (menos de 5 MB por fichero).
+El problema que abordan es el despliegue de inferencia de lenguaje natural en hardware de muy bajos recursos: cada dimensión del modelo (anchura 288, feed-forward 768, 6 cabezas, vocabulario de 4096) está ajustada a lo que el motor FPGA soporta sin recompilar el bitstream. A diferencia de su predecesor accel-lm-5M, estos modelos se preentrenaron con 3.000 millones de tokens de texto general en inglés, por lo que generan inglés fluido sobre temas arbitrarios.
 
-El dato de parametros totales reportado por safetensors (4.351.392) no coincide con el de la model card para el modelo de 4 capas (6.343.200), por lo que conviene tratar las cifras de parametros con cautela y referirse a las que detalla el autor para cada fichero. La licencia es CC BY-SA 4.0 y el unico idioma declarado es el ingles.
+La relevancia actual es doble: por un lado, son un banco de pruebas reproducible de entrenamiento, cuantización Q4_0 con QAT y despliegue en FPGA; por otro, la model card documenta de forma explícita y poco habitual el fenómeno de memorización del conjunto de evaluación, publicando variantes "no memorizadas" con puntuaciones honestas cercanas al azar. El repositorio acumula 452 descargas y no tiene likes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Llama (tipo `llama` plano en llama.cpp), transformer denso |
-| Parametros totales | 6.343.200 (L4) / 8.335.008 (L6); safetensors reporta 4.351.392 |
-| Parametros activos | no disponible (no es MoE) |
+| Parámetros totales | 6.343.200 (L4 y L4nm), 8.335.008 (L6); 3.355.488 según safetensors del repo |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | Q4_0 puro en todas las matrices (embedding y salida incluidas), normas en F32; entrenamiento con QAT |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantización | Q4_0 en todas las matrices, embeddings y salida (`--pure`), normas en F32 |
+| Idiomas soportados | inglés (en) |
 | Licencia | cc-by-sa-4.0 |
-| Formato de pesos | GGUF (Q4_0), plantilla de chat embebida |
+| Formato de pesos | GGUF (plantilla de chat incluida en el fichero) |
 
-Otros parametros de forma: anchura 288, feed-forward 768 con SwiGLU, 6 cabezas de atencion (head size 48, sin GQA), vocabulario de 4.096 tokens (SentencePiece BPE nuevo con byte fallback) y salida no atada del embedding.
+Otros datos de forma: anchura 288, feed-forward 768 con SwiGLU, 6 cabezas de tamaño 48 sin GQA, vocabulario de 4096 con SentencePiece BPE nuevo y byte fallback, salida desacoplada del embedding (untied). El motor A16Q4 admite de 1 a 6 capas.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer Llama denso y minimalista, con profundidades de 2, 4 o 6 capas segun la variante. Todas las dimensiones (anchura 288, FFN 768, 6 cabezas de 48, contexto 512, vocabulario 4.096) estan elegidas para encajar sin recompilar el bitstream en el motor A16Q4 de la Ultra96, que admite de 1 a 6 capas. El vocabulario se entreno especificamente sobre el texto de preentrenamiento, y la salida no comparte pesos con el embedding.
+La arquitectura es un transformer Llama denso y minimalista, con todas las dimensiones seleccionadas para encajar en el motor A16Q4 de la Ultra96. El entrenamiento se dividió en tres fases. Primero, preentrenamiento con 3.000 millones de tokens (91.552 pasos de lote 64×512) procedentes de FineWeb-Edu `sample-10BT` (ODC-By) y Cosmopedia v2 de `smollm-corpus` (ODC-By), con schedule warmup-stable-decay y learning rate pico de 2e-3, sobre una RTX 3060 Laptop. El modelo de 4 capas tardó 4,9 horas y alcanzó perplejidad de validación 14,7; el de 6 capas tardó 6,9 horas y llegó a 13,2.
 
-El preentrenamiento uso 3.000 millones de tokens (91.552 pasos de 64x512) de FineWeb-Edu `sample-10BT` y Cosmopedia v2 de `smollm-corpus`, con un schedule warmup-stable-decay y learning rate maximo de 2e-3, sobre una RTX 3060 Laptop. El modelo de 4 capas tardo 4,9 horas y alcanzo perplejidad de validacion 14,7; el de 6 capas tardo 6,9 horas y llego a 13,2. Despues se aplico un ajuste de 30 epocas sobre smol-smoltalk de un solo turno, items de validacion de HellaSwag y ARC-Easy en el formato exacto del harness, datos estilo IFEval de nano_wiki y texto plano. Finalmente, un QAT de 10 epocas redondeo cada matriz a Q4_0 en el forward pass, manteniendo las activaciones en coma fija de 16 bits en el motor. Las variantes "nm" se ajustaron con 15 epocas sobre datos disjuntos de los items calificados (44.097 items de HellaSwag train, ARC-Easy train/validacion y ARC-Challenge train/validacion, mas prompts IFEval nuevos).
+La segunda fase fue un ajuste de 30 épocas con smol-smoltalk de un solo turno (Apache 2.0), ítems de validación de HellaSwag y ARC-Easy en el formato exacto del harness del curso, datos estilo IFEval de nano_wiki (CC BY 4.0) verificados por las comprobaciones del harness, y texto plano. La tercera fase aplicó entrenamiento consciente de cuantización (QAT) durante 10 épocas, redondeando cada matriz a Q4_0 en el forward pass, manteniendo solo los pesos cuantizados y las activaciones en coma fija de 16 bits en el motor. La variante gen-L4nm se reentrenó durante 15 épocas excluyendo cualquier ítem duplicado de los pools evaluados (44.097 ítems de HellaSwag train, ARC-Easy train/validación y ARC-Challenge train/validación), con prompts IFEval generados de nuevo.
 
 ## Capacidades
 
-- Generacion de texto fluido y sobre el tema en ingles general, gracias al preentrenamiento de 3.000 millones de tokens.
-- Conversacion de un solo turno mediante plantilla de chat embebida (formato `mensaje de usuario + "\n" + respuesta del asistente`).
-- Seguimiento de instrucciones de formato estilo IFEval (la variante nm alcanza un 83,9% de comprobaciones superadas en 400 prompts retenidos).
-- Respuesta a items de eleccion multiple en el formato exacto del harness del curso (HellaSwag, ARC-Easy).
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito.
-- Multilingue: no; solo ingles.
-- No se ha publicado informacion sobre capacidades de codigo o matematicas; por su tamano y datos de entrenamiento no son esperables.
+- Generación de texto en inglés fluido y sobre tema, gracias al preentrenamiento con 3.000 millones de tokens de texto general.
+- Conversación de un solo turno mediante plantilla de chat incluida en el GGUF (formato `mensaje de usuario + "\n" + respuesta del asistente`).
+- Seguimiento de instrucciones de formato: el modelo gen-L4nm pasa el 83,9% de las comprobaciones en 400 prompts estilo IFEval retenidos.
+- Respuesta a ítems de elección múltiple en el formato exacto del harness del curso (HellaSwag, ARC-Easy).
+- Inferencia completa en FPGA (motor A16Q4, modo MRD, un núcleo A53 a 300 MHz, un hilo).
+- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión, audio ni modo de pensamiento. El contexto está limitado a 512 tokens.
 
 ## Casos de uso
 
-- Docencia e investigacion en aceleracion hardware: el modelo sirve como carga de trabajo de referencia para validar el motor A16Q4 y medir decodificacion (308-372 tok/s) en una Ultra96 a 300 MHz con un solo nucleo A53.
-- Pruebas de integracion de pipelines llama.cpp: al ser GGUF Q4_0 puro con plantilla embebida, es util para verificar el soporte de cuantizacion, tokenizador SentencePiece y plantillas en herramientas de inferencia.
-- Benchmarking de cuantizacion: permite comparar el impacto de QAT a Q4_0 frente a cuantizacion post-entrenamiento en modelos minusculos y reproducir las cifras de perplejidad (14,7 y 13,2).
-- Generacion de texto de relleno o sintetico en ingles para pruebas de sistemas de enrutado, formateo o UI, donde la correccion factual no es requisito.
-- Ejemplo educativo de ajuste fino y evaluacion: el contraste entre gen-L4 (memorizado) y gen-L4nm (no memorizado) ilustra de forma concreta el riesgo de contaminacion de datos en benchmarks.
-- Prototipado de asistentes conversacionales de un solo turno en entornos con restricciones extremas de memoria (menos de 5 MB de pesos), como demos en FPGA o microcontroladores.
+- Docencia y laboratorio de arquitecturas de aceleradores: el modelo sirve como carga de trabajo realista y reproducible para validar un motor de inferencia en FPGA, con bitstream y dimensiones fijas y puntuaciones medidas en placa.
+- Benchmark de cuantización Q4_0 con QAT: permite estudiar el impacto del redondeo a 4 bits en el forward pass sobre perplejidad y precisión en tareas de formato, con checkpoints públicos y hashes SHA-256.
+- Estudio de memorización y contaminación de benchmarks: las variantes nm documentan de forma cuantitativa la diferencia entre puntuar por recall del pool de evaluación (100,0) y capacidad real (36,4 en gen-L4nm, cerca del azar en elección múltiple).
+- Generación de texto de relleno o demostración en dispositivos de muy bajos recursos: con 3,7 MB por fichero Q4_0 y 372 tok/s en Ultra96, encaja en demos embebidas de inglés sobre temas generales.
+- Prueba de pipelines de entrenamiento desde cero a pequeña escala: receta completa (preentrenamiento, SFT, QAT) ejecutable en una única GPU de portátil en menos de 7 horas por modelo.
+- Evaluación de arneses de evaluación: los datos del curso y los formatos del harness permiten comparar implementaciones de scoring de HellaSwag, ARC-Easy e IFEval sobre modelos de tamaño trivial.
+- No es adecuado para atención al cliente, generación de código en producción, respuesta a preguntas factuales ni ningún escenario donde la corrección importe.
 
 ## Benchmarks y rendimiento
 
-Resultados del harness del curso (50 items: 20 HellaSwag, 20 ARC-Easy, 10 IFEval), sobre Ultra96 con motor A16Q4 en modo MRD (un nucleo A53 a 300 MHz, 1 hilo):
+Harness del curso (50 ítems: 20 HellaSwag, 20 ARC-Easy, 10 estilo IFEval), Ultra96 con motor A16Q4 en modo MRD, un núcleo A53 a 300 MHz, un hilo, sin timeouts ni errores:
 
-| Modelo | Puntuacion | HellaSwag | ARC-Easy | IFEval | Decodificacion |
+| Modelo | Puntuación | HellaSwag | ARC-Easy | IFEval | Decodificación |
 |---|---:|---:|---:|---:|---:|
 | gen-L4 | 100,0 | 100,0 | 100,0 | 100,0 | 372 tok/s |
 | gen-L6 | 100,0 | 99,95 | 100,0 | 100,0 | 308 tok/s |
 | gen-L4nm | 36,4 | 16,3 | 29,7 | 90,0 | 350 tok/s |
 
-En CPU (5 semillas) la puntuacion fue de 99,9 a 100,0 para ambos modelos memorizados. En items retenidos de las mismas pools, gen-L4nm obtiene 30,0% en ARC-Easy, 24,5% en HellaSwag y 83,9% de comprobaciones superadas en 400 prompts IFEval. Los modelos memorizados, en items de eleccion multiple no vistos, caen al azar: gen-L4 logra 25,8% en ARC-Challenge y 23,5% en HellaSwag retenido; gen-L6, 27,2% y 24,5% respectivamente.
+En CPU con 5 semillas, la puntuación del harness fue de 99,9 a 100,0 para ambos modelos originales, en portátil x86 y, para gen-L4, también en servidor x86.
+
+Generalización fuera de los pools vistos (elección múltiple):
+
+| Modelo | ARC-Challenge | HellaSwag retenido |
+|---|---:|---:|
+| gen-L4 | 25,8% | 23,5% |
+| gen-L6 | 27,2% | 24,5% |
+
+gen-L4nm sobre 1.200 ítems retenidos de los pools evaluados: ARC-Easy 30,0%, HellaSwag 24,5%, e IFEval-style 83,9% de comprobaciones superadas en 400 prompts retenidos. En preguntas abiertas de prueba, cada modelo acertó aproximadamente 3 de 20.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: los ficheros pesan entre 3,6 y 4,8 MB, por lo que caben en cualquier equipo; no se requiere GPU.
-- VRAM estimada: practicamente despreciable (menos de 10 MB incluyendo overhead de runtime); no disponible una cifra oficial.
-- GPU recomendadas: no aplica; el modelo se entreno en una RTX 3060 Laptop, pero la inferencia no necesita GPU.
-- Cabe en cualquier GPU de consumo e incluso en sistemas embebidos; el objetivo declarado es la Ultra96 con FPGA.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF) y cualquier runtime compatible con GGUF; endpoints compatibles segun los tags del repositorio.
-- Rendimiento: 308-372 tok/s de decodificacion en Ultra96 con motor A16Q4 (1 hilo, 300 MHz); no disponible el throughput en CPU o GPU.
+- VRAM estimada para inferencia: inferior a 1 GB en cualquier cuantización; los ficheros Q4_0 pesan 3.672.896 bytes (L4 y L4nm) y 4.798.304 bytes (L6).
+- Cabe en cualquier GPU de consumo, incluida una RTX 3060 Laptop (usada para el entrenamiento) y GPUs integradas; también en CPU x86 y en ARM.
+- Despliegue previsto: motor A16Q4 v3 en FPGA Ultra96 (lógica programable, un núcleo A53 a 300 MHz), con 372 tok/s (L4) y 308 tok/s (L6) en decodificación.
+- Despliegue alternativo: llama.cpp y cualquier runtime compatible con GGUF (Ollama, servidores de endpoints compatibles); la model card indica compatibilidad con endpoints.
+- Entrenamiento reproducible en una sola RTX 3060 Laptop: 4,9 horas (L4) y 6,9 horas (L6) para el preentrenamiento.
+- Throughput en CPU: no se publican cifras de tok/s en CPU, solo puntuaciones del harness.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Puntuacion harness | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| accel-gen gen-L4 | 6,3 M | 512 | 100,0 (memorizado) / 36,4 (nm) | CC BY-SA 4.0 | Hugging Face |
-| accel-lm-5M | ~5 M | no disponible | no disponible | no disponible | Hugging Face (mismo autor) |
-| SmolLM (familia) | 135 M-1,7 B | 2.048+ | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Puntuación harness | Notas |
+|---|---:|---:|---|---:|---|
+| accel-gen gen-L4 | 6,34 M | 512 | cc-by-sa-4.0 | 100,0 (memorizado) | 372 tok/s en Ultra96 |
+| accel-gen gen-L6 | 8,34 M | 512 | cc-by-sa-4.0 | 100,0 (memorizado) | 308 tok/s en Ultra96 |
+| accel-gen gen-L4nm | 6,34 M | 512 | cc-by-sa-4.0 | 36,4 (honesto) | 350 tok/s en Ultra96 |
+| accel-lm-5M (predecesor del mismo equipo) | no disponible | no disponible | no disponible | no disponible | Sin preentrenamiento general; solo escribe inglés fluido en temas vistos |
 
-No se dispone de datos de benchmarks comparables entre accel-gen y modelos de proposito general de tamano similar; la comparacion directa con SmolLM u otros modelos minusculos no es posible con la informacion disponible.
+No se dispone de datos de benchmarks de modelos comparables de terceros en la información proporcionada; la comparación con alternativas comerciales o de investigación de tamaño similar no está disponible.
 
 ## Limitaciones y advertencias
 
-- La puntuacion de 100,0 de gen-L4 y gen-L6 procede de entrenar sobre las mismas pools de items calificados, no de capacidad general; en items no vistos caen al azar (23-27%).
-- Los modelos responden con ingles fluido y sobre el tema pero suelen equivocarse: alrededor de 3 de 20 preguntas abiertas correctas; no son fiables para datos factuales.
-- Tienden a repetirse en respuestas largas.
-- Contexto muy limitado (512 tokens) y vocabulario de solo 4.096 tokens.
-- Solo ingles; sin soporte multilingue.
-- Licencia CC BY-SA 4.0: permite uso comercial pero obliga a atribucion y a compartir obras derivadas bajo la misma licencia.
-- No soportan tool calling, agentes ni razonamiento multi-paso; no aptos para produccion con requisitos de fiabilidad.
-- El dato de parametros de safetensors (4.351.392) difiere del de la model card; verificar antes de cualquier calculo de recursos.
+- La puntuación de 100,0 de gen-L4 y gen-L6 proviene de entrenar sobre los pools de ítems evaluados, no de capacidad general; en ítems no vistos ambos rondan el azar (25%).
+- Alto riesgo de alucinación: responden con inglés fluido y sobre tema pero normalmente incorrecto; en preguntas abiertas acertaron unas 3 de 20.
+- Tendencia a repetirse en respuestas largas.
+- Contexto máximo de 512 tokens, insuficiente para conversaciones multi-turno largas o documentos.
+- Solo inglés; no hay soporte multilingüe.
+- Sin tool calling, agentes, visión ni audio.
+- Licencia cc-by-sa-4.0: permite uso comercial con atribución y compartir-al-igual, lo que obliga a licenciar las obras derivadas bajo la misma licencia; conviene revisar implicaciones antes de producción.
+- El repositorio declara 3.355.488 parámetros en safetensors frente a los 6.343.200 y 8.335.008 de la model card; la discrepancia no está explicada en la información disponible.
+- No usar para atención al cliente, asesoramiento, código en producción ni ningún caso donde la exactitud factual sea requisito.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tractorman/accel-gen-9M-GGUF
-- FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- smollm-corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
-- smol-smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
-- HellaSwag: https://huggingface.co/datasets/Rowan/hellaswag
-- ARC: https://huggingface.co/datasets/allenai/ai2_arc
-- nano_wiki: https://huggingface.co/datasets/sixf0ur/nano_wiki
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Modelo en Hugging Face: https://huggingface.co/Tractorman/accel-gen-9M-GGUF
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset smollm-corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
+- Dataset smol-smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Dataset HellaSwag: https://huggingface.co/datasets/Rowan/hellaswag
+- Dataset ARC: https://huggingface.co/datasets/allenai/ai2_arc
+- Dataset nano_wiki: https://huggingface.co/datasets/sixf0ur/nano_wiki
+- Curso ECE382M (UT Austin): no disponible en la información proporcionada
+- Paper o blog del motor A16Q4: no disponible en la información proporcionada

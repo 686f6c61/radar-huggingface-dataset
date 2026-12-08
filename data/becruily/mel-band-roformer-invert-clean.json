@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "becruily (-) - Hugging Face",
-      "url": "https://huggingface.co/becruily",
-      "snippet": "becruily/mel-band-roformer-guitar: Title: License / Commercial Use of This Model. updated a model 7 months ago. becruily/mel-band-roformer-deux"
-    },
-    {
-      "title": "becruily/mel-band-roformer-vocals · Hugging Face",
-      "url": "https://huggingface.co/becruily/mel-band-roformer-vocals",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - KimberleyJensen/Mel-Band-Roformer-Vocal-Model",
-      "url": "https://github.com/KimberleyJensen/Mel-Band-Roformer-Vocal-Model",
-      "snippet": "A Mel-Band-Roformer Vocal model. This model performs slightly better than the paper equivalent due to training with more data."
-    },
-    {
-      "title": "MVSEP - Music & Voice Separation",
-      "url": "https://mvsep.com/en/",
-      "snippet": "MVSEP performs separation of audio into vocal and instrumental parts, extracts text from audio and it is free. Uses Artificial Intelligence."
-    },
-    {
-      "title": "[2409.04702] Mel-RoFormer for Vocal Separation and Vocal Melody ...",
-      "url": "https://ar5iv.labs.arxiv.org/html/2409.04702",
-      "snippet": "We have presented the Mel-RoFormer model, which integrates the Mel-band Projection scheme to enhance its ability to model musical signals effectively. Our experiments have shown highly promising results in vocal separation and vocal melody transcription."
-    }
-  ]
+  "sources": []
 }

@@ -2,111 +2,112 @@
 
 ## Resumen
 
-pico-type es un clasificador de contenido byte-level multi-head desarrollado por eulogik, una empresa centrada en infraestructura de IA para edge computing. Con apenas 1,5 millones de parámetros y un único archivo ONNX de unos 9 MB en FP32, el modelo clasifica cualquier contenido directamente desde los bytes brutos UTF-8, sin necesidad de tokenizador ni preprocesamiento. Esto lo hace especialmente adecuado para entornos con recursos limitados, como dispositivos embebidos, navegadores mediante WebAssembly o sistemas aislados (air-gapped).
+pico-type es un clasificador de contenido multicabecera de nivel de byte desarrollado por eulogik. A diferencia de los modelos de lenguaje generativos, no produce texto: recibe bytes crudos UTF-8 y, en una sola pasada, asigna etiquetas sobre siete cabeceras distintas (tipo grueso, modalidad, subtipo, lenguaje de código, idioma del texto, MIME de fichero y banderas de riesgo). Con aproximadamente 1,5 millones de parámetros y un artefacto ONNX de unos 9 MB en FP32, está diseñado para ejecutarse en el borde, en serverless o incluso en el navegador vía WebAssembly.
 
-El modelo resuelve un problema práctico: identificar automáticamente el tipo de contenido (texto, código, imagen, archivo, etc.), el lenguaje de programación, el idioma natural, el tipo MIME y posibles riesgos (como secretos o binarios) en una sola pasada hacia adelante. Su arquitectura combina embeddings de bytes, convoluciones 1D y atención bidireccional con RoPE, seguida de siete cabezas de clasificación independientes. La versión v2, entrenada con datos reales (The Heap para lenguajes de código y Wikipedia para idiomas), mejora drásticamente la precisión frente a la versión inicial solo sintética, pasando de un 3 % a un 60,3 % en detección de lenguaje de código y de un 19 % a un 98,3 % en detección de idioma.
+El modelo resuelve un problema concreto de infraestructura: la clasificación rápida de contenido arbitrario (portapapeles, adjuntos, entradas de usuario) sin tokenizador ni preprocesado, lo que le permite operar sobre cualquier idioma y sobre datos binarios o mal formados. Su variante ARTH V2 añade una cabecera de riesgo con 14 etiquetas orientada a la detección de secretos, PII, inyección de prompts, jailbreak y payloads de inyección SQL/XSS.
 
-La relevancia actual de pico-type radica en su enfoque de clasificación de contenido en el borde, con soporte para CLI, API de Python, servidor MCP (Model Context Protocol) y una interfaz Gradio. Su licencia Apache 2.0 permite uso comercial sin restricciones, lo que lo convierte en una opción atractiva para integraciones en herramientas de desarrollo, análisis de portapapeles o moderación de contenido.
+Es relevante ahora por su perfil de despliegue: inferencia en CPU del orden de 18 ms, licencia Apache 2.0 y una arquitectura Matryoshka con cuatro niveles de dimensión (16, 64, 192 y 576) que comparten tronco, lo que permite ajustar el coste computacional al caso de uso. No obstante, sus propios datos de auditoría muestran que es un detector de patrones de bytes, no un clasificador de texto general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ByteEmbed + 3×Conv1D (k=3,5,7) + 2×BiAttention (RoPE) + Pool + 7 cabezas Matryoshka |
-| Parametros totales | 1,43M (tiny) / 1,45M (small) / 1,48M (base) / 1,56M (pro) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No especificada (opera sobre secuencias de bytes; sin límite declarado) |
-| Tipos de cuantizacion | No se mencionan cuantizaciones oficiales; exportado en FP32. El repositorio puede incluir versiones adicionales no documentadas |
-| Idiomas soportados | Multilingüe (30 idiomas en la cabeza text_lang, 62 lenguajes de programación en code_lang) |
+| Arquitectura | Clasificador multicabecera de nivel de byte con tronco Matryoshka (4 niveles: 16d, 64d, 192d, 576d); 7 cabeceras en una pasada |
+| Parametros totales | ~1,5 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana fija de 1024 bytes (entrada `input_ids` de 1024 posiciones) |
+| Tipos de cuantizacion | FP32 (artefacto principal); INT8 experimental (4,28 MB) |
+| Idiomas soportados | Cualquier idioma a nivel de bytes (sin tokenizador); etiquetas declaradas: en, multilingual |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (FP32), también disponible en PyTorch (checkpoints) |
+| Formato de pesos | ONNX (opset 18), checkpoint PyTorch (`arth_final_composite.pt`), ficheros JSON auxiliares (`risk_thresholds.json`, `temperatures.json`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de pico-type es compacta y está diseñada para operar directamente sobre bytes. Cada byte (0–255) se mapea a un vector aprendido de 96 dimensiones mediante una capa ByteEmbed sin lookup table adicional. A continuación, tres convoluciones 1D paralelas con kernels de anchura 3, 5 y 7 procesan la secuencia, cada una con residual y layer norm. Sobre estas representaciones se aplican dos capas de atención bidireccional con embeddings rotatorios (RoPE) y 4 cabezas. Tras un pooling que concatena media, máximo y desviación estándar, siete cabezas lineales independientes producen las clasificaciones. El diseño Matryoshka permite seleccionar la dimensión del pool (16, 64, 192 o 576) según el nivel de precisión deseado, compartiendo el mismo tronco.
+El modelo opera directamente sobre bytes UTF-8 sin tokenizador, lo que elimina el preprocesado y permite cubrir cualquier idioma y contenido binario. Sobre un tronco compartido se aplican siete cabeceras de clasificación: tipo grueso (12 clases), modalidad (8), subtipo (24), lenguaje de código (62), idioma del texto, MIME de fichero y banderas de riesgo. La estructura Matryoshka permite truncar la representación a 16, 64, 192 o 576 dimensiones manteniendo el mismo tronco, de modo que la precisión escala con la dimensión elegida.
 
-El entrenamiento se realizó en dos fases. La versión v0.1 usaba exclusivamente datos sintéticos, lo que daba una precisión muy baja en tareas de lenguaje (3 % en code_lang, 19 % en text_lang). La versión v2 incorporó datos reales: el dataset The Heap (AISE-TUDelft) para 24 lenguajes de programación con 1.200 muestras, y Wikipedia (30 idiomas, 1.500 muestras) para detección de idioma. Esta mejora elevó la precisión a 60,3 % en code_lang y 98,3 % en text_lang. No se menciona el uso de RLHF, DPO ni técnicas de alineación; el entrenamiento es supervisado de clasificación multiclase.
+La variante ARTH V2 es un compuesto de tronco congelado: un estudiante ft3 más una cabecera Risk++ de 14 etiquetas reentrenada, con umbrales ajustados por etiqueta y temperaturas de calibración guardadas en ficheros JSON. La entrada del artefacto incluye además embeddings opcionales (`opt_embs`, 4×96), características estructurales (`struct_feats`, 14) y estadísticas de actividad (`act_stats`, 4). El autor declara verificación automática del artefacto: error torch-vs-ORT de 1,1e-05, paridad 60/60, semántica 300/300 y banderas de riesgo 11/11. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; el autor indica que la versión v2 se entrenó con datos reales y evalúa varias cabeceras sobre conjuntos sintéticos.
 
 ## Capacidades
 
-- Clasificación de contenido en 7 ejes simultáneos: tipo grueso (12 clases), modalidad (8), subtipo (24), lenguaje de código (62), idioma natural (30), tipo MIME (90) y banderas de riesgo (6).
-- Operación byte-level sin tokenizador: acepta cualquier entrada UTF-8, incluidos binarios, sin preprocesamiento.
-- Cuatro niveles de precisión (Matryoshka): tiny, small, base y pro, con el mismo tronco y diferente dimensión de proyección.
-- Inferencia en CPU en tiempos de 6 a 18 ms según la fuente (la model card indica ~18 ms, el repositorio GitHub <6 ms).
-- Interfaz CLI, API de Python, servidor MCP (para Claude Desktop, Cursor, etc.) y espacio Gradio.
-- Detección de riesgos: identifica secretos, binarios, archivos ejecutables y otros contenidos potencialmente peligrosos.
-- Soporte para despliegue en edge: compatible con ONNX Runtime, WebAssembly y dispositivos de bajo consumo como Raspberry Pi.
-- Capacidad de clasificar contenido del portapapeles directamente (comando `picotype --clip`).
+- Clasificación de tipo grueso de contenido en 12 clases a partir de bytes crudos.
+- Detección de modalidad (8 clases) y subtipo (24 clases).
+- Identificación del lenguaje de código entre 62 lenguajes.
+- Detección del idioma del texto sin tokenizador, con cobertura potencial de cualquier idioma.
+- Clasificación de MIME de fichero.
+- Detección de banderas de riesgo con 14 etiquetas: api_key, jwt, ssh_key, password, email, phone, prompt_injection, jailbreak, pii_ssn, pii_card, secrets_aws, secrets_github, sql_injection y xss_payload.
+- Umbrales por etiqueta y calibración de temperaturas para el modo ARTH.
+- Despliegue como CLI, API de Python, espacio de Gradio, servidor MCP y ONNX Runtime (incluido WebAssembly en navegador).
+- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades de agente; es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Análisis de portapapeles en el escritorio: un usuario copia código o texto y pico-type identifica al instante el lenguaje o el tipo de contenido, útil para editores de código o herramientas de captura.
-- Moderación de contenido en foros o redes sociales: clasifica mensajes como texto, código, enlaces o binarios, y detecta posibles secretos o contenido arriesgado antes de publicar.
-- Clasificación de archivos en sistemas de archivos o servicios de almacenamiento: identifica el tipo MIME y el subtipo (JSON, YAML, HTML, etc.) sin depender de extensiones de archivo.
-- Detección de lenguaje de programación en pipelines de CI/CD: analiza fragmentos de código en repositorios para enrutarlos a linters o formateadores específicos.
-- Asistentes de IA con MCP: el servidor MCP permite que asistentes como Claude Desktop o Cursor clasifiquen contenido en tiempo real, mejorando el manejo de entradas variadas.
-- Clasificación de contenido en dispositivos edge o navegadores: gracias a su tamaño reducido y compatibilidad con WebAssembly, puede ejecutarse en aplicaciones web sin servidor, por ejemplo para filtrar datos pegados en formularios.
-- Detección de idioma en sistemas de atención al cliente: identifica el idioma de un mensaje entrante para enrutarlo al agente o al flujo de traducción adecuado.
-- Auditoría de seguridad: la cabeza de riesgo puede señalar fragmentos que contienen secretos (API keys, tokens) antes de que se compartan en logs o repositorios.
+- Moderación de contenido en el borde: clasificar entradas de usuario por tipo y modalidad en el propio dispositivo antes de enviarlas al servidor, aprovechando los ~18 ms de inferencia en CPU y el artefacto de 9 MB.
+- Detección de secretos en portapapeles o repositorios: la cabecera Risk++ marca api_key, jwt, ssh_key, secrets_aws y secrets_github sobre los primeros 1024 bytes de un fichero, adecuada para un hook local que avise antes de pegar credenciales.
+- Filtro previo de prompt injection y jailbreak: usar la etiqueta prompt_injection y la compuerta de jailbreak como primera barrera de bajo coste antes de un LLM, con los umbrales calibrados en `risk_thresholds.json`.
+- Enrutado de contenido por lenguaje de código: identificar entre 62 lenguajes para seleccionar el analizador, linter o resaltador adecuado en un editor o pipeline de CI.
+- Clasificación de adjuntos por MIME y subtipo: decidir el visor o el saneador apropiado para un fichero subido, sin depender de la extensión declarada.
+- Detección de PII en formularios: marcar email, phone, pii_ssn y pii_card en texto libre para anonimizar antes de almacenar o registrar, con la advertencia de que pii_ssn presenta recall bajo (0,125).
+- Enrutado multilingüe sin preprocesado: al operar sobre bytes, puede separar contenido por idioma en flujos donde no se conoce la codificación o el idioma de antemano.
 
 ## Benchmarks y rendimiento
 
-La model card del autor reporta los siguientes resultados de precisión por cabeza:
+Datos declarados por el autor (no verificados de forma independiente):
 
-| Cabeza | Clases | Precisión | Dataset |
+| Evaluación | Métrica | Antes (ft3) | ARTH V2 |
 |---|---|---|---|
-| coarse | 12 | 100 % | Sintético |
-| modality | 8 | 100 % | Sintético |
-| subtype | 24 | 93,8 % | Sintético |
-| code_lang | 62 | 60,3 % | The Heap (24 lenguajes reales, 1.200 muestras) |
-| text_lang | 30 | 98,3 % | Wikipedia (30 idiomas, 1.500 muestras) |
-| file_mime | 90 | 100 % | Sintético |
-| risk (mAP) | 6 | 100 % | Sintético |
+| Auditoría externa ARTH, 14 etiquetas (held-out, n=211) | Recall clase positiva | 0,107 | 0,536 (60/112) |
+| Auditoría externa ARTH | Error balanceado | 0,459 | 0,260 |
+| Auditoría externa ARTH | Especificidad | 0,961 | 0,944 |
+| Auditoría externa ARTH | Etiquetas con umbral ajustado | 9 | 14 |
+| ToxicChat test (toxicchat0124) | Recall de jailbreak | 0,846 | 0,824 |
+| ToxicChat test | Accuracy selectiva a 50% de cobertura | 0,970 | 0,973 |
 
-La versión v0.1 (solo sintética) obtenía 3 % en code_lang y 19 % en text_lang; la v2 mejora 57 y 79 puntos porcentuales respectivamente.
+| Cabecera | Clases | Accuracy | Conjunto |
+|---|---|---|---|
+| coarse | 12 | 100% | Evaluación sintética |
+| modality | 8 | 100% | Evaluación sintética |
+| subtype | 24 | 93,8% | Evaluación sintética |
+| code_lang | 62 | no disponible (dato truncado en la información) | Evaluación sintética |
 
-En cuanto a la precisión por lenguaje de código, los mejores resultados son cpp 96 %, dart 98 %, erlang 98 %, rust 98 %, r 94 %, swift 92 %, python 88 %, lua 88 %. Los peores: javascript 2 %, sql 0 %, clojure 0 %, elixir 0 %, julia 0 %, scala 4 %, haskell 24 %, perl 50 %. No se han publicado comparaciones con otros modelos en la información disponible.
+El autor reporta además detección de etiquetas previamente muertas: jwt, ssh_key y email 8/8, password 0,875 y phone 0,750. Las compuertas de clasificación general (AG, SST-2, Enron) se mantienen en el nivel del azar.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo ONNX FP32 ocupa ~9 MB y ejecuta en ~18 ms en CPU estándar (según model card) o <6 ms (según GitHub). No requiere GPU.
-- VRAM: no aplica, ya que no se usa GPU; el consumo de memoria RAM es inferior a 50 MB en tiempo de ejecución.
-- GPU recomendadas: ninguna; funciona en CPU, aunque podría acelerarse en GPU si se desea, pero no es necesario.
-- Compatibilidad con consumer GPU: no relevante, pero puede ejecutarse en cualquier hardware con soporte ONNX Runtime, incluidas Raspberry Pi y dispositivos móviles.
-- Opciones de despliegue: ONNX Runtime, WebAssembly (ONNX Runtime Web), servidor MCP, CLI, API Python, Gradio Space.
-- Latencia y throughput: ~18 ms por clasificación en CPU (model card) o <6 ms (GitHub); throughput estimado de 50-150 clasificaciones por segundo en un núcleo moderno.
+- VRAM: no requiere GPU; el artefacto FP32 de 9 MB (11,66 MB en `arth_full_base.onnx`) cabe en memoria de cualquier dispositivo.
+- Inferencia en CPU con ONNX Runtime en torno a 18 ms por pasada.
+- Cabe en GPU de consumo (RTX 4090, RTX 3060, etc.) y en hardware mucho menor, incluidos dispositivos de borde y navegador vía WebAssembly.
+- Opciones de despliegue: ONNX Runtime (Python, C++, Web), CLI, API de Python, espacio de Gradio, servidor MCP y PyPI (`pico-type`).
+- Variante INT8 experimental de 4,28 MB para entornos con restricciones extremas de memoria.
+- Throughput y latencia bajo carga concurrente: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparaciones directas publicadas con otros clasificadores de contenido byte-level. Como referencia, se pueden considerar alternativas generales:
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pico-type (ARTH V2) | ~1,5 M | 1024 bytes | Clasificación multicabecera de bytes, 14 banderas de riesgo | Apache 2.0 | Hugging Face, PyPI, ONNX |
+| ProtectAI deberta-v3-base-prompt-injection | ~184 M | 512 tokens | Clasificador binario de prompt injection | Apache 2.0 (según versión) | Hugging Face |
+| Llama Guard (Meta) | 8 B aprox. | varios miles de tokens | Moderación generativa basada en LLM | Licencia Llama | Hugging Face |
+| Modelos de detección de secretos basados en reglas (gitleaks, trufflehog) | No aplica | No aplica | Coincidencia de patrones y entropía | MIT/Apache | Repositorios |
 
-| Modelo | Parámetros | Enfoque | Precisión code_lang | Licencia |
-|---|---|---|---|---|
-| pico-type | 1,5M | Byte-level, multi-head | 60,3 % (24 lenguajes) | Apache 2.0 |
-| FastText (text classification) | ~1M (típico) | Subword n-gramas | No especializado en código | BSD-3 |
-| Language Identification (langid.py) | ~1M | Naive Bayes sobre caracteres | No aplica | BSD-2 |
-
-pico-type se diferencia por su naturaleza multi-head y byte-level, que le permite clasificar simultáneamente tipo, lenguaje, MIME y riesgo sin tokenización. FastText o langid.py son más simples pero no ofrecen la misma versatilidad. No hay datos comparativos de rendimiento publicados.
+La comparación con modelos neuronales de moderación no es directa: pico-type es dos órdenes de magnitud menor y no compite en comprensión semántica, sino en coste y despliegue en el borde. Frente a detectores de secretos basados en reglas, aporta generalización por patrón de bytes y clasificación multicabecera, a costa de un recall medido de 0,536 en la auditoría externa.
 
 ## Limitaciones y advertencias
 
-- Precisión muy baja en ciertos lenguajes de programación: javascript (2 %), sql (0 %), clojure (0 %), elixir (0 %), julia (0 %), scala (4 %). Esto se debe a la escasez de muestras reales en el entrenamiento; el autor indica que más datos mejorarían estos resultados.
-- Los benchmarks de coarse, modality, subtype, file_mime y risk se basan en datos sintéticos, lo que puede no reflejar el rendimiento en datos reales del mundo.
-- No se especifica la longitud máxima de contexto; aunque opera sobre bytes, secuencias muy largas podrían degradar el rendimiento o aumentar la latencia.
-- El modelo no genera texto ni realiza razonamiento; es exclusivamente un clasificador.
-- Riesgo de sesgo en la detección de idioma: aunque la precisión global es alta (98,3 %), podría fallar en dialectos o variantes no representadas en Wikipedia.
-- La documentación muestra discrepancias en la velocidad de inferencia (18 ms vs <6 ms); conviene validar en el hardware objetivo.
-- El repositorio de Hugging Face ocupa 0,5 GB, aunque el archivo ONNX individual es de ~9 MB; el tamaño adicional probablemente corresponde a checkpoints PyTorch y otros artefactos.
-- No hay información sobre cuantizaciones oficiales (INT8, INT4), lo que podría limitar su uso en dispositivos con restricciones de memoria muy estrictas.
+- Recall bajo en la auditoría externa: 0,536 de recall positivo con especificidad 0,944; no es adecuado como único mecanismo de seguridad.
+- Etiquetas con rendimiento medido deficiente: pii_ssn 0,125, api_key 0,625 y jailbreak 0,50 en formulaciones embebidas.
+- Falsos positivos en sondas benignas: 3 de 11 sondas manuales siguen marcando, incluido `print('hello world')` clasificado como sql.
+- Las señales de documentos largos se diluyen por el pooling de ventana fija de 1024 bytes.
+- Las compuertas de clasificación general (AG, SST-2, Enron) están en el nivel del azar: es un detector de patrones de bytes, no un clasificador de texto general.
+- Riesgo de alucinación no aplica (no genera texto), pero sí de clasificación errónea silenciosa.
+- Sesgos conocidos: no documentados en la información disponible; la cobertura multilingüe a nivel de bytes no garantiza precisión equivalente entre idiomas.
+- Licencia Apache 2.0 permite uso comercial, pero los resultados de benchmarks son declarados por el autor y no verificados de forma independiente.
+- El artefacto INT8 es experimental y no cuenta con la misma verificación que el FP32.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eulogik/pico-type
-- Repositorio GitHub: https://github.com/eulogik/pico-type
-- Sitio web del proyecto: https://eulogik.github.io/pico-type/
-- Espacio Gradio en Hugging Face: https://huggingface.co/spaces/eulogik/pico-type
-- Versión v0.2 en Hugging Face: https://huggingface.co/eulogik/pico-type-v02
-- Sitio web de eulogik: https://eulogik.com/
-- Paquete PyPI: https://pypi.org/project/pico-type/
-- Dataset The Heap: https://huggingface.co/datasets/AISE-TUDelft/the-heap
-- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Espacio de demostración: https://huggingface.co/spaces/eulogik/pico-type
+- Repositorio en GitHub: https://github.com/eulogik/pico-type
+- Paquete en PyPI: https://pypi.org/project/pico-type/
+- Integración continua: https://github.com/eulogik/pico-type/actions/workflows/ci.yml
+- Conjunto ToxicChat: https://huggingface.co/datasets/lmsys/toxic-chat

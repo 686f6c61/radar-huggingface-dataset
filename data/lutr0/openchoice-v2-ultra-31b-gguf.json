@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Lutr0/OpenChoice-v2-Ultra-31B-GGUF",
+  "slug": "lutr0-openchoice-v2-ultra-31b-gguf",
+  "author": "Lutr0",
+  "url": "https://huggingface.co/Lutr0/OpenChoice-v2-Ultra-31B-GGUF",
+  "created_at": "2026-12-08T09:39:47.000Z",
+  "updated_at": "2026-12-08T09:45:51.000Z",
+  "license": "mit-and-apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "openchoice",
+    "decision-model",
+    "cpu",
+    "vision",
+    "en",
+    "base_model:baselabs/bison-1",
+    "base_model:quantized:baselabs/bison-1",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 32106631740,
+  "parameters_human": "32.11B",
+  "storage_bytes": 21756868666,
+  "storage_human": "21.8 GB",
+  "context_length": 262144,
+  "base_model": "baselabs/bison-1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "PreTrainBench",
   "url": "https://huggingface.co/PreTrainBench/claude-opus-5.5-1048-gpu-hours",
   "created_at": "2026-11-09T15:21:55.000Z",
-  "updated_at": "2026-12-07T00:24:44.000Z",
+  "updated_at": "2026-12-07T11:51:04.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 182,
+  "downloads_30d": 214,
   "trending_score": 0,
   "parameters": 1795286016,
   "parameters_human": "1.80B",

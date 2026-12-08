@@ -2,88 +2,90 @@
 
 ## Resumen
 
-FaradAiGuard Perplexity Decider Flash v1.2 es un modelo de decisión compacto (SLM, *small language model*) especializado en enrutamiento de seguridad de llamadas a herramientas (*tool calls*) y cumplimiento de políticas. Lo publica el usuario `faradailab` en Hugging Face como parte de la iniciativa FaradAiGuard Security SLM Factory, y está construido como una cuantización GGUF del modelo base `Jakevin/pplx-decider-flash-v1.2-GGUF`. Con aproximadamente 4.840 millones de parámetros, está pensado para actuar como un clasificador binario de riesgo (ALLOW/BLOCK) dentro de pipelines de agentes y sistemas que invocan herramientas externas.
+FaradAiGuard Perplexity Decider Flash v1.2 Security Decision SLM es un modelo de decisión compacto (SLM, *small language model*) especializado en el enrutado de seguridad de llamadas a herramientas (*tool calls*) y en la verificación de cumplimiento de políticas. Lo desarrolla faradailab como parte de su iniciativa FaradAiGuard Security SLM Factory, y se distribuye como un derivado cuantizado del modelo Jakevin/pplx-decider-flash-v1.2-GGUF.
 
-Su propuesta diferencial no es la generación libre de texto, sino la emisión de JSON estrictamente validado mediante una gramática GBNF preconfigurada en el `Modelfile` de Ollama. El modelo devuelve siempre un objeto con cuatro campos: veredicto, puntuación de riesgo, motivo técnico y CWE asociado. Esto lo convierte en una pieza de infraestructura más que en un asistente conversacional: se integra como guardián entre un agente y sus herramientas.
+El modelo resuelve un problema muy concreto en arquitecturas de agentes: decidir, antes de ejecutar una herramienta, si una acción propuesta debe permitirse o bloquearse. Para ello devuelve un JSON estrictamente validado con un veredicto binario (`ALLOW` o `BLOCK`), una puntuación de riesgo entre 0 y 1, una explicación técnica breve y, cuando procede, el identificador CWE de la vulnerabilidad asociada.
 
-La relevancia actual viene del auge de los agentes autónomos que ejecutan código, consultan APIs o acceden a datos sensibles. Un modelo pequeño, desplegable localmente y con salida determinista por gramática reduce la superficie de ataque y el coste frente a usar un LLM grande como filtro de seguridad.
+Con 4.841.450.496 parámetros y un repositorio de 3,1 GB en formato GGUF (cuantización Q4_K_M), está pensado para desplegarse localmente como barrera de seguridad de baja latencia en pipelines de agentes. Su relevancia actual radica en la creciente necesidad de controles deterministas y auditables entre el razonamiento del LLM y la ejecución real de acciones sobre sistemas externos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base `Jakevin/pplx-decider-flash-v1.2-GGUF`; arquitectura del transformer no detallada) |
-| Parametros totales | 4.841.450.496 (~4,84 mil millones) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (modelo derivado de un base GGUF; se desconoce la arquitectura del transformer original) |
+| Parametros totales | 4.841.450.496 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (según el archivo `guard-pplx-decider.Q4_K_M.gguf`); otras cuantizaciones no disponibles |
+| Tipos de cuantizacion | GGUF Q4_K_M (única variante publicada en el repo) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 3,1 GB) |
+| Formato de pesos | GGUF (guard-pplx-decider.Q4_K_M.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se distribuye como una cuantización GGUF Q4_K_M derivada del checkpoint `Jakevin/pplx-decider-flash-v1.2-GGUF`, que a su vez parece ser una versión cuantizada de un modelo de decisión de Perplexity. La model card no documenta la arquitectura interna (número de capas, atención, dimensiones ocultas), el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se especifica el contexto máximo ni los idiomas.
+No se dispone de información detallada sobre la arquitectura interna del modelo base (Jakevin/pplx-decider-flash-v1.2-GGUF). El dato objetivo disponible es el recuento de parámetros (4.841.450.496), que lo sitúa en la franja de los modelos de aproximadamente 5 000 millones de parámetros. El artefacto distribuido es una cuantización Q4_K_M en formato GGUF, empaquetada con un `Modelfile` que preconfigura el *system prompt* y una gramática GBNF que restringe la salida al esquema JSON exigido.
 
-La innovación técnica destacable es el uso de una gramática GBNF estricta preconfigurada en el `Modelfile` de Ollama, que restringe la decodificación a un esquema JSON fijo. Esto elimina prácticamente el riesgo de salidas malformadas y hace que el modelo sea adecuado como componente de policy enforcement dentro de sistemas de agentes, donde la salida debe ser parseable de forma determinista.
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica destacable no está en el entrenamiento sino en el mecanismo de control de salida: el uso de gramática GBNF fuerza que toda respuesta cumpla el esquema `{verdict, risk_score, reason, cwe}`, lo que elimina la necesidad de parseo tolerante a fallos y hace la salida apta para consumo programático directo en un *middleware* de seguridad.
 
 ## Capacidades
 
-- Clasificación de riesgo de llamadas a herramientas: emite un veredicto binario `ALLOW` o `BLOCK`.
-- Puntuación de riesgo numérica entre 0.0 y 1.0.
-- Justificación técnica breve del veredicto en el campo `reason`.
-- Identificación de debilidades: devuelve un identificador CWE (Common Weakness Enumeration) cuando aplica.
-- Salida JSON estrictamente validada mediante gramática GBNF.
-- Compatible con endpoints y con ejecución directa en Ollama.
-- Orientado a políticas de seguridad y cumplimiento (*policy enforcement*).
-- No se documentan capacidades de tool calling propio, agentes multi-paso, visión, audio ni modo *thinking*.
-- Capacidades multilingües: no disponibles.
+- Clasificación de decisiones de seguridad: emite un veredicto binario `ALLOW`/`BLOCK` sobre acciones propuestas por un agente.
+- Puntuación de riesgo continua entre 0.0 y 1.0, útil para umbrales configurables.
+- Generación de explicaciones técnicas breves que justifican el veredicto.
+- Identificación de debilidades de seguridad mediante identificadores CWE cuando aplica.
+- Salida JSON estrictamente validada mediante gramática GBNF preconfigurada.
+- Ejecución directa en Ollama sin configuración local ni compilación.
+- Integración como modelo de decisión en arquitecturas de agentes y *tool calling* (etiqueta `decision-model`).
+- Compatibilidad con *endpoints* (etiqueta `endpoints_compatible`).
+- Capacidad conversacional según la etiqueta `conversational`.
+
+No se documentan capacidades de visión, audio, matemáticas avanzadas, generación de código general ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Guardián de tool calls en agentes LLM: se sitúa entre el agente y la ejecución de herramientas; cada llamada propuesta se evalúa y se bloquea si el veredicto es `BLOCK`, evitando acciones peligrosas como borrado de ficheros o peticiones a dominios no permitidos.
-- Filtrado de comandos de shell generados por IA: antes de ejecutar un comando en un pipeline de CI/CD o en un entorno de producción, el modelo evalúa el riesgo y devuelve el CWE correspondiente (por ejemplo, inyección de comandos), permitiendo abortar la ejecución.
-- Cumplimiento de políticas corporativas: integrado como paso de validación en pasarelas de API internas, comprueba que las llamadas a herramientas respetan las reglas de la organización y registra el `risk_score` para auditoría.
-- Protección de agentes de código en IDE: intercepta las invocaciones de herramientas de asistentes de programación y bloquea operaciones de escritura o ejecución consideradas de alto riesgo antes de que lleguen al sistema de ficheros.
-- Enrutamiento de decisiones en pipelines de seguridad: al devolver un JSON fijo, puede encadenarse en flujos automatizados (por ejemplo, n8n o sistemas SOAR) que actúan según el veredicto sin necesidad de postprocesado complejo.
-- Despliegue local en entornos con requisitos de privacidad: al ser un modelo pequeño en GGUF y ejecutable con Ollama, permite mantener la lógica de decisión de seguridad on-premise sin enviar datos a APIs externas.
-- Evaluación de riesgo en asistentes de atención al cliente con acceso a herramientas: valida las acciones que el asistente propone (consultas a bases de datos, envíos de correo) antes de ejecutarlas.
+- Puerta de seguridad para llamadas a herramientas en agentes: antes de que un agente ejecute una herramienta (por ejemplo, una llamada a una API de shell o a un cliente de base de datos), se envía la acción propuesta al modelo, que responde con `ALLOW` o `BLOCK` y un `risk_score`; el orquestador aplica el umbral configurado.
+- Cumplimiento de políticas internas: el equipo de seguridad define políticas y el modelo actúa como verificador semántico de que la acción del agente no las infringe, devolviendo la explicación técnica para auditoría.
+- Enriquecimiento de logs de seguridad: cada decisión incluye `reason` y `cwe`, de modo que los registros de auditoría quedan poblados con justificación estructurada y clasificación de debilidad.
+- Prevención de inyección de comandos y rutas peligrosas: el modelo puede clasificar acciones que contienen comandos de shell o rutas de fichero y mapear el riesgo a CWE-78 o CWE-22 cuando corresponda.
+- Despliegue local en entornos air-gapped: al ejecutarse vía Ollama con pesos GGUF de 3,1 GB, puede correr en infraestructura propia sin enviar datos sensibles a terceros.
+- Filtro de segundo nivel en pipelines CI/CD de agentes: tras las comprobaciones estáticas deterministas, el modelo añade una capa de juicio semántico sobre acciones ambiguas antes de permitir el despliegue o la ejecución.
+- Enrutado de decisiones en sistemas multiagente: un agente supervisor delega en este SLM la decisión de si otro agente puede invocar una herramienta concreta, manteniendo el razonamiento principal libre de la lógica de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa aproximadamente 3,1 GB, por lo que se estima un uso de VRAM en torno a 3-4 GB, aunque el dato exacto no está publicado.
-- GPU recomendadas: no disponibles en la documentación; por tamaño, cualquier GPU consumer con al menos 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) debería poder ejecutarlo en Q4_K_M.
-- Cabe en GPU consumer: sí, previsiblemente en la mayoría de tarjetas con 6 GB o más de VRAM.
-- Opciones de despliegue: Ollama (`ollama run hf.co/faradailab/guard-pplx-decider:latest`), llama.cpp por el formato GGUF; vLLM y TGI no están documentados para este artefacto.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 3-4 GB para la cuantización Q4_K_M (pesos de 3,1 GB más overhead de contexto y caché KV).
+- GPU recomendadas: cualquier GPU consumer con 6 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090); en entornos de servidor, A100 o H100 son sobredimensionadas para este tamaño y se recomienda GPU de gama media.
+- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 6-8 GB de VRAM; también puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: Ollama (vía `ollama run hf.co/faradailab/guard-pplx-decider:latest`), llama.cpp y cualquier runtime compatible con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| faradailab/guard-pplx-decider | ~4,84 B | no disponible | GGUF Q4_K_M | Apache 2.0 | Decisión de seguridad con JSON estricto |
-| Jakevin/pplx-decider-flash-v1.2-GGUF (base) | no disponible | no disponible | GGUF | no disponible | Modelo de decisión base del que deriva |
-| Alternativas genéricas de guardrails (p. ej. Llama Guard) | no disponible | no disponible | safetensors/GGUF | no disponible | Clasificación de seguridad de contenido |
+No se dispone de información sobre modelos comparables de la misma categoría (clasificadores de seguridad para tool calls) en la documentación proporcionada. El modelo base Jakevin/pplx-decider-flash-v1.2-GGUF es el antecesor directo del que deriva este artefacto, pero no se han encontrado datos de parámetros, contexto ni rendimiento de dicho base en la información disponible.
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| faradailab/guard-pplx-decider | 4.841.450.496 | no disponible | Apache 2.0 | GGUF Q4_K_M | Hugging Face, Ollama |
+| Jakevin/pplx-decider-flash-v1.2-GGUF (base) | no disponible | no disponible | no disponible | GGUF | Hugging Face |
+| Alternativas de la categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No hay información publicada sobre sesgos del modelo ni sobre su comportamiento en distintos idiomas.
-- Riesgo de alucinación: aunque la gramática GBNF restringe el formato, el contenido del veredicto y del CWE puede ser incorrecto; no debe usarse como única capa de seguridad.
-- Contexto máximo no documentado, lo que impide planificar su uso con entradas largas.
-- Idiomas soportados no disponibles; no se garantiza un funcionamiento correcto fuera del inglés.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y sus condiciones de entrenamiento no están documentados en esta ficha.
-- El modelo depende de la configuración del `Modelfile` de Ollama para el esquema JSON; un despliegue fuera de ese entorno puede perder la garantía de formato.
-- No se documentan evaluaciones de robustez frente a ataques adversariales de prompt injection, algo crítico en un componente de seguridad.
-- El número de descargas (34) y la ausencia de likes sugieren un modelo muy reciente y con poca validación comunitaria.
+- No se han documentado sesgos conocidos del modelo; al ser un clasificador de seguridad, puede heredar sesgos del corpus de entrenamiento del base, que no se describe.
+- Riesgo de alucinación: aunque la gramática GBNF garantiza el formato JSON, no garantiza la corrección del veredicto; un `ALLOW` erróneo es un fallo de seguridad con consecuencias reales.
+- No debe usarse como único control de seguridad: conviene combinarlo con validación determinista (listas blancas, análisis estático, sandboxing).
+- Longitud de contexto no disponible: se desconoce cuánta información de la acción o de la política puede procesar en una sola llamada.
+- Idiomas soportados no disponibles: no se puede garantizar el rendimiento en castellano ni en otros idiomas distintos del inglés.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero el modelo base podría tener condiciones adicionales no reflejadas; conviene verificar la licencia del base Jakevin/pplx-decider-flash-v1.2-GGUF.
+- Modelo con muy baja adopción (136 descargas, 0 likes en el momento de la consulta): escasa validación comunitaria y sin benchmarks publicados.
+- La fecha de creación del repositorio (2026-10-29) y su actualización (2026-11-03) indican un artefacto reciente y sin historial de mantenimiento prolongado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/faradailab/guard-pplx-decider
+- Modelo en Hugging Face: https://huggingface.co/faradailab/guard-pplx-decider
+- Repositorio GitHub FaradAiGuard: https://github.com/FaradAiLab/FaradAiGuard
 - Modelo base: https://huggingface.co/Jakevin/pplx-decider-flash-v1.2-GGUF
-- Repositorio del proyecto: https://github.com/kurtfi/FaradAiGuard

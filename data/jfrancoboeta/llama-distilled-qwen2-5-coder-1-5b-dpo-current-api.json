@@ -5,7 +5,7 @@
   "author": "jfrancoboeta",
   "url": "https://huggingface.co/jfrancoboeta/Llama-distilled-Qwen2.5-Coder-1.5B-DPO-current-api",
   "created_at": "2026-12-07T21:56:46.000Z",
-  "updated_at": "2026-12-07T21:57:50.000Z",
+  "updated_at": "2026-12-08T01:47:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 49,
-  "downloads_30d": 19,
+  "downloads_30d": 120,
   "trending_score": 11,
   "parameters": null,
   "parameters_human": null,
@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Agence de communication digitale pour entreprises locales | local.fr",
-      "url": "https://www.local.fr/",
-      "snippet": "local.fr est une agence de communication digitale, spécialisée dans la création de sites internet. Nous aidons votre entreprise à …"
-    },
-    {
-      "title": "Install Local - Local",
-      "url": "https://localwp.com/help-docs/getting-started/installing-local/",
-      "snippet": "Installing Local should be easy, but if you’re having trouble, this is guide should help! You can get the latest version of Local by …"
-    },
-    {
-      "title": "172 annonces Locaux commerciaux à louer Montpellier 34000 , …",
-      "url": "https://www.seloger.com/recherche/location/fonds-de-commerce/local-commercial/occitanie/montpellier-34000/ad08fr13752?msockid=2fa80709fc866840129c10fefdf56945",
-      "snippet": "Votre agence PIERRE ET PATRIMOINE, vous propose en exclusivité la location de murs commerciaux idéalement situés sur l'une …"
-    },
-    {
-      "title": "Contactez local.fr | Votre projet web, notre expertise",
-      "url": "https://www.local.fr/contact",
-      "snippet": "Découvrez l' agence la plus proche de chez vous et venez nous rencontrer ! Vous cherchez une agence de création de sites internet …"
-    },
-    {
-      "title": "local.ch | La plateforme de réservation pour la Suisse",
-      "url": "https://www.local.ch/fr",
-      "snippet": "Trouve restaurants, médecins, coiffeurs et artisans près de chez toi. Avis authentiques, réservation en ligne gratuite sur local.ch."
-    }
-  ]
+  "sources": []
 }

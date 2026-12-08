@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Cosmos3-Super-Image2Video-4Step es un modelo generativo de imagen a vídeo desarrollado por NVIDIA dentro de la familia Cosmos 3, una plataforma de "world foundation models" orientada a Physical AI (robótica, conducción autónoma y entornos industriales). El modelo toma una o varias imágenes de entrada junto con un prompt de texto opcional y produce una secuencia de vídeo temporalmente coherente, con salida en formato MP4 a 480p (832×480, 16:9) y 189 fotogramas por defecto.
+Cosmos3-Super-Image2Video-4Step es un modelo de generacion de video a partir de imagen (image-to-video) desarrollado por NVIDIA dentro de la familia Cosmos3, una coleccion de modelos fundacionales "omnimodales" orientados a Physical AI (robotica, conduccion autonoma y entornos industriales). El modelo recibe una o varias imagenes de entrada y un prompt de texto opcional, y produce una secuencia de video temporalmente coherente en formato MP4. Es una variante destilada del modelo base Cosmos3-Super-Image2Video, comprimida a un esquema de muestreo fijo de 4 pasos.
 
-Se trata de una variante destilada del modelo base Cosmos3-Super-Image2Video: mediante Improved Distribution Matching Distillation (DMD2) se ha reducido el muestreo a un esquema fijo de 4 pasos sin classifier-free guidance, lo que sustituye las 100 evaluaciones del modelo por vídeo (50 pasos × 2 por CFG) por solo 4, es decir, hasta 25 veces menos evaluaciones del modelo de difusión. Con 64B parámetros, es un modelo de gran escala que, según el autor, se situó en el puesto número 1 entre los modelos de código abierto en el leaderboard Image-to-Video de Artificial Analysis (a fecha de 2026/07/17).
+Tecnicamente se apoya en una arquitectura Mixture-of-Transformers (MoT) con dos torres complementarias: un transformer autorregresivo para generacion de tokens discretos y un transformer de difusion para generacion multimodal continua. El checkpoint liberado cuenta con 63.997.928.640 parametros (aproximadamente 64B), lo que lo situa en la gama alta de modelos generativos de video y exige hardware de multiples GPU para su inferencia.
 
-La relevancia actual del modelo reside en su enfoque hacia la simulación física y la generación de vídeo de alta calidad con un coste de inferencia muy reducido gracias a la destilación, lo que lo hace atractivo para pipelines de generación de datos sintéticos y entrenamiento de políticas encarnadas en robótica y automoción.
+Su relevancia actual radica en la eficiencia: la destilacion mediante Improved Distribution Matching Distillation (DMD2) reduce las evaluaciones del modelo de difusion de 100 (50 pasos con classifier-free guidance) a solo 4, lo que supone hasta 25 veces menos evaluaciones por video. Segun la model card, ocupa el primer puesto entre modelos de codigo abierto en el leaderboard Image-to-Video de Artificial Analysis (a fecha de 2026/07/17).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture-of-Transformers (MoT): torre autorregresiva para tokens discretos y torre de difusión para generación multimodal continua |
-| Parametros totales | 63.997.928.640 (64B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer con Mixture-of-Transformers (MoT): torre autorregresiva + torre de difusion |
+| Parametros totales | 63.997.928.640 (aprox. 64B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | OpenMDW1.1 (openmdw.ai/license/1-1/) |
-| Formato de pesos | safetensors (repositorio de 195 GB) |
+| Idiomas soportados | no disponible (modelo multimodal texto/imagen/video/accion; idiomas no especificados) |
+| Licencia | OpenMDW 1.1 (openmdw1.1-license) |
+| Formato de pesos | safetensors (libreria cosmos / diffusers; repo de 195 GB) |
 
 ## Arquitectura y entrenamiento
 
-Cosmos3 se construye sobre una arquitectura Mixture-of-Transformers (MoT) con dos torres complementarias: una torre transformer autorregresiva para la generación de tokens discretos y una torre transformer de difusión para la generación multimodal continua. En inferencia, el texto se genera mediante decodificación autorregresiva estándar de siguiente token, mientras que las modalidades no textuales (imagen, vídeo, audio y acciones) se sintetizan mediante denoising iterativo. Esta separación permite modelar modalidades heterogéneas dentro de un único marco preservando el mecanismo de generación más adecuado para cada una.
+Cosmos3 emplea una arquitectura Mixture-of-Transformers (MoT) compuesta por dos torres: una autorregresiva que genera tokens discretos mediante decodificacion next-token estandar (empleada para texto) y una torre de difusion que sintetiza modalidades continuas (imagen, video, audio y acciones) mediante denoising iterativo. Esta separacion permite modelar modalidades heterogeneas dentro de un unico marco preservando el mecanismo de generacion mas adecuado para cada una.
 
-La innovación principal de esta variante es la destilación con Improved Distribution Matching Distillation (DMD2) a partir de Cosmos3-Super-Image2Video, que fija el muestreo en 4 pasos y elimina la necesidad de classifier-free guidance. El modelo se desarrolló sobre el Cosmos Framework de NVIDIA. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO.
+Este checkpoint concreto es una version destilada del modelo base Cosmos3-Super-Image2Video. La destilacion se realizo con Improved Distribution Matching Distillation (DMD2, arXiv:2405.14867), que fija un calendario de muestreo de 4 pasos y elimina la necesidad de classifier-free guidance. Frente a la configuracion recomendada del modelo base (50 pasos con CFG, equivalente a 100 evaluaciones), esta variante realiza solo 4 evaluaciones por video. No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset, aunque el modelo se enmarca en la plataforma Cosmos Framework de NVIDIA.
 
 ## Capacidades
 
-- Generación de vídeo a partir de imagen (image-to-video) con prompt de texto opcional, manteniendo coherencia temporal y consistencia con el contenido visual de entrada.
-- Entrada multimodal: texto (string), imagen (jpg, png, jpeg, webp), vídeo (mp4, con o sin audio) y trayectorias de acción (json, lista 1D).
-- Salida en MP4 a resolución recomendada de 480p (832×480, 16:9) y 189 fotogramas por defecto; se aceptan entradas de vídeo a 720p, 480p y 256p.
-- Generación en 4 pasos de muestreo sin CFG, con hasta 25 veces menos evaluaciones del modelo de difusión que el modelo base.
-- Pertenece a la familia Cosmos3 omnimodal, que en conjunto es capaz de generar vídeo, imagen, audio y comandos de acción desde combinaciones de texto, imagen, vídeo y trayectorias de acción.
+- Generacion de video a partir de una o varias imagenes de entrada, con prompt de texto opcional.
+- Generacion de video temporalmente coherente y consistente con el contenido visual de entrada.
+- Salida en MP4 a resolucion recomendada de 480p (832x480, 16:9) con 189 fotogramas por defecto.
+- Acepta entradas multimodales: texto (string), imagen (jpg, png, jpeg, webp), video con o sin audio (mp4) y trayectorias de accion (json, lista 1D).
+- Acepta videos de entrada a varias resoluciones (720p, 480p, 256p).
+- Generacion en 4 pasos sin classifier-free guidance (hasta 25 veces menos evaluaciones de difusion que el modelo base).
+- Integracion con vLLM-omni para inferencia.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio como capacidades especiales del modelo: no disponible (el audio aparece solo como posible componente de los vídeos de entrada).
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Generación de datos sintéticos para robótica: a partir de imágenes de escenas reales o simuladas, el modelo produce vídeos coherentes que pueden servir para aumentar datasets de entrenamiento de políticas encarnadas, aprovechando su enfoque en Physical AI.
-- Simulación de entornos para conducción autónoma: generar secuencias de vídeo plausibles desde un fotograma inicial permite crear escenarios de tráfico y condiciones variables para pruebas de percepción y planificación.
-- Prototipado rápido de vídeo en producción creativa: con solo 4 pasos de muestreo y sin CFG, el coste por vídeo se reduce drásticamente frente al modelo base, lo que facilita iteraciones rápidas en estudios de animación o previsualización.
-- Animar imágenes fijas para marketing y e-commerce: dado un producto fotografiado, el modelo genera un clip de 189 fotogramas a 480p que puede integrarse en catálogos o anuncios, manteniendo la consistencia con la imagen original.
-- Gemelos digitales de espacios inteligentes: generar vídeo de entornos industriales o de fábrica a partir de capturas para alimentar simuladores y sistemas de monitorización, dado el enfoque del modelo en smart spaces.
-- Investigación en world models: servir como componente de generación de vídeo dentro de pipelines de investigación sobre comprensión y simulación del mundo físico, gracias a su integración en el ecosistema Cosmos y su disponibilidad en Hugging Face con licencia OpenMDW1.1.
+- Simulacion para robotica: generar videos de escenarios fisicos a partir de imagenes capturadas por sensores, permitiendo a los equipos de robotica entrenar y validar politicas de control en entornos simulados visualmente realistas.
+- Conduccion autonoma: sintetizar secuencias de video de escenas de trafico a partir de fotogramas de camara, utiles para aumentar datasets de entrenamiento de percepcion con condiciones variadas.
+- Prototipado de video en produccion creativa: convertir storyboards o imagenes fijas en clips de video de 189 fotogramas a 480p, gracias al muestreo de 4 pasos que reduce la latencia frente al modelo base.
+- Entornos industriales y "smart spaces": generar visualizaciones de procesos de fabrica o espacios fisicos para planificacion y analisis de flujos de trabajo.
+- Investigacion en world models: servir como bloque fundacional para estudiar comprension y generacion del mundo fisico, con soporte de entradas de accion y video.
+- Generacion de video condicionada por imagen para contenidos de marketing o previsualizacion: dado un fotograma clave y una descripcion textual, producir un clip coherente sin infraestructura de 50 pasos.
+- Aumento de datos multimodales: crear videos sinteticos a partir de imagenes etiquetadas para ampliar datasets de vision por computador.
 
 ## Benchmarks y rendimiento
 
-El autor indica que el modelo se situó en el puesto número 1 entre los modelos de código abierto en el leaderboard Image-to-Video de Artificial Analysis (a fecha de 2026/07/17). No se han publicado en la información disponible tablas con resultados numéricos de benchmarks (MMLU, HumanEval, GSM8K u otros) ni comparativas cuantitativas detalladas.
+La model card indica que el modelo ocupa el puesto numero 1 entre modelos de codigo abierto en el leaderboard Image-to-Video de Artificial Analysis (a fecha de 2026/07/17). Sin embargo, no se proporcionan en la informacion disponible las puntuaciones numericas concretas de dicho leaderboard ni resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros). Tampoco se detallan cifras de latencia o throughput mas alla de la reduccion de evaluaciones de difusion (de 100 a 4).
+
+No se han publicado resultados de benchmarks numericos detallados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo de 64B requiere un nodo multi-GPU H100/H200 (4–8 GPUs) o una única B200; no cabe en una GPU individual de menor tamaño.
-- VRAM estimada para inferencia: no disponible de forma explícita; el autor indica únicamente que no cabe en GPUs más pequeñas que las mencionadas.
-- GPU recomendadas: NVIDIA H100, H200 (4–8 unidades) o B200 (una unidad).
-- Compatibilidad con GPU de consumo: no, según las indicaciones del autor.
-- Opciones de despliegue: vLLM-omni (según los tags y la sección de uso de la model card) y el ecosistema Cosmos Framework.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; la model card remite a la sección PBR (Performance Benchmark Reporting) para estimaciones de latencia.
+- VRAM estimada: no disponible de forma explicita; el modelo de 64B en safetensors ocupa un repo de 195 GB, por lo que la inferencia requiere agregacion de memoria en multiples GPU.
+- El modelo "no cabe en una sola GPU menor": segun la model card, necesita un nodo multi-GPU H100/H200 (4-8 GPU) o una unica B200.
+- GPU recomendadas: NVIDIA H100, H200 (nodos de 4 a 8 unidades) o B200 individual.
+- No cabe en GPU de consumo (RTX 4090 u otras) segun la informacion disponible.
+- Opciones de despliegue: vLLM-omni (recomendado en la model card); libreria cosmos / diffusers.
+- Latencia y throughput: no disponibles como cifras concretas; se indica que el muestreo de 4 pasos reduce hasta 25 veces las evaluaciones de difusion frente a los 50 pasos con CFG del modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cosmos3-Super-Image2Video-4Step | 64B | no disponible | #1 open source en Artificial Analysis Image-to-Video (2026/07/17) | OpenMDW1.1 | Hugging Face |
-| Cosmos3-Super-Image2Video (base) | 64B | no disponible | Referencia del destilado; requiere 50 pasos + CFG | OpenMDW1.1 | Hugging Face |
-| Otros modelos image-to-video de código abierto | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Cosmos3-Super-Image2Video-4Step | 64B | no disponible | Image-to-video destilado a 4 pasos | OpenMDW 1.1 | Hugging Face (nvidia) |
+| Cosmos3-Super-Image2Video (base) | 64B (misma familia) | no disponible | Image-to-video, 50 pasos + CFG | OpenMDW 1.1 | Hugging Face (nvidia) |
+| Otros modelos image-to-video de codigo abierto | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos de parámetros, contexto ni rendimiento de otros modelos image-to-video comparables más allá del modelo base de la misma familia.
+La informacion disponible solo permite comparar con el modelo base de la misma familia, del que este checkpoint es una destilacion. No se dispone de datos de otros modelos image-to-video comparables (parametros, contexto, rendimiento o licencia) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es una variante destilada a 4 pasos; aunque el autor reporta alta calidad, la destilación puede implicar diferencias de fidelidad frente al modelo base en escenarios complejos.
-- No se han documentado en la información disponible sesgos conocidos, tasas de alucinación ni limitaciones específicas de idioma.
-- Resolución de salida recomendada limitada a 480p (832×480) y 189 fotogramas por defecto, lo que puede ser insuficiente para producciones que requieran mayor resolución o duración.
-- Requiere hardware de gama alta (nodo multi-GPU H100/H200 o B200), lo que restringe su uso a entornos con infraestructura significativa y encarece el despliegue en producción.
-- La licencia OpenMDW1.1 permite uso comercial y no comercial según la model card, pero conviene revisar los términos completos del enlace oficial antes de integrarlo en productos.
-- No se especifican limitaciones de contexto ni de idioma, por lo que no es posible evaluar su comportamiento multilingüe o en secuencias largas a partir de la información disponible.
-- El repositorio ocupa 195 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables para su descarga y despliegue.
+- Modelo de gran tamano (64B): no es viable en GPU de consumo; requiere nodos multi-GPU H100/H200 o B200, lo que limita su despliegue a infraestructura de centro de datos.
+- Al ser un modelo destilado a 4 pasos, puede presentar una calidad inferior a la del modelo base con 50 pasos + CFG en escenarios complejos, aunque la model card no cuantifica esta diferencia.
+- Riesgo de alucinacion visual: como modelo generativo, puede producir contenido fisicamente inconsistente o no fiel a la imagen de entrada.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no especificados; el comportamiento multilingue del prompt de texto no esta documentado.
+- Restricciones de licencia: se distribuye bajo OpenMDW 1.1; la model card indica que es apta para uso comercial y no comercial, pero conviene revisar los terminos completos de la licencia OpenMDW 1.1 para obligaciones concretas.
+- Resolucion de salida recomendada limitada a 480p (832x480) y 189 fotogramas por defecto; para otras configuraciones no se documentan garantias de calidad.
+- La fecha de creacion del repositorio (2026-07-07) y la de publicacion indicada (2026/07/20) deben tomarse como referencia de version; verificar el checkpoint actualizado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nvidia/Cosmos3-Super-Image2Video-4Step
 - Modelo base: https://huggingface.co/nvidia/Cosmos3-Super-Image2Video
-- Colección Cosmos3: https://huggingface.co/collections/nvidia/cosmos3
+- Coleccion Cosmos3: https://huggingface.co/collections/nvidia/cosmos3
 - Ejemplos Cosmos3: https://huggingface.co/collections/nvidia/cosmos3-examples
-- Código: https://github.com/nvidia/cosmos
-- White Paper: https://research.nvidia.com/labs/cosmos-lab/cosmos3/technical-report.pdf
-- Sitio web: https://research.nvidia.com/labs/cosmos-lab/cosmos3/
+- Codigo: https://github.com/nvidia/cosmos
+- White paper / technical report: https://research.nvidia.com/labs/cosmos-lab/cosmos3/technical-report.pdf
+- Web oficial Cosmos3: https://research.nvidia.com/labs/cosmos-lab/cosmos3/
 - Cosmos Framework: https://github.com/nvidia/cosmos-framework
-- Licencia OpenMDW1.1: https://openmdw.ai/license/1-1/
-- Paper DMD2: https://arxiv.org/abs/2405.14867
+- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Paper DMD2 (Improved Distribution Matching Distillation): https://arxiv.org/abs/2405.14867

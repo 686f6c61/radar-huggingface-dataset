@@ -2,53 +2,55 @@
 
 ## Resumen
 
-GLM-5.3-TFQ-Ultra-4.50bpw es un checkpoint cuantizado del modelo zai-org/GLM-5.3, un transformer de mezcla de expertos (MoE) de 744 mil millones de parametros desarrollado originalmente por Z.AI. Esta version, publicada por TensorFold, aplica la tecnica propietaria TFQ (TensorFold Quantization) en su variante Ultra a 4,50 bits por peso, reduciendo el peso en disco desde los 703,72 GiB del checkpoint FP8 original hasta 408,31 GiB, un 42 por ciento menos, manteniendo una fidelidad casi sin perdidas segun las metricas del autor.
+GLM-5.3-TFQ-Ultra-4.50bpw es una cuantizacion del modelo base zai-org/GLM-5.3, un transformer de tipo mezcla de expertos (MoE) desarrollado por Z.AI. La version aqui descrita la publica TensorFold, un proyecto de cuantizacion que aplica su propio formato TFQ (TFP6, un esquema nativo de int8 con signo sin tablas de busqueda) para reducir el peso en disco y en memoria del checkpoint original en FP8. El resultado es un modelo de 744B parametros totales que cabe en 408,31 GiB, frente a los 703,72 GiB del checkpoint FP8 original, lo que supone una reduccion del 42 por ciento.
 
-El modelo conserva la arquitectura completa del original: 78 capas de backbone (tres densas y 75 MoE con 256 expertos enrutados mas uno compartido por capa), atencion MLA/DSA, vocabulario de 154.880 tokens y una capa adicional de prediccion multi-token (MTP) sin cuantizar. La cuantizacion se aplica exclusivamente a las 57.825 matrices MoE, dejando intactos embeddings, routers, normas, atencion y cabecera de lenguaje en sus tipos originales.
+El problema que resuelve esta cuantizacion es el de hacer viable el despliegue de un modelo MoE de gran tamano en hardware de gama alta pero asequible: 512 GB de memoria unificada en Apple Silicon (Mac Studio), 8 GPU de 80 GB (H100 o A100) o 3 aceleradores AMD MI300X de 192 GB. La arquitectura del modelo base es GlmMoeDsaForCausalLM, con 78 capas de backbone (L00 a L77, de las cuales L00-L02 son densas y L03-L77 son MoE con 256 expertos enrutados y 1 experto compartido por capa), dimension oculta H = 6144, dimension intermedia I = 2048 y un vocabulario de 154.880 tokens. Se conserva ademas una capa L78 de prediccion multi-token (MTP) sin cuantizar.
 
-Es relevante ahora porque permite ejecutar un modelo de escala frontier en hardware de gama alta pero accesible: una Mac Studio de 512 GB de memoria unificada o un nodo de 8 GPUs de 80 GB. El formato TFP6 decodifica directamente a int8 nativo sin tablas de busqueda, lo que facilita su ejecucion en CUDA, ROCm y Apple Silicon.
+La relevancia actual de esta ficha radica en que combina un modelo de codigo y razonamiento de ultima generacion con un formato de cuantizacion que preserva casi por completo la fidelidad del original (KL global de 0,025232 en modo A8) y mantiene intactas todas las capas no MoE, incluidas las de atencion MLA/DSA y los embeddings. El checkpoint se publico en diciembre de 2026 y esta pensado para inferencia en produccion sobre hardware tanto CUDA como ROCm y Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (GlmMoeDsaForCausalLM), 78 capas: L00-L02 densas, L03-L77 MoE con 256 expertos enrutados + 1 compartido, atencion MLA/DSA, capa L78 MTP |
-| Parametros totales | 25.723.054.080 (segun safetensors del repo); el modelo base se describe como 744B |
+| Arquitectura | Transformer MoE (GlmMoeDsaForCausalLM), 78 capas de backbone: L00-L02 densas y L03-L77 MoE con 256 expertos enrutados + 1 compartido por capa; capa L78 MTP |
+| Parametros totales | 25.723.054.080 (dato de safetensors del repo); el modelo base completo se describe como de 744B en la model card |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | TFQ Ultra 4,50 bpw (TFP6 zero-LUT int8 nativo); modo A8 con Hadamard 128x128 y modo A16 en BF16 |
-| Idiomas soportados | en, zh |
-| Licencia | glm-5.3 (other) |
-| Formato de pesos | safetensors (shards TFP6 `.tffp6` para MoE + safetensors para no-MoE) |
+| Tipos de cuantizacion | TFQ 4.50 bpw (TFP6, int8 con signo nativo, zero-LUT); modo A8 (activaciones int8 con Hadamard 128x128) y modo A16 (activaciones BF16); expertos enrutados entre 3,5 y 6,0 bpw con media combinada de 4,5052 bpw; tensores no MoE sin cuantizar |
+| Idiomas soportados | ingles (en) y chino (zh) |
+| Licencia | glm-5.3 (licencia propia del modelo base, etiquetada como "other") |
+| Formato de pesos | safetensors para los tensores no MoE; shards propietarios .tffp6 para los 75 shards MoE; requiere el runtime TFQ |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3 es un transformer MoE con 78 capas de backbone: las tres primeras (L00-L02) son densas y las 75 restantes (L03-L77) son MoE con 256 expertos enrutados y un experto compartido por capa, con dimension oculta H = 6144 e intermedia I = 2048. Emplea atencion MLA/DSA y un vocabulario de 154.880 tokens. Incluye una capa L78 de prediccion multi-token (MTP) para decodificacion especulativa. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada.
+El modelo base es un transformer MoE con atencion MLA/DSA (mecanismo de atencion con compresion latente y atencion dispersa, segun la nomenclatura DSA del checkpoint). La red tiene 78 capas: tres densas al principio (L00-L02) y 75 capas MoE (L03-L77), cada una con 256 expertos enrutados y un experto compartido, con dimension oculta de 6144 y dimension intermedia de 2048. El vocabulario es de 154.880 tokens y se conserva una capa adicional L78 de prediccion multi-token (MTP) que actua como cabeza especulativa opcional de 9,34 GiB.
 
-La innovacion de este checkpoint es el proceso de cuantizacion TFQ. Las 57.825 matrices MoE se cuantizan directamente desde FP8 nativo en bloques de 128x128 mediante un metodo calibrado secuencial en dos etapas con Hessian-LDLQ-H ponderado por w² por experto, usando 196.608 tokens de calibracion. Se aplica una asignacion de tasas MCKP sobre el jacobiano temperado de SwiGLU (power = 0.75, suelo del 10 por ciento en la mediana, rango 3,5-6,0 bpw en expertos enrutados, capas de borde L03/L77 a 5,0 bpw y las 225 matrices del experto compartido a 6,0 bpw, resultando 4,5052 bpw de media combinada en MoE). El formato TFP6 decodifica directamente a int8 con signo sin tablas de busqueda, lo que permite ejecucion pura en ALU. Los tensores no-MoE (25,92 GiB, incluyendo capas densas, atencion, routers, normas, embeddings, lm_head y capa MTP) permanecen sin tocar en sus tipos originales.
+La cuantizacion de TensorFold aplica un reparto de tasas de bits por experto basado en el jacobiano temperado de SwiGLU (MCKP con potencia 0,75 y suelo del 10 por ciento de la mediana), asignando entre 3,5 y 6,0 bpw a los expertos enrutados; las capas de borde L03 y L77 reciben 5,0 bpw y los 225 tensores de expertos compartidos se mantienen a 6,0 bpw. El proceso de calibracion es secuencial en dos etapas con 192 secuencias de 1.024 tokens (196.608 tokens en total, con el prefijo [gMASK]<sop>), usando pesos de Kish w² y un pulido de coordenadas en dos pasadas. Se cuantizan 57.825 matrices MoE (75 capas x 256 expertos x 3 tensores gate/up/down, mas los compartidos) directamente desde FP8 con bloques nativos de 128x128. Todos los tensores no MoE (25,92 GiB, incluidas las capas densas, la atencion MLA/DSA, los routers, las normas, los embeddings, el lm_head y la capa MTP) permanecen sin tocar en sus dtypes originales. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre si se aplico RLHF o DPO.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y chino.
-- Generacion de codigo, con fidelidad Top-1 del 97,37 por ciento y Top-5 del 99,99 por ciento segun la evaluacion del autor.
-- Razonamiento matematico, con Top-1 del 97,48 por ciento y Top-5 del 99,98 por ciento.
-- Razonamiento multi-paso y soporte de agentes, heredado del modelo base (no verificado en esta ficha).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multimodales: no disponibles (pipeline text-generation).
-- Decodificacion especulativa mediante capa MTP (L78) sin cuantizar.
-- Ejecucion en CUDA, ROCm y Apple Silicon (memoria unificada).
+- Razonamiento y resolucion de problemas matematicos, con fidelidad de cuantizacion medida del 97,48 por ciento en Top-1 y 99,98 por ciento en Top-5 para el dominio de matematicas.
+- Generacion de codigo, con fidelidad del 97,37 por ciento en Top-1 y 99,99 por ciento en Top-5 para el dominio de codigo.
+- Decodificacion especulativa mediante la capa MTP L78 opcional (9,34 GiB), que puede activarse o descartarse segun el presupuesto de memoria.
+- Ejecucion nativa en int8 con signo (TFP6) sin tablas de busqueda, con soporte de activaciones int8 (Hadamard 128x128) o BF16.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades de vision o audio: no disponibles en esta variante (pipeline text-generation).
 
 ## Casos de uso
 
-- Despliegue de un modelo de escala 744B en un unico nodo de 8 GPUs de 80 GB: el checkpoint completo ocupa 408,31 GiB, dejando mas de 230 GiB de margen para cache KV, lo que permite servir conversaciones de contexto largo sin fragmentar el modelo entre nodos.
-- Inferencia local en Mac Studio de 512 GB: los 408,31 GiB caben residentes en memoria unificada con 104-113 GiB de margen para KV, habilitando un asistente de codigo privado sin dependencia de la nube.
-- Generacion de codigo en produccion: la fidelidad Top-1 del 97,37 por ciento en codigo respecto al modelo FP8 permite integrarlo en pipelines de CI/CD para revision y autocompletado con degradacion minima.
-- Asistencia matematica y razonamiento tecnico: el 97,48 por ciento de Top-1 en matemáticas lo hace adecuado para tutoria, verificacion de derivaciones y resolucion de problemas paso a paso.
-- Atencion al cliente bilingue ingles-chino: el soporte nativo de ambos idiomas y la naturaleza conversacional del modelo base permiten gestionar dialogos multi-turno en mercados asiaticos.
-- Investigacion en cuantizacion: el checkpoint sirve como referencia reproducible del metodo TFQ Ultra, con shards verificados XXH64 y metricas KL documentadas, para estudiar el impacto de la cuantizacion a 4,50 bpw en modelos MoE de gran escala.
-- Evaluacion comparativa de fidelidad: los modos A8 (Hadamard int8) y A16 (BF16) permiten medir el compromiso entre velocidad y precision en el mismo checkpoint.
+- Asistencia de programacion en produccion: el modelo conserva un 97,37 por ciento de Top-1 en codigo respecto al original, por lo que puede emplearse como generador de codigo en pipelines de CI/CD, autocompletado en IDE o revision automatizada de parches, siempre que se despliegue en un nodo con 8 GPU de 80 GB o un Mac Studio de 512 GB.
+- Razonamiento matematico y verificacion simbolica: con un 97,48 por ciento de Top-1 en el dominio de matematicas, es adecuado para resolver problemas de algebra, calculo o demostraciones asistidas en entornos de investigacion, ejecutando el checkpoint en modo A16 para maxima fidelidad.
+- Atencion al cliente bilingue (ingles y chino): el modelo soporta ambos idiomas de forma nativa, lo que permite construir asistentes conversacionales multi-turno para mercados angloparlantes y sinofonos con un unico despliegue.
+- Despliegue en estaciones de trabajo Apple Silicon: al caber en 512 GB de memoria unificada con 104-113 GiB de margen para la cache KV, es viable ejecutar el modelo de forma local en un Mac Studio para tareas de prototipado, investigación o generacion de codigo sin depender de la nube.
+- Servicio de inferencia en cluster con GPU AMD: los 408,31 GiB caben en 3 aceleradores MI300X de 192 GB, lo que permite ofrecer el modelo como API interna en infraestructura ROCm sin necesidad de recurrir a NVIDIA.
+- Generacion de documentacion tecnica y prosa: la fidelidad de cuantizacion en el dominio de prosa (KL 0,0144 medido) permite usar el modelo para redactar documentacion, articulos o resumenes largos en ingles y chino con una degradacion minima respecto al checkpoint FP8.
+- Experimentacion con decodificacion especulativa: la capa MTP L78 sin cuantizar permite probar tecnicas de speculative decoding sobre el modelo cuantizado, midiendo la ganancia de throughput frente al coste de 9,34 GiB adicionales.
 
 ## Benchmarks y rendimiento
+
+Los datos publicados en la model card son metricas de fidelidad de cuantizacion (KL y Top-k sobre log-probabilidades FP64), no benchmarks de capacidad como MMLU o HumanEval.
 
 | Metrica | Resultado |
 |---|---|
@@ -56,47 +58,51 @@ La innovacion de este checkpoint es el proceso de cuantizacion TFQ. Las 57.825 m
 | KL global (A16) | 0,025157 |
 | KL en codigo | 0,0144 |
 | KL en matematicas | 0,0175 |
-| Codigo Top-1 / Top-5 | 97,37 % / 99,99 % |
-| Matematicas Top-1 / Top-5 | 97,48 % / 99,98 % |
-| SNR de salida MoE (A16, media de 75 capas) | 33,32 dB (min 29,59 dB en L41, max 51,52 dB en L09) |
-| Integridad de shards | 75/75 OK, verificado XXH64 |
+| Top-1 en codigo | 97,37 por ciento |
+| Top-5 en codigo | 99,99 por ciento |
+| Top-1 en matematicas | 97,48 por ciento |
+| Top-5 en matematicas | 99,98 por ciento |
+| SNR de salida MoE por capa (A16) | media 33,32 dB (minimo 29,59 dB en L41, maximo 51,52 dB en L09) |
+| Reduccion de tamano frente a FP8 | 42 por ciento (408,31 GiB frente a 703,72 GiB) |
+| Verificacion de integridad | 75/75 shards OK, XXH64 verificado |
 
-La evaluacion se realizo sobre 48 secuencias retenidas de 1.024 tokens (49.104 predicciones, 12.276 por dominio) en chat, codigo, matematicas y prosa, comparando probabilidades FP64 sobre el vocabulario completo de 154.880 tokens. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 408,31 GiB completos (398,95 GiB sin la capa MTP); nucleo no-MoE de 25,92 GiB en dtypes originales y 382,37 GiB en shards TFP6.
-- GPU recomendadas: 8x H100 o A100 de 80 GB (640 GB agregados, mas de 230 GiB de margen KV); 3x AMD MI300X de 192 GB; 5-6x RTX PRO 6000 de 96 GB.
-- Apple Silicon: Mac Studio de 512 GB de memoria unificada, con 104-113 GiB de margen para KV.
-- No cabe en GPUs de consumo individuales (RTX 4090 de 24 GB, etc.).
-- Opciones de despliegue: el formato TFP6 requiere el runtime TFQ; no es compatible directamente con llama.cpp, Ollama, vLLM o TGI sin conversion. La model card indica `inference: false`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 408,31 GiB para el checkpoint completo (398,95 GiB sin la capa MTP L78). El nucleo MoE cuantizado ocupa 382,37 GiB y los tensores no MoE sin tocar suman 25,92 GiB.
+- GPU recomendadas: 8 GPU de 80 GB (H100 o A100) con mas de 230 GiB de margen para cache KV; 3 GPU AMD MI300X de 192 GB; 5 o 6 GPU RTX PRO 6000 de 96 GB.
+- Apple Silicon: cabe integramente en un Mac Studio de 512 GB de memoria unificada, con 104-113 GiB de margen para KV.
+- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB, RTX 5090 de 32 GB) ni en configuraciones de 1 a 4 GPU de 80 GB.
+- Opciones de despliegue: requiere el runtime TFQ (repositorio github.com/ashhart/TFQ) y TensorFold (github.com/ashhart/TensorFold); compatible con CUDA, ROCm y Apple Silicon. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.3-TFQ-Ultra-4.50bpw | 744B (MoE) | no disponible | 4,50 bpw TFQ | glm-5.3 | Hugging Face (0 descargas) |
-| zai-org/GLM-5.3 (base FP8) | 744B (MoE) | no disponible | FP8 nativo (703,72 GiB) | glm-5.3 | Hugging Face |
-| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GLM-5.3-TFQ-Ultra-4.50bpw (este) | 744B (MoE) | no disponible | TFQ TFP6, safetensors + .tffp6 | glm-5.3 | Hugging Face, 123 descargas |
+| zai-org/GLM-5.3 (base FP8) | 744B (MoE) | no disponible | FP8, 703,72 GiB | glm-5.3 | Hugging Face (modelo oficial) |
+| Otras cuantizaciones de GLM-5.3 | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre alternativas de otros autores con las que comparar parametros, contexto o rendimiento de forma rigurosa.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce degradacion: KL global de 0,0252 y SNR minimo de 29,59 dB en la capa L41, con perdida de fidelidad concentrada en las capas intermedias.
-- Solo soporta ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea limitado.
-- Riesgo de alucinacion inherente al modelo base; la cuantizacion puede amplificarlo en dominios fuera de la calibracion (chat, codigo, matematicas, prosa).
-- Licencia `glm-5.3` (other): es necesario revisar el archivo LICENSE del modelo base para confirmar condiciones de uso comercial.
-- El formato TFP6 requiere el runtime TFQ propietario; no hay soporte en las herramientas de inferencia habituales (vLLM, llama.cpp, Ollama, TGI).
-- La model card declara `inference: false`, por lo que puede requerir pasos adicionales de configuracion para ejecutarse.
-- El checkpoint tiene 0 descargas y 0 likes, sin validacion independiente de la comunidad.
-- El dato de parametros totales de safetensors (25,7B) no concuerda con la descripcion de 744B del modelo base; conviene verificar la integridad del repo antes de usarlo en produccion.
-- El consumo de 408 GiB de memoria limita el despliegue a hardware de gama muy alta.
+- La licencia glm-5.3 es una licencia propia del modelo base; es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial, ya que la model card la etiqueta como "other".
+- El modelo solo soporta ingles y chino de forma declarada; el rendimiento en castellano no esta garantizado.
+- La cuantizacion introduce una degradacion medible: KL global de 0,0252 y SNR medio de 33,32 dB en las salidas MoE, con un minimo de 29,59 dB en la capa L41, lo que puede afectar a tareas de alta precision.
+- El checkpoint requiere un runtime especifico (TFQ) y no es compatible con los formatos y motores de inferencia habituales (GGUF, vLLM, llama.cpp), lo que limita su portabilidad.
+- El modelo base puede alucinar y presentar sesgos; no se han publicado evaluaciones de sesgo ni de robustez en la informacion disponible.
+- El despliegue exige hardware de gama muy alta (8 GPU de 80 GB o 512 GB de memoria unificada), lo que restringe su uso a entornos con presupuesto elevado.
+- La capa MTP L78 es opcional y anade 9,34 GiB; desactivarla reduce el margen de memoria pero elimina la decodificacion especulativa.
+- El repo tiene 123 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion todavia muy limitada y poca validacion externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TensorFold/GLM-5.3-TFQ-Ultra-4.50bpw
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3
-- Organizacion Z.AI: https://huggingface.co/zai-org
+- Organizacion Z.AI en Hugging Face: https://huggingface.co/zai-org
 - Repositorio TensorFold: https://github.com/ashhart/TensorFold
 - Repositorio TFQ: https://github.com/ashhart/TFQ
 - Licencia: https://huggingface.co/TensorFold/GLM-5.3-TFQ-Ultra-4.50bpw/blob/main/LICENSE

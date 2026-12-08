@@ -2,96 +2,90 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo nuevo, sino una reempaquetado del modelo Qwen3.8-Flash-Next en formato EXL3, cuantizado por turboderp (autor de exllamav3) y redistribuido por el usuario fajardc. Qwen3.8-Flash-Next es un modelo de mezcla de expertos (MoE) de aproximadamente 125.000 millones de parametros totales con unos 6.000 millones activos por token, que incluye una tabla de embeddings n-gram de 51.000 millones de parametros, un codificador de vision y una cabeza de prediccion multi-token (MTP). El modelo base lo desarrolla el equipo Qwen y esta disenado para tareas multimodales de imagen-texto con contexto muy largo.
+Qwen3.8-Flash-Next es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen, con 125.000 millones de parametros totales y aproximadamente 6.000 millones activos por token. Esta ficha describe una cuantizacion EXL3 de 3,18 bits por peso (bpw) realizada por turboderp, autor de exllamav3, y reempaquetada por el usuario fajardc junto con una tabla de n-gramas de 5 bits extraida de otra de sus builds. El resultado es un artefacto de 87,3 GB que cabe en un equipo de escritorio con dos GPU de consumo, algo imposible con los pesos originales en 16 bits.
 
-La aportacion concreta de este repositorio es la combinacion de dos artefactos de turboderp: los pesos de su build autoc alibrado de 3,18 bits por peso (bpw) con cabeza de 6 bits y la tabla n-gram de 5 bits de su build de 3,05 bpw, en lugar de la tabla de 8 bits que trae la rama de 3,18 bpw. Segun el autor, esto reduce la descarga en 19,2 GB hasta los 87,3 GB totales, manteniendo el contexto de 262.144 tokens. Los ficheros son byte a byte identicos a los de turboderp, verificado por SHA-256.
+El modelo base incorpora una tabla de embeddings de n-gramas de 51.000 millones de parametros, un codificador de vision y una cabeza de prediccion multi-token (MTP). La ventana de contexto alcanza los 262.144 tokens. Esta version cuantizada conserva tanto la torre de vision (a 6 bits) como la cabeza MTP (a 3 bits), de modo que mantiene las capacidades multimodales imagen-texto del original.
 
-Es relevante porque permite ejecutar un MoE de 125B con vision y contexto de 256K en hardware de escritorio (el autor cita una RTX 3090 y una RTX 3070 Ti con 64 GB de RAM), algo imposible con el modelo sin cuantizar. Los benchmarks publicados muestran una degradacion contenida frente al modelo original en GPQA-Diamond y LiveCodeBench v6.
+La relevancia de este repositorio es practica: demuestra que un MoE de 125B puede ejecutarse en hardware de consumo (una RTX 3090 y una RTX 3070 Ti en el caso del autor del reempaquetado) con una perdida de calidad acotada, gracias a la calibracion autocontenida y a la asignacion heterogenea de bits por tensor. No es un lanzamiento oficial ni de turboderp ni de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (Gated DeltaNet y atencion dispersa), vision tower y cabeza MTP |
-| Parametros totales | 27.226.398.208 en safetensors del repo; el modelo base se describe como 125B MoE (la discrepancia se debe a la tabla n-gram y a la cuantizacion; el dato de safetensors es el real del repo) |
-| Parametros activos | Aproximadamente 6B por token (segun la model card) |
+| Arquitectura | Mezcla de expertos (MoE) con atencion, Gated DeltaNet, indexador de atencion dispersa, torre de vision y cabeza MTP |
+| Parametros totales | 125.000 millones (el recuento de 27.226.398.208 de Hugging Face cuenta valores almacenados, no parametros) |
+| Parametros activos | Aproximadamente 6.000 millones por token |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | EXL3 a 3,18 bpw global; expertos enrutados a 3 y 3,5 bits; atencion y proyecciones a 7 bits; cabeza de salida y vision a 6 bits; cabeza MTP a 3 bits; embeddings de token a 16 bits; tabla n-gram a 5 bits |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | EXL3 a 3,18 bpw global; expertos enrutados a 3 bits (capas 4-43) y 3,5 bits (capas 0-3 y 44-47); atencion, DeltaNet, indexador y expertos compartidos a 7 bits; cabeza de salida y torre de vision a 6 bits; cabeza MTP a 3 bits; embeddings de token a 16 bits; tabla de n-gramas a 5 bits |
+| Idiomas soportados | no disponible |
 | Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (EXL3, para exllamav3) |
+| Formato de pesos | safetensors en formato EXL3, para exllamav3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con atencion hibrida: combina capas de Gated DeltaNet con atencion dispersa indexada, lo que permite sostener un contexto de 262.144 tokens. Incorpora un codificador de vision para entrada imagen-texto, una cabeza de prediccion multi-token (MTP) para decodificacion especulativa y una tabla de embeddings n-gram de 51.000 millones de parametros que actua como memoria asociativa de secuencias. Los expertos enrutados se distribuyen en las capas 4 a 43 a 3 bits y en las capas 0 a 3 y 44 a 47 a 3,5 bits.
+El modelo base es un transformer con mezcla de expertos que combina capas de atencion con proyecciones Gated DeltaNet y un indexador de atencion dispersa, lo que sugiere un mecanismo de atencion eficiente para contextos largos. Incluye ademas una torre de vision para entrada imagen-texto y una cabeza de prediccion multi-token (MTP), habitual en la familia Qwen para decodificacion especulativa. La tabla de embeddings de n-gramas, con 51.000 millones de parametros, es un componente separado que se consulta mediante recuperacion de n-gramas y que en esta build se cuantiza a 5 bits.
 
-La cuantizacion EXL3 es una variante simplificada de QTIP (arxiv:2406.11235): cada matriz de pesos se rota con cambios de signo y transformadas de Hadamard por bloques para homogeneizar sus entradas, se codifica con un codificador trellis a un numero fijo de bits por peso y el error de redondeo se propaga columna a columna (LDLQ) contra la matriz Hessiana de las entradas de calibracion. El calibrado es autoc alibrado: los datos no son un corpus de texto sino una traza generada por el propio modelo (respuestas con razonamiento) sobre 217 filas de 2.048 tokens bajo su propia plantilla de chat, con el codebook trellis `mul1`. La tabla n-gram, el vision tower y la cabeza MTP se cuantizan sin calibracion, como hace exllamav3 por defecto. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre el uso de RLHF o DPO.
+Sobre el entrenamiento del modelo original no se dispone de datos en la informacion proporcionada (numero de tokens, composicion del dataset, fases de RLHF o DPO): no disponible. Lo que si documenta la model card es el proceso de cuantizacion. EXL3 es una variante simplificada de QTIP (paper arXiv:2406.11235): cada matriz de pesos se rota con cambios de signo y transformadas de Hadamard por bloques para homogeneizar sus entradas, se codifica con un codificador de trellis a un numero fijo de bits por peso y el error de redondeo se propaga columna a columna (LDLQ) contra la Hessiana de las entradas que la matriz ve en los datos de calibracion. La calibracion es autocontenida: no usa un corpus de texto, sino una traza generada por el propio modelo (respuestas con razonamiento a un conjunto sembrado de conversaciones en varios idiomas y formatos de tarea), con 217 filas de 2.048 tokens y el codebook de trellis `mul1`. La conversion se hace capa a capa, calibrando cada una sobre la salida de las ya cuantizadas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de nivel alto, con modo de pensamiento (thinking) heredado del modelo base.
-- Generacion y comprension de codigo, con evaluacion en LiveCodeBench v6.
-- Razonamiento cientifico y de nivel doctorado, evaluado en GPQA-Diamond.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el vision tower incluido a 6 bits.
-- Decodificacion especulativa mediante la cabeza MTP incluida en los pesos.
-- Contexto largo de hasta 262.144 tokens para conversaciones y documentos extensos.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente, aunque el modo thinking y el contexto largo lo permiten.
+- Generacion de texto y razonamiento conversacional multi-turno, con plantilla de chat propia.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias a la torre de vision incluida a 6 bits.
+- Razonamiento multi-paso y modo de pensamiento, segun la traza de calibracion que incluye respuestas con razonamiento.
+- Prediccion multi-token mediante la cabeza MTP, util para decodificacion especulativa.
+- Recuperacion de n-gramas mediante la tabla de embeddings dedicada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: la calibracion cubre varios idiomas, pero la lista oficial de idiomas no esta disponible.
+- Capacidades de codigo y matematicas: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Razonamiento cientifico asistido: el modelo obtiene un 91,41 % en GPQA-Diamond, por lo que es adecuado para responder preguntas de fisica, quimica y biologia de nivel avanzado en un entorno local con una sola GPU de 24 GB y descarga por capas.
-- Generacion de codigo en produccion: con un 86,29 % en LiveCodeBench v6 y contexto de 262.144 tokens, puede integrarse en pipelines de revision de codigo o generacion de parches sobre repositorios completos.
-- Analisis de documentos largos con imagenes: al aceptar entrada imagen-texto y contexto de 256K, sirve para extraer informacion de informes escaneados, graficos y tablas en un mismo flujo.
-- Asistente conversacional local con privacidad: al ejecutarse en hardware de escritorio (RTX 3090 + RTX 3070 Ti), permite desplegar un chatbot multi-turno sin enviar datos a la nube.
-- Investigacion sobre cuantizacion: el repositorio incluye la configuracion exacta de bits por tensor y los benchmarks medidos, lo que lo convierte en una referencia para estudiar el impacto de EXL3 en un MoE grande.
-- Prototipado de agentes con contexto largo: la ventana de 262.144 tokens y la cabeza MTP permiten mantener historiales de herramientas y resultados extensos con decodificacion acelerada.
-- Evaluacion comparativa de hardware: los datos del autor (Ryzen 9 5900X, 64 GB de RAM, dos GPU consumer) sirven para estimar requisitos de despliegue de modelos MoE cuantizados en entornos no profesionales.
+- Despliegue local de un MoE de 125B en estacion de trabajo: con 87,3 GB de pesos en EXL3, el modelo cabe en dos GPU de 24 GB y 8 GB mas memoria del sistema, lo que permite experimentar con un modelo de esta escala sin cluster.
+- Asistentes conversacionales de contexto largo: la ventana de 262.144 tokens permite mantener historiales extensos o documentos completos en memoria sin truncar.
+- Analisis de documentos con imagenes: la torre de vision a 6 bits permite extraer informacion de capturas, diagramas o formularios combinados con texto.
+- Evaluacion e investigacion de cuantizacion: el repositorio sirve para reproducir los benchmarks de turboderp y comparar el efecto de la tabla de n-gramas de 5 bits frente a la de 8 bits.
+- Generacion asistida con decodificacion especulativa: la cabeza MTP a 3 bits permite acelerar la inferencia en exllamav3 en escenarios de alto throughput.
+- Prototipado de agentes con razonamiento multi-paso: el modo de pensamiento del modelo base, preservado en la cuantizacion, encaja en bucles de planificacion y ejecucion.
+- Servicio de inferencia en hardware de consumo para equipos pequenos: exllamav3 ofrece un backend ligero que evita la necesidad de GPU de centro de datos.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del repositorio, medidos por el autor en su escritorio. La columna del modelo base refleja lo publicado por el equipo Qwen, con un arnes distinto, por lo que la comparacion no es estrictamente homogenea.
+La model card menciona una seccion de benchmarks medida sobre exactamente este emparejamiento de pesos (3,18 bpw con tabla de n-gramas de 5 bits), ejecutada en un equipo con AMD Ryzen 9 5900X, 64 GB de RAM, una RTX 3090 y una RTX 3070 Ti. Sin embargo, los resultados numericos no estan incluidos en la informacion proporcionada.
 
-| Benchmark | Problemas | Este build | Modelo base (Qwen) |
-|---|---|---|---|
-| GPQA-Diamond | 198 | 91,41 % (181 correctos) | 91,7 % |
-| LiveCodeBench v6, grader oficial | 175 | 86,29 % (151 superados) | 91,9 % |
-| LiveCodeBench v6 (segunda metrica) | No disponible | No disponible | No disponible |
-
-El resto de resultados de benchmarks no esta disponible en la informacion proporcionada, ya que la model card queda truncada tras la segunda fila de LiveCodeBench v6.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos suman 87,3 GB (54,49 GB de pesos del modelo + 32,64 GB de tabla n-gram). Con offloading a RAM del sistema, el autor lo ejecuta en una RTX 3090 (24 GB) y una RTX 3070 Ti (8 GB) con 64 GB de RAM.
-- GPU recomendadas: para carga completa en VRAM se necesitaria un acelerador con al menos 96 GB (A100 80GB no basta para todo el conjunto; H100 80GB tampoco sin offloading). En consumer, el autor demuestra que funciona con RTX 3090 + RTX 3070 Ti y 64 GB de RAM mediante offloading.
-- Cabe en consumer GPU: si, pero solo con offloading parcial a RAM del sistema; no cabe integramente en una RTX 4090 (24 GB).
-- Opciones de despliegue: exclusivamente exllamav3 (formato EXL3). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: los pesos suman 87,3 GB (54,49 GB de pesos del modelo mas 32,64 GB de tabla de n-gramas), mas overhead de contexto KV y buffers de exllamav3. Con 262.144 tokens de contexto el coste de KV puede ser considerable y no esta cuantificado en la informacion disponible.
+- Configuracion probada por el autor del reempaquetado: RTX 3090 (24 GB) mas RTX 3070 Ti (8 GB) con 64 GB de RAM del sistema, repartiendo pesos entre VRAM y memoria host.
+- GPU recomendadas para mayor comodidad: A100 80 GB, H100 80 GB o RTX 4090 24 GB en configuracion multi-GPU.
+- Cabe en GPU de consumo: si, en configuraciones multi-GPU con offload a RAM; no cabe en una unica GPU de consumo.
+- Opciones de despliegue: exllamav3 (formato nativo EXL3). Otros backends como vLLM, llama.cpp, Ollama o TGI no soportan EXL3 y requeririan otra cuantizacion.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Este build (Qwen3.8-Flash-Next EXL3 3,18 bpw) | 27,2B en safetensors del repo; base de 125B MoE con ~6B activos | 262.144 | qwen-community-1.0 | EXL3 | Cuantizado, con benchmarks propios |
-| Qwen/Qwen3.8-Flash-Next (base) | 125B MoE, ~6B activos | 262.144 | qwen-community-1.0 | safetensors | Modelo original sin cuantizar; no cabe en el escritorio del autor |
-| turboderp/Qwen3.8-Flash-Next-exl3 (rama 3.18bpw_h6_ng8) | Igual que el base | 262.144 | qwen-community-1.0 | EXL3 | Mismos pesos, tabla n-gram de 8 bits; 19,2 GB mas pesado |
-| turboderp/Qwen3.8-Flash-Next-exl3 (rama 3.05bpw_h5_ng5) | Igual que el base | 262.144 | qwen-community-1.0 | EXL3 | Menor bitrate global; origen de la tabla n-gram de 5 bits |
+| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este repositorio (Qwen3.8-Flash-Next EXL3 3,18 bpw) | 125B | ~6B | 262.144 | EXL3 | qwen-community-1.0 | Hugging Face, 46 descargas |
+| Qwen/Qwen3.8-Flash-Next (original) | 125B | ~6B | 262.144 | safetensors 16 bits | qwen-community-1.0 | Hugging Face |
+| turboderp/Qwen3.8-Flash-Next-exl3 (3,18 bpw con tabla de 8 bits) | 125B | ~6B | 262.144 | EXL3 | qwen-community-1.0 | Hugging Face |
+| turboderp/Qwen3.8-Flash-Next-exl3 (3,05 bpw con tabla de 5 bits) | 125B | ~6B | 262.144 | EXL3 | qwen-community-1.0 | Hugging Face |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo ni un lanzamiento oficial: es un reempaquetado de ficheros de turboderp, sin soporte oficial de turboderp ni del equipo Qwen.
-- Los benchmarks los ejecuto una sola persona en un escritorio domestico, no en un cluster; no son reproducibles con el mismo arnes que los del modelo base.
-- La comparacion con el modelo base mezcla dos arneses distintos, segun admite la propia model card.
-- El formato EXL3 solo funciona con exllamav3; no hay soporte para vLLM, llama.cpp, Ollama ni TGI, lo que limita el despliegue en produccion.
-- La licencia qwen-community-1.0 puede imponer restricciones al uso comercial; es necesario revisar el fichero LICENSE incluido antes de cualquier uso en produccion.
-- Riesgo de alucinacion inherente al modelo base, no mitigado por la cuantizacion.
-- La cuantizacion a 3 bits en los expertos enrutados puede degradar tareas distintas a las evaluadas (GPQA-Diamond y LiveCodeBench v6); no hay benchmarks de otros dominios en este build.
-- Idiomas soportados no documentados en la informacion disponible.
-- La tabla n-gram de 5 bits sustituye a la de 8 bits de la rama original; el autor no publica una comparacion directa entre ambas tablas en este repositorio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
+- El recuento de parametros que muestra Hugging Face (27B) es enganoso: cuenta valores almacenados en los ficheros, no parametros del modelo, que son 125B.
+- Los benchmarks fueron ejecutados por una sola persona en un equipo domestico, no en un cluster; su representatividad es limitada.
+- No es un lanzamiento oficial de turboderp ni del equipo Qwen; es un reempaquetado de terceros.
+- La cuantizacion a 3,18 bpw introduce perdida de calidad respecto al modelo en 16 bits, especialmente en los expertos enrutados a 3 bits; el impacto exacto no esta cuantificado en la informacion disponible.
+- La tabla de n-gramas a 5 bits reduce el tamano en 19,2 GB frente a la de 8 bits, pero puede degradar la recuperacion de n-gramas.
+- Solo es compatible con exllamav3; no funciona en vLLM, llama.cpp, Ollama ni TGI sin reconvertir.
+- La licencia qwen-community-1.0 impone condiciones de uso comercial que deben revisarse en el fichero LICENSE antes de desplegar en produccion.
+- Riesgo de alucinacion y sesgos del modelo base: no documentados en la informacion proporcionada.
+- Idiomas soportados no listados oficialmente; la cobertura multilingue solo se infiere de la traza de calibracion.
+- El contexto de 262.144 tokens exige memoria KV adicional que puede superar la VRAM disponible en configuraciones de consumo.
 
 ## Enlaces
 
@@ -100,7 +94,6 @@ No se dispone de informacion sobre otros modelos comparables de la misma categor
 - Repositorio de cuantizaciones de turboderp: https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3
 - Rama 3.18bpw_h6_ng8: https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3/tree/3.18bpw_h6_ng8
 - Rama 3.05bpw_h5_ng5: https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3/tree/3.05bpw_h5_ng5
-- Repositorio exllamav3: https://github.com/turboderp-org/exllamav3
-- Documentacion de optimizacion y autoc alibrado de exllamav3: https://github.com/turboderp-org/exllamav3/blob/master/doc/optimize.md
-- Paper QTIP (arxiv:2406.11235): https://arxiv.org/abs/2406.11235
-- Perfil de turboderp: https://huggingface.co/turboderp
+- Repositorio de exllamav3: https://github.com/turboderp-org/exllamav3
+- Documentacion de optimizacion y autoc alibracion de exllamav3: https://github.com/turboderp-org/exllamav3/blob/master/doc/optimize.md
+- Paper QTIP: https://arxiv.org/abs/2406.11235

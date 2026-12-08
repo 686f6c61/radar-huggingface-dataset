@@ -2,115 +2,105 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-npu es una conversión del modelo Qwen/Qwen3.6-35B-A3B (35.000 millones de parámetros totales, unos 3.000 millones activos por token) preparada por el usuario ryugyosoft para ejecutarse íntegramente en la NPU de Intel mediante npue, un motor de inferencia del mismo autor. No se trata de un modelo nuevo: los pesos se recuantizan y reestructuran desde el modelo base y conservan la licencia Apache 2.0.
+Qwen3.6-35B-A3B-npu es una conversión del modelo Qwen/Qwen3.6-35B-A3B de Alibaba Qwen, publicada por el usuario ryugyosoft, pensada para ejecutarse íntegramente en la NPU integrada de los procesadores Intel Core Ultra. El modelo original es un transformer de tipo MoE (mixture of experts) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, que combina 30 capas de Gated DeltaNet con 10 capas de atención con compuertas, y admite entrada de texto e imagen.
 
-El interés está en el destino: llevar un MoE de 35B a la NPU integrada de un portátil (NPU 3720 de un Core Ultra 9 285HX) con unos 21 GB de memoria y velocidades declaradas de 6,3-6,7 tokens/s en decodificación, gracias a que solo se leen ~3B de parámetros por token. La arquitectura del modelo base combina 30 capas Gated DeltaNet con 10 capas de atención con gating, y cada capa MoE contiene 256 expertos con enrutado top-8 más un experto compartido.
+El problema que resuelve esta conversión es la ausencia de soporte oficial de OpenVINO para ejecutar Qwen3.6 en NPU: según la model card, OpenVINO solo cubre CPU y GPU para esta familia, de modo que esta es, según su autor, la primera implementación pública que lleva un MoE de 35B con Gated DeltaNet y entrada de imagen a la NPU de Intel. El repositorio contiene únicamente pesos y grafos en formato OpenVINO (no safetensors ni GGUF), junto con los metadatos que consume el motor onw, que debe descargarse por separado.
 
-Resulta relevante para escenarios de inferencia local en equipos con NPU Intel y sin GPU dedicada, con una API compatible con OpenAI y reutilización del estado de conversación entre turnos. Ahora bien, hoy depende de un motor específico (npue) y de hardware concreto, no hay benchmarks publicados y la ventana de contexto no se documenta.
+Es relevante ahora porque permite inferencia local de un modelo de 35B con capacidades multimodales en PCs con NPU (Meteor Lake, Arrow Lake, Lunar Lake y Panther Lake) sin GPU dedicada, con un consumo de memoria de trabajo de unos 20 GB y velocidades de generación de 6,8 tok/s en una NPU 3720, con una variante NF4 que alcanza 15,6 tok/s en Panther Lake.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 30 capas Gated DeltaNet + 10 capas de atención con gating (40 capas), con MoE de 256 expertos top-8 más un experto compartido por capa |
-| Parámetros totales | 35B (según nombre del modelo y model card) |
+| Arquitectura | MoE híbrida: 30 capas Gated DeltaNet + 10 capas de atención con compuertas; 256 expertos por capa, 8 activos más experto compartido |
+| Parámetros totales | 35B (modelo base Qwen3.6-35B-A3B) |
 | Parámetros activos | ~3B por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | INT4 group-128 (DeltaNet, atención, routers y expertos compartidos); INT4 channel-wise simétrica con redondeo al más próximo (expertos enrutados); INT8 (embeddings y LM head) |
-| Idiomas soportados | en, ja (según etiquetas y model card del port) |
+| Longitud de contexto | no disponible (la model card menciona pruebas con ~6.000 tokens y procesamiento de prompts de 1.024 tokens) |
+| Tipos de cuantización | Expertos en INT4 por canal y por grupo (redondeo); embeddings INT4; capa de salida INT8; codificador de imagen INT8; variante NF4 disponible |
+| Idiomas soportados | en, ja (según metadatos del repo); el modelo base puede cubrir más idiomas, pero no se documenta |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR: `seg*_S1.xml` / `seg*_S16.xml` con sus `.bin`, más `experts.bin`, `shared.bin` y `engine.json` |
-| Capas | 40 (30 Gated DeltaNet + 10 de atención con gating) |
-| Expertos | 256 por capa, top-8 + 1 compartido; 40 × 256 = 10.240 expertos enrutados en total |
-| Vocabulario | 248.128 tokens (248k), LM head en INT8 |
-| Tamaño del repositorio | 18,8 GB |
-| Motor de ejecución | npue (motor independiente, descarga aparte), interfaz de chat y API compatible con OpenAI en `/v1` |
-| Modalidad | Solo texto (la torre de visión no está convertida) |
+| Formato de pesos | OpenVINO (`.xml` + `.bin`), grafos por segmento (`seg*_S1.xml`, `seg*_S16.xml`, `seg*_S64m.xml`), `experts.bin`, `shared.bin`, `vision.xml` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer híbrido de 40 capas: 30 capas Gated DeltaNet, un mecanismo de atención lineal recurrente con decaimiento, y 10 capas de atención con gating. La parte MoE usa 256 expertos por capa con enrutado top-8 y un experto compartido, lo que da 10.240 expertos enrutados en total; el vocabulario es de 248k tokens. Esta ficha no puede aportar datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) porque no aparecen en la información proporcionada.
+La arquitectura del modelo base combina dos mecanismos de secuencia: 30 capas de Gated DeltaNet (un modelo de estado recurrente con compuertas, del linaje DeltaNet) y 10 capas de atención con compuertas. Sobre esa columna vertebral se dispone una capa MoE con 256 expertos por capa, de los que se activan 8 más un experto compartido, lo que da los ~3B parámetros activos por token sobre 35B totales. El modelo es multimodal: incluye un codificador de imagen que en esta conversión procesa entradas de 512×512 y las proyecta a 256 tokens, con posiciones MRoPE gestionadas en el host.
 
-Lo que sí documenta el autor es el proceso de conversión y cuantización posterior a entrenamiento. El grafo se divide en 41 segmentos cortados justo después de cada router MoE, de modo que el host enlaza los búferes de los 8 expertos elegidos con el segmento siguiente sin copia; los 10.240 expertos residen en memoria visible para la NPU como INT4 channel-wise, un tensor empaquetado por experto. Para Gated DeltaNet se usa la forma matricial de 1 token en decodificación y la forma paralela por bloques para los bloques de prompt, con inversa triangular exacta por duplicación de bloques (la serie de potencias de libro de texto cancela de forma catastrófica en fp16 con claves reales). La salida de DeltaNet se escala por 1024 antes del gated RMSNorm (y su epsilon por 1024²) para no caer en el rango subnormal de fp16, un ajuste heredado del port de Qwen3.5-9B. El LM head de 248k se sirve como una única entrada INT8 compartida para todos los tamaños de bloque y los embeddings se resuelven en el host.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO/SFT) del modelo original en la información proporcionada. La innovación técnica destacable de esta conversión es la ejecución en NPU: el grafo se divide en 41 segmentos más la capa de salida, con los pesos de los 10.240 expertos (40 capas × 256) residentes en memoria visible por la NPU en INT4 por canal, y el host enlaza sin copia los buffers de los 8 expertos seleccionados por cada router. Para el preprocesado de prompts, onw 2.0 agrupa los tokens que eligen el mismo experto y los calcula en un único producto matricial con hasta 32 expertos en paralelo, leyendo cada peso una sola vez por prompt. Gated DeltaNet se implementa en forma matricial para generación y en forma de chunks con inversa exacta por bloques duplicados para el prompt, con escalado ×1024 de la salida para evitar el rango subnormal de FP16.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, con pipeline declarado `text-generation`.
-- Modo thinking opcional: desactivado por defecto, se activa con el conmutador de la interfaz o con `"chat_template_kwargs": {"enable_thinking": true}` en la API.
-- Reutilización del estado de la conversación anterior: en turnos de seguimiento solo se procesan los mensajes nuevos.
-- Idiomas declarados: inglés y japonés (etiquetas `en` y `ja`).
-- Ejecución íntegra en NPU Intel, sin GPU, a través del motor npue y su API compatible con OpenAI.
-- No se documenta en la información disponible soporte de tool calling o function calling.
-- No se documenta soporte explícito de agentes o razonamiento multi-paso más allá del modo thinking.
-- Sin capacidades de visión: la torre visual del modelo base no se ha convertido.
+- Generación de texto conversacional multi-turno.
+- Entrada de imagen (image-text-to-text): el codificador procesa imágenes de 512×512 en 256 tokens.
+- Razonamiento y respuesta a preguntas en inglés y japonés documentados.
+- Ejecución local en NPU Intel sin GPU dedicada.
+- Exposición mediante API compatible con OpenAI (`http://localhost:8000/v1`), lo que habilita integración con clientes existentes.
+- Procesamiento de prompts largos con el modo de prompt paralelo de onw 2.0 (segmentos de 64 tokens).
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en portátil con NPU Intel: el modelo cabe en unos 21 GB de memoria de sistema y no necesita GPU, por lo que puede funcionar como asistente de escritorio en un equipo de 32 GB con Core Ultra 9 285HX.
-- Procesamiento de documentos sensibles sin salida a la nube: al ejecutarse en local y exponer una API en `localhost:8000/v1`, es adecuado para entornos con requisitos de privacidad o air-gapped donde no se permite enviar texto a servicios externos.
-- Chat multi-turno de sesión larga: la conservación del estado entre turnos evita reprocesar el historial, lo que reduce el coste por turno en conversaciones continuadas, a 6,3-6,7 tokens/s de decodificación.
-- Resumen y generación de texto en inglés y japonés: es el par de idiomas declarado, útil para flujos de trabajo bilingües o documentación técnica en esos idiomas.
-- Integración en aplicaciones existentes mediante API compatible con OpenAI: cualquier cliente que hable el protocolo `/v1` puede apuntar al servidor local sin cambios de código, útil para prototipos de producto en cliente.
-- Razonamiento con coste adicional controlado: el modo thinking permite activar cadenas de razonamiento más largas solo cuando la tarea lo requiere, dejándolo desactivado por defecto para minimizar latencia.
-- Investigación en ejecución de MoE sobre NPU: el repositorio sirve como referencia reproducible de particionado por segmentos tras el router, cuantización channel-wise de expertos y ajustes numéricos en fp16 para Gated DeltaNet.
-- Evaluación de compilación OpenVINO en hardware cliente: útil para medir tiempos de compilación y arranque (~7 min la primera vez, ~20 s después) antes de decidir un despliegue en flota de portátiles.
+- Asistente conversacional local en portátil con NPU: el modelo corre sobre la NPU de un Core Ultra con ~20 GB de memoria de trabajo, sin consumir la GPU ni depender de la nube, adecuado para entornos con requisitos de privacidad.
+- Análisis de documentos e imágenes escaneadas: la entrada multimodal permite enviar una imagen de 512×512 junto con una pregunta; en la NPU 3720 una imagen más la pregunta (281 tokens) tarda 0,5 s de codificación y 16 s de procesamiento.
+- Automatización de oficina en japonés e inglés: redacción, resumen y traducción entre ambos idiomas en aplicaciones de escritorio que consuman la API compatible con OpenAI.
+- Prototipado de aplicaciones LLM sin infraestructura cloud: al exponer un endpoint OpenAI, se pueden probar pipelines de agentes o RAG contra el servidor local antes de migrar a producción.
+- Despliegue en equipos con 16 GB de RAM: el modo que lee expertos desde SSD reduce el conjunto de trabajo a unos 13 GB, lo que permite usar el modelo en portátiles de gama media con NPU.
+- Evaluación de modelos MoE multimodales en hardware de borde: útil para investigadores que quieran medir latencia y calidad de un MoE de 35B en NPU frente a CPU o GPU integrada.
+- Sustitución de modelos densos pequeños: según la model card, la generación a 6,8 tok/s supera a un modelo denso de 9B en la misma NPU, por lo que puede reemplazar a modelos densos en asistentes locales con mayor calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). La model card únicamente incluye métricas de ejecución y una comprobación de calidad frente al modelo en bf16:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son mediciones de velocidad en hardware concreto:
 
-| Métrica | Valor |
+| Métrica (NPU 3720, Core Ultra 9 285HX) | Valor |
 |---|---|
-| Decodificación (NPU 3720, Core Ultra 9 285HX) | 6,3-6,7 tokens/s |
-| Procesamiento de prompt | ~60 ms/token (119 tokens en 7,2 s) |
-| Memoria necesaria | ~21 GB (requiere máquina de 32 GB) |
-| Primera compilación para NPU | ~7 min |
-| Arranques posteriores | ~20 s |
-| Turnos de seguimiento | Se conserva el estado previo; solo se procesan los mensajes nuevos |
-| Calidad: logits del primer token frente a bf16 | Dentro de un ~33-36 % en las comprobaciones del autor, con el mismo top-1 |
-| Comparación interna | Más rápido que el denso Qwen3.5-9B en la misma NPU, porque solo se leen ~3B por token |
+| Velocidad de generación | 6,8 tok/s (superior a un denso de 9B en la misma NPU) |
+| Procesamiento de prompt (imagen + pregunta, 281 tokens) | 0,5 s imagen + 16 s procesamiento |
+| Procesamiento de prompt (onw 2.0, 1.024 tokens) | ~100 tok/s (~10 s); ~147 tok/s en Panther Lake con 24 GB o más |
+| Descarga | 17 GB |
+| Memoria de trabajo tras carga | ~20 GB (16 GB de RAM: ~13 GB leyendo expertos desde SSD) |
+| Primer arranque (compilación para NPU) / posteriores | ~7 min / ~20 s |
+| Generación en Panther Lake (onw 3.2.1) | 13,1 tok/s; ~10 tok/s con contexto de ~6.000 tokens |
+| Variante NF4 en Panther Lake | 15,6 tok/s, memoria de proceso 1,5 GB |
 
 ## Requisitos de hardware
 
-- No utiliza VRAM de GPU: la inferencia se ejecuta en la NPU Intel. La memoria indicada es del sistema (~21 GB), compartida con la NPU.
-- Hardware probado: NPU 3720 de un Intel Core Ultra 9 285HX, en una máquina con al menos 32 GB de memoria.
-- GPU recomendadas: no aplica; no hay ruta de despliegue en GPU documentada (A100, H100 o RTX 4090 no se mencionan).
-- Cabe en portátiles con NPU Intel de la generación indicada y 32 GB de RAM; no se documenta su funcionamiento en CPU ni en equipos sin NPU.
-- Almacenamiento: 18,8 GB de pesos, más el espacio del entorno Python y del motor npue.
-- Sistemas operativos: Windows (`start.bat`) y Ubuntu (`start.sh`).
-- Despliegue: exclusivamente mediante npue; no hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI.
-- Servicio: interfaz de chat en `http://localhost:8000/` y API compatible con OpenAI en `/v1`.
-- Rendimiento y latencia: 6,3-6,7 tokens/s en decodificación y ~60 ms/token en procesamiento de prompt; primera compilación ~7 min y ~20 s en arranques posteriores.
+- NPU Intel integrada en Core Ultra series 1 y 2 (Meteor Lake, Arrow Lake, Lunar Lake) y serie 3 (Panther Lake); sistema operativo Windows 11 o Ubuntu 22.04 o superior.
+- Memoria: ~20 GB de conjunto de trabajo tras la carga; con 16 GB de RAM el motor lee expertos desde SSD y baja a ~13 GB.
+- Almacenamiento: 17 GB de descarga del modelo.
+- No requiere GPU dedicada; el cómputo se realiza en la NPU.
+- Motor de inferencia: onw (exclusivo para este formato), instalable con un script de PowerShell o `curl | bash`; expone API compatible con OpenAI.
+- No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que los pesos están en formato OpenVINO específico para onw.
+- Latencia y throughput: 6,8 tok/s de generación en NPU 3720; ~100 tok/s de procesamiento de prompt en onw 2.0; primer arranque de ~7 minutos por la compilación para NPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Formato y hardware | Licencia | Rendimiento declarado |
-|---|---|---|---|---|---|---|
-| ryugyosoft/Qwen3.6-35B-A3B-npu (este) | 35B | ~3B | no disponible | OpenVINO IR, NPU Intel (motor npue) | Apache 2.0 | 6,3-6,7 tokens/s en decodificación; logits de primer token a un ~33-36 % del bf16 |
-| Qwen/Qwen3.6-35B-A3B (base) | 35B | ~3B | no disponible | Pesos originales; formato no confirmado en la información | Apache 2.0 | No disponible (referencia de calidad en bf16) |
-| ryugyosoft/Qwen3.5-9B-npu | ~9B (denso, según el nombre) | no aplica | no disponible | OpenVINO IR, NPU Intel (motor npue) | no disponible | Más lento que este port en la misma NPU, según la model card |
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.6-35B-A3B-npu (esta ficha) | 35B totales, ~3B activos | no disponible | Sí (texto + imagen) | Apache 2.0 | Hugging Face, motor onw |
+| Qwen/Qwen3.6-35B-A3B (base) | 35B totales, ~3B activos | no disponible | Sí | Apache 2.0 | Hugging Face, formatos estándar |
+| ryugyosoft/Qwen3.6-REAP-18B-A3B-onw | 18B (podado) | no disponible | no disponible | Apache 2.0 (presumible) | Hugging Face, motor onw |
+| ryugyosoft/Qwen3.6-35B-A3B-nf4-onw | 35B totales, ~3B activos | no disponible | no disponible | Apache 2.0 (presumible) | Hugging Face, motor onw |
 
-No se dispone de información sobre otros ports comparables de la misma categoría (MoE de ~35B ejecutados en NPU o en hardware de cliente) para ampliar la comparativa.
+No se dispone de datos de rendimiento comparativo entre estas variantes más allá de las cifras de velocidad citadas en la model card.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce divergencia: los logits del primer token quedan dentro de un ~33-36 % respecto al modelo en bf16 (con el mismo top-1) y la elección de palabras diverge tras unos pocos tokens.
-- No hay benchmarks publicados, por lo que no es posible estimar la calidad en razonamiento, código o matemáticas frente a alternativas.
-- Solo texto: la torre de visión del modelo base no está convertida.
-- Idiomas declarados en inglés y japonés; no hay información sobre el comportamiento en castellano u otros idiomas.
-- Dependencia fuerte de hardware: requiere NPU Intel de la familia indicada y ~21 GB de memoria; no hay ruta documentada en GPU ni en CPU.
-- Dependencia de software: funciona únicamente con el motor npue, con interfaz propia; no hay integración documentada con vLLM, llama.cpp, Ollama o TGI.
-- La primera ejecución implica una compilación para NPU de ~7 minutos; los arranques posteriores bajan a ~20 s.
-- La descarga debe hacerse con `hf download`; un `git clone` sin Git LFS descarga punteros de 130 bytes en lugar de los pesos.
-- No se documenta soporte de tool calling ni de flujos de agentes, lo que limita su uso en pipelines que dependan de llamadas a funciones.
-- La longitud de contexto no está disponible, lo que impide planificar casos de contexto largo o estimar el coste de prompts extensos.
-- Riesgo habitual de alucinación de los modelos de lenguaje; no se documentan evaluaciones de sesgo o seguridad.
-- Licencia Apache 2.0 (igual que el modelo base): permite uso comercial siempre que se respeten las condiciones de la licencia y se conserven los avisos correspondientes.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación de la comunidad sobre la calidad del port.
+- La cuantización INT4 por canal y grupo de los expertos provoca divergencia en la formulación respecto al modelo bf16 a partir de unos pocos tokens, aunque la model card indica que la predicción del primer token coincide con bf16.
+- El modelo solo está documentado para inglés y japonés; el rendimiento en castellano no está verificado.
+- No se documentan capacidades de tool calling, agentes ni modo de razonamiento; no deben asumirse.
+- Dependencia total del motor onw: los pesos no son utilizables en vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad y la integración en infraestructura estándar.
+- Requiere hardware Intel Core Ultra con NPU; no funciona en GPU NVIDIA, AMD ni en CPUs sin NPU.
+- El primer arranque implica una compilación para NPU de ~7 minutos; el rendimiento varía según el modelo de NPU y la cantidad de memoria.
+- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
+- Sesgos conocidos del modelo base no documentados en esta conversión.
+- Licencia Apache 2.0 permite uso comercial, pero los pesos son una recompresión del modelo original y el autor no ofrece garantías sobre la fidelidad completa respecto a bf16.
+- Repositorio con muy poca tracción (47 descargas, 0 likes) y actualizado por última vez en octubre de 2026; la madurez y el soporte a largo plazo no están garantizados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ryugyosoft/Qwen3.6-35B-A3B-npu
+- Repositorio del modelo: https://huggingface.co/ryugyosoft/Qwen3.6-35B-A3B-npu
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Motor npue: https://huggingface.co/ryugyosoft/npue
-- Port previo de referencia (ajustes numéricos heredados): https://huggingface.co/ryugyosoft/Qwen3.5-9B-npu
+- Motor onw: https://huggingface.co/ryugyosoft/onw
+- Documentación técnica de onw: https://huggingface.co/ryugyosoft/onw/blob/main/TECHNICAL.md
+- Variante podada REAP-18B: https://huggingface.co/ryugyosoft/Qwen3.6-REAP-18B-A3B-onw
+- Variante NF4: https://huggingface.co/ryugyosoft/Qwen3.6-35B-A3B-nf4-onw

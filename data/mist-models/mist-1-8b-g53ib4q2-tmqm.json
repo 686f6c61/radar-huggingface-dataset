@@ -5,7 +5,7 @@
   "author": "mist-models",
   "url": "https://huggingface.co/mist-models/mist-1.8B-g53ib4q2-tmQM",
   "created_at": "2026-10-29T15:46:52.000Z",
-  "updated_at": "2026-10-29T16:03:17.000Z",
+  "updated_at": "2026-12-07T18:51:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 98,
+  "downloads_30d": 92,
   "trending_score": 0,
   "parameters": 1800218904,
   "parameters_human": "1.80B",
@@ -50,14 +50,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "MIST Normandie - La culture de la prévention",
+      "title": "Santé au travail dans le Calvados et l’Orne - MIST NORMANDIE",
       "url": "https://www.mist-normandie.fr/",
-      "snippet": "L'agenda Retrouvez ici tous les événements à venir de MIST Normandie > Voir tous les événements 05 Nov."
-    },
-    {
-      "title": "Mist – Mission d'intervention et de sensibilisation contre la traite ...",
-      "url": "http://mist-association.org/",
-      "snippet": "La Mist est un pôle ressources pour les victimes et les professionnels qui les rencontrent et les accompagnent. La Mist est …"
+      "snippet": "Service de prévention et de santé au travail depuis 1953, MIST Normandie accompagne entreprises et salariés du Calvados et de …"
     },
     {
       "title": "Portail adhérent MIST Normandie - La culture de la prévention",
@@ -65,14 +60,19 @@
       "snippet": "Les médecins du travail et les équipes pluridisciplinaires santé-travail de MIST Normandie accompagnent et conseillent les …"
     },
     {
-      "title": "The Mist - Film 2007 - AlloCiné",
-      "url": "https://www.allocine.fr/film/fichefilm_gen_cfilm=122632.html",
-      "snippet": "The Mist est un film réalisé par Frank Darabont avec Thomas Jane, Marcia Gay Harden."
+      "title": "Maison interentreprises de la santé au travail (MIST) de Normandie ...",
+      "url": "https://lannuaire.service-public.gouv.fr/normandie/calvados/36587eeb-befe-4f39-9e89-16324f6bb28d",
+      "snippet": "Maison interentreprises de la santé au travail (MIST) de Normandie - Hérouville-Saint-Clair : informations et coordonnées de …"
     },
     {
-      "title": "Mist – Mission d'intervention et de sensibilisation contre la traite ...",
-      "url": "https://mist-association.org/en/home/",
-      "snippet": "Mist is a resource centre for the victims, and also for the professionals who meet and support them. Mist is registered on the list of …"
+      "title": "Je suis adhérent - La culture de la prévention - MIST Normandie",
+      "url": "https://www.mist-normandie.fr/Adherent",
+      "snippet": "En tant qu’adhérent des Maisons Interentreprises de la Santé au Travail de Normandie (MIST Normandie), nous vous indiquons …"
+    },
+    {
+      "title": "Adhésion et cotisation en 3 étapes - MIST NORMANDIE",
+      "url": "https://www.mist-normandie.fr/employeurs/adhesion/",
+      "snippet": "Demande en ligne, règlement de la cotisation, démarrage du suivi : adhérez à MIST Normandie en 3 étapes et estimez votre …"
     }
   ]
 }

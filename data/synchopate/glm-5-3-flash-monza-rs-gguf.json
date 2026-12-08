@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Synchopate/GLM-5.3-Flash-Monza-RS-GGUF",
+  "slug": "synchopate-glm-5-3-flash-monza-rs-gguf",
+  "author": "Synchopate",
+  "url": "https://huggingface.co/Synchopate/GLM-5.3-Flash-Monza-RS-GGUF",
+  "created_at": "2026-12-08T08:52:08.000Z",
+  "updated_at": "2026-12-08T09:12:21.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "code"
+  ],
+  "tags": [
+    "gguf",
+    "glm5",
+    "glm5-next",
+    "monza-rs",
+    "reasoning-core",
+    "pruned",
+    "abliterated",
+    "uncensored",
+    "vq3-64",
+    "mtp",
+    "llama-modchip",
+    "cpu-inference",
+    "routecrack2",
+    "en",
+    "code",
+    "base_model:zai-org/GLM-5.3-Flash",
+    "base_model:quantized:zai-org/GLM-5.3-Flash",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 190882612022,
+  "parameters_human": "190.88B",
+  "storage_bytes": 75570959168,
+  "storage_human": "75.6 GB",
+  "context_length": 1048576,
+  "base_model": "zai-org/GLM-5.3-Flash",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "为什么不少人对Gemini模型进步感到惊讶，明明Gemini在25年是top1，…",
+      "url": "https://www.zhihu.com/question/2105104766212760055",
+      "snippet": "实际上Gemini即使在3.8 flash时代，这几点做的也不错。 Gemini救狗命（字面意思，家里的狗子）的事也说过不止一次了。 别家模型 …"
+    }
+  ]
+}

@@ -2,83 +2,93 @@
 
 ## Resumen
 
-Roboturn PEAR-RL task32 es un checkpoint intermedio de un ajuste fino multimodal publicado por el usuario zimplex en Hugging Face. El modelo parte de una base identificada en la model card como Qwen3.8-27B y se exporta con la clase `Qwen3_5ForConditionalGeneration`, con pesos en bfloat16 y entradas de vision. El pipeline declarado es `image-text-to-text`, por lo que se trata de un modelo conversacional capaz de procesar imagenes y texto.
+Roboturn PEAR-RL task32 es un checkpoint de pesos completos derivado del modelo base Qwen3.8-27B (identificado en la configuracion exportada como `Qwen3_5ForConditionalGeneration`), publicado por el usuario zimplex. Se trata de un ajuste fino orientado a tareas multimodales de imagen-texto, resultado de un entrenamiento de refuerzo (PEAR-RL) sobre 32 tareas con 30 turnos de conversacion y una receta de contexto de 122.880 tokens. El export corresponde al paso de optimizador 100 de una ejecucion de 100 pasos, con learning rate 1e-06 y batch 32.
 
-El checkpoint corresponde al paso de optimizador 90 de una ejecucion de 100 pasos, con learning rate 1e-06, batch 32, N=8, 32 tareas de entrenamiento y 30 turnos. Segun la propia model card, la publicacion del paso 100 fallo durante la publicacion nativa del estado final, de modo que este artefacto es un checkpoint intermedio y no el modelo final de la receta. El autor indica que la validacion se realiza sobre un conjunto comun de 223 casos con temperatura 0.2 y N=1.
+El modelo resuelve tareas de razonamiento multimodal multi-turno con entradas de imagen y texto, y es relevante porque documenta de forma inusualmente detallada el estado de un experimento de RL a escala media (27,4 mil millones de parametros) con verificacion criptografica de pesos y validacion nativa sobre 223 casos. Es un artefacto de investigacion mas que un modelo listo para produccion: el propio autor lo describe como un checkpoint intermedio y reconoce que la publicacion del estado de entrenamiento nativo quedo incompleta.
 
-El interes de esta ficha es acotado: se trata de un experimento de investigacion (receta Roboturn con PEAR-RL) con licencia Apache 2.0, pesos safetensors y configuracion de inferencia incluida, pero sin datos publicados de benchmarks, idiomas soportados ni resultados de validacion en la informacion disponible. Su relevancia practica es limitada frente a checkpoints finales de la familia Qwen, aunque puede ser util para reproducir o auditar el proceso de entrenamiento.
+La validacion final verificada de forma independiente reporta 23/99 casos retenidos y 38/124 casos del pool de entrenamiento exitosos, con temperatura 0,2 y N=1. Los pesos se distribuyen en dos ficheros safetensors en bfloat16 con soporte de vision, bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal `Qwen3_5ForConditionalGeneration` (vision + texto), pesos en bfloat16 |
-| Parametros totales | 27.356.728.560 (~27,36 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Arquitectura | Transformer multimodal `Qwen3_5ForConditionalGeneration` (vision + lenguaje) |
+| Parametros totales | 27.356.728.560 (27,4 mil millones) |
+| Parametros activos | no disponible (no se declara MoE) |
+| Longitud de contexto | 122.880 tokens (receta de entrenamiento/evaluacion) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (2 shards: 49.849.576.928 y 5.785.494.384 bytes) |
+| Formato de pesos | safetensors (2 shards: 49,98 GB + 5,66 GB), bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en la configuracion exportada es `Qwen3_5ForConditionalGeneration`, un modelo transformer condicional con torre de vision y pesos en bfloat16, heredado del checkpoint base Qwen3.8-27B citado por el autor. El repositorio incluye `preprocessor_config.json`, `processor_config.json` y `video_preprocessor_config.json`, lo que confirma soporte de entradas de imagen y video en el pipeline de preprocesado. No se detalla en la informacion disponible el numero de capas, cabezas de atencion, dimension oculta ni el mecanismo exacto de atencion.
+El modelo es un transformer multimodal con cabecera condicional de generacion, configurado para aceptar entradas de imagen y texto (`image-text-to-text`) y producir texto. Los pesos se exportan en bfloat16 y la configuracion declara explicitamente `Qwen3_5ForConditionalGeneration`, con procesadores de imagen y video (`preprocessor_config.json`, `video_preprocessor_config.json`). El tamano total es de 27,4 mil millones de parametros, lo que situa al modelo en la franja de modelos densos de clase 27B-30B.
 
-El entrenamiento consiste en un ajuste fino con la receta Roboturn y PEAR-RL sobre 32 tareas, con 30 turnos por episodio, learning rate 1e-06, batch 32 y N=8, durante 100 pasos planificados. Este artefacto es el paso 90. La model card menciona verificacion SHA256 de los ficheros de modelo, lectura completa del publicador y comprobacion anonima de tamanos y checksums en el Hub. No se especifican el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO mas alla del propio esquema PEAR-RL.
+El entrenamiento emplea una receta de RL denominada PEAR-RL sobre 32 tareas, con 30 turnos por episodio, N=8 muestras por prompt, batch 32 y learning rate 1e-06. La ejecucion completa consta de 100 pasos de optimizador, y este export corresponde al paso 100. La validacion se realizo con el conjunto comun de 223 casos a temperatura 0,2 y N=1, con la receta original de "camera-cloud" de 30 turnos y 122.880 tokens. El autor documenta verificacion SHA256 de todos los ficheros de pesos y lectura completa del publicador, aunque senala que la publicacion del estado de entrenamiento nativo original quedo incompleta: en el momento del fallo de infraestructura se habian retenido 47 de 67 payloads, y 20 payloads de TransferQueue faltantes impidieron reanudar el estado completo desde ese export (el checkpoint 90 fue el ultimo checkpoint nativo completo en privado).
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (pipeline `conversational`).
-- Procesamiento de imagenes y texto combinados (`image-text-to-text`), con preprocesadores de imagen y video incluidos.
-- Plantilla de chat incluida (`chat_template.jinja`), lo que permite uso directo con `transformers` y endpoints compatibles.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; la receta se entrena con episodios de 30 turnos, lo que sugiere interaccion multi-turno, pero no se detalla el comportamiento resultante.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, audio): no disponible.
+- Generacion de texto condicionada por imagen (image-text-to-text) con soporte de multiples turnos.
+- Razonamiento multi-turno: la receta de entrenamiento usa 30 turnos por episodio, lo que sugiere entrenamiento especifico para conversaciones largas con contexto de imagen.
+- Procesamiento de imagen y video: la presencia de `preprocessor_config.json` y `video_preprocessor_config.json` indica soporte de entradas visuales y de video.
+- Soporte de plantilla de chat (`chat_template.jinja`) para conversaciones estructuradas.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Tool calling / function calling: no disponible.
+- Modo thinking explicito: no disponible.
 
 ## Casos de uso
 
-- Investigacion y reproduccion de recetas de RL: el checkpoint permite inspeccionar el estado intermedio (paso 90) de un entrenamiento PEAR-RL con parametros documentados (lr 1e-06, batch 32, 32 tareas, 30 turnos) y comparar curvas de entrenamiento publicadas en GitHub.
-- Auditoria de artefactos de publicacion: los checksums SHA256 por fichero y el indexado de shards permiten verificar la integridad de los pesos en pipelines de MLOps antes de desplegarlos.
-- Evaluacion de modelos multimodales imagen-texto en entornos controlados: el pipeline `image-text-to-text` y los preprocesadores de imagen/video permiten montar pruebas de descripcion de imagenes o respuesta a preguntas visuales, siempre que se valide su calidad con el conjunto de 223 casos del autor.
-- Base para ajuste fino posterior: al estar bajo Apache 2.0 y en safetensors bfloat16, puede servir como punto de partida para experimentos de fine-tuning en tareas propias, con la cautela de ser un checkpoint intermedio.
-- Pruebas de integracion con `transformers` y endpoints compatibles: la etiqueta `endpoints_compatible` y la configuracion de generacion incluida facilitan desplegarlo en infraestructura de inferencia estandar para validar el pipeline de carga.
-- Docencia y experimentacion con modelos de ~27B: util para demostrar el flujo completo de carga de un modelo multimodal de gran tamano con sharding safetensors y verificacion de checksums.
+- Investigacion en aprendizaje por refuerzo multimodal: el checkpoint sirve como referencia reproducible de un experimento PEAR-RL con hiperparametros documentados (lr 1e-06, batch 32, N=8, 100 pasos), util para comparar curvas de entrenamiento y validacion.
+- Evaluacion de robustez multi-turno: con 30 turnos por episodio y 122.880 tokens de contexto, permite estudiar degradacion de coherencia en dialogos largos con imagenes intercaladas.
+- Analisis de vision-lenguaje en tareas compuestas: las 32 tareas de entrenamiento y los 223 casos de validacion permiten medir el rendimiento en escenarios de razonamiento visual encadenado.
+- Reproduccion de experimentos: los checksums SHA256 publicados de cada fichero permiten verificar la integridad de los pesos antes de reutilizarlos en pipelines de investigacion.
+- Punto de partida para ajuste fino adicional: al ser un checkpoint de 27,4B en bfloat16 con licencia Apache 2.0, puede servir como base para tareas multimodales especificas, siempre que se disponga de hardware adecuado.
+- Estudio de fallos de infraestructura en entrenamiento distribuido: la model card documenta explicitamente la perdida de 20 payloads de TransferQueue y la recuperacion desde el checkpoint 90, lo que lo convierte en un caso de estudio sobre resiliencia de checkpoints.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona una validacion sobre un conjunto comun de 223 casos con temperatura 0.2 y N=1, sin cifras de MMLU, HumanEval, GSM8K ni comparaciones numericas.
+| Metrica | Resultado |
+|---|---|
+| Casos retenidos (held-out) | 23/99 exitosos |
+| Casos del pool de entrenamiento | 38/124 exitosos |
+| Total casos evaluados | 223 casos / 157 medias de tarea |
+| Configuracion de evaluacion | temperatura 0,2, N=1, 30 turnos, 122.880 tokens |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son las tasas de exito de la validacion nativa descritas arriba.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 55 GB solo para pesos (27,36 mil millones de parametros a 2 bytes), mas overhead de activaciones y cache KV; en la practica se recomienda 80 GB o mas por GPU para contexto largo.
-- Cuantizacion a 8 bits: ~27-30 GB de pesos; a 4 bits: ~14-16 GB de pesos, aunque no se documentan variantes cuantizadas oficiales de este checkpoint.
-- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para bfloat16 sin cuantizar; multi-GPU con tensor parallelism para mayor contexto.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) en bfloat16; requeriria cuantizacion agresiva (4 bits) y aun asi con margen ajustado para el modelo completo mas vision.
-- Opciones de despliegue: `transformers` (libreria declarada), endpoints compatibles; vLLM, TGI, llama.cpp u Ollama no estan confirmados para esta configuracion concreta.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 55 GB solo para pesos (27,4B x 2 bytes), mas overhead de activaciones y cache KV para contexto de hasta 122.880 tokens, lo que en la practica exige multiples GPU o una GPU de 80 GB con cuantizacion.
+- Cuantizacion: no se publican pesos cuantizados; habria que generarlos (por ejemplo, a 8 bits ~28 GB, a 4 bits ~14 GB) para reducir requisitos.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU (2x A100 40 GB con paralelismo de tensor). En consumer GPU no cabe en bfloat16; en cuantizacion 4 bits podria intentarse en RTX 4090 (24 GB) con contexto reducido, aunque el contexto nativo de 122.880 tokens no seria viable.
+- Opciones de despliegue: transformers (libreria declarada), vLLM y TGI para serving; llama.cpp/Ollama requeririan conversion a GGUF, no disponible en el repo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Roboturn PEAR-RL task32 (este) | ~27,36 B | no disponible | Apache 2.0 | safetensors bf16 | Checkpoint intermedio (paso 90/100) de un ajuste PEAR-RL |
-| Qwen3.8-27B (base citada) | ~27 B (segun autor) | no disponible | no disponible en esta ficha | no disponible | Checkpoint base del que parte la receta Roboturn |
-| Alternativas de ~27B multimodal | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Roboturn PEAR-RL task32 (este) | 27,4B | 122.880 | Apache 2.0 | Checkpoint de investigacion, validacion nativa 61/223 casos |
+| Qwen3.8-27B (base declarado) | ~27B | no disponible | no disponible | Modelo base del que deriva este checkpoint |
+| Alternativas de clase 27B-30B | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+
+No se dispone de datos de benchmarks comparables con otros modelos de la misma categoria en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio (paso 90 de 100); la model card advierte que la publicacion del paso 100 fallo, por lo que no representa el estado final del entrenamiento.
-- No se han publicado benchmarks ni resultados de validacion numericos; el rendimiento real es desconocido.
-- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinacion.
-- La longitud de contexto no esta disponible, lo que impide planificar cargas con ventanas largas.
-- No se ofrecen variantes cuantizadas oficiales; el despliegue en hardware de consumo requiere cuantizacion propia no validada por el autor.
-- La licencia Apache 2.0 permite uso comercial, pero al ser un artefacto de investigacion sin evaluacion publicada, no es recomendable para produccion sin validacion previa.
-- El nombre del modelo y la base citada ("Qwen3.8-27B") no corresponden a una denominacion estandar publica de la familia Qwen, por lo que conviene verificar la procedencia exacta de los pesos base antes de un uso critico.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- Es un checkpoint intermedio de investigacion, no un modelo afinado para produccion; el autor lo describe como export tras 100 pasos de una ejecucion de RL.
+- La publicacion del estado de entrenamiento nativo original quedo incompleta (47 de 67 payloads retenidos); 20 payloads de TransferQueue faltantes impiden reanudar el estado completo desde este export.
+- Tasa de exito baja en validacion: 23/99 en casos retenidos y 38/124 en el pool de entrenamiento, lo que sugiere rendimiento limitado fuera de la distribucion de entrenamiento.
+- Idiomas soportados no declarados; no se puede garantizar calidad multilingue.
+- Riesgo de alucinacion no cuantificado; no hay evaluaciones de sesgo ni de seguridad publicadas.
+- Uso comercial permitido por Apache 2.0, pero sin garantias del autor sobre idoneidad; la responsabilidad de validacion recae en el usuario.
+- Requisitos de hardware elevados (≈55 GB en bfloat16) que limitan su uso a entornos con GPU de 80 GB o multi-GPU.
+- El contexto de 122.880 tokens es la receta de entrenamiento; no se confirma que el modelo mantenga calidad a esa longitud en inferencia general.
+- No se publican datos de sesgos conocidos ni de robustez frente a entradas adversarias.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/zimplex/roboturn-pear-rl-task32-lr1e6-b32-20261123)
-- [Artefactos de entrenamiento y curvas en GitHub](https://github.com/zhouqqhh/roboturn/tree/codex/pear-rl-training-artifacts-20261126)
+- Modelo en Hugging Face: https://huggingface.co/zimplex/roboturn-pear-rl-task32-lr1e6-b32-20261123
+- Registro de entrenamiento y curvas (GitHub): https://github.com/zhouqqhh/roboturn/tree/codex/pear-rl-training-artifacts-20261126

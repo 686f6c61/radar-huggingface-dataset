@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "DuloVod/hw4-ucu-mamaylm-sft-a-uk-math-lora",
+  "slug": "dulovod-hw4-ucu-mamaylm-sft-a-uk-math-lora",
+  "author": "DuloVod",
+  "url": "https://huggingface.co/DuloVod/hw4-ucu-mamaylm-sft-a-uk-math-lora",
+  "created_at": "2026-12-08T05:24:10.000Z",
+  "updated_at": "2026-12-08T05:24:21.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "unsloth",
+    "math",
+    "ukrainian",
+    "program-of-thought",
+    "distillation",
+    "uk",
+    "base_model:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "base_model:adapter:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 157354353,
+  "storage_human": "157 MB",
+  "context_length": null,
+  "base_model": "INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

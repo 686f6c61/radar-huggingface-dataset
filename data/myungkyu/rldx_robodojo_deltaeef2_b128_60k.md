@@ -2,49 +2,55 @@
 
 ## Resumen
 
-rldx_robodojo_deltaeef2_b128_60k es un modelo de visión-lenguaje-acción (VLA) para robótica, publicado por el usuario Myungkyu en Hugging Face. Se trata de un fine-tuning del modelo base RLWRLD/RLDX-1-PT sobre el conjunto de datos RoboDojo-Benchmark/RoboDojo, en la configuración de co-entrenamiento en simulación con 35 tareas y 100 episodios por tarea, sobre un robot dual ARX X5 exportado en formato LeRobot. El modelo consume imágenes de tres cámaras (cabeza y muñecas izquierda y derecha), un estado de efector final de 16 dimensiones y la instrucción de la tarea, y produce objetivos de acción delta de efector final de 14 dimensiones por paso.
+rldx_robodojo_deltaeef2_b128_60k es un modelo de visión-lenguaje-acción (VLA) para robótica, publicado por el usuario Myungkyu en Hugging Face. Se trata de un ajuste fino (fine-tuning) del modelo base RLWRLD/RLDX-1-PT sobre el conjunto de datos RoboDojo-Benchmark/RoboDojo, orientado a control de brazos robóticos duales ARX X5 mediante deltas de efector final. El modelo consume imágenes de tres cámaras (cabeza y muñecas izquierda y derecha), un estado de efector final de 16 dimensiones y una instrucción de tarea en lenguaje natural, y produce objetivos de acción de 14 dimensiones por paso.
 
-La relevancia de esta ficha es acotada pero concreta: se trata de una variante de espacio de acciones delta-EEF (segunda ejecución delta, con las raíces delta de RoboDojo reconstruidas con la corrección de etiquetas de siguiente estado) y se distribuye como baseline reproducible para el benchmark RoboDojo. El modelo tiene 6.912.896.320 parámetros según los pesos safetensors, un repositorio de 165,9 GB y se publica junto con checkpoints intermedios en los pasos 15.000, 30.000 y 45.000, además del checkpoint final tras 60.000 pasos con batch 128.
+El interés de esta ficha reside en que documenta una variante concreta de espacio de acciones (delta end-effector, segunda iteración con corrección de etiquetas de estado siguiente) dentro de un esfuerzo de co-entrenamiento en simulación con 35 tareas y 100 episodios por tarea. Con 6.912.896.320 parámetros y un repositorio de 13,8 GB en safetensors, es un modelo de escala media pensado para investigación en manipulación robótica, no para despliegue conversacional.
 
-No se dispone de información sobre licencia, idiomas soportados ni resultados de benchmarks en la información proporcionada. La model card es escueta y de carácter técnico-experimental, orientada a la reproducibilidad de experimentos más que a un uso comercial listo para producción.
+Es relevante ahora porque los modelos VLA están pasando de prototipos a baselines reproducibles sobre benchmarks estandarizados como RoboDojo, y esta variante sirve como referencia comparativa para quienes trabajan en espacios de acción alternativos (absoluto frente a delta) y en robustez frente a ruido de acciones y dropout de estado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RLDX-1-PT (modelo visión-lenguaje-acción; video length 4 / stride 2, tres vistas de cámara, horizonte de acción 50) |
+| Arquitectura | RLDX-1-PT (VLA; longitud de vídeo 4 / stride 2, tres vistas de cámara, horizonte de acción 50) |
 | Parametros totales | 6.912.896.320 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (ventana de vídeo de 4 fotogramas con stride 2; horizonte de acción 50) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles (instrucciones de tarea en lenguaje natural, idioma no especificado) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Modelo base | RLWRLD/RLDX-1-PT |
+| Dataset de ajuste | RoboDojo-Benchmark/RoboDojo (35 tareas x 100 episodios) |
+| Entradas | imágenes cabeza + muñeca izquierda + muñeca derecha, estado EEF de 16-d, instrucción de tarea |
+| Salidas | 14-d por paso (por brazo: delta de posición, delta de vector de rotación, gripper absoluto) |
+| Entrenamiento | batch 128, 60.000 pasos, checkpoint final sin estado del optimizador |
+| Código | RLWRLD/RLDX @ myungkyu/jitter-patch 21f674b4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura RLDX-1-PT, un VLA que procesa secuencias de vídeo con longitud 4 y stride 2, tres vistas de cámara simultáneas (cabeza y muñecas izquierda y derecha) y un horizonte de acción de 50 pasos. La entrada combina las imágenes, un estado de efector final de 16 dimensiones (por brazo: posición xyz, cuaternión wxyz y gripper) y la instrucción de la tarea en lenguaje natural; la salida son objetivos delta de efector final de 14 dimensiones por paso (por brazo: delta de posición, delta de vector de rotación y gripper absoluto).
+El modelo parte del backbone RLDX-1-PT, un VLA que procesa secuencias de vídeo de longitud 4 con stride 2 y tres vistas de cámara simultáneas, y que predice un horizonte de acción de 50 pasos. Sobre esa base se aplica un ajuste fino con dos técnicas de regularización declaradas: enmascaramiento de ruido en la dimensión de padding (action_noise_mask_dim=14) y dropout de estado con probabilidad 0,5. El entrenamiento usa batch 128 durante 60.000 pasos sobre el conjunto RoboDojo en configuración de co-entrenamiento en simulación, con 35 tareas y 100 episodios por tarea, exportación oficial de LeRobot y robots duales ARX X5.
 
-El fine-tuning se realizó sobre el conjunto RoboDojo en configuración de co-entrenamiento en simulación (35 tareas × 100 episodios, robot dual ARX X5, exportación oficial LeRobot). El entrenamiento usó batch de optimizador 128 y 60.000 pasos, con enmascaramiento de ruido en la dimensión de padding (action_noise_mask_dim=14) y state dropout de 0,5. El código empleado corresponde a RLWRLD/RLDX en la rama myungkyu/jitter-patch, commit 21f674b4. Se publican checkpoints intermedios en los pasos 15.000, 30.000 y 45.000, cada uno con su propio fichero SHA256SUMS, y el checkpoint final no incluye el estado del optimizador.
+La innovación principal de esta variante es el espacio de acciones: en lugar de objetivos absolutos, el modelo emite deltas de efector final por paso (delta de posición, delta de vector de rotación y gripper absoluto) para cada brazo, lo que suma 14 dimensiones por paso. Además, esta es la segunda ejecución delta-EEF: las raíces delta de RoboDojo se reconstruyeron con una corrección de etiqueta de estado siguiente. El estado de entrada es de 16 dimensiones (por brazo: posición xyz, cuaternión wxyz y gripper). No se detalla en la información disponible la composición exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de acciones robóticas de efector final en espacio delta a partir de instrucciones en lenguaje natural e imágenes de tres cámaras.
-- Control bimanual sobre robot dual ARX X5 con representación de posición, orientación (cuaternión y vector de rotación) y gripper.
-- Procesamiento multimodal: entrada visual multi-vista (cabeza, muñeca izquierda, muñeca derecha) combinada con estado propioceptivo del robot.
+- Control robótico de manipulación bimanual mediante predicción de deltas de efector final a partir de imágenes e instrucciones.
+- Percepción visual multi-cámara: integra vista de cabeza y vistas de muñeca izquierda y derecha en una única política.
+- Condicionamiento por instrucción de tarea en lenguaje natural.
 - Predicción de secuencias de acción con horizonte de 50 pasos.
-- Ejecución de tareas de manipulación en simulación dentro del benchmark RoboDojo (35 tareas).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modo de razonamiento explícito.
-- Capacidades multilingües: no disponibles.
+- Manejo de estado propioceptivo de efector final (posición, orientación y gripper por brazo).
+- Robustez entrenada frente a ruido de acciones en la dimensión de padding y frente a dropout de estado.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Baseline de investigación en RoboDojo: sirve como referencia reproducible para comparar nuevas variantes de espacio de acciones delta-EEF frente a los checkpoints publicados en los pasos 15.000, 30.000 y 45.000, gracias a la inclusión de SHA256SUMS por checkpoint.
-- Evaluación de políticas bimanuales en simulación: el modelo está entrenado para el robot dual ARX X5 con exportación LeRobot, por lo que puede integrarse directamente en pipelines de evaluación que usen ese formato de datos y esa morfología.
-- Estudio de representaciones de acción: al ser una variante delta-EEF con corrección de etiquetas de siguiente estado, permite analizar el impacto del espacio de acciones y del arreglo de etiquetas en el rendimiento de políticas VLA.
-- Ablación de técnicas de regularización: el entrenamiento aplica enmascaramiento de ruido en la dimensión de padding y state dropout de 0,5, lo que facilita experimentos controlados sobre estas técnicas.
-- Reentrenamiento o fine-tuning posterior: los pesos safetensors y la configuración que referencia el backbone y el tokenizer por hub id permiten partir de este modelo para adaptarlo a nuevas tareas o morfologías dentro del ecosistema LeRobot.
-- Investigación sobre co-entrenamiento sim-to-real: la configuración de co-entrenamiento en simulación con 35 tareas y 100 episodios es un punto de partida para estudiar transferencia a entornos reales, aunque no se documentan resultados de transferencia.
+- Baseline de investigación en manipulación bimanual: sirve como referencia reproducible para comparar espacios de acción delta frente a absolutos sobre RoboDojo, gracias a su configuración de entrenamiento documentada (batch 128, 60.000 pasos).
+- Evaluación de políticas VLA en simulación: el modelo puede desplegarse en el benchmark RoboDojo con las tareas y episodios declarados para medir tasas de éxito por tarea.
+- Estudio de robustez frente a ruido: el enmascaramiento de ruido en la dimensión 14 y el dropout de estado 0,5 permiten analizar cómo afectan estas técnicas a la estabilidad de la política en entornos con sensores imperfectos.
+- Transferencia sim-to-real en brazos ARX X5: al entrenarse sobre exportación LeRobot con robots duales ARX X5, es un punto de partida para experimentos de transferencia a hardware real con la misma morfología.
+- Reentrenamiento con correcciones de etiquetas: la variante incorpora una corrección de etiqueta de estado siguiente, útil como caso de estudio de cómo los errores de etiquetado afectan al aprendizaje de políticas delta.
+- Investigación en representación de acciones: permite comparar la formulación de 14 dimensiones por paso (posición, rotación y gripper) frente a otras parametrizaciones en tareas de alcance y agarre.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +58,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 6.912.896.320 parámetros, una estimación orientativa en FP16 rondaría los 13-14 GB solo de pesos, y en BF16 cantidades similares, pero no se confirma en la documentación.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por tamaño de parámetros podría ser viable en GPUs con suficiente VRAM, pero no hay datos oficiales.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el modelo se distribuye como safetensors para uso con el código RLWRLD/RLDX.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 6.912.896.320 parámetros, en precisión de 16 bits los pesos ocuparían aproximadamente 13,8 GB, lo que deja poco margen en GPUs de 16 GB y requiere 24 GB o más para trabajar con holgura.
+- GPU recomendadas: no especificadas por el autor; por tamaño, una A100 o H100 de 40/80 GB es la opción conservadora para inferencia con margen, y una RTX 4090 de 24 GB podría ser suficiente en 16 bits si el resto del pipeline (procesado de tres cámaras y tokenizador) no consume demasiada memoria.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en 16 bits; en GPUs de 16 GB o menos requeriría cuantización, para la que no se documentan formatos.
+- Opciones de despliegue: no se indican en la model card; el código de referencia es RLWRLD/RLDX con el parche myungkyu/jitter-patch 21f674b4, por lo que el despliegue está ligado a ese repositorio más que a servidores genéricos como vLLM o TGI.
 - Latencia y throughput: no disponibles.
-- Tamaño del repositorio: 165,9 GB, lo que incluye el checkpoint final y los checkpoints intermedios.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Espacio de accion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Myungkyu/rldx_robodojo_deltaeef2_b128_60k | 6.912.896.320 | no disponible | no disponible | no disponible | Hugging Face |
-| Myungkyu/pi05_robodojo_deltaeef2_b128_60k | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| RLWRLD/RLDX-1-PT (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| rldx_robodojo_deltaeef2_b128_60k | 6.912.896.320 | no disponible | delta EEF 14-d por paso | no disponible | Hugging Face, 38 descargas |
+| RLWRLD/RLDX-1-PT (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otras variantes RoboDojo del mismo autor | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a los modelos identificados en la búsqueda web; no se dispone de datos de rendimiento, contexto ni licencia para ninguno de ellos.
+No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no puede confirmarse el uso comercial ni la redistribución de los pesos.
-- Modelo experimental de investigación: la model card no documenta evaluación fuera del benchmark RoboDojo ni resultados de transferencia a robots reales.
-- Entrenado específicamente para el robot dual ARX X5 y el formato LeRobot; su aplicabilidad a otras morfologías o espacios de acciones no está validada.
-- Sesgos conocidos: no documentados.
-- Riesgo de alucinación: no evaluado en la información disponible; en modelos VLA el riesgo se traduce en acciones incorrectas o inseguras ante instrucciones ambiguas.
-- Limitaciones de contexto e idioma: no documentadas.
-- El checkpoint final no incluye el estado del optimizador, lo que limita la reanudación exacta del entrenamiento.
-- El repositorio ocupa 165,9 GB, lo que exige planificación de almacenamiento y ancho de banda para su descarga.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de cualquier despliegue productivo.
+- Modelo de investigación: es un baseline sobre un benchmark de simulación, no un sistema validado para operación en robots reales.
+- Dominio restringido: entrenado sobre 35 tareas de RoboDojo con robots duales ARX X5; el rendimiento fuera de esa morfología o de esas tareas no está caracterizado.
+- Idiomas no declarados: no se especifica en qué idioma se proporcionan las instrucciones de tarea, lo que limita el uso multilingüe.
+- Checkpoint final sin estado del optimizador: no es reanudable para continuar el entrenamiento tal cual.
+- Riesgo de alucinación y de acciones inseguras: como política de control, puede generar trayectorias inválidas ante entradas fuera de distribución; requiere límites de seguridad externos.
+- Sesgos: no documentados por el autor; al entrenarse solo en simulación, puede heredar sesgos de las distribuciones de RoboDojo.
+- Sin datos de benchmarks publicados: no es posible verificar su rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Myungkyu/rldx_robodojo_deltaeef2_b128_60k
+- Modelo en Hugging Face: https://huggingface.co/Myungkyu/rldx_robodojo_deltaeef2_b128_60k
 - Modelo base: https://huggingface.co/RLWRLD/RLDX-1-PT
-- Variante comparable pi05: https://huggingface.co/Myungkyu/pi05_robodojo_deltaeef2_b128_60k
+- Código de referencia: https://github.com/RLWRLD/RLDX (rama/parche myungkyu/jitter-patch, commit 21f674b4)
 - Dataset: https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo
-- Código: RLWRLD/RLDX, rama myungkyu/jitter-patch, commit 21f674b4 (no se proporciona URL directa)

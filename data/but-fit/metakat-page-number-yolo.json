@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "BUT-FIT/metakat-page-number-yolo",
+  "slug": "but-fit-metakat-page-number-yolo",
+  "author": "BUT-FIT",
+  "url": "https://huggingface.co/BUT-FIT/metakat-page-number-yolo",
+  "created_at": "2026-12-08T12:30:39.000Z",
+  "updated_at": "2026-12-08T12:30:43.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "yolo",
+    "object-detection",
+    "license:agpl-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 44063737,
+  "storage_human": "44 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Dépliants But - 894-NOEL + FORT - Page 1",
+      "url": "https://view.but.fr/",
+      "snippet": "Canapé convertible méridienne Marco Couchage intégré Coffre de rangement 1099€ -300€ 799€ dont 35€11 d&#39;éco-participation …Read more"
+    }
+  ]
+}

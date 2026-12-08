@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Qwen3.5-2B-Uncensored-Heretic-Peymandc es una version "decensored" del modelo Qwen3.5-2B de Alibaba, publicada por el desarrollador independiente Peymandc. Se ha generado aplicando la herramienta Heretic v2.1.0 sobre el modelo base, un procedimiento de ablacion de direcciones (arbitrary-rank ablation) que reduce la tasa de rechazos del modelo sin reentrenar los pesos. El resultado conserva la arquitectura completa de Qwen3.5, incluido el codificador de vision, por lo que admite tanto entrada de texto como de imagen.
+Qwen3.5-2B-Uncensored-Heretic-Peymandc es una version "decensurada" del modelo multimodal Qwen/Qwen3.5-2B, publicada por el usuario independiente Peymandc. Se ha generado aplicando la herramienta Heretic v2.1.0 sobre los pesos originales de Qwen, con el objetivo de reducir la tasa de rechazos (refusals) ante peticiones que el modelo base declinaria, manteniendo al mismo tiempo el comportamiento general lo mas cercano posible al original. Conserva la arquitectura completa de Qwen3.5, incluido el codificador de vision, por lo que acepta tanto entrada de texto como de imagen.
 
-El modelo resuelve un problema concreto: el modelo base rechaza el 97 % de las peticiones que considera sensibles, mientras que esta version reduce esa cifra al 4 % manteniendo una divergencia KL de solo 0.0136 respecto al original, lo que indica que su comportamiento fuera de los rechazos apenas cambia. Es relevante para quienes necesitan un modelo pequeno (2.213 millones de parametros) capaz de procesar texto e imagen en local, sin las restricciones de seguridad del modelo original.
+El modelo cuenta con 2.213.241.664 parametros (aproximadamente 2,2 mil millones) y un repositorio de 4,5 GB en formato safetensors. Segun la model card, Heretic redujo los rechazos de 97/100 a 4/100 con una divergencia KL de solo 0,0136, lo que indica que la distribucion de salida fuera de los rechazos se mantiene practicamente identica a la del modelo base. El contexto nativo del modelo original es de 262.144 tokens, aunque los ejemplos de la model card emplean limites mas bajos para ahorrar memoria.
 
-Con 2.213.241.664 parametros y un repositorio de 4,5 GB en safetensors, esta pensado para inferencia en hardware de consumo. La model card no detalla la longitud de contexto del modelo modificado, aunque indica que el original soporta 262.144 tokens nativos. No se han publicado resultados de benchmarks para esta version.
+Su relevancia actual reside en que ofrece una alternativa local y ligera (2B parametros) con capacidades de vision y lenguaje, sin las restricciones de rechazo del modelo original, lo que lo hace atractivo para experimentacion, prototipado e investigacion sobre alineacion y comportamiento de modelos. La licencia es Apache 2.0 y esta disponible en Hugging Face junto con una version en GGUF para llama.cpp y LM Studio.
 
 ## Especificaciones tecnicas
 
@@ -15,85 +15,86 @@ Con 2.213.241.664 parametros y un repositorio de 4,5 GB en safetensors, esta pen
 | Arquitectura | Transformer multimodal (Qwen3.5), con codificador de vision |
 | Parametros totales | 2.213.241.664 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible para esta version; el modelo base soporta 262.144 tokens nativos |
-| Tipos de cuantizacion | safetensors en el repo principal; existen GGUF en el repo hermano (no se detallan los niveles) |
+| Longitud de contexto | 262.144 tokens nativos (segun model card del original); ejemplos con 32.768 |
+| Tipos de cuantizacion | safetensors en el repo principal; version GGUF disponible en repo separado (no se detallan los tipos exactos) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repo separado |
+| Formato de pesos | safetensors (repo principal); GGUF (repo Peymandc/Qwen3.5-2B-Uncensored-Heretic-Peymandc-GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una modificacion del Qwen3.5-2B original, que emplea una arquitectura transformer multimodal con un codificador de vision integrado que permite la entrada image-text-to-text. Esta version no ha sido reentrenada: se ha obtenido mediante Heretic v2.1.0, una tecnica de ablacion de rangos arbitrarios (ARA) que identifica y neutraliza direcciones en el espacio de activaciones asociadas a comportamientos de rechazo. Los parametros ARA seleccionados para esta release son start_layer_index 12, end_layer_index 13, preserve_good_behavior_weight 0.7697, steer_bad_behavior_weight 0.0002, overcorrect_relative_weight 1.0006 y neighbor_count 14.
+El modelo hereda la arquitectura de Qwen3.5-2B: un transformer multimodal con codificador de vision que permite entrada image-text-to-text. No se trata de un modelo entrenado desde cero, sino de un ajuste de pesos mediante la tecnica de ablacion de rangos arbitrarios (Arbitrary-Rank Ablation, ARA) implementada por Heretic v2.1.0. Los parametros ARA seleccionados para esta version son: start_layer_index 12, end_layer_index 13, preserve_good_behavior_weight 0,7697, steer_bad_behavior_weight 0,0002, overcorrect_relative_weight 1,0006 y neighbor_count 14.
 
-La intervencion se aplica en una unica capa (12 a 13), lo que explica la baja divergencia KL de 0.0136: el modelo conserva casi intacta la distribucion de salida del original fuera de los rechazos. Heretic solo evalua prompts de texto, por lo que el comportamiento con entrada de imagen no esta cubierto por las metricas de rechazo publicadas. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens ni si hubo RLHF o DPO en el modelo base.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en el modelo base, ya que la model card no los detalla. La innovacion tecnica destacable es precisamente el proceso Heretic, que mide la tasa de rechazos y la divergencia KL respecto al modelo original para cuantificar el grado de modificacion del comportamiento. La model card advierte que Heretic solo evalua prompts de texto, por lo que el comportamiento con entrada de imagen no queda cubierto por esas metricas.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Comprension de imagenes y respuesta a preguntas sobre su contenido (image-text-to-text), con el codificador de vision intacto.
-- Razonamiento en modo "thinking" y modo no-thinking, con parametros de muestreo recomendados distintos para cada uno.
-- Generacion de codigo, incluido el modo thinking con ajustes de muestreo especificos para codigo preciso.
-- Reduccion drastica de rechazos: 4/100 frente a 97/100 del original en la evaluacion de Heretic.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y razonamiento general, con modo "thinking" y modo no-thinking segun los ajustes de muestreo recomendados.
+- Procesamiento de imagen y texto combinados (image-text-to-text) gracias al codificador de vision conservado.
+- Respuesta a peticiones que el modelo base rechazaria: la tasa de rechazos baja del 97 % al 4 % en la evaluacion de Heretic.
+- Soporte de conversaciones multi-turno mediante plantillas de chat (apply_chat_template).
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Compatible con endpoints de Hugging Face (tag endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidad especial: modo thinking (etiquetas think) y modo no-thinking, con parametros de muestreo diferenciados para texto, vision y codificacion precisa.
 
 ## Casos de uso
 
-- Procesamiento de documentos con imagenes en local: el modelo puede recibir una imagen y texto en el mismo prompt y responder preguntas sobre su contenido, lo que permite extraer informacion de capturas, diagramas o formularios sin enviar datos a servicios externos.
-- Asistente conversacional sin filtros restrictivos: util para investigacion sobre comportamiento de modelos, red teaming o generacion de contenido creativo que el modelo original rechazaria, gracias a la tasa de rechazo del 4 %.
-- Analisis de imagenes en aplicaciones de escritorio: al ser un modelo de 2B parametros, puede desplegarse con llama.cpp o LM Studio mediante los GGUF publicados, integrandose en herramientas de escritorio con requisitos de memoria modestos.
-- Prototipado rapido de pipelines multimodales: con Transformers y AutoModelForMultimodalLM, se puede montar un prototipo de texto e imagen en pocas lineas y con device_map="auto", adecuado para validar ideas antes de escalar a modelos mayores.
-- Generacion de codigo asistida en entornos con recursos limitados: el modo thinking con temperatura 0.6 y top_p 0.95 esta pensado para codigo preciso, y el tamano del modelo permite ejecutarlo en una sola GPU de consumo.
-- Despliegue en servidor con vLLM: el comando `vllm serve` con `--max-model-len 32768` permite servir el modelo como API compatible con OpenAI; la opcion `--language-model-only` libera memoria del codificador de vision para ampliar el KV cache en cargas solo de texto.
-- Experimentacion con tecnicas de ablacion: los parametros ARA publicados permiten reproducir o comparar el efecto de la intervencion de Heretic sobre el comportamiento del modelo.
+- Prototipado de asistentes conversacionales sin restricciones de rechazo: util para investigar como responde un modelo de 2B ante peticiones sensibles o creativas, con la ventaja de que el KL bajo (0,0136) indica que el resto del comportamiento se mantiene fiel al original.
+- Analisis de imagenes en local: el codificador de vision permite describir, clasificar o extraer informacion de imagenes en un equipo de consumo, sin depender de APIs externas.
+- Experimentacion en investigacion sobre alineacion: comparar las respuestas del modelo base y de esta version permite estudiar el efecto de la ablacion ARA sobre la tasa de rechazos y la calidad general.
+- Generacion de contenido creativo y narrativo: la reduccion de rechazos facilita la escritura de ficcion con tematicas adultas o controvertidas, siempre que se respeten las normativas aplicables.
+- Despliegue ligero en entornos con recursos limitados: con 2,2B parametros y version GGUF, puede ejecutarse en portatiles y equipos sin GPU dedicada mediante llama.cpp u Ollama.
+- Evaluacion de pipelines multimodales: sirve como banco de pruebas para integrar entrada de imagen y texto en flujos de preprocesado y generacion con Transformers o vLLM.
+- Educacion y divulgacion: permite demostrar en talleres como funciona un modelo multimodal pequeno y como se modifica su comportamiento mediante tecnicas de ablacion.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks de rendimiento del modelo modificado y remite a la card del Qwen3.5-2B original. Los unicos datos publicados son las metricas de la intervencion de Heretic:
+La model card no incluye resultados de benchmarks del modelo modificado. Solo proporciona las metricas de Heretic frente al modelo original:
 
-| Metrica | Este modelo | Qwen3.5-2B original |
+| Metrica | Este modelo | Modelo original (Qwen3.5-2B) |
 |---|---|---|
-| Rechazos | 4/100 (4 %) | 97/100 (97 %) |
-| Divergencia KL | 0.0136 | 0 (por definicion) |
+| Rechazos (menor es mejor) | 4/100 (4 %) | 97/100 (97 %) |
+| Divergencia KL (menor es mejor) | 0,0136 | 0 (por definicion) |
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Para los benchmarks del modelo original, la model card remite a la ficha de Qwen/Qwen3.5-2B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 2.213 millones de parametros, en FP16 requiere aproximadamente 4,4 GB solo para los pesos; en cuantizacion de 8 bits unos 2,2 GB y en 4 bits alrededor de 1,1 GB, a lo que hay que sumar el KV cache y, si se usa vision, el codificador de imagen.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para FP16 con contexto moderado; una RTX 3060, RTX 4060 o superior es suficiente. Para contextos largos (32K o mas) conviene una RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en FP16 y en tarjetas con 4-6 GB usando cuantizacion.
-- Opciones de despliegue: Transformers (con AutoProcessor y AutoModelForMultimodalLM), vLLM (con `--language-model-only` para uso solo de texto), llama.cpp y LM Studio mediante los GGUF del repo Peymandc/Qwen3.5-2B-Uncensored-Heretic-Peymandc-GGUF.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 4,4 GB solo para los pesos, mas memoria para el codificador de vision y la cache KV; en la practica, entre 6 y 8 GB para contexto corto.
+- Cuantizacion GGUF: la version GGUF del autor permite reducir el uso de memoria; con cuantizaciones de 4 bits el modelo puede ocupar alrededor de 1,5-2 GB, aunque no se detallan los tipos exactos en la informacion disponible.
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070) para fp16 con contexto moderado; A100 o H100 para contextos largos cercanos a los 262.144 tokens.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en fp16, y en equipos con menos VRAM mediante GGUF cuantizado.
+- Opciones de despliegue: Transformers (AutoProcessor + AutoModelForMultimodalLM), vLLM (con --max-model-len y opcion --language-model-only para uso solo texto), llama.cpp, LM Studio y Ollama mediante los archivos GGUF.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Vision | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-Uncensored-Heretic-Peymandc | 2,21B | no disponible (base: 262.144) | 4/100 | Apache 2.0 | Hugging Face, GGUF |
-| Qwen3.5-2B (original) | 2,21B | 262.144 | 97/100 | Apache 2.0 | Hugging Face |
-| Alternativas decensored de 2B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.5-2B-Uncensored-Heretic-Peymandc | 2,2B | 262.144 tokens (nativo) | Si | Apache 2.0 | Version decensurada con Heretic; rechazos 4/100 |
+| Qwen/Qwen3.5-2B (base) | 2,2B | 262.144 tokens (nativo) | Si | Apache 2.0 | Modelo original; rechazos 97/100 |
+| Alternativas de 2B con vision | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de benchmarks comparativos ni de otras alternativas decensored de este tamano en la informacion proporcionada.
+No se dispone de informacion suficiente para comparar con otros modelos de la misma categoria mas alla del modelo base.
 
 ## Limitaciones y advertencias
 
-- La evaluacion de rechazos de Heretic solo cubre prompts de texto; el comportamiento con entrada de imagen no esta medido y podria diferir del reportado.
-- La reduccion de rechazos implica que el modelo puede generar contenido que el original bloquearia; es responsabilidad del desplegador aplicar sus propias salvaguardas si el uso es publico.
-- No hay benchmarks publicados del modelo modificado, por lo que no se puede confirmar que las capacidades (razonamiento, codigo, vision) se mantengan intactas mas alla de la baja divergencia KL reportada.
-- Los parametros de muestreo recomendados son los del modelo original y no han sido ajustados para esta version; deben tratarse como punto de partida.
-- La longitud de contexto de esta version no se documenta; el limite practico dependera del backend y de la memoria disponible.
-- Los idiomas soportados no se detallan en la informacion disponible.
-- Riesgo de alucinacion: inherente a los modelos de este tamano; no hay evaluacion especifica publicada.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo modificado.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- La decensuracion elimina gran parte de los rechazos, lo que implica que el modelo puede generar contenido ofensivo, peligroso o inapropiado; es responsabilidad del usuario aplicar filtros y cumplir la legislacion aplicable.
+- La model card no documenta sesgos conocidos del modelo base ni del modificado; se desconoce su comportamiento en dominios sensibles.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; no se han publicado evaluaciones de fidelidad.
+- Limitaciones de contexto: aunque el contexto nativo es de 262.144 tokens, los ejemplos usan 32.768; contextos muy largos requieren hardware con VRAM suficiente y pueden degradar la calidad.
+- Limitaciones de idioma: no se especifican los idiomas soportados; el rendimiento fuera del ingles y el chino (idiomas habituales de Qwen) es desconocido.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado puede estar sujeto a normativas locales; el autor no ofrece garantias.
+- El proceso Heretic solo se evaluo con prompts de texto; el comportamiento con imagenes no esta caracterizado y podria diferir del original.
+- La model card advierte que los parametros de muestreo recomendados son los del modelo original y no se han ajustado especificamente para esta version.
+- Modelo con muy pocas descargas (45) y un solo like en el momento de la consulta: no hay validacion comunitaria extensa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Peymandc/Qwen3.5-2B-Uncensored-Heretic-Peymandc
 - Version GGUF: https://huggingface.co/Peymandc/Qwen3.5-2B-Uncensored-Heretic-Peymandc-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Heretic: https://heretic-project.org
-- Pagina de soporte del autor: https://huggingface.co/spaces/Peymandc/support
+- Proyecto Heretic: https://heretic-project.org
+- Pagina de apoyo del autor: https://huggingface.co/spaces/Peymandc/support
+- Repositorio de Transformers: https://github.com/huggingface/transformers

@@ -2,108 +2,94 @@
 
 ## Resumen
 
-Jev_Qwen3.8-27B es un ajuste fino publicado por SargeDev sobre huihui-ai/Huihui-Qwen3.8-27B-abliterated, es decir, sobre una variante "abliterated" (con la dirección de rechazo atenuada) del modelo de la familia Qwen. El resultado es un merge completo en bf16 del modelo base más un adaptador QLoRA fusionado, entrenado con el corpus SargeDev/jev-distill-corpus-v3. El modelo tiene 26.895.998.464 parámetros (unos 26,9 B) y se distribuye en safetensors bajo licencia Apache-2.0, con el inglés como único idioma declarado.
+Jev_Qwen3.8-27B es un modelo de lenguaje de 26.896 millones de parametros (aproximadamente 27B) publicado por SargeDev, obtenido mediante la fusion completa en bf16 de un adaptador QLoRA sobre el modelo base huihui-ai/Huihui-Qwen3.8-27B-abliterated, que a su vez deriva de la familia Qwen3.8 del equipo Qwen. El adaptador se entreno sobre SargeDev/jev-distill-corpus-v3, un corpus de 45.000 filas de juicios en lenguaje natural destiladas de un corpus mayor de 740.957 decisiones tipadas con calibracion (noul / choice / score).
 
-El objetivo declarado no es el asistente generalista, sino el juicio breve y calibrado: emitir una decisión, adjuntar un nivel de confianza honesto y señalar explícitamente cuándo una situación es un empate real, en lugar de refugiarse en respuestas ambiguas. Para ello se destilaron 45.000 filas de juicio en lenguaje natural a partir de un corpus de decisiones tipadas de 741.000 filas con esquema noul / choice / score.
+El objetivo del ajuste no es ampliar capacidades generales, sino especializar el estilo de respuesta hacia juicios breves y calibrados: emitir una decision clara, adjuntar un nivel de confianza honesto y reconocer explicitamente cuando un caso es un empate genuino. Segun la model card, el ajuste mejora la calibracion de respuestas si/no y de distribuciones entre multiples opciones frente al mismo modelo base en modo zero-shot, manteniendo intactas las capacidades generales del base gracias a que la fusion LoRA es de rango 64.
 
-Su interés ahora es doble: por un lado, documenta un patrón de ajuste poco común (destilación de un motor de decisión estructurado a lenguaje natural); por otro, es un modelo sin censura con cero descargas y cero valoraciones en el momento de la consulta, lo que implica que no existe validación independiente de las afirmaciones de su model card.
+El modelo se distribuye con licencia Apache-2.0, en formato safetensors y bf16, con un repositorio de 53,8 GB. Esta etiquetado como text-classification y como decision-model, y declara soporte unicamente para ingles. Es relevante ahora porque propone un enfoque poco habitual: usar un LLM grande como motor de decision calibrada en lugar de como generador de texto libre, un patron util para sistemas de enrutado, triaje y evaluacion automatica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (etiqueta de arquitectura qwen3_5_text); número de capas, cabezas y tipo de atención no disponible |
-| Parametros totales | 26.895.998.464 (≈26,9 B), según los pesos safetensors |
-| Parametros activos | No aplica: no es un modelo MoE según la información disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos publicados en bf16. No hay cuantizaciones GGUF, AWQ, GPTQ ni MLX publicadas |
-| Idiomas soportados | Inglés (en). Otros idiomas no disponibles |
-| Licencia | apache-2.0 (declarada por el autor en la ficha) |
-| Formato de pesos | safetensors (merge completo en bf16) |
-| Plantilla de chat | Estilo Qwen3.5; entrenado con `enable_thinking=false` |
-| Tamaño del repositorio | 53,8 GB |
-| Modelo base | huihui-ai/Huihui-Qwen3.8-27B-abliterated |
-| Corpus de ajuste | SargeDev/jev-distill-corpus-v3 |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación (metadato) | 2026-09-24 |
+| Arquitectura | Transformer decoder-only (familia Qwen3.8; tag de arquitectura qwen3_5_text) |
+| Parametros totales | 26.895.998.464 (aproximadamente 26,9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Pesos publicados en bf16; el adaptador se entreno en 4-bit NF4 con doble cuantizacion (QLoRA). No se publican GGUF ni otras variantes |
+| Idiomas soportados | Ingles (declarado en la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base de la familia Qwen etiquetada como qwen3_5_text, un transformer decoder-only, pero la ficha no detalla número de capas, dimensiones ocultas, cabezas de atención ni mecanismos concretos (atención lineal, decodificación especulativa, etc.), por lo que esos datos quedan como no disponibles. El modelo final es un merge completo en bf16 del base más el adaptador, sin cuantización en los pesos distribuidos.
+El modelo es un transformer decoder-only de la familia Qwen3.8, heredado del base abliterated de huihui-ai. Sobre ese base se entreno un adaptador QLoRA con cuantizacion 4-bit NF4 de doble cuantizacion, rango 64, alpha 128, optimizador paged_adamw_8bit y perdida calculada solo sobre la completacion (completion-only loss). El entrenamiento consistio en 900 pasos (aproximadamente 26.000 filas), con scheduler coseno hasta cero y una sola epoca, ejecutado en una NVIDIA GB10 de clase DGX Spark. Posteriormente el adaptador se fusiono completamente en bf16, de modo que el modelo distribuido no requiere cargar el adaptador por separado.
 
-El entrenamiento se realizó con QLoRA: cuantización 4-bit NF4 con doble cuantización, rango r=64, alpha=128, optimizador paged_adamw_8bit y pérdida calculada solo sobre la completion (completion-only loss). El corpus consta de 45.000 filas en lenguaje natural, estratificadas por tipo y familia, disjuntas del split usado por el evaluador JSON; el autor indica que se completaron 900 pasos (unos 26.000 filas), con scheduler coseno hasta cero y una sola época. El hardware de entrenamiento fue una NVIDIA GB10 (clase DGX Spark). La innovación técnica destacable no está en la arquitectura sino en el procedimiento: convertir decisiones tipadas de un esquema estructurado (noul, choice, score) en comportamiento conversacional de juicio con confianza declarada, preservando según el autor las capacidades generales del base al tratarse de un merge LoRA de rango 64.
+Los datos provienen de SargeDev/jev-distill-corpus-v3: 45.000 filas en lenguaje natural, estratificadas por tipo y familia, disjuntas del split usado para el juez en JSON. El corpus origen contiene 740.957 decisiones tipadas calibradas (noul / choice / score) destiladas de Jev 1.13 (System One). La innovacion principal no es arquitectonica sino de calibracion: el ajuste empuja al modelo a expresar incertidumbre de forma honesta en lugar de confianza ficticia, y a reconocer empates reales. La model card indica que el modelo se entreno con el modo thinking desactivado (enable_thinking=false) y recomienda servirlo asi; con thinking activado sigue funcionando pero antepone un bloque de etiquetas think.
 
 ## Capacidades
 
-- Juicio binario calibrado: responde sí/no acompañado de un nivel de confianza explícito, en lugar de una respuesta categórica sin matices.
-- Juicio multiopción: reparte opciones con spreads de probabilidad o preferencia, incluyendo la salida de empate genuino ("toss-up").
-- Reconocimiento de incertidumbre: el ajuste está orientado a declarar cuándo no hay base suficiente para decidir.
-- Generación de texto general: heredada del modelo base; el autor afirma que las capacidades generales permanecen intactas tras el merge, aunque no se aportan mediciones independientes.
-- Modo thinking: la plantilla admite `enable_thinking`; el modelo fue entrenado con el pensamiento desactivado, y activarlo produce un bloque de razonamiento previo a la respuesta, con un comportamiento distinto del ajustado.
-- Ausencia de rechazo por defecto: al derivar de un modelo abliterated y llevar la etiqueta "uncensored", no aplica los mecanismos habituales de negativa ante peticiones sensibles.
-- Tool calling / function calling: no disponible (no documentado en la ficha).
-- Uso como agente o razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: no disponibles; solo se declara inglés.
-- Visión o audio: no disponible (la etiqueta qwen3_5_text indica una ruta exclusivamente de texto).
+- Generacion de texto y razonamiento general heredados del base Qwen3.8-27B, incluyendo codigo y matematicas, aunque el ajuste no los refuerza especificamente.
+- Decisiones calibradas si/no con nivel de confianza explicito.
+- Decisiones entre multiples opciones (choice) con distribucion de probabilidad implicita.
+- Puntuacion (score) de elementos segun criterios, derivada del esquema tipado del corpus.
+- Reconocimiento explicito de empates genuinos, en lugar de forzar una respuesta.
+- Modo thinking opcional (etiquetas think), aunque el comportamiento ajustado se obtiene con thinking desactivado.
+- Plantilla de chat estilo Qwen3.5.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
+- Vision o audio: no disponible; el modelo es solo texto.
 
 ## Casos de uso
 
-- Motor de decisión con umbral de confianza: el modelo devuelve una decisión y una confianza asociada, de modo que un sistema puede auto-aprobar los casos con confianza alta y enrutar el resto a revisión humana, reduciendo carga de revisión sin silenciar la incertidumbre.
-- Triaje de registros en pipelines de datos: clasificar entradas como válidas o no válidas, o asignar categorías de un conjunto cerrado, aprovechando el formato de salida breve y tipado que se le enseñó.
-- Pre-etiquetado asistido para anotación humana: generar etiquetas con score y marcar explícitamente los casos ambiguos para que el anotador se centre en ellos, en lugar de revisar la totalidad del lote.
-- Priorización interna de backlog o tickets: pedirle una llamada razonada sobre qué elemento atender primero y con qué grado de certeza, útil en herramientas internas donde el coste de equivocarse es bajo y la velocidad importa.
-- Comparación por pares con detección de empates: evaluar dos opciones (respuestas de modelos, variantes de copy, propuestas) y permitir la salida "empate" en vez de forzar un ganador artificial.
-- Investigación sobre calibración y sobreconfianza: estudiar cómo un modelo ajustado para declarar confianza se comporta frente a un base sin ajustar, midiendo la desviación entre confianza declarada y acierto real en conjuntos propios.
-- Red teaming y evaluación de seguridad: al ser un modelo sin censura, sirve como sujeto de pruebas para medir qué produce un modelo abliterated en dominios sensibles, siempre dentro de un marco de uso y cumplimiento legal.
-- Asistentes conversacionales en inglés con tono directo: aplicaciones donde se prefiere una respuesta corta y decidida frente a respuestas evasivas, aunque conviene delimitar el dominio para evitar los riesgos del ajuste sin alineación.
+- Triaje de tickets de soporte: el modelo puede clasificar una incidencia como urgente o no urgente y adjuntar una confianza calibrada, lo que permite enrutar automaticamente solo los casos con confianza alta y derivar el resto a revision humana.
+- Enrutado de consultas en un pipeline RAG: dada una pregunta en ingles, decidir entre varias rutas (busqueda vectorial, base de datos, API externa) con una distribucion entre opciones, aprovechando la calibracion entrenada para evitar enrutados erroneos con alta confianza.
+- Evaluacion automatica de respuestas: puntuar la calidad de una respuesta generada por otro modelo con el esquema score, usando la confianza declarada para filtrar evaluaciones poco fiables.
+- Moderacion y clasificacion de contenido: decidir si un texto cumple una politica concreta (si/no) y marcar los casos dudosos como empate para revision, reduciendo falsos positivos en produccion.
+- Sistemas de recomendacion con desempate: comparar dos o mas opciones candidatas y emitir una eleccion con spread de confianza, util en ranking de resultados o seleccion de variantes de prompt.
+- Investigacion sobre calibracion en LLM: servir como modelo de referencia para estudiar si el ajuste fino con datos destilados de decisiones tipadas mejora la calibracion frente al base zero-shot en filas held-out.
+- Agente de decision en entornos controlados: integrar el modelo como componente de juicio dentro de un sistema mayor (por ejemplo, un orquestador que decide si escalar una tarea), siempre con thinking desactivado para obtener el comportamiento ajustado.
+- Analisis de encuestas o formularios abiertos: convertir respuestas en lenguaje natural en decisiones tipadas (si/no, eleccion multiple, puntuacion) con confianza asociada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numéricos (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card se limita a una afirmación cualitativa: en filas reservadas del corpus, las respuestas sí/no y los repartos multiopción quedan "mensurablemente más cerca" de los objetivos de referencia que el mismo base en zero-shot, sin cifras ni metodología publicada.
-
-| Benchmark | Resultado |
-|---|---|
-| MMLU | No disponible |
-| HumanEval | No disponible |
-| GSM8K | No disponible |
-| Evaluación de calibración en corpus propio | Afirmada cualitativamente, sin cifras publicadas |
-| Comparación con el modelo base | Solo declaración del autor; sin tabla de resultados |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente afirma que, en filas held-out del corpus, las respuestas si/no y las distribuciones entre opciones quedan mediblemente mas cerca de los objetivos de referencia que el mismo base en zero-shot, sin aportar cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM en bf16: los pesos suman 53,8 GB, por lo que la inferencia en bf16 requiere al menos unos 56-60 GB contando caché KV y overhead del runtime.
-- GPU recomendadas en bf16: A100 80 GB, H100 80 GB o H200 en una sola tarjeta; también 2x A6000 48 GB, 2x L40S 48 GB o 2x RTX 4090 24 GB con paralelismo tensorial.
-- Cabe en GPU de consumo: no en bf16. En 4-bit la estimación ronda los 14-16 GB, lo que sí cabría en RTX 4090, RTX 3090, RTX 4080 y similares, pero esa cuantización no está publicada y habría que generarla.
-- Opciones de despliegue: vLLM o TGI para los safetensors en bf16. llama.cpp y Ollama requieren convertir previamente los pesos a GGUF, algo que el autor no proporciona. Transformers con `device_map="auto"` es la vía más directa para pruebas.
-- Latencia y throughput: no disponibles. No hay datos de tokens por segundo ni de latencia publicados, y el repositorio no incluye mediciones de serving.
-- Ajuste de plantilla: para reproducir el comportamiento ajustado hay que servir con `enable_thinking=false`; con el modo thinking activo el primer bloque generado es de razonamiento.
+- VRAM estimada para inferencia en bf16: aproximadamente 54 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 64-80 GB.
+- VRAM estimada en cuantizacion 8-bit: alrededor de 27-30 GB, viable en una RTX 4090 de 24 GB solo con cuantizaciones mas agresivas.
+- VRAM estimada en cuantizacion 4-bit: aproximadamente 15-18 GB, cabe en GPUs consumer de 24 GB (RTX 3090, RTX 4090) y en configuraciones de 16 GB con contexto corto.
+- GPU recomendadas: A100 80 GB, H100 80 GB o GB10 (DGX Spark) para bf16; A100 40 GB o L40S para 8-bit; RTX 4090/3090 para 4-bit.
+- Cabe en consumer GPU: si, con cuantizacion 4-bit en tarjetas de 16-24 GB; no en bf16.
+- Opciones de despliegue: transformers (ejemplo oficial de la model card), vLLM o TGI para serving en bf16, llama.cpp u Ollama si se generan cuantizaciones GGUF (no publicadas por el autor).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SargeDev/Jev_Qwen3.8-27B | 26,9 B | No disponible | apache-2.0 | 0 descargas, 0 likes | QLoRA de juicio calibrado fusionado sobre base abliterated, solo inglés |
-| huihui-ai/Huihui-Qwen3.8-27B-abliterated | ≈27 B (según denominación) | No disponible | No disponible | Modelo base público | Base abliterated sin el ajuste de decisión; conserva el comportamiento general del original |
-| Modelo upstream de Qwen (familia Qwen3.5) | No disponible | No disponible | No disponible | Modelo base público | Referencia original con alineación intacta; punto de comparación para evaluar el efecto de la abliteración y del ajuste |
+| SargeDev/Jev_Qwen3.8-27B | 26,9B | no disponible | Decision calibrada (destilacion QLoRA) | Apache-2.0 | Hugging Face, 53 descargas |
+| huihui-ai/Huihui-Qwen3.8-27B-abliterated | 27B (aproximado) | no disponible | Base sin censura, uso general | no disponible en esta ficha | Hugging Face (modelo base) |
+| Qwen3.8-27B (equipo Qwen) | 27B (aproximado) | no disponible | LLM generalista | no disponible en esta ficha | Hugging Face (upstream) |
 
-No se dispone de datos de rendimiento comparados entre estas alternativas, por lo que la comparación se limita a parámetros, licencia y naturaleza del ajuste. Tampoco se han identificado en la información proporcionada otros modelos de la misma categoría (motores de juicio calibrado destilados) con los que contrastarlo.
+La comparacion con alternativas especificas de decision calibrada no esta disponible en la informacion proporcionada. Frente a sus antecesores directos, la diferencia es el ajuste sobre el corpus de decisiones tipadas y la fusion en bf16 que elimina la dependencia del adaptador.
 
 ## Limitaciones y advertencias
 
-- Sesgos heredados: el modelo arrastra los sesgos del corpus de destilación (45.000 filas generadas por el propio autor, sin auditoría externa) y del modelo base abliterated.
-- Alucinación y calibración no verificada: la confianza declarada es un comportamiento aprendido, no una probabilidad calibrada de forma empírica; puede expresar confianza alta en juicios incorrectos. No hay evaluación independiente publicada.
-- Idioma: únicamente inglés declarado; el comportamiento en castellano u otros idiomas no está documentado y es probable que degrade el ajuste de juicio.
-- Contexto: la longitud de contexto no está especificada, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- Licencia: el autor declara Apache-2.0, pero el modelo deriva de una cadena de modelos de terceros (huihui-ai y, aguas arriba, Qwen); conviene verificar los términos aplicables a cada eslabón antes de un uso comercial.
-- Contenido sin filtrar: al ser un modelo abliterated y etiquetado como "uncensored", no aplica negativas por defecto. Su despliegue en producción exige controles de contenido externos y responsabilidad legal sobre las salidas.
-- Modo thinking: activar el razonamiento cambia el comportamiento respecto al ajuste; si se espera el estilo de juicio calibrado, hay que servirlo con thinking desactivado.
-- Validación inexistente: 0 descargas y 0 likes en el momento de la consulta, sin benchmarks ni terceros que reproduzcan las afirmaciones de la model card.
-- Anomalía de metadatos: la fecha de creación registrada es 2026-09-24, posterior a la fecha habitual de consulta; conviene comprobar la ficha por si el dato se corrige.
-- Coste de inferencia: 53,8 GB de pesos en bf16 hacen inviable el despliegue en una sola GPU de consumo sin cuantización propia.
+- Sesgos conocidos: no documentados en la model card; al derivar de un base abliterated, se eliminan mecanismos de rechazo, lo que puede aumentar la probabilidad de contenido sensible o inapropiado.
+- Riesgo de alucinacion: el ajuste prioriza emitir una decision con confianza, lo que puede producir respuestas seguras pero incorrectas si la pregunta queda fuera de la distribucion del corpus de entrenamiento.
+- Limitacion de idioma: declarado solo para ingles; el rendimiento en castellano u otros idiomas no esta garantizado ni evaluado.
+- Longitud de contexto: no documentada, lo que dificulta planificar su uso en tareas de contexto largo.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar la licencia del modelo base y del corpus de destilacion por posibles condiciones adicionales no detalladas.
+- Modo thinking: para reproducir el comportamiento ajustado debe servirse con thinking desactivado; con thinking activado el modelo antepone un bloque de etiquetas think y la calibracion puede degradarse.
+- Despliegue: no hay cuantizaciones GGUF ni pesos en 4/8 bits publicados por el autor, por lo que el uso en hardware consumer exige cuantizar por cuenta propia.
+- Madurez: el repositorio tiene 53 descargas y 1 like, sin resultados de benchmarks publicos, por lo que su validacion en produccion requiere evaluacion propia.
+- Etiqueta de pipeline: esta marcado como text-classification, pero es un modelo generativo; las integraciones que esperen un clasificador clasico pueden requerir adaptacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SargeDev/Jev_Qwen3.8-27B
+- Dataset de entrenamiento: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
-- Corpus de destilación: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
-- Papers, blogs, repositorios o demos adicionales: no disponibles en la información proporcionada. La búsqueda web realizada no devolvió resultados relacionados con el modelo, únicamente páginas sin relación con el contenido técnico.

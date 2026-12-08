@@ -1,138 +1,110 @@
 # manjunathshiva/opendecider-medium-td
 
-# OpenDecider-medium-td
-
 ## Resumen
 
-OpenDecider-medium-td es un modelo de decisión de tipo system one desarrollado por el autor manjunathshiva dentro de la familia OpenDecider. Se construye sobre Qwen/Qwen3-30B-A3B-Instruct-2507, un transformer de mezcla de expertos (MoE) de 30 000 millones de parámetros totales y aproximadamente 3 000 millones activos, al que se le aplica un adaptador LoRA mediante PEFT. El resultado es un clasificador generativo que responde a preguntas tipadas y devuelve una probabilidad calibrada por opción, sin generar texto que haya que parsear.
+OpenDecider-medium-td es un adaptador LoRA sobre el modelo Qwen3-30B-A3B-Instruct-2507 (mezcla de expertos de 30B parámetros totales y 3B activos) desarrollado por el usuario manjunathshiva. Su propósito no es generar texto, sino emitir decisiones tipadas y calibradas: dado un texto o un objeto JSON y un conjunto de opciones, devuelve una distribución de probabilidad sobre cada alternativa. El modelo se enmarca en la familia OpenDecider, que el autor describe como "system-one": decisiones rápidas en un único paso hacia delante, sin cadena de razonamiento ni parseo de texto generado.
 
-El problema que resuelve es el de las decisiones estructuradas y calibradas: enrutamiento, clasificación, puntuación y verificación. El modelo acepta tres tipos de pregunta (`choice`, `score` y `noul`) sobre texto libre o JSON, y devuelve distribuciones de probabilidad para cada criterio. Su propuesta diferencial es la calibración: según la model card, es el sistema evaluado más cercano al reparto de votos humanos en ChaosNLI (JSD 0,035) y obtiene 0,765 en 200 decisiones generales no vistas durante el entrenamiento.
+La propuesta resulta relevante porque ataca un problema recurrente en pipelines de agentes: clasificar, enrutar o puntuar sin invocar un LLM generativo completo. Al reutilizar un modelo MoE con solo 3B parámetros activos y un adaptador de bajo rango, el coste de inferencia por decisión es muy inferior al de un modelo denso de tamaño comparable. El autor reporta un rendimiento de 0,765 en 200 decisiones generales no vistas durante el entrenamiento, por delante de alternativas ejecutables en local y a menos de 0,03 de modelos propietarios servidos por API.
 
-Es relevante ahora porque compite en precisión con APIs propietarias de decisión manteniendo pesos abiertos bajo licencia Apache-2.0 y una latencia mediana de 214 ms por pregunta en 4x L40S. La familia incluye variantes nano, small y small-td, todas ellas comparadas en el mismo banco de pruebas por el propio autor.
+El modelo se distribuye con licencia Apache 2.0, está orientado a GPU NVIDIA y solo declara soporte de inglés. La librería de referencia es PEFT, con pesos en safetensors y un tamaño de repositorio de 0,1 GB, ya que únicamente contiene el adaptador y no el modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) Qwen3-30B-A3B-Instruct-2507 con adaptador LoRA (PEFT) |
-| Parametros totales | ~30 000 millones en el modelo base; el adaptador ocupa ~0,1 GB |
-| Parametros activos | ~3 000 millones (3B activos) |
+| Arquitectura | Mezcla de expertos (MoE) transformer sobre Qwen3-30B-A3B-Instruct-2507, con adaptador LoRA |
+| Parámetros totales | 30B (modelo base); el adaptador LoRA se distribuye aparte (repo de 0,1 GB) |
+| Parámetros activos | 3B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA en formato PEFT); el modelo base se descarga aparte al primer uso (~61 GB) |
+| Tipos de cuantización | no disponible (la model card solo menciona ejecución en GPU NVIDIA; la librería opendecider ofrece extras "small") |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de mezcla de expertos con 30 000 millones de parámetros totales y 3 000 millones activos, correspondiente al modelo Qwen3-30B-A3B-Instruct-2507. Sobre esa base se entrena un adaptador LoRA que convierte al modelo en un cabezal de decisión: en lugar de generar texto, emite una probabilidad por cada opción declarada en la consulta, con tres modos tipados (`choice` para elegir entre alternativas, `score` para puntuar según criterios y `noul` para decisiones binarias). La model card describe el proceso como destilación más ajuste LoRA.
+El modelo parte de Qwen3-30B-A3B-Instruct-2507, un transformer con mezcla de expertos de 30B parámetros totales y 3B activos por token. Sobre él se aplica un adaptador LoRA entrenado mediante destilación, según las etiquetas del repositorio (distillation, lora, moe). La innovación principal no está en la arquitectura del backbone, sino en la interfaz de salida: el modelo no genera texto libre, sino que responde a preguntas tipadas. La model card distingue tres tipos: `choice` (elegir entre opciones con criterios descritos), `score` (puntuar según una escala ordenada) y `noul` (decisión booleana sí/no). La salida es una probabilidad calibrada por opción, lo que elimina la necesidad de parsear texto y permite fijar umbrales de confianza.
 
-Los conjuntos de datos declarados son heterogéneos y cubren clasificación de intenciones (clinc/clinc_oos), clasificación zero-shot (knowledgator/gliclass-v2.0), emociones (google-research-datasets/go_emotions), QA extractivo y multi-salto (rajpurkar/squad_v2, hotpotqa/hotpot_qa), inferencia textual (alisawuffles/WANLI), clasificación temática (fancyzhx/dbpedia_14), moderación (google/civil_comments), spam (ucirvine/sms_spam), paráfrasis (google-research-datasets/paws) y un conjunto propio de decisiones tipadas (LocalLLaMA/typed-decisions). No se especifica el número total de tokens de entrenamiento ni la composición exacta de las mezclas. Sí se indica que ni nano, ni small-td, ni medium-td usaron la partición de test del banco typed-decisions durante el ajuste.
-
-Como innovación destacable, el modelo no requiere decodificación de texto: el resultado es directamente una distribución de probabilidad calibrada, lo que elimina el parseo de salidas y permite medir error de calibración (ECE). El entrenamiento movió al modelo base de 0,745 a 0,765 de precisión en las 200 decisiones generales y redujo su error de calibración.
+El entrenamiento combina un dataset propio, LocalLLaMA/typed-decisions, con una mezcla de corpus públicos de clasificación y comprensión: gliclass-v2.0, clinc_oos (intenciones), go_emotions (emociones), squad_v2 (comprensión lectora), WANLI (inferencia en lenguaje natural), dbpedia_14 (temas), civil_comments (toxicidad), sms_spam (spam), paws (paráfrasis) y hotpot_qa (razonamiento multi-hop). No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta por dataset ni si se aplicaron etapas de RLHF o DPO. La calibración se evalúa con la divergencia de Jensen-Shannon frente al reparto de votos humanos en ChaosNLI.
 
 ## Capacidades
 
-- Clasificación y enrutamiento de decisiones tipadas en tres modos: `choice`, `score` y `noul`.
-- Asignación de probabilidad calibrada por opción, sin generación de texto intermedio.
-- Clasificación zero-shot sobre texto libre o estructuras JSON arbitrarias.
-- Procesamiento de decisiones de negocio sobre campos estructurados (por ejemplo, facturas con importe, proveedor y número de orden de compra).
-- Inferencia de relación textual y detección de contradicción sobre pares de frases.
-- Respuesta a preguntas con verificación de evidencia, incluyendo conjuntos sin respuesta garantizada (SQuAD v2) y multi-salto (HotpotQA).
-- Clasificación de emociones y análisis de matices afectivos en texto corto.
-- Moderación de contenido y estimación de riesgo sobre comentarios.
-- Detección de spam y de paráfrasis/duplicados.
-- Descarte de soporte de tool calling, function calling, agentes autónomos o razonamiento multi-paso: no se documenta ninguna de estas capacidades.
-- Multilingüismo: no disponible; la model card declara únicamente inglés.
-- Capacidades multimodales (visión, audio): no disponibles.
+- Clasificación zero-shot con probabilidades calibradas por clase, sin generación de texto intermedia.
+- Decisiones tipadas: elección entre opciones (`choice`), puntuación ordinal (`score`) y decisión booleana (`noul`).
+- Entrada multimodal en formato: acepta texto plano y objetos JSON estructurados como contexto de la decisión.
+- Enrutamiento de agentes: selección del siguiente paso o especialista en un workflow en un único forward pass.
+- Herramientas para agentes: `decision_tools()` expone las funciones `decide`, `choose`, `yes_no` y `score`.
+- Integraciones con frameworks de agentes: LangGraph, LangChain, LlamaIndex, Agno, CrewAI, Agent Framework, Google ADK, Pydantic AI y Strands.
+- Umbral de confianza y fallback configurables (por ejemplo, `min_confidence=0.6` con derivación a un agente humano).
+- Capacidad multilingüe: no disponible; solo se declara inglés.
 
 ## Casos de uso
 
-- Triaje de cuentas a pagar: el modelo recibe un JSON con los campos de la factura y devuelve la probabilidad de aprobar, retener o rechazar el pago, más una puntuación de riesgo y una decisión binaria sobre si requiere revisión humana, tal como muestra el ejemplo de la model card.
-- Enrutamiento de consultas en atención al cliente: sobre peticiones entrantes en inglés, el modelo asigna probabilidades a las intenciones disponibles (basado en clinc/clinc_oos) y permite dirigir cada caso al flujo o al equipo adecuado sin parsear texto generado.
-- Moderación de comentarios en plataformas: clasificación zero-shot de comentarios según criterios de toxicidad o riesgo, aprovechando el entrenamiento declarado sobre google/civil_comments.
-- Evaluación de trazas de agentes: la propia documentación del autor señala los flujos de trabajo empresariales (triaje, alertas de seguridad, trazas de agentes) como caso de uso de la variante small-td, extensible aquí cuando se requiere la máxima precisión.
-- Filtrado de spam en mensajes cortos: clasificación de SMS y mensajes breves, un dominio incluido explícitamente en los datos de entrenamiento (ucirvine/sms_spam).
-- Análisis de sentimiento y emoción en encuestas: etiquetado de emociones sobre respuestas abiertas (go_emotions) para priorizar incidencias o detectar clientes insatisfechos.
-- Detección de duplicados y paráfrasis en catálogos: comparación de pares de textos (paws) para deduplicar descripciones de producto, artículos o tickets.
-- Verificación de respuestas en pipelines de RAG: uso del modo `noul` o `score` para decidir si un pasaje recuperado responde realmente a la pregunta, apoyándose en el entrenamiento sobre SQuAD v2 y HotpotQA.
-- Clasificación temática de documentos: etiquetado de noticias o contenidos en categorías predefinidas (dbpedia_14) mediante preguntas `choice`.
+- Enrutamiento en atención al cliente: un `DecisionRouter` clasifica cada mensaje entrante y lo deriva al agente especialista adecuado (facturación, soporte técnico) o a un humano si la confianza cae por debajo del umbral; al resolverse en un solo paso, el coste por mensaje es mínimo.
+- Triaje de facturas en cuentas a pagar: el ejemplo de la model card evalúa un JSON de factura y devuelve simultáneamente la acción (aprobar, retener, rechazar), una puntuación de riesgo (bajo, medio, alto) y si requiere revisión humana.
+- Moderación de contenido: clasificación de comentarios con el corpus civil_comments como referencia de entrenamiento, devolviendo probabilidad de toxicidad en lugar de una etiqueta binaria, lo que permite umbrales graduados.
+- Detección de spam en mensajes: uso del modelo como clasificador calibrado sobre SMS o correo, aprovechando el entrenamiento con sms_spam para separar señales ambiguas.
+- Clasificación temática de documentos: asignación de categorías tipo dbpedia_14 a artículos o tickets, con distribución de probabilidad para revisar casos límite.
+- Enrutamiento en pipelines RAG: decidir si una consulta requiere recuperación, qué índice consultar o si basta con responder directamente, integrado como nodo de LangGraph o LlamaIndex.
+- Verificación de afirmaciones: uso de la capacidad de inferencia en lenguaje natural (WANLI) para puntuar si una premisa implica una hipótesis, útil en pipelines de control factual.
+- Automatización con confianza: flujos que solo ejecutan acciones automáticamente cuando la probabilidad supera un umbral, derivando el resto a revisión, tal como describe la guía de "confident automation" del proyecto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Todos los modelos respondieron las mismas preguntas y fueron puntuados por el mismo código. TypeSafe Jev se midió a través de su propia API.
+| Evaluación | OpenDecider-medium-td | Referencia comparada |
+|---|---|---|
+| 200 decisiones generales no vistas | 0,765 | TypeSafe Jev 0,730; Microsoft-Decision-1 0,795; GPT-6 Astra 0,790; Claude Fable 5.1 0,840 |
+| ChaosNLI (JSD frente a 100 votos humanos) | 0,035 | Jev 0,148; OpenDecider-large-td 0,030 |
+| typed-decisions | 0,788 | Laya's typed-decisions 0,766 (IC 95%: +0,005 a +0,040); Jev 0,754 zero-shot |
 
-| Benchmark | TypeSafe Jev 1.13 | Laya typed-decisions | OpenDecider-nano | OpenDecider-small | OpenDecider-small-td | OpenDecider-medium-td |
-|---|---|---|---|---|---|---|
-| typed-decisions (2000 decisiones) | 0,754 | 0,766 | 0,796 | 0,671 | 0,792 | 0,788 |
-| 200 decisiones generales | 0,730 | 0,570 | 0,680 | 0,735 | 0,715 | 0,765 |
-| Batería de aplicaciones de Laya (10 tareas) | 0,774 | 0,702 | 0,656 | 0,702 | 0,703 | 0,725 |
-| Error de calibración (ECE) ↓ | 0,164 | 0,162 | 0,092 | 0,087 | 0,107 | 0,110 |
-| Distancia al voto humano (ChaosNLI JSD) ↓ | 0,148 | 0,111 | 0,045 | 0,040 | 0,040 | 0,035 |
-| Latencia mediana, 1 pregunta | 404 ms (API) | 21 ms | 16 ms (L40S) | 40 ms (L40S) | 40 ms (L40S) | 214 ms (4x L40S) |
-
-Comparación contra modelos frontera en las mismas 200 decisiones generales:
-
-| Modelo | Precisión | ECE ↓ | Latencia mediana |
-|---|---|---|---|
-| Claude Fable 5.1 | 0,840 | 0,064 | 4,27 s |
-| GPT-6 Astra | 0,790 | 0,119 | 2,22 s |
-| OpenDecider-medium-td | 0,765 | 0,110 | 214 ms |
-| DeepSeek V4.1 Flash | 0,760 | 0,138 | 4,08 s |
-| MiniMax M3 | 0,755 | 0,112 | 1,02 s |
-| Qwen3-30B-A3B-Instruct-2507 sin entrenar (base) | 0,745 | 0,233 | no disponible |
-| TypeSafe Jev 1.13 | 0,730 | 0,164 | 404 ms |
-
-En el conjunto typed-decisions, la mejora frente al checkpoint de Laya es de +0,022 (intervalo de confianza del 95 %: +0,005 a +0,040).
+Los resultados de MMLU, HumanEval, GSM8K y similares no se han publicado en la información disponible, ya que el modelo no está orientado a generación general sino a decisión clasificatoria.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 61 GB de memoria de GPU, según la model card.
-- El modelo está pensado para GPU NVIDIA; la model card no documenta compatibilidad con otras plataformas de aceleración.
-- Medido en producción sobre 4x L40S, con una latencia mediana de 214 ms por pregunta.
-- GPU de consumo: no disponible. Con ~61 GB de huella, una única GPU de consumo de 24 GB (RTX 4090, RTX 3090) no es suficiente; la documentación no detalla combinaciones de GPU de consumo compatibles.
-- La librería `opendecider` reparte el modelo entre todas las GPU visibles, y la versión 0.1.2 o superior es un requisito para ello.
-- Opciones de despliegue: la vía documentada es la librería propia `opendecider` (PyPI), que descarga el modelo base de 61 GB en el primer uso. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 214 ms de mediana por pregunta en 4x L40S. No se publica throughput ni latencia en otras configuraciones.
+- VRAM estimada: el modelo base se descarga completo (61 GB según la model card); el adaptador LoRA añade 0,1 GB. Con cuantización del base a 8 bits o 4 bits la huella bajaría sustancialmente, pero no se publican cifras oficiales.
+- GPU recomendadas: NVIDIA con suficiente memoria para el base completo (A100 80 GB, H100 80 GB) o configuraciones multi-GPU; la versión 0.1.2 o superior de la librería reparte el modelo entre todas las GPU visibles.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) sin cuantización agresiva del modelo base; no hay datos publicados de ejecución en consumer GPU.
+- Despliegue: librería Python `opendecider`, servidores compatibles con LM Studio, Ollama y vLLM según la documentación del proyecto, y API HTTP propia.
+- Latencia y throughput: no disponibles; al activar solo 3B parámetros por token, el coste por decisión es inferior al de un modelo denso de 30B, pero no se aportan medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión (200 decisiones generales) | ECE ↓ | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| OpenDecider-medium-td | ~30B totales, ~3B activos (MoE + LoRA) | no disponible | 0,765 | 0,110 | Apache-2.0 | Pesos abiertos en Hugging Face; ~61 GB de VRAM |
-| OpenDecider-small | no disponible | no disponible | 0,735 | 0,087 | Apache-2.0 (según la familia OpenDecider) | Pesos abiertos; ~16 GB de Mac o una GPU |
-| OpenDecider-small-td | no disponible | no disponible | 0,715 | 0,107 | Apache-2.0 (según la familia OpenDecider) | Pesos abiertos; ~16 GB de Mac o una GPU |
-| OpenDecider-nano | ~400M | no disponible | 0,680 | 0,092 | Apache-2.0 (según la familia OpenDecider) | Pesos abiertos; ejecución en CPU, 16 ms por pregunta |
-| TypeSafe Jev 1.13 | no disponible | no disponible | 0,730 | 0,164 | no disponible | Solo API; 404 ms por pregunta |
-| Laya typed-decisions | no disponible | no disponible | 0,570 | 0,162 | no disponible | Checkpoint publicado; 21 ms por pregunta |
-| Qwen3-30B-A3B-Instruct-2507 (base sin entrenar) | ~30B totales, ~3B activos | no disponible | 0,745 | 0,233 | Apache-2.0 (modelo base) | Pesos abiertos |
+| Modelo | Parámetros | Contexto | Rendimiento en decisiones | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OpenDecider-medium-td | 30B totales / 3B activos | no disponible | 0,765 (200 decisiones); 0,788 (typed-decisions) | Apache 2.0 | Hugging Face, ejecutable en local |
+| OpenDecider-large-td | no disponible | no disponible | JSD 0,030 en ChaosNLI | no disponible | Hugging Face |
+| TypeSafe Jev | no disponible | no disponible | 0,730 (200 decisiones); 0,754 zero-shot en typed-decisions | no disponible | no disponible |
+| Microsoft-Decision-1 | no disponible | no disponible | 0,795 (200 decisiones) | propietaria | API |
+| GPT-6 Astra | no disponible | no disponible | 0,790 (200 decisiones) | propietaria | API |
+| Claude Fable 5.1 | no disponible | no disponible | 0,840 (200 decisiones) | propietaria | API |
 
-Nota: la model card afirma que OpenDecider-medium-td es el sistema ejecutable localmente con mayor precisión en decisiones no vistas, por delante de TypeSafe Jev y del resto de variantes OpenDecider, y solo por detrás de Claude Fable 5.1 y GPT-6 Astra.
+La comparación directa con modelos abiertos de propósito general (Qwen3-30B-A3B sin adaptador, Llama, Mistral) no está disponible en la información proporcionada, ya que esos modelos no se evalúan con la misma métrica de decisión calibrada.
 
 ## Limitaciones y advertencias
 
-- Idiomas: el modelo solo declara soporte de inglés (`en`); no se documenta rendimiento en castellano ni en otros idiomas.
-- Sesgos: no se publica ninguna evaluación de sesgo ni de equidad en la información disponible.
-- Alucinación: al no generar texto libre, el riesgo se traslada a la confianza mal calibrada; su ECE de 0,110 es mejor que el de TypeSafe Jev (0,164) y el del modelo base (0,233), pero peor que el de OpenDecider-small (0,087).
-- Las probabilidades dependen de los criterios y las instrucciones que se pasen en la consulta; no hay garantía de robustez ante formulaciones ambiguas o mal especificadas.
-- Longitud de contexto: no disponible, lo que impide dimensionar casos con documentos largos.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-30B-A3B-Instruct-2507, ya que el adaptador se distribuye por separado.
-- Requisito de hardware exigente: ~61 GB de VRAM en GPU NVIDIA, muy por encima de una GPU de consumo, lo que limita el despliegue en edge o en estaciones de trabajo convencionales.
-- Dependencia de la librería `opendecider` (versión 0.1.2 o superior) para el reparto entre GPU; no se documentan alternativas de servido estándar.
-- Los resultados de benchmarks están publicados por el propio autor del modelo y del banco de pruebas, salvo el caso de TypeSafe Jev, medido a través de su API; no se han replicado de forma independiente en la información disponible.
-- El repositorio del adaptador ocupa 0,1 GB, pero el modelo base de 61 GB se descarga en el primer uso, lo que debe preverse en la planificación de despliegue.
+- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea degradado.
+- La evaluación principal se basa en 200 decisiones generales y en el conjunto typed-decisions, con intervalos de confianza amplios en algunas comparaciones (+0,022 con IC de +0,005 a +0,040); la ventaja frente a Microsoft-Decision-1 se describe como "dentro del ruido".
+- El modelo no genera texto: no sirve para tareas de redacción, resumen o diálogo abierto, y usarlo fuera de su interfaz tipada no está soportado.
+- Riesgo de calibración deficiente en dominios alejados de los datasets de entrenamiento (intenciones, emociones, temas, spam, NLI, QA); conviene validar los umbrales de confianza con datos propios antes de automatizar acciones.
+- Los sesgos de los corpus de entrenamiento (civil_comments, go_emotions, dbpedia_14) pueden trasladarse a las probabilidades emitidas, especialmente en contenido sensible o dialectal.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-30B-A3B-Instruct-2507 tiene sus propias condiciones que deben verificarse por separado.
+- La fecha de creación del repositorio (2026-09-27) y las referencias a modelos como "GPT-6 Astra" o "Claude Fable 5.1" no son verificables de forma independiente; trátese como afirmaciones del autor.
+- Requiere GPU NVIDIA y la librería `opendecider` en versión 0.1.2 o superior; el soporte en otros backends no está documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/manjunathshiva/opendecider-medium-td
-- Repositorio GitHub de OpenDecider: https://github.com/manjunathshiva/opendecider
-- Paquete en PyPI: https://pypi.org/project/opendecider/
-- Colección OpenDecider en Hugging Face: https://huggingface.co/collections/manjunathshiva/opendecider-6ab8c838909092518d50a9ea
+- Documentación: https://manjunathshiva.github.io/opendecider/
+- Repositorio GitHub: https://github.com/manjunathshiva/opendecider
 - Comparativa completa de benchmarks: https://github.com/manjunathshiva/opendecider/blob/main/COMPARISON.md
-- Arnés de benchmarks: https://github.com/manjunathshiva/opendecider/tree/main/benchmarks
-- Arnés de comparación Jev-vs-Laya: https://github.com/pavanjava/jev_and_laya_benchmarking
-- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
-- Variante OpenDecider-small: https://huggingface.co/manjunathshiva/opendecider-small
-- Variante OpenDecider-small-td: https://huggingface.co/manjunathshiva/opendecider-small-td
-- Variante OpenDecider-nano: https://huggingface.co/manjunathshiva/opendecider-nano
-- Modelo base Qwen3-30B-A3B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
+- Paquete PyPI: https://pypi.org/project/opendecider/
+- Colección OpenDecider: https://huggingface.co/collections/manjunathshiva/opendecider-6ab8c838909092518d50a9ea
+- OpenDecider-large-td: https://huggingface.co/manjunathshiva/opendecider-large-td
+- Guía de inicio: https://manjunathshiva.github.io/opendecider/getting-started/
+- Guía de selección de modelo: https://manjunathshiva.github.io/opendecider/models/
+- Guía de serving: https://manjunathshiva.github.io/opendecider/guides/serve/
+- Guía de LM Studio, Ollama y vLLM: https://manjunathshiva.github.io/opendecider/guides/model-servers/
+- Guía de automatización con confianza: https://manjunathshiva.github.io/opendecider/guides/confident-automation/
+- Referencia API Python: https://manjunathshiva.github.io/opendecider/reference/python-api/
+- Referencia API HTTP: https://manjunathshiva.github.io/opendecider/reference/http-api/
+- Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507

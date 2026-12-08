@@ -2,97 +2,97 @@
 
 ## Resumen
 
-mwo-triage-13M es un modelo de clasificación de texto en inglés, desarrollado por el usuario de Hugging Face karthe05, diseñado para el triaje automático de órdenes de trabajo de mantenimiento industrial. Parte del discriminador de `google/electra-small-discriminator` y añade dos cabezas de clasificación que comparten el mismo codificador: una predice la prioridad de la orden (`STOP_NOW`, `TODAY`, `PLAN`, `MONITOR`) y otra la ruta de especialidad técnica (`MECHANICAL`, `ELECTRICAL`, `HYDRAULIC_PNEUMATIC`, `INSTRUMENTATION_CONTROLS`, `LUBRICATION`, `ESCALATE`), cada una con una puntuación de confianza calibrada.
+maintenance-work-order-triage-13M es un modelo de clasificación de texto en inglés desarrollado por el usuario karthe05, orientado a la triage automática de órdenes de trabajo de mantenimiento industrial. Se construye mediante fine-tuning de `google/electra-small-discriminator` con dos cabezas de clasificación que comparten el mismo encoder: una predice la prioridad (`STOP_NOW`, `TODAY`, `PLAN`, `MONITOR`) y otra la ruta de especialidad (`MECHANICAL`, `ELECTRICAL`, `HYDRAULIC_PNEUMATIC`, `INSTRUMENTATION_CONTROLS`, `LUBRICATION`, `ESCALATE`). Con 13,5 millones de parámetros, está pensado para ejecutarse en CPU dentro de la propia planta, sin GPU ni dependencias de nube.
 
-El modelo aborda un problema operativo concreto: en plantas que ya disponen de SAP PM o Maximo, los planificadores siguen leyendo manualmente cada solicitud para decidir su urgencia y asignarla a un equipo, lo que introduce lentitud e inconsistencia. Con 13,5 millones de parámetros y un tiempo de inferencia de aproximadamente 6,5 ms por solicitud en CPU, el modelo está pensado para ejecutarse localmente en un ordenador convencional, sin GPU ni dependencia de la nube.
+El modelo aborda un problema real: en muchas plantas los planificadores revisan manualmente cada solicitud para asignar urgencia y equipo, lo que introduce lentitud e inconsistencia. La propuesta es ofrecer una primera sugerencia con puntuación de confianza calibrada que el planificador revisa y aprueba, derivando las solicitudes ambiguas a `ESCALATE` en lugar de adivinar. Según la model card, alcanza macro-F1 de 0,85 en prioridad y 0,82 en ruta sobre 1.500 órdenes no vistas, con una latencia aproximada de 6,5 ms por petición en CPU.
 
-La propuesta es relevante por su enfoque de "sugerencia con revisión humana": el modelo no sustituye al planificador, sino que ofrece una primera clasificación con confianza explícita, derivando solicitudes vagas a `ESCALATE` y permitiendo marcar predicciones de baja confianza para revisión manual. Su licencia Apache 2.0 y su reducido tamaño lo hacen desplegable en entornos industriales con restricciones de conectividad.
+Es relevante por su enfoque pragmático: un modelo pequeño, con licencia Apache 2.0, sin coste por petición y diseñado explícitamente para no sustituir el juicio humano ni actuar como sistema de seguridad. La model card insiste en que las predicciones de baja confianza deben revisarse manualmente y que el modelo nunca debe usarse para detener o aislar equipos de forma automática.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ELECTRA-small discriminator) con dos cabezas de clasificación compartiendo codificador |
-| Parámetros totales | 13.485.578 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrenado con texto corto, mayoritariamente menos de 8 palabras) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer encoder (ELECTRA-small discriminator) con dos cabezas de clasificación compartiendo encoder |
+| Parametros totales | 13.485.578 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrenado sobre texto corto, mayoritariamente menos de 8 palabras) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `google/electra-small-discriminator`, un transformer encoder de tipo ELECTRA. Sobre el codificador compartido se añaden dos cabezas de clasificación independientes: una para la prioridad (4 clases) y otra para la ruta técnica (6 clases). El autor indica que el modelo fue afinado sobre el dataset `karthe05/mwo-triage-data`, compuesto por órdenes de trabajo reales de mantenimiento, aunque no se especifica en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset.
+El modelo parte de `google/electra-small-discriminator`, un transformer encoder de tipo ELECTRA. Sobre el encoder se añaden dos cabezas de clasificación que comparten representación: una para prioridad (4 clases) y otra para ruta (6 clases). El resultado es un modelo de 13,5 millones de parámetros con dos salidas simultáneas y puntuaciones de confianza asociadas a cada predicción.
 
-Una innovación destacable es la incorporación de puntuaciones de confianza calibradas por predicción, que el autor presenta como mecanismo de seguridad: una predicción errónea con alta confianza es más peligrosa que una con baja confianza, y el sistema está diseñado para que las predicciones cercanas al 50% se deriven a revisión humana. No se dispone de información sobre el uso de RLHF, DPO ni otras técnicas de alineación en el proceso de entrenamiento.
+El fine-tuning se realizó sobre el dataset `karthe05/maintenance-work-order-triage-data`, compuesto por órdenes de trabajo de mantenimiento en inglés, mayoritariamente de menos de 8 palabras. La model card menciona la existencia de un "rulebook" de etiquetado (v1.3) que define las reglas para decidir entre etiquetas, incluyendo casos límite como fugas que no están pulverizando o equipos que siguen operando con rendimiento reducido. No se especifican en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO; tampoco se detallan innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Clasificación de prioridad de órdenes de trabajo en cuatro niveles: `STOP_NOW`, `TODAY`, `PLAN`, `MONITOR`.
-- Clasificación de ruta técnica en seis categorías: `MECHANICAL`, `ELECTRICAL`, `HYDRAULIC_PNEUMATIC`, `INSTRUMENTATION_CONTROLS`, `LUBRICATION`, `ESCALATE`.
-- Salida de confianza calibrada por cada una de las dos predicciones.
-- Detección de solicitudes vagas o ambiguas, derivadas a `ESCALATE` en lugar de adivinar.
-- Inferencia en CPU sin GPU, con aproximadamente 6,5 ms por solicitud.
-- Funcionamiento offline, sin dependencia de servicios en la nube ni coste por petición.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio; es un modelo puramente de clasificación de texto.
+- Clasificación de prioridad de órdenes de mantenimiento en cuatro niveles: `STOP_NOW`, `TODAY`, `PLAN`, `MONITOR`.
+- Clasificación de ruta o especialidad en seis categorías: `MECHANICAL`, `ELECTRICAL`, `HYDRAULIC_PNEUMATIC`, `INSTRUMENTATION_CONTROLS`, `LUBRICATION`, `ESCALATE`.
+- Salida de puntuaciones de confianza calibradas para cada una de las dos predicciones.
+- Enrutamiento de solicitudes vagas o ambiguas a `ESCALATE` en lugar de forzar una asignación.
+- Inferencia en CPU con latencia aproximada de 6,5 ms por petición, sin GPU ni nube.
+- Funcionamiento offline dentro de la planta, sin coste por petición.
+- Soporte de modo "balanced" y modo "safety" para priorizar la detección de emergencias (72% y 83% de emergencias reales detectadas, respectivamente).
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe limitada al inglés; el resto de idiomas está fuera de alcance.
 
 ## Casos de uso
 
-- Triaje automático de solicitudes entrantes en plantas con SAP PM o Maximo: el modelo lee cada orden al registrarse y propone prioridad y equipo, reduciendo el tiempo que los planificadores dedican a la clasificación manual matinal.
-- Prellenado de campos en el sistema de gestión de mantenimiento: la sugerencia de prioridad y ruta puede volcarse como valor por defecto en el formulario, que el planificador confirma o corrige.
-- Enrutamiento de solicitudes a colas de especialidad: las órdenes clasificadas como `HYDRAULIC_PNEUMATIC` o `ELECTRICAL` pueden dirigirse automáticamente al equipo correspondiente, agilizando la asignación.
-- Detección temprana de emergencias reales: en modo seguridad captura el 83% de las emergencias reales, permitiendo que las órdenes `STOP_NOW` se escalen de inmediato mientras el resto sigue el flujo normal.
-- Filtrado de ruido en la cola de mantenimiento: las solicitudes clasificadas como `MONITOR` o con baja confianza pueden separarse para revisión secundaria, evitando que desplacen a trabajos realmente urgentes.
-- Despliegue en entornos sin conectividad: al ejecutarse en CPU y de forma offline, es adecuado para plantas con redes aisladas o requisitos de soberanía de datos que impiden usar servicios en la nube.
-- Auditoría y análisis histórico: procesar lotes de órdenes pasadas para analizar la distribución de prioridades y rutas, detectar patrones de clasificación inconsistente o comparar la sugerencia del modelo con la decisión final del planificador.
+- Triage automático de solicitudes entrantes en SAP PM o Maximo: el modelo lee cada orden de trabajo al registrarse y sugiere prioridad y equipo, reduciendo el tiempo que el planificador dedica a clasificar manualmente antes de la reunión matinal.
+- Detección temprana de emergencias reales: en modo safety detecta el 83% de emergencias reales, lo que permite marcar solicitudes críticas para revisión inmediata en lugar de esperar a que se reporten por teléfono.
+- Enrutamiento a especialidad técnica: asigna órdenes a mecánica, eléctrica, hidráulica-neumática, instrumentación, lubricación o escalado, facilitando la planificación de carga por equipo.
+- Filtrado de solicitudes de baja confianza: las predicciones con `priority_confidence` baja se envían a revisión manual, evitando que el modelo actúe sobre casos dudosos como el ejemplo de fuga en prensa hidráulica con confianza 0,54.
+- Despliegue en planta sin infraestructura cloud: al ejecutarse en CPU a 6,5 ms por petición, puede integrarse en el flujo local de la planta sin GPU ni coste por inferencia.
+- Pre-clasificación en turnos nocturnos o fines de semana: cuando no hay planificador disponible, el modelo puede priorizar la cola y marcar emergencias para atención fuera de horario.
+- Auditoría y consistencia de criterios: al aplicar el mismo rulebook de etiquetado a todas las solicitudes, reduce la variabilidad entre planificadores y permite revisar discrepancias entre la sugerencia del modelo y la decisión humana.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado |
+| Metrica | Valor |
 |---|---|
 | Macro-F1 prioridad (1.500 órdenes no vistas) | 0,85 |
 | Macro-F1 ruta (1.500 órdenes no vistas) | 0,82 |
-| Detección de emergencias reales (modo equilibrado) | 72% |
-| Detección de emergencias reales (modo seguridad) | 83% |
-| Latencia por solicitud (CPU) | ~6,5 ms |
+| Emergencias reales detectadas (modo balanced) | 72% |
+| Emergencias reales detectadas (modo safety) | 83% |
+| Latencia por petición en CPU | ~6,5 ms |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, dado que el modelo es un clasificador de dominio específico y no un modelo generativo de propósito general.
+No se han publicado resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo ocupa aproximadamente 0,1 GB en disco y puede ejecutarse en memoria de sistema.
-- GPU recomendadas: no aplica; el modelo está diseñado para CPU.
-- Cabe en cualquier GPU consumer, pero no es necesario usarla.
-- Opciones de despliegue: inferencia directa con PyTorch/Transformers en CPU; no se mencionan integraciones específicas con vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos generativos.
-- Latencia y throughput: aproximadamente 6,5 ms por solicitud en CPU, según el autor.
+- VRAM estimada para inferencia: no aplica; el modelo está diseñado para ejecutarse en CPU.
+- GPU recomendadas: no necesarias; el modelo funciona en CPU. Cualquier GPU moderna podría acelerar la inferencia, pero no se documentan requisitos específicos.
+- Cabe en cualquier equipo de consumo: 13,5 millones de parámetros y un repositorio de 0,1 GB permiten ejecución en CPU de un portátil o mini-PC industrial.
+- Opciones de despliegue: no se especifican en la información disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI). Al ser un modelo de clasificación con safetensors, podría servirse con Transformers o con un servidor de inferencia compatible.
+- Latencia y throughput estimados: ~6,5 ms por petición en CPU según la model card; no se documenta throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mwo-triage-13M | 13,5M | No disponible (texto corto) | Clasificación de prioridad y ruta de mantenimiento | Apache 2.0 | Hugging Face |
-| google/electra-small-discriminator | ~13,5M | 512 tokens (arquitectura ELECTRA estándar) | Modelo base de representación | Apache 2.0 | Hugging Face |
-| Modelos de clasificación genéricos (p. ej., DistilBERT fine-tuned) | ~66M | 512 tokens | Clasificación de texto general | Apache 2.0 / MIT | Hugging Face |
+No se dispone de información sobre modelos comparables de triage de órdenes de mantenimiento en la documentación proporcionada. Como referencia de arquitectura, el modelo se basa en `google/electra-small-discriminator` (13,5M parámetros), pero no se han publicado comparativas de rendimiento frente a alternativas en la información disponible.
 
-No se dispone de información sobre otros modelos especializados en triaje de órdenes de mantenimiento con los que comparar directamente. La comparativa con el modelo base es pertinente porque mwo-triage-13M es un fine-tuning del mismo, y la comparativa con clasificadores genéricos ilustra el compromiso entre tamaño reducido y especialización de dominio.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| maintenance-work-order-triage-13M | 13,5M | No disponible | Macro-F1 0,85 prioridad / 0,82 ruta | Apache 2.0 | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo no es un sistema de seguridad: no debe usarse para detener, aislar o bloquear equipos automáticamente sin intervención humana.
-- Solo soporta inglés; el texto en otros idiomas queda fuera de su alcance.
-- Entrenado y evaluado con texto corto de órdenes de trabajo, mayoritariamente de menos de 8 palabras; los informes largos o de formato libre no son un caso de uso válido.
-- No maneja descripciones que contengan varios fallos simultáneos.
-- No debe aplicarse a tickets ajenos al mantenimiento.
-- Riesgo de alucinación inherente a la clasificación: el ejemplo documentado muestra una predicción incorrecta de prioridad (`STOP_NOW` en lugar de `TODAY`) con confianza de 0,54, lo que subraya la necesidad de revisión humana en predicciones de baja confianza.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios o plantas distintas a las del dataset de entrenamiento.
-- No se han publicado datos sobre sesgos demográficos, geográficos o de otro tipo; la evaluación se limita a métricas de clasificación sobre órdenes reales.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- El modelo no es un sistema de seguridad: no sustituye los procedimientos de seguridad del sitio ni las reglas de aislamiento y bloqueo. Nunca debe usarse para detener o aislar equipos automáticamente sin una persona en la decisión.
+- Solo soporta inglés; el texto en otros idiomas está fuera de alcance.
+- Entrenado y evaluado sobre texto corto tipo orden de trabajo (mayoritariamente menos de 8 palabras); no es adecuado para informes largos o de formato libre.
+- No maneja texto que describa varias averías simultáneas.
+- No debe usarse con tickets no relacionados con mantenimiento.
+- Riesgo de alucinación o predicción errónea: el ejemplo de la model card muestra una predicción incorrecta de prioridad (`STOP_NOW` cuando el rulebook indica `TODAY`) con confianza 0,54, lo que subraya la necesidad de revisar manualmente las predicciones de baja confianza.
+- Sesgos conocidos: no se documentan en la información disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card insiste en que el modelo es una sugerencia de primera revisión y no un decisor final.
+- Caveat para producción: usar `priority_confidence` como guía de confianza y no actuar automáticamente sobre predicciones de baja confianza; las solicitudes vagas se derivan a `ESCALATE`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/karthe05/maintenance-work-order-triage-13M
-- Dataset de entrenamiento: https://huggingface.co/datasets/karthe05/mwo-triage-data
+- Hugging Face: https://huggingface.co/karthe05/maintenance-work-order-triage-13M
+- Dataset: https://huggingface.co/datasets/karthe05/maintenance-work-order-triage-data
+- Rulebook de etiquetado (v1.3): https://github.com/karthekeyan/mwo-triage/blob/main/docs/labelling-rulebook.md
 - Modelo base: https://huggingface.co/google/electra-small-discriminator
-- Reglamento de etiquetado (v1.3): https://github.com/karthekeyan/mwo-triage/blob/main/docs/labelling-rulebook.md
-- Repositorio del proyecto: https://github.com/karthekeyan/mwo-triage

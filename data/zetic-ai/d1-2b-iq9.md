@@ -2,92 +2,101 @@
 
 ## Resumen
 
-d1-2B-IQ9 es un paquete de despliegue del modelo LiquidAI/d1-2B, desarrollado por Liquid AI y empaquetado por ZETIC-ai para la NPU Hexagon del SoC Qualcomm Dragonwing IQ9 (QCS9075). No se trata de un modelo de generacion de texto, sino de un modelo de decision: recibe una entrada (texto e imagenes) y un conjunto de preguntas estructuradas, y devuelve respuestas en una sola pasada (probabilidades si/no, eleccion entre opciones y puntuaciones en una escala). Esta orientado a inferencia en dispositivo (on-device) en entornos edge.
+d1-2B-IQ9 es un paquete de inferencia del modelo LiquidAI/d1-2B, empaquetado por ZETIC para ejecutarse en la NPU Hexagon del SoC Qualcomm Dragonwing IQ9 (QCS9075). No se trata de un modelo nuevo entrenado desde cero, sino de una conversión cuantizada (pesos de 8 bits para el modelo de lenguaje y el codificador de visión) del checkpoint original de Liquid AI, distribuida en formato propietario `.ztc` y ejecutada mediante el ixian Hexagon SDK de ZETIC. El modelo base d1-2B es un modelo de decisión de Liquid AI: en lugar de generar texto libre, responde en una sola pasada a un conjunto de preguntas estructuradas sobre una entrada (sí/no con probabilidad, elección entre opciones, puntuación en una escala).
 
-El paquete incluye pesos del modelo de lenguaje en 8 bits y un codificador visual en fp16, derivados del checkpoint original de LiquidAI/d1-2B. La ventana de contexto es de 2.048 posiciones, y una pasada de decision admite hasta 1.024 tokens: la entrada, sus medios y hasta 16 preguntas. El repositorio ocupa 2,2 GB y contiene una unica carpeta de destino (`v73/`) para el IQ9.
+La relevancia de este paquete es la ejecución totalmente on-device sobre hardware edge: la NPU Hexagon del Dragonwing IQ9, sin GPU ni servidor. El paquete admite una pasada de decisión de hasta 2.048 filas, que incluyen la entrada, sus medios y hasta 16 preguntas simultáneas. Existen dos variantes: `d1-2B.ztc`, que usa ambas NSPs del SoC, y `d1-2B-1nsp.ztc`, que usa una sola NSP y deja la otra libre.
 
-La relevancia de este paquete radica en que permite ejecutar un modelo de decision multimodal sobre una NPU integrada en hardware edge, sin GPU dedicada, mediante el runtime propietario Ixian Hexagon y el SDK ZeticMLange. La licencia de los pesos es la LFM Open License v1.0 de Liquid AI, mientras que el SDK se distribuye por separado.
+El interés práctico está en pipelines de clasificación y enrutamiento de baja latencia (tickets de soporte, triaje de imágenes, decisiones estructuradas) donde no se quiere generar texto ni depender de la nube. La licencia es la LFM Open License v1.0 de Liquid AI, con las restricciones que esta impone.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/d1-2B; el paquete no detalla la arquitectura interna) |
-| Parametros totales | no disponible (el nombre del modelo indica 2B) |
+| Arquitectura | Modelo base LiquidAI/d1-2B (arquitectura exacta no disponible en la informacion proporcionada); paquete de inferencia para NPU Hexagon |
+| Parametros totales | 2B (segun el nombre del modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 2.048 posiciones; una pasada de decision admite hasta 1.024 tokens (entrada, medios y hasta 16 preguntas) |
-| Tipos de cuantizacion | pesos del modelo de lenguaje en 8 bits; codificador visual en fp16 |
+| Longitud de contexto | 2.048 filas por pasada de decisión (entrada + medios + hasta 16 preguntas); solicitudes más largas devuelven `Status::ContextExceeded` |
+| Tipos de cuantizacion | Pesos del modelo de lenguaje en 8 bits; codificador de visión en 8 bits; empaquetado propietario `.ztc` |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (lfm1.0), Liquid AI |
-| Formato de pesos | formato propietario del paquete ZETIC (manifest.json, SHA256SUMS, tokenizer, configs y pesos); no safetensors ni GGUF |
+| Licencia | LFM Open License v1.0 (Liquid AI) |
+| Formato de pesos | `.ztc` (paquete propietario con pesos, tokenizador, configuraciones y checksums); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base LiquidAI/d1-2B: no se especifica si es un transformer, un modelo de estado espacio (SSM) o una arquitectura hibrida, ni se indican datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO. El paquete de ZETIC es una conversion del checkpoint upstream `cfe5760ff5d5998f91d9ac56bd4b2dbd96996d41`, con pesos del modelo de lenguaje convertidos a 8 bits y el codificador visual en fp16; no son los pesos originales.
+El paquete deriva del checkpoint LiquidAI/d1-2B en la revisión `cfe5760ff5d5998f91d9ac56bd4b2dbd96996d41`. ZETIC ha convertido dicho checkpoint a un formato propietario ejecutable sobre la NPU Hexagon: los pesos del modelo de lenguaje y del codificador de visión se cuantizan a 8 bits y se empaquetan junto con el tokenizador, las configuraciones y los checksums en un único fichero `.ztc`. El SDK ixian lee el paquete en su sitio, sin extraerlo.
 
-La innovacion tecnica destacable del paquete es el modo de ejecucion: todas las preguntas sobre una misma entrada se procesan en una unica pasada por la NPU (hasta 16 preguntas), lo que evita generar texto intermedio y reduce la latencia. La inferencia se ejecuta en una NSP del IQ9 mediante el runtime Ixian Hexagon y el SDK ZeticMLange Hexagon. El modelo base d1-2B es un modelo de decision que responde preguntas estructuradas (si/no con probabilidad, eleccion de una lista, puntuacion en una escala) en lugar de generar texto libre.
+No se dispone de información sobre la arquitectura interna del modelo base (tipo de transformer, mecanismos de atención, datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO) en la información proporcionada. La innovación destacable del paquete es el modo de decisión: todas las preguntas sobre una misma entrada se resuelven en una única pasada por la NPU, hasta 16 preguntas por pasada, con salidas tipadas (probabilidad de sí, elección de una lista, puntuación en una escala). Las imágenes se recortan al límite de píxeles del paquete y se procesan como lo hace el procesador de Hugging Face; cada imagen ocupa 256 filas de la pasada. No se admite vídeo (`Status::Unsupported`).
 
 ## Capacidades
 
-- Decision estructurada sobre una entrada: probabilidad de si/no, eleccion entre opciones con descripcion y puntuacion en una escala definida por el usuario.
-- Entrada multimodal: texto e imagenes (PNG, JPEG, PPM, BMP; obligatoriamente 512 x 512 RGB).
-- Procesamiento por lotes de preguntas: hasta 16 preguntas sobre la misma entrada en una sola pasada de NPU.
-- Clasificacion y enrutamiento: asignacion de una entrada a una categoria o equipo concreto.
-- Puntuacion ordinal: valoracion de urgencia, severidad u otros criterios sobre una escala.
-- Soporte de audio: el SDK menciona `Part::Img` y audio en la API, aunque las reglas de medios documentadas solo detallan imagenes.
-- No es un modelo generativo de texto: no produce respuestas abiertas, razonamiento en multiples pasos ni tool calling segun la documentacion disponible.
-- Capacidades multilingues: no disponible.
+- Decisión estructurada sobre texto e imágenes: respuestas sí/no con probabilidad, elección entre opciones y puntuación en una escala definida por el usuario.
+- Procesamiento multimodal de entrada: texto e imágenes de cualquier tamaño (PNG, JPEG, BMP, GIF, PPM, o píxeles RGB/RGBA de 8 bits en memoria).
+- Resolución de hasta 16 preguntas por pasada de NPU sobre una misma entrada.
+- Ejecución on-device en la NPU Hexagon del Dragonwing IQ9, con opción de usar una o ambas NSPs.
+- Verificación de integridad del paquete mediante checksums (`info --verify`).
+- No genera texto libre: la salida es siempre un conjunto de decisiones tipadas.
+- No soporta vídeo.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, agentes y razonamiento multi-paso: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo puede clasificar una reclamacion en una sola pasada (por ejemplo, si procede reembolso, que equipo debe gestionarla y que urgencia tiene), tal como muestra el ejemplo `demo` del SDK con un ticket de facturacion y envio.
-- Enrutamiento automatico de correo o formularios: con `Question::Choice` se asigna cada mensaje a un departamento segun descripciones predefinidas, sin necesidad de un clasificador entrenado especificamente.
-- Moderacion de contenido: preguntas de si/no con probabilidad permiten decidir si un texto o imagen infringe una politica, con umbral ajustable por el operador.
-- Inspeccion visual en edge: con imagenes de 512 x 512 se pueden responder preguntas binarias o de eleccion sobre fotos capturadas en el dispositivo (presencia de objetos, estado de un producto, etiquetas).
-- Priorizacion de alertas en campo: puntuacion de urgencia sobre eventos o incidencias en dispositivos remotos, ejecutada localmente en el IQ9 sin enviar datos a la nube.
-- Clasificacion documental en kioscos o terminales: extraccion de decisiones sobre formularios o justificantes escaneados, manteniendo los datos en el dispositivo.
-- Control de calidad en linea de produccion: verificacion binaria de defectos a partir de imagenes fijas de 512 x 512, con latencia de una sola pasada de NPU.
+- Triaje de tickets de soporte: el ejemplo oficial del SDK evalúa un ticket para decidir si procede reembolso (sí/no con probabilidad), qué equipo debe gestionarlo (elección entre facturación y envíos) y su urgencia (puntuación baja/media/alta), todo en una pasada.
+- Enrutamiento de correo o formularios entrantes: clasificar cada mensaje en un departamento mediante preguntas de elección, con la ventaja de resolver varias decisiones simultáneas sobre el mismo texto.
+- Moderación de contenido con imagen y texto: combinar una imagen y su pie de texto para decidir con preguntas de sí/no si el contenido cumple las políticas, aprovechando el codificador de visión del paquete.
+- Control de calidad visual en línea de producción: dado un frame o una foto, decidir si la pieza presenta defectos (sí/no) y su severidad (escala), ejecutándose en la NPU del dispositivo sin enviar imágenes a la nube.
+- Clasificación de documentos escaneados: extraer decisiones sobre tipo de documento, presencia de firma o campos obligatorios mediante preguntas estructuradas, con la ventaja de privacidad del procesamiento local.
+- Automatización de decisiones en dispositivos de campo: en equipos con Qualcomm Linux y Dragonwing IQ9, integrar decisiones de negocio en tiempo real mediante la API C++ `Decision` (`zetic_decision.h`), con la opción de reservar una NSP para otras cargas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion reportada es de equivalencia funcional: en la carpeta `v73/`, las respuestas top-1 de la API de decision fueron identicas a la referencia fp32 de Hugging Face en 181 de 181 preguntas de prueba, comprobado entre el 31 de octubre y el 2 de noviembre de 2026 con la validacion de la release 0.1.0 del SDK sobre el paquete 0.1.0.
+Los únicos datos publicados en la información proporcionada corresponden a la validación del paquete por ZETIC (SDK 0.4.0, 27-11-2026) sobre 181 preguntas de prueba con peticiones de texto e imagen:
+
+| Metrica | d1-2B.ztc (ambas NSPs) | Modelo original |
+|---|---|---|
+| Respuestas principales idénticas al modelo original | 181 / 181 | referencia |
+| Respuestas correctas | 137 / 181 | 137 / 181 |
+
+`d1-2B-1nsp.ztc` ofrece las mismas respuestas que la variante de dos NSPs. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni datos de latencia o throughput.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Qualcomm Dragonwing IQ9 (QCS9075) con 2 NSP, sobre Qualcomm Linux (linux-arm64). El paquete no esta pensado para GPU ni CPU de proposito general.
-- VRAM: no aplica; la inferencia se ejecuta en la NPU Hexagon del SoC.
-- Tamano en disco: 2,21 GB para la carpeta `v73/` (17 archivos).
-- GPU recomendadas: no disponible; no se contemplan GPU dedicadas (A100, H100, RTX 4090) en la documentacion.
-- Compatibilidad con GPU de consumo: no; el paquete depende del runtime Ixian Hexagon y del SDK ZeticMLange para el IQ9.
-- Opciones de despliegue: SDK ZeticMLange Hexagon para Dragonwing IQ9 (herramientas `zetic_d1_cli info` y `zetic_d1_cli demo`, API C++ `zetic_decision.h`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; la documentacion solo indica que todas las preguntas de una entrada se resuelven en una pasada de NPU.
+- Hardware objetivo exclusivo: Qualcomm Dragonwing IQ9 (QCS9075) con NPU Hexagon, sobre Qualcomm Linux (linux-arm64). No se ejecuta en GPU ni en CPU convencional.
+- VRAM: no aplica; el paquete ocupa 2,21 GB en almacenamiento (`d1-2B.ztc` y `d1-2B-1nsp.ztc` tienen el mismo tamaño).
+- GPU recomendadas: no aplica; el paquete no soporta GPU.
+- Consumer GPU: no; requiere el SoC Dragonwing IQ9.
+- Despliegue: ixian Hexagon SDK 0.4.0 o superior (biblioteca, cabeceras, herramientas de línea de comandos y biblioteca DSP Hexagon), distribuido por separado en GitHub. Los SDK anteriores no pueden leer los ficheros `.ztc`. Herramientas incluidas: `bin/zetic_d1_cli info --verify` y `bin/zetic_d1_cli demo`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZETIC-ai/d1-2B-IQ9 | no disponible (2B por nombre) | 2.048 posiciones; 1.024 tokens por pasada | Decision multimodal empaquetada para NPU IQ9 | LFM Open License v1.0 | Hugging Face (pesos) + SDK en GitHub |
-| LiquidAI/d1-2B | no disponible (2B por nombre) | no disponible | Decision multimodal (modelo base) | LFM Open License v1.0 | Hugging Face |
-| Alternativas de clasificacion/decision en edge de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ZETIC-ai/d1-2B-IQ9 | 2B | 2.048 filas por pasada, hasta 16 preguntas | `.ztc` / NPU Hexagon Dragonwing IQ9 | LFM Open License v1.0 | Hugging Face (44 descargas) |
+| LiquidAI/d1-2B | 2B | no disponible | checkpoint original | LFM Open License v1.0 | Hugging Face |
+| Alternativas de decisión on-device | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría (modelos de decisión estructurada empaquetados para NPU edge) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre, razonamiento multi-paso ni tool calling; solo responde preguntas estructuradas predefinidas.
-- Las imagenes deben ser exactamente 512 x 512 RGB; cualquier otro tamano se rechaza con `Status::InvalidArgument` y el SDK no reescala, por lo que hay que redimensionar o aplicar letterbox antes.
-- La ventana de contexto es de 2.048 posiciones y cada pasada de decision admite como maximo 1.024 tokens, incluyendo entrada, medios y hasta 16 preguntas.
-- Dependencia de hardware y software propietarios: requiere un Dragonwing IQ9 con Qualcomm Linux y el SDK ZeticMLange Hexagon, distribuido por separado en GitHub con su propia licencia.
-- Los pesos son una conversion derivada del checkpoint upstream, no los pesos originales; la validacion se limita a la equivalencia top-1 en 181 preguntas.
-- Idiomas soportados no documentados; no se puede garantizar cobertura multilingue.
-- Sesgos y riesgo de alucinacion: no documentados en la informacion disponible, aunque al tratarse de un modelo de decision las salidas son probabilidades y elecciones, no texto abierto.
-- Licencia LFM Open License v1.0: es necesario leer el texto completo antes de cualquier uso o redistribucion, especialmente en entornos comerciales.
-- El SDK no esta incluido en el repositorio; su licencia y condiciones son independientes de las de los pesos.
+- El paquete solo funciona en el Qualcomm Dragonwing IQ9 (QCS9075) con el ixian Hexagon SDK 0.4.0 o superior; no es portable a otros hardware ni a runtimes estándar como vLLM, llama.cpp, Ollama o TGI.
+- No genera texto: solo produce decisiones estructuradas; no sirve para tareas de generación abierta.
+- Límite de contexto de 2.048 filas por pasada y de 16 preguntas; solicitudes más largas fallan con `Status::ContextExceeded`.
+- No admite vídeo (`Status::Unsupported`).
+- Los pesos son una conversión cuantizada a 8 bits del checkpoint original, no los pesos originales; puede haber divergencias fuera de las 181 preguntas validadas.
+- Riesgo de alucinación y sesgos del modelo base: no documentados en la información proporcionada.
+- Idiomas soportados no especificados; conviene validar el rendimiento en castellano antes de producción.
+- La licencia LFM Open License v1.0 impone condiciones para uso comercial y redistribución; debe leerse el texto completo antes de desplegar.
+- El SDK se distribuye por separado con su propia licencia; el paquete no incluye la biblioteca ni las cabeceras.
+- El número de descargas (44) y de likes (0) es bajo, lo que sugiere poca validación externa independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ZETIC-ai/d1-2B-IQ9
-- Modelo base LiquidAI/d1-2B: https://huggingface.co/LiquidAI/d1-2B
-- Revision upstream del checkpoint: https://huggingface.co/LiquidAI/d1-2B/tree/cfe5760ff5d5998f91d9ac56bd4b2dbd96996d41
-- SDK ZeticMLange Hexagon para Dragonwing IQ9: https://github.com/zetic-ai/IxianHexagon
-- Licencia LFM Open License v1.0: https://huggingface.co/ZETIC-ai/d1-2B-IQ9/blob/main/LICENSE
+- Modelo base: https://huggingface.co/LiquidAI/d1-2B
+- Revisión del checkpoint base: https://huggingface.co/LiquidAI/d1-2B/tree/cfe5760ff5d5998f91d9ac56bd4b2dbd96996d41
+- ixian Hexagon SDK: https://github.com/zetic-ai/IxianHexagon
+- ZETIC: https://zetic.ai
+- ixian-bench: https://ixian.zetic.ai
+- Contacto: contact@zetic.ai

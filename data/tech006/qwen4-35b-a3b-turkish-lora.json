@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "tech006/Qwen4-35B-A3B-Turkish-LoRA",
+  "slug": "tech006-qwen4-35b-a3b-turkish-lora",
+  "author": "tech006",
+  "url": "https://huggingface.co/tech006/Qwen4-35B-A3B-Turkish-LoRA",
+  "created_at": "2026-12-08T11:32:32.000Z",
+  "updated_at": "2026-12-08T11:32:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "turkish",
+    "qwen4",
+    "llama.cpp",
+    "ollama",
+    "tr",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 50135040,
+  "parameters_human": "50.1M",
+  "storage_bytes": 177015296,
+  "storage_human": "177 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

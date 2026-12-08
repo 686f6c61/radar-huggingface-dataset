@@ -2,50 +2,49 @@
 
 ## Resumen
 
-`masahiroid/Sentiment-Analysis-7B-4bit-mlx` es una conversión no oficial del modelo `microsoft/Sentiment-Analysis-7B` al formato MLX cuantizado a 4 bits (group size 64), pensada para ejecutarse en Macs con Apple Silicon. Lo publica el usuario masahiroid y está orientado a equipos con 16 GB de memoria unificada (en torno a 8 GB utilizables por la GPU), un segmento donde un transformer de 7.24B en precisión completa no cabría con comodidad. El repositorio ocupa 4.1 GB y se distribuye con licencia MIT, la misma que el modelo base.
+Sentiment-Analysis-7B-4bit-mlx es una conversión no oficial a 4 bits en formato MLX del modelo `microsoft/Sentiment-Analysis-7B`, publicada por el usuario masahiroid. El objetivo es permitir la ejecución del modelo en Macs con Apple Silicon y 16 GB de memoria unificada, un entorno donde un modelo de 7.240 millones de parámetros en precisión completa no cabría con holgura. El repositorio ocupa 4,1 GB y se distribuye bajo licencia MIT, la misma que el modelo base.
 
-El modelo conserva los 7.241.732.096 parámetros del original y mantiene el pipeline de `text-generation` con etiqueta `conversational`. Los tags del repositorio incluyen `mistral`, y el recuento de parámetros coincide con el de la familia Mistral-7B, por lo que cabe inferir que el modelo base emplea una arquitectura transformer de esa familia, aunque la model card no detalla la longitud de contexto ni la composición del dataset de entrenamiento.
+El modelo hereda la arquitectura del base: un transformer decoder-only de la familia Mistral, con 7.241.732.096 parámetros totales. No es un modelo MoE, por lo que todos los parámetros están activos en cada paso de inferencia. La conversión se ha realizado con la librería `mlx-lm` y los pesos se publican en `safetensors` cuantizados a 4 bits, listos para cargarse con `mlx_lm.load`.
 
-Su relevancia es acotada pero concreta: permite probar localmente, sin conexión y sobre hardware Apple, un modelo de análisis de sentimiento de 7B en 4 bits, con una auditoría de seguridad publicada por el propio autor (comprobación de ficheros pickle, consistencia de la plantilla de chat y pruebas de seguridad en japonés). No aporta mejoras de rendimiento frente al base; es una conversión de formato y cuantización.
+La relevancia de esta ficha es doble: por un lado, documenta una conversión comunitaria orientada a hardware de consumo Apple; por otro, el autor incluye una auditoría de seguridad previa a la publicación (comprobación de archivos pickle, verificación de SHA256, comparación de la plantilla de chat antes y después de la conversión y pruebas de seguridad en japonés), un detalle poco habitual en conversiones de terceros que conviene destacar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (tags del repo: `mistral`; inferido del recuento de parametros, no confirmado en la model card) |
+| Arquitectura | Transformer decoder-only (familia Mistral, según los tags del repositorio) |
 | Parametros totales | 7.241.732.096 |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits, group size 64 (MLX) |
-| Idiomas soportados | no disponibles (la model card incluye ejemplos en japones) |
+| Tipos de cuantizacion | 4 bits (MLX) |
+| Idiomas soportados | no disponible (la model card incluye ejemplos y pruebas en japonés) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (cuantizados en formato MLX) |
+| Formato de pesos | safetensors (cuantizados en MLX, 4 bits) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del base `microsoft/Sentiment-Analysis-7B` mediante MLX, la librería de Apple para cómputo en tensor sobre silicio Apple. La cuantización aplicada es de 4 bits con group size 64, lo que reduce el peso del repositorio a 4.1 GB manteniendo los 7.24B de parámetros. No se trata de un reentrenamiento: los pesos son una transformación del modelo original y, por tanto, las decisiones de arquitectura y de datos de entrenamiento corresponden al equipo que publicó `microsoft/Sentiment-Analysis-7B`, no al autor de esta conversión.
+La arquitectura subyacente es la del modelo base `microsoft/Sentiment-Analysis-7B`, un transformer decoder-only de tipo Mistral con 7.240 millones de parámetros. Esta conversión no modifica la arquitectura: aplica cuantización de pesos a 4 bits mediante las herramientas de MLX y conserva la plantilla de chat original, algo que el autor verifica explícitamente en la auditoría. El resultado pesa 4,1 GB, lo que permite cargarlo en equipos con 16 GB de memoria unificada.
 
-La model card no documenta número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF/DPO. Tampoco detalla innovaciones técnicas más allá de la propia cuantización. El autor sí publica un proceso de auditoría previa a la publicación con su herramienta `model-audit-lite`: inspección de ficheros (presencia de pesos en formato pickle, código propio, SHA256), verificación de que la plantilla de chat coincide antes y después de la conversión, y pruebas de seguridad en japonés sobre el modelo convertido. Los resultados se recogen en `SECURITY.md` y en `audit/report.md`.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni si el modelo base pasó por fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas propias de la conversión más allá de la cuantización estándar de MLX. El autor incluye una auditoría con la herramienta `model-audit-lite` que cubre comprobaciones de archivos (pesos en formato pickle, código personalizado incluido, SHA256), comparación de la plantilla de chat antes y después de la conversión y pruebas de seguridad en japonés sobre el modelo convertido.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno a través de la plantilla de chat (`tokenizer.apply_chat_template`).
-- Análisis de sentimiento, por herencia del modelo base `microsoft/Sentiment-Analysis-7B`.
-- Ejecución local en Apple Silicon mediante `mlx-lm`, sin dependencia de CUDA.
-- Soporte de cuantización 4-bit para reducir huella de memoria.
-- Idiomas: no confirmados oficialmente; los ejemplos de la model card están en japonés y la auditoría incluye pruebas de seguridad en ese idioma.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente, razonamiento multi-paso, visión o audio: no disponibles en la información proporcionada.
+- Generación de texto conversacional: el pipeline declarado es `text-generation` y la model card muestra un uso con plantilla de chat y roles de usuario.
+- Conversación multi-turno mediante `apply_chat_template`, con la plantilla idéntica a la del modelo base.
+- Generación con límite de tokens configurable (`max_tokens`), tal como aparece en los ejemplos de uso.
+- Ejecución en Apple Silicon mediante MLX, tanto por línea de comandos (`mlx_lm.generate`) como por API de Python (`mlx_lm.load` y `generate`).
+- Capacidades multilingües: no documentadas formalmente; los ejemplos y las pruebas de seguridad de la model card están en japonés, lo que sugiere cierto soporte para ese idioma, pero no se confirma cobertura.
+- Tool calling, function calling, modo de razonamiento explícito, visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Análisis de sentimiento de reseñas y opiniones de clientes: el modelo hereda el propósito del base y puede clasificar o resumir el tono de textos en lotes, ejecutándose íntegramente en local.
-- Procesamiento de feedback en local por privacidad: al correr sobre un Mac sin enviar datos a la nube, es adecuado para equipos que tratan opiniones de usuarios con datos sensibles.
-- Prototipado rápido en Apple Silicon: con `mlx-lm` y 4 GB de pesos, un desarrollador puede validar prompts y plantillas de chat en un M2 de 16 GB antes de mover el modelo a un entorno de producción.
-- Triage y clasificación de tickets de soporte: permite etiquetar el tono de conversaciones entrantes y priorizar casos negativos dentro de un pipeline interno.
-- Investigación y docencia: útil para experimentar con cuantización MLX 4-bit sobre un transformer de 7B sin infraestructura GPU dedicada.
-- Evaluación de conversiones: sirve como referencia para comparar la fidelidad de la cuantización MLX frente al modelo base en tareas de generación y clasificación.
-- Demos offline en dispositivos Apple: al no requerir red ni backend, encaja en prototipos locales o entornos con conectividad limitada.
+- Análisis de sentimiento en local sobre Macs: el nombre del modelo base sugiere un ajuste orientado a esta tarea; puede emplearse para clasificar opiniones o reseñas en un portátil con 16 GB de memoria unificada, sin depender de servicios en la nube.
+- Prototipado rápido en Apple Silicon: gracias a la integración con `mlx-lm`, un desarrollador puede cargar el modelo en pocas líneas de Python y validar un flujo conversacional antes de invertir en infraestructura GPU.
+- Procesamiento de texto en japonés: la model card incluye ejemplos y pruebas de seguridad en este idioma, por lo que es un candidato razonable para tareas de generación de texto en japonés en entornos locales.
+- Asistentes conversacionales de escritorio: al caber en memoria unificada de 16 GB, puede integrarse en aplicaciones de escritorio para Mac que necesiten un chatbot con contexto multi-turno y plantilla de chat compatible.
+- Evaluación y comparación de cuantizaciones: útil para investigadores que quieran medir la degradación de calidad de una conversión a 4 bits frente al modelo base en tareas de sentimiento y generación.
+- Entornos con requisitos de privacidad: al ejecutarse íntegramente en local y no requerir llamadas a APIs externas, encaja en flujos donde los datos no pueden salir del dispositivo.
+- Docencia y experimentación: su tamaño reducido y su licencia MIT lo hacen adecuado para talleres sobre cuantización y despliegue de modelos en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +52,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Peso del repositorio: 4.1 GB; los pesos cuantizados ocupan en torno a 4 GB, por lo que se recomienda reservar algo más de memoria para el contexto y el tokenizador.
-- Hardware objetivo: Apple Silicon. La model card apunta a un M2 con 16 GB de memoria unificada (unos 8 GB utilizables por la GPU).
-- No está pensado para GPU NVIDIA ni CUDA; requiere el runtime MLX.
-- Despliegue: `mlx-lm` (`mlx_lm.generate` o la API `load`/`generate` en Python).
-- Latencia y throughput: no disponibles en la información proporcionada.
-- No cabe en GPUs consumer tipo RTX 4090 mediante este formato; para CUDA habría que recurrir a otra conversión (GGUF, etc.), no disponible en este repositorio.
+- VRAM o memoria unificada estimada: el autor indica que está dimensionado para Macs con 16 GB de memoria unificada; el repositorio ocupa 4,1 GB, por lo que el modelo en sí requiere alrededor de 4-5 GB más el overhead de la aplicación.
+- GPU recomendadas: Apple Silicon (series M1, M2, M3, M4) con al menos 16 GB de memoria unificada. No se documenta soporte para GPU NVIDIA o AMD.
+- GPU de consumo: no aplica en el sentido habitual; el formato MLX está pensado para Apple Silicon, no para tarjetas gráficas discretas.
+- Opciones de despliegue: `mlx-lm` (línea de comandos y API de Python). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Entorno |
 |---|---|---|---|---|---|
-| Este modelo (4-bit MLX) | 7.24B | no disponible | safetensors MLX 4-bit | MIT | Hugging Face, solo Apple Silicon |
-| microsoft/Sentiment-Analysis-7B (base) | 7.24B | no disponible | no disponible en la informacion | no disponible en la informacion | Hugging Face |
-| Mistral-7B (familia inferida) | ~7.24B | no disponible | safetensors | no disponible en la informacion | Hugging Face |
+| masahiroid/Sentiment-Analysis-7B-4bit-mlx | 7,24B | no disponible | 4 bits MLX | MIT | Apple Silicon (MLX) |
+| microsoft/Sentiment-Analysis-7B (base) | 7,24B | no disponible | Completa | MIT | GPU / CPU genérica |
+| Otras conversiones MLX de modelos de 7B | ~7B | no disponible | 4 bits MLX | Según modelo base | Apple Silicon (MLX) |
 
-No se dispone de datos de rendimiento para comparar cualitativamente con alternativas; la comparación se limita a parámetros, formato, licencia y plataforma de ejecución.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: el autor no está afiliado a Microsoft ni al equipo del modelo base; no hay garantía de equivalencia funcional exacta.
-- Solo Apple Silicon: el formato MLX no es portable a CUDA ni a CPU estándar sin reconversión.
-- Sin benchmarks publicados: no hay evidencia cuantitativa del impacto de la cuantización 4-bit en la calidad del análisis de sentimiento.
-- Idiomas no declarados oficialmente: aunque hay ejemplos en japonés, no se confirma la cobertura multilingüe.
-- Longitud de contexto no documentada: limita el diseño de aplicaciones que dependan de ventanas largas.
-- Riesgo de alucinación y sesgos inherentes al modelo base, no evaluados en esta conversión.
-- Licencia MIT para la conversión, pero conviene verificar los términos del modelo base `microsoft/Sentiment-Analysis-7B` antes de un uso comercial.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validación por parte de la comunidad.
-- La auditoría publicada cubre seguridad de ficheros y pruebas en japonés, no una evaluación exhaustiva de sesgos o robustez.
+- Conversión no oficial: el autor no está afiliado a Microsoft; los créditos corresponden a los autores originales.
+- La cuantización a 4 bits puede degradar la calidad respecto al modelo base, especialmente en tareas que requieren precisión fina; no se aportan métricas de esa degradación.
+- No se documentan sesgos conocidos, pero al tratarse de un derivado de un modelo base sin información sobre su dataset, no puede descartarse la presencia de sesgos heredados.
+- Riesgo de alucinación inherente a los modelos generativos de 7B; no hay evaluaciones publicadas que lo cuantifiquen.
+- Longitud de contexto e idiomas soportados no documentados; no debe asumirse un contexto largo ni cobertura multilingüe amplia.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos con los que fue entrenado.
+- El formato MLX limita el despliegue a Apple Silicon; no es portable a servidores con GPU NVIDIA sin reconversión.
+- El repositorio tiene un volumen de descargas muy bajo (40) y ningún like, por lo que no cuenta con validación comunitaria significativa.
+- La fecha de creación indicada (2026) es posterior a la de esta ficha; conviene tratar los metadatos temporales con cautela.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/masahiroid/Sentiment-Analysis-7B-4bit-mlx
+- Repositorio Hugging Face: https://huggingface.co/masahiroid/Sentiment-Analysis-7B-4bit-mlx
 - Modelo base: https://huggingface.co/microsoft/Sentiment-Analysis-7B
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Herramienta de auditoría del autor: https://github.com/masahiroid/model-audit-lite
-- Informe de seguridad: `SECURITY.md` y `audit/report.md` en el repositorio del modelo.
+- Herramienta de auditoría: https://github.com/masahiroid/model-audit-lite
+- README en japonés: https://huggingface.co/masahiroid/Sentiment-Analysis-7B-4bit-mlx/blob/main/README.ja.md
+- Informe de auditoría: https://huggingface.co/masahiroid/Sentiment-Analysis-7B-4bit-mlx/blob/main/audit/report.md
+- Política de seguridad: https://huggingface.co/masahiroid/Sentiment-Analysis-7B-4bit-mlx/blob/main/SECURITY.md

@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 45,
+  "downloads_30d": 43,
   "trending_score": 0,
   "parameters": 85800194,
   "parameters_human": "85.8M",
@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Free AI Image Checker — Photo & Picture Checker",
-      "url": "https://wedetect.ai/ai-image-checker",
-      "snippet": "How the AI image checker works Upload or paste an image and our checker analyzes it with a machine-learning model trained on millions of real and AI-generated images across many generators — Midjourney, DALL·E, Stable Diffusion, Flux and more."
-    },
-    {
-      "title": "Free AI Image Detector & Checker: Is a Photo AI? | Is It AI?",
-      "url": "https://isitai.com/ai-image-detector",
-      "snippet": "Free AI image detector and checker. Find out if a photo, picture, or artwork is AI-generated: Midjourney, DALL-E, Stable Diffusion and 20+ models. No signup."
-    },
-    {
-      "title": "Free AI Detector - Text, Image & Video | Free.ai",
-      "url": "https://free.ai/detector/",
-      "snippet": "Free AI detector. Check if text was written by AI, or scan an image or video for AI generation. Honest about accuracy - a heuristic, not proof."
-    },
-    {
-      "title": "Free AI Picture Detector. Check Any Picture Online.",
-      "url": "https://aiimagechecker.ai/ai-picture-detector",
-      "snippet": "Free AI picture detector. Upload or paste a URL, get a verdict in seconds across every major AI image generator."
-    },
-    {
-      "title": "SynthID Detector — Detect AI Watermarks from Google & ChatGPT",
-      "url": "https://www.wasitaigenerated.com/synthid-detector",
-      "snippet": "SynthID Detector Detect invisible AI watermarks from ChatGPT, Google Gemini, and Imagen. Works on text, images, and audio — results in under 3 seconds."
-    }
-  ]
+  "sources": []
 }

@@ -2,84 +2,91 @@
 
 ## Resumen
 
-Este repositorio contiene una versión cuantizada **W4A16** (pesos de 4 bits, activaciones de 16 bits) del modelo **Qwen3.8-2B-Distill** desarrollado por Empero AI, que a su vez es una destilación de parámetros completos del modelo Qwen3.8 2.4T A95B sobre la arquitectura Qwen3.5-2B. La cuantización ha sido realizada por Vishva007 utilizando el algoritmo **Intel AutoRound**, con el objetivo de reducir drásticamente los requisitos de VRAM para permitir la inferencia local en GPUs de consumo y dispositivos edge.
+Qwen3.8-2B-Distill-W4A16-AutoRound-GPTQ es una versión cuantizada a 4 bits del modelo empero-ai/Qwen3.8-2B-Distill, publicada por el usuario Vishva007 en Hugging Face. Se trata de un modelo derivado de la familia Qwen (tag `qwen3_5` en el repositorio) con 2.213.241.664 parámetros totales y capacidad multimodal, ya que su pipeline declarado es `image-text-to-text`. La cuantización se ha realizado con el algoritmo AutoRound de Intel en esquema W4A16 (pesos de 4 bits, activaciones de 16 bits) y se distribuye en formato GPTQ compatible con motores de inferencia como vLLM.
 
-El modelo resultante conserva las capacidades multimodales (entrada de imagen y texto) y de razonamiento del modelo original, incluyendo los bloques de pensamiento (`thinking`) y la predicción multi-token (MTP), gracias a una calibración cuidadosa que mantiene la torre de visión y los módulos MTP en bfloat16 nativo. Con aproximadamente 2.2 mil millones de parámetros, la versión cuantizada requiere entre 2.5 y 3.5 GB de VRAM, frente a los 8-10 GB del modelo en BF16, lo que lo hace viable en GPUs de 4 GB o 6 GB, portátiles y dispositivos de borde.
+El interés principal de esta ficha es práctico: reduce los requisitos de memoria de aproximadamente 8-10 GB en BF16 a unos 2,5-3,5 GB, lo que permite ejecutar un modelo de razonamiento y visión en GPUs de consumo de 4-6 GB, portátiles y dispositivos de borde. La model card indica que se preservan tanto los bloques de razonamiento (etiquetas think) como las capacidades multimodales, manteniendo la torre de visión en BF16.
 
-La relevancia de este modelo radica en que democratiza el acceso a un LLM multimodal con capacidades de razonamiento avanzado en hardware modesto, manteniendo una fidelidad de reconstrucción alta gracias a un group size de 32 y 1000 iteraciones de ajuste. Está disponible en tres formatos (AutoRound, AutoGPTQ y LLM-Compressor/Compressed-Tensors) para adaptarse a diferentes motores de inferencia.
+La licencia es Apache 2.0 y el repositorio ocupa 12,5 GB, aunque el conjunto de pesos cuantizados en sí es mucho menor; el tamaño del repo probablemente incluye artefactos adicionales. La información publicada sobre el modelo base es escasa, por lo que varios datos técnicos se marcan como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5-2B (destilacion de Qwen3.8 2.4T A95B), multimodal imagen-texto |
-| Parametros totales | 2.213.241.664 (~2.2B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (calibracion con seqlen 4096; ejemplo de vLLM con max-model-len 8192) |
-| Tipos de cuantizacion | W4A16 (4-bit pesos, 16-bit activaciones), group size 32, simetrico; torre de vision y MTP en BF16 |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen; tag `qwen3_5` |
+| Parámetros totales | 2.213.241.664 (2,21 B) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue con vLLM usa `--max-model-len 8192` |
+| Tipos de cuantización | W4A16 (4 bits pesos, 16 bits activaciones), group size 32, simétrica; GPTQ/AutoRound |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tambien GPTQ, AutoRound y Compressed-Tensors segun variante) |
+| Formato de pesos | safetensors (GPTQ, compatible con compressed-tensors y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, **Qwen3.8-2B-Distill**, es una destilación de parámetros completos del modelo Qwen3.8 2.4T A95B (un modelo de mezcla de expertos de gran escala) sobre la arquitectura densa Qwen3.5-2B, entrenado con el mismo currículo que sus hermanos mayores de la familia Qwen3.8. Esto implica que hereda las capacidades de razonamiento, visión y generación de texto del modelo grande, pero con un coste computacional mucho menor. La arquitectura Qwen3.5-2B incorpora Multi-Token Prediction (MTP), que permite predecir varios tokens a la vez, mejorando la eficiencia de decodificación.
+El modelo base es empero-ai/Qwen3.8-2B-Distill, una destilación de 2,21 mil millones de parámetros perteneciente a la familia Qwen. Los tags del repositorio indican arquitectura `qwen3_5`, pipeline multimodal `image-text-to-text` y presencia de módulos de predicción multi-token (`mtp`, `mtp.fc`), que la cuantización mantiene en bfloat16 nativo. La model card menciona también una torre de visión (`quant_nontext_module: False`), conservada en BF16 para preservar la precisión en razonamiento visual y OCR. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-La cuantización se realizó con **Intel AutoRound**, un algoritmo de cuantización de baja precisión que optimiza los pesos mediante un proceso iterativo de reconstrucción. Los parámetros clave del proceso son: group size de 32 para una reconstrucción fina, calibración con 512 muestras a longitud de secuencia 4096, y 1000 iteraciones de ajuste para preservar la fidelidad de los bloques de razonamiento (`thinking`) y las capacidades multimodales. La torre de visión (`quant_nontext_module=False`) y los módulos MTP (`mtp`, `mtp.fc`) se mantienen en bfloat16 nativo para no degradar la precisión en tareas de razonamiento visual y OCR.
+La innovación técnica de este repositorio es la cuantización con Intel AutoRound: calibración con 512 muestras, longitud de secuencia 4096 e 1000 iteraciones de ajuste, con group size 32 y simetría. El objetivo declarado es preservar los trazados de razonamiento (etiquetas think) y las capacidades multimodales tras la compresión. Se ofrecen tres variantes del mismo trabajo: AutoRound, AutoGPTQ y LLM-Compressor/Compressed-Tensors.
 
 ## Capacidades
 
-- **Generación de texto y razonamiento**: soporta cadenas de pensamiento extensas (`thinking` blocks) para tareas de razonamiento complejo.
-- **Visión multimodal**: entrada de imagen y texto (pipeline `image-text-to-text`), con torre de visión en BF16 para preservar precisión en OCR y razonamiento visual.
-- **Predicción multi-token (MTP)**: decodificación más rápida al predecir varios tokens simultáneamente.
-- **Conversación multi-turno**: diseñado para diálogos sostenidos con contexto.
-- **Tool calling / function calling**: probablemente soportado al ser un modelo de la familia Qwen3.8, aunque no se menciona explícitamente en la documentación del repositorio.
-- **Capacidades de agente**: la familia Qwen3.8 destaca en tareas de codificación agéntica, según la documentación de Unsloth.
+- Generación de texto conversacional y razonamiento con modo de pensamiento (etiquetas think).
+- Procesamiento de imagen y texto (`image-text-to-text`), con torre de visión en BF16 para OCR y razonamiento visual.
+- Razonamiento multi-paso orientado a tareas de cadena de pensamiento.
+- Predicción multi-token (módulos `mtp`), que puede habilitar decodificación especulativa según el motor.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- **Inferencia local en GPUs de consumo**: con 2.5-3.5 GB de VRAM, el modelo puede ejecutarse en GPUs como la GTX 1650 (4 GB), RTX 3050 (6 GB) o incluso en iGPUs modernas, permitiendo asistentes de IA privados sin conexión.
-- **Asistentes multimodales en dispositivos edge**: su capacidad de procesar imágenes y texto lo hace adecuado para aplicaciones de asistencia visual en móviles o dispositivos IoT, donde el ancho de banda y la memoria son limitados.
-- **OCR y extracción de información de documentos**: la torre de visión en BF16 preserva la precisión en reconocimiento de texto en imágenes, útil para digitalizar facturas, formularios o capturas de pantalla.
-- **Razonamiento con cadena de pensamiento en entornos con recursos limitados**: los bloques `thinking` permiten resolver problemas de lógica y matemáticas sin necesidad de un servidor potente, ideal para aplicaciones educativas o de soporte técnico.
-- **Prototipado rápido de aplicaciones LLM**: al ser ligero y con licencia Apache 2.0, permite iterar rápidamente en entornos de desarrollo sin incurrir en costes de GPU en la nube.
-- **Despliegue en pipelines de CI/CD para generación de código**: aunque no se documenta explícitamente, la familia Qwen3.8 destaca en codificación agéntica; este modelo cuantizado puede integrarse en entornos de integración continua para autocompletar o revisar código con un consumo de recursos mínimo.
+- Asistente conversacional en portátil o mini-PC: con 2,5-3,5 GB de VRAM en W4A16, el modelo puede ejecutarse en GPUs de 4-6 GB y ofrecer respuestas multi-turno con razonamiento visible.
+- OCR y extracción de datos de documentos: la torre de visión en BF16 permite transcribir y estructurar texto de imágenes o capturas sin degradar la precisión por la cuantización.
+- Razonamiento asistido en entornos con recursos limitados: útil para prototipos de resolución de problemas matemáticos o lógicos donde el coste de un modelo mayor no está justificado.
+- Despliegue de alto rendimiento con vLLM: el formato GPTQ y el ejemplo de la model card con `--gpu-memory-utilization 0.90` permiten servir varias instancias en una sola GPU.
+- Evaluación de técnicas de cuantización: sirve como caso de estudio de AutoRound con group size 32 frente a otras variantes (AutoGPTQ, LLM-Compressor) publicadas por el mismo autor.
+- Aplicaciones de borde y demostraciones educativas: su reducido consumo permite integrarlo en notebooks, Raspberry Pi con acelerador o entornos de laboratorio docente.
+- Preprocesado multimodal en pipelines: clasificación y descripción de imágenes antes de pasarlas a un modelo mayor, reduciendo coste de tokens.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni otras evaluaciones estándar, ni comparaciones con el modelo original en términos de degradación de precisión tras la cuantización. Se recomienda evaluar el modelo en el caso de uso específico antes de desplegarlo en producción.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta estimaciones de memoria: aproximadamente 8-10 GB de VRAM en BF16 frente a 2,5-3,5 GB en W4A16 con group size 32, y una mejora cualitativa de throughput por menor presión de ancho de banda de memoria. No se ofrecen cifras de latencia ni tokens por segundo.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: 2.5-3.5 GB para inferencia con contexto completo, según la model card. El modelo original en BF16 requiere 8-10 GB.
-- **GPUs recomendadas**: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.). También puede ejecutarse en portátiles con GPUs integradas de gama media y en dispositivos edge con aceleradores NPU.
-- **Opciones de despliegue**: vLLM (compatible con el formato GPTQ, como se muestra en el ejemplo de la model card), y presumiblemente llama.cpp, Ollama y TGI si se convierten los pesos a GGUF u otros formatos.
-- **Latencia y throughput**: la cuantización W4A16 reduce la presión sobre el ancho de banda de memoria, lo que acelera la generación de tokens durante razonamientos largos. No se proporcionan cifras concretas de tokens por segundo.
+- VRAM estimada: 2,5-3,5 GB en W4A16 (según la model card); 8-10 GB en BF16 para contexto completo.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para la versión cuantizada; A100/H100 para servir con vLLM a gran escala.
+- Cabe en GPU de consumo: sí, según el autor, en tarjetas de 4 GB y 6 GB, portátiles y dispositivos de borde.
+- Opciones de despliegue: vLLM (ejemplo oficial con `--dtype bfloat16 --max-model-len 8192`), y por los formatos publicados, AutoGPTQ y LLM-Compressor/Compressed-Tensors. No se mencionan llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles; solo se afirma una aceleración de la generación de tokens durante cadenas de razonamiento largas por reducción de ancho de banda.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | VRAM (cuantizado) | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-2B-Distill (BF16) | 2.2B | no disponible | 8-10 GB | Apache 2.0 | Modelo original sin cuantizar |
-| Qwen3.8-2B-Distill (W4A16, este) | 2.2B | no disponible | 2.5-3.5 GB | Apache 2.0 | Cuantizado con AutoRound |
-| Qwen3.8-27B | 27B | 256K | 17 GB (según Unsloth) | Apache 2.0 | Modelo mayor de la familia, con visión y razonamiento |
+| Qwen3.8-2B-Distill-W4A16-AutoRound-GPTQ (este) | 2,21 B | no disponible (ejemplo a 8192) | W4A16 GPTQ/AutoRound | Apache 2.0 | Hugging Face, 80 descargas |
+| empero-ai/Qwen3.8-2B-Distill (base) | 2,21 B | no disponible | BF16 | no disponible | Hugging Face |
+| OpenTensorLab/Qwen3.8-2B-Distill-W4A16-AutoRound | 2,21 B | no disponible | W4A16 AutoRound | no disponible | Hugging Face |
+| OpenTensorLab/Qwen3.8-2B-Distill-W4A16-AutoRound-LLM-Compressor | 2,21 B | no disponible | W4A16 Compressed-Tensors | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks para comparar el rendimiento de este modelo cuantizado con otras alternativas de 2B (como Llama-3.2-3B o Gemma-2-2B) en tareas específicas. La comparativa se limita a aspectos de recursos y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estas variantes ni con modelos de otros autores de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- **Degradación por cuantización**: aunque AutoRound con group size 32 y 1000 iteraciones minimiza la pérdida, la cuantización W4A16 puede introducir errores en tareas de precisión numérica o razonamiento matemático complejo.
-- **Contexto no especificado**: no se ha publicado la longitud de contexto máxima del modelo base; la calibración se realizó con 4096 tokens y el ejemplo de vLLM usa 8192, pero no hay garantía oficial de soporte más allá de esos valores.
-- **Idiomas no documentados**: no se indica qué idiomas soporta el modelo, aunque al derivar de Qwen3.8 probablemente cubra múltiples lenguas, incluyendo chino e inglés.
-- **Modelo sin adopción**: el repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad; se recomienda probarlo exhaustivamente antes de usarlo en producción.
-- **Riesgo de alucinación**: como todo LLM, puede generar información falsa o inventada, especialmente en tareas de razonamiento extendido.
-- **Restricciones de licencia**: la licencia Apache 2.0 permite uso comercial sin restricciones, pero el modelo base y la cuantización dependen de terceros (Empero AI, Intel, Qwen Team) cuyas condiciones deben revisarse.
+- La cuantización a 4 bits puede degradar tareas sensibles a la precisión numérica; el autor solo garantiza la preservación de razonamiento y visión mediante calibración, sin benchmarks que lo respalden.
+- Riesgo de alucinación inherente a modelos de 2 B de parámetros; no apto para producción crítica sin validación humana.
+- Idiomas soportados no documentados; no se puede garantizar un rendimiento adecuado en castellano.
+- Tool calling y comportamiento agéntico no documentados.
+- El repositorio ocupa 12,5 GB, muy superior al tamaño esperado de los pesos cuantizados; conviene revisar los archivos antes de descargar.
+- La model card incluye enlaces de afiliado a RunPod y plantillas de terceros; no forman parte del modelo y deben tratarse con cautela.
+- Aunque la licencia es Apache 2.0, el modelo base no documenta su licencia en la información disponible; verificar antes de uso comercial.
+- Fecha de creación del repositorio (2026-08-31) y del modelo base no verificables de forma independiente.
 
 ## Enlaces
 
-- [Repositorio Hugging Face del modelo cuantizado](https://huggingface.co/Vishva007/Qwen3.8-2B-Distill-W4A16-AutoRound-GPTQ)
-- [Modelo base: empero-ai/Qwen3.8-2B-Distill](https://huggingface.co/empero-ai/Qwen3.8-2B-Distill)
-- [GitHub de la familia Qwen3.8](https://github.com/QwenLM/Qwen3.8)
-- [Documentación de Unsloth sobre Qwen3.8](https://unsloth.ai/docs/models/qwen3.8)
-- [Ficha del modelo en LLM Explorer](https://llm-explorer.com/model/empero-ai%2FQwen3.8-2B-Distill,3TlLgEP23RPu4OPKG5EMyl)
-- [Intel AutoRound (framework de cuantización)](https://github.com/intel/auto-round)
+- Repositorio Hugging Face: https://huggingface.co/Vishva007/Qwen3.8-2B-Distill-W4A16-AutoRound-GPTQ
+- Modelo base: https://huggingface.co/empero-ai/Qwen3.8-2B-Distill
+- Variante AutoRound: https://huggingface.co/OpenTensorLab/Qwen3.8-2B-Distill-W4A16-AutoRound
+- Variante AutoGPTQ: https://huggingface.co/OpenTensorLab/Qwen3.8-2B-Distill-W4A16-AutoRound-GPTQ
+- Variante LLM-Compressor: https://huggingface.co/OpenTensorLab/Qwen3.8-2B-Distill-W4A16-AutoRound-LLM-Compressor
+- Algoritmo Intel AutoRound: https://github.com/intel/auto-round
+- RunPod (enlace de afiliado presente en la model card): https://runpod.io?ref=iabrlp7z

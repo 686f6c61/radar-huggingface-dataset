@@ -2,105 +2,109 @@
 
 ## Resumen
 
-ChatUX OneJev 4B es un modelo multimodal de decisión "System-One" desarrollado por hugonis, obtenido mediante la fusión de un adaptador LoRA sobre el modelo base OmniJev/OneJev1.6-4B. Su propósito es evaluar la calidad visual de interfaces de chat con IA: recibe una captura de pantalla y un lote de preguntas tipadas (gates binarios, clasificación de defectos y puntuaciones ordinales) y devuelve probabilidades calibradas en una única pasada forward de prefijo compartido, sin decodificación autorregresiva.
+ChatUX OneJev 4B (v2) es un modelo multimodal de decisión "System-One" especializado en evaluar la calidad visual de interfaces de chat con IA. Lo desarrolla el autor independiente hugonis y se construye fusionando un adaptador LoRA sobre el modelo base OmniJev/OneJev1.6-4B (4.539 millones de parámetros, arquitectura etiquetada como qwen3_5). El modelo no genera texto libre: recibe una captura de pantalla junto con un conjunto de preguntas estructuradas y emite decisiones calibradas (puntuaciones ordinales, elecciones múltiples y respuestas sí/no) sobre si una UI es apta para producción.
 
-El modelo aborda un problema concreto de control de calidad en producción: determinar automáticamente si una interfaz de chat cumple un umbral de pulido antes de desplegarse, clasificar el defecto visual dominante y puntuar la calidad de diseño. Frente al modelo base en modo zero-shot, reduce el error Brier a la mitad (de 0,3662 a 0,1854) y eleva la precisión global del 72,62 % al 84,52 % sobre 84 filas de evaluación bloqueadas.
+La relevancia de esta versión v2 radica en la corrección de dos defectos de la v1: un desequilibrio de clases (69% FAIL) y una curva objetivo ordinal comprimida que infravaloraba interfaces limpias. La v2 usa un split equilibrado 50/50 y objetivos gaussianos suaves, mejorando la separación entre pantallas limpias y defectuosas de +0.2277 a +0.6957 y reduciendo el MAE de design_quality un 30,8%. Está pensado como puerta de calidad automatizada en pipelines de diseño y QA de producto.
 
-Con 4.539.265.536 parámetros y un repositorio de 9,1 GB en formato safetensors, se distribuye bajo licencia Apache 2.0 y se sirve mediante la librería Flide, con soporte de tensor-parallel en dos GPUs de 8 GB. Su relevancia actual radica en ofrecer un gate de calidad visual calibrado y de baja latencia (505 ms medianos por captura con 7 preguntas) para pipelines de integración continua de interfaces.
+El modelo se distribuye en bfloat16, con licencia Apache 2.0, y se sirve mediante la herramienta Flide, que expone un endpoint /v1/systemone para peticiones multi-pregunta sobre una sola imagen. Su tamaño de 4B lo hace desplegable en GPUs de consumo, incluyendo configuraciones tensor-parallel sobre dos GPUs de 8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base qwen3_5) con torre de visión congelada; modelo de decisión System-One |
+| Arquitectura | Transformer multimodal (base qwen3_5), con torre de visión congelada y lm_head congelado |
 | Parametros totales | 4.539.265.536 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (presupuesto de servicio configurable, ejemplo con `--budget 4096`) |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en bfloat16) |
-| Idiomas soportados | no disponible (entrenado sobre aplicaciones de chat en inglés) |
+| Longitud de contexto | no disponible (budget de 4096 mencionado en el ejemplo de despliegue) |
+| Tipos de cuantizacion | bfloat16 nativo; INT8 usado en benchmarks; float32 para la fusión del adaptador |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de OmniJev/OneJev1.6-4B, un transformer multimodal con torre de visión congelada y `lm_head` también congelado durante el ajuste. Sobre las 248 proyecciones lineales del componente de lenguaje se aplicó un LoRA con r=32, alpha=64 y dropout=0,05, fusionado en float32 y guardado en bfloat16. La innovación principal es el objetivo de lectura oficial de OneJev: pérdida combinada de entropía cruzada más 1,0 veces el Brier score, calculada en el token final sobre las ranuras de respuesta de `qev-labels-v2`. Esto convierte al modelo en un evaluador probabilístico calibrado en lugar de un generador de texto.
+El modelo parte de OmniJev/OneJev1.6-4B, un transformer multimodal con torre de visión, sobre el que se aplica un adaptador PEFT LoRA (r=32, alpha=64, dropout=0.05) en 248 proyecciones lineales del bloque de lenguaje. Durante el entrenamiento se congelan la torre de visión y el lm_head. El adaptador se entrena en bfloat16, se fusiona en float32 y se exporta de nuevo en bfloat16. La función de pérdida es la readout loss oficial de OneJev (Cross-Entropy + 1.0 * Brier) calculada en el token final sobre los slots de respuesta de qev-labels-v2.
 
-El entrenamiento empleó 854 filas de decisión procedentes de 122 capturas en vivo de 19 aplicaciones públicas de chat con IA, emparejando capturas limpias con inyecciones de defectos CSS sobre el DOM en vivo. Se aplicó aumentación de permutación aleatoria del orden de opciones por fila y época, junto con formato de estado JSON mixto, para eliminar el sesgo de ranura. Se seleccionó la época 2 de 4 por menor Brier en held-out, con lr=8e-5, schedule coseno y batch size 16.
+Los datos de entrenamiento consisten en 1.344 filas de decisión balanceadas 50/50 PASS/FAIL, extraídas de 192 pantallas equilibradas sobre 177 capturas reales de escritorio y móvil. Se combinan hilos de chat multi-turno limpios (con markdown, bloques de código y paneles de razonamiento) con inyecciones de defectos CSS sobre el DOM en vivo. Como aumentación se aplica permutación aleatoria del orden de opciones por fila y época, junto con formatos de estado JSON mixtos, para eliminar el sesgo de posición. El entrenamiento se ejecuta 3 épocas en A100 con lr=8e-5, decaimiento coseno y batch de 16; la época 3 es la que ofrece el mejor Brier en INT8 en vivo (0.1898).
+
+La innovación principal es el uso de objetivos gaussianos suaves (sigma=0.38, mapeo (score - 1.8) / 1.9 a [0, 4]) en lugar de etiquetas ordinales duras, lo que calibra las puntuaciones de interfaces limpias en el rango 3.6–3.9 / 4.0 y mantiene los defectos graves por debajo de 1.5 / 4.0.
 
 ## Capacidades
 
-- Evaluación visual de capturas de pantalla de interfaces de chat con IA (visual question answering).
-- Respuesta a lotes de preguntas tipadas en una sola pasada: gates binarios (`noul`), clasificación de elección múltiple (`choice`) y puntuaciones ordinales (`score`).
-- Salida de probabilidades calibradas para gates binarios de despliegue (`ship_ready`), defectos primarios y calidad de diseño en escala 0-4.
-- Clasificación de defectos visuales: contraste bajo, solapamiento o desbordamiento, objetivos táctiles diminutos y tipografía comprimida.
-- Evaluación de legibilidad de contraste, limpieza de layout, ergonomía táctil y legibilidad tipográfica.
-- Sin decodificación autorregresiva: inferencia de una sola pasada forward con prefijo compartido.
-- Formato de petición estructurado vía endpoint `/v1/systemone` con estado, medios y preguntas.
-- No se documentan capacidades de tool calling, agentes multi-paso ni soporte multilingüe.
+- Evaluación visual de calidad de UI: recibe una captura y emite decisiones estructuradas sobre ship_ready, design_quality (escala 0–4), primary_defect (5 clases), legible_contrast, clean_layout, touch_ergonomics y readable_typography.
+- Salidas calibradas: probabilidades y puntuaciones con Brier score y ECE medidos, aptas para umbrales de decisión automática.
+- Respuestas multi-pregunta en una sola pasada: hasta 7 preguntas por captura con latencia mediana de 260 ms en INT8.
+- Comprensión de UI de chat con IA: hilos multi-turno, markdown, bloques de código y paneles de razonamiento.
+- Detección de defectos visuales concretos: bajo contraste, colisiones de botones, tipografía aplastada, layouts sucios y ergonomía táctil deficiente.
+- Soporte de viewport de escritorio y móvil.
+- No soporta tool calling ni razonamiento agéntico multi-paso; es un modelo de decisión de un solo paso (System-One).
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Gate de despliegue en CI/CD de interfaces: integrado como paso previo al merge, el modelo evalúa la captura de la build y devuelve la probabilidad de `ship_ready`; con un umbral calibrado se bloquean regresiones visuales antes de producción.
-- Auditoría automatizada de contraste y legibilidad: la pregunta `legible_contrast` alcanza 100 % de precisión con Brier de 0,0005, lo que permite detectar texto lavado o etiquetas de botón con contraste insuficiente de forma fiable.
-- Triaje de defectos en control de calidad: la clasificación `primary_defect` (5 vías) con 83,3 % de precisión permite enrutar automáticamente cada captura al equipo responsable (tipografía, layout, ergonomía táctil).
-- Puntuación de calidad de diseño para priorización: la escala ordinal `design_quality` (MAE de 0,68) sirve para ordenar candidatos de rediseño o comparar variantes A/B de una misma pantalla.
-- Monitorización continua de UI en producción: dada la latencia de 505 ms por captura con 7 preguntas, puede ejecutarse sobre capturas periódicas de la aplicación desplegada para detectar degradaciones visuales introducidas por cambios de CSS.
-- Validación de ergonomía en móvil: la pregunta `touch_ergonomics` evalúa el tamaño de los objetivos táctiles y el composer de entrada, útil en revisiones de accesibilidad de la versión móvil.
-- Evaluación comparativa de réplicas de UI: el modelo se validó sobre la réplica de Claude de `assistant-ui`, por lo que puede emplearse para contrastar la fidelidad visual de prototipos frente a la interfaz de referencia.
+- Puerta de calidad en CI/CD de frontend: integrar el endpoint /v1/systemone en un pipeline que capture la UI tras cada build y bloquee el despliegue si ship_ready cae por debajo de un umbral (por ejemplo, 0.5), aprovechando la separación limpia/defectuosa de +0.6957.
+- QA visual automatizado de productos de chat con IA: auditar regresiones de diseño en hilos multi-turno con markdown y bloques de código, un escenario que el modelo cubre explícitamente en su conjunto de entrenamiento.
+- Auditoría de accesibilidad de contraste: usar la pregunta legible_contrast, que en el holdout alcanza 100% de precisión y Brier 0.0000, para detectar textos lavados o enlaces poco legibles.
+- Triage de defectos en revisiones de diseño: la pregunta primary_defect (5 clases) permite clasificar automáticamente el defecto dominante y enrutar el ticket al equipo correspondiente.
+- Monitorización de calidad en producción: desplegar el modelo en un servicio ligero (Flide, 12 GB de VRAM en una GPU o tensor-parallel sobre 2x 8 GB) que evalúe capturas periódicas de la app real y alerte de degradaciones.
+- Evaluación comparativa de variantes de diseño: puntuar design_quality (0–4) de distintas propuestas de UI para priorizar iteraciones con una métrica calibrada y reproducible.
+- Filtrado de datasets de diseño: usar las puntuaciones ordinales para etiquetar grandes volúmenes de capturas y construir conjuntos de referencia de UI limpias frente a defectuosas.
 
 ## Benchmarks y rendimiento
 
-Medidos en vivo mediante Flide sobre dos GPUs de 8 GB (`--tp 2`), con latencia mediana de 505 ms por captura de 7 preguntas. Evaluación sobre 12 pantallas de producción no vistas de T3 Chat y la réplica de Claude de `assistant-ui`, con 84 filas bloqueadas.
+Medidos en vivo con Flide sobre una GPU de 8 GB, cuantización INT8, latencia mediana de 260 ms por captura de 7 preguntas. Holdout: 18 pantallas de producción no vistas y 126 filas de decisión de T3 Chat y la réplica de Claude de assistant-ui.
 
-| Metrica | Zero-shot OneJev1.6-4B | chatux-onejev-4b | Delta |
-|---|---:|---:|---|
-| Precision global | 72,62 % | 84,52 % | +11,90 pts |
-| Brier global | 0,3662 | 0,1854 | -49,4 % |
-| NLL global | 0,8100 | 0,4449 | -45,1 % |
-| ECE global | 0,1214 | 0,0754 | -37,9 % |
-| `ship_ready` (noul) | 50,0 % acc / 0,6268 Brier | 66,7 % acc / 0,3341 Brier | +16,7 pts |
-| Brecha `ship_ready` limpio vs roto | +0,0925 | +0,2116 | 2,3x |
-| `legible_contrast` (noul) | 100,0 % acc / 0,1552 Brier | 100,0 % acc / 0,0005 Brier | -99,7 % Brier |
-| `clean_layout` (noul) | 83,3 % acc / 0,3186 Brier | 91,7 % acc / 0,1734 Brier | +8,3 pts |
-| `touch_ergonomics` (noul) | 83,3 % acc / 0,3794 Brier | 83,3 % acc / 0,2635 Brier | -30,5 % Brier |
-| `readable_typography` (noul) | 100,0 % acc / 0,1192 Brier | 100,0 % acc / 0,0208 Brier | -82,6 % Brier |
-| `primary_defect` (choice 5 vías) | 66,7 % acc / 0,5423 Brier | 83,3 % acc / 0,3409 Brier | +16,7 pts |
-| `design_quality` (score 0-4) | 25,0 % acc / 1,40 MAE | 66,7 % acc / 0,68 MAE | -51,0 % MAE |
+| Metrica | Zero-shot OneJev1.6-4B | v1 | v2 | v2 vs v1 |
+|---|---:|---:|---:|---:|
+| Overall accuracy | 68.25% | 87.30% | 86.51% | -0.79 pts |
+| Overall Brier | 0.4177 | 0.2071 | 0.1898 | -8.4% |
+| Overall ECE | 0.1139 | 0.1188 | 0.0870 | -26.8% |
+| design_quality MAE (0–4) | no disponible | 0.8463 | 0.5858 | -30.8% |
+| ship_ready clean mean | no disponible | 0.4085 | 0.9889 | +0.5804 |
+| ship_ready clean-vs-fail gap | no disponible | +0.2277 | +0.6957 | 3.1x |
+| ship_ready (noul) | 50.0% acc / 0.6226 Brier | 72.2% acc / 0.3143 Brier | 77.8% acc / 0.3383 Brier | +5.6 pts acc |
+| legible_contrast (noul) | 100.0% acc / 0.1278 Brier | 100.0% acc / 0.0005 Brier | 100.0% acc / 0.0000 Brier | -100% Brier |
+| clean_layout (noul) | 83.3% acc / 0.3084 Brier | 88.9% acc / 0.1777 Brier | 88.9% acc / 0.1432 Brier | -19.4% Brier |
+| touch_ergonomics (noul) | 83.3% acc / 0.3787 Brier | 88.9% acc / 0.2358 Brier | 88.9% acc / 0.2113 Brier | -10.4% Brier |
+| readable_typography (noul) | 88.9% acc / 0.2318 Brier | 100.0% acc / 0.0290 Brier | 100.0% acc / 0.0024 Brier | -91.7% Brier |
+| primary_defect (choice 5 vías) | 61.1% acc / 0.5806 Brier | 88.9% acc / 0.3248 Brier | 77.8% acc / 0.3575 Brier | -11.1 pts |
+| design_quality (score 0–4) | 11.1% acc / 0.6740 Brier | 72.2% acc / 0.3674 Brier | 72.2% acc / 0.2761 Brier | -24.9% Brier |
+
+Pantallas limpias no vistas de T3 Chat y assistant-ui puntúan 3.78–3.91 / 4.0 con ship_ready entre 0.96 y 1.00; los fallos de bajo contraste, colisión de botones y tipografía aplastada caen a 0.77–2.14 / 4.0 con ship_ready cerca de 0.00–0.01.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el autor indica un mínimo de 12 GB en una sola GPU; el checkpoint se publica en bfloat16 con 4.539 millones de parámetros, lo que implica unos 9,1 GB solo en pesos.
-- GPU recomendadas: una GPU única con al menos 12 GB (por ejemplo RTX 4090, A100, H100) o tensor-parallel en dos GPUs de 8 GB (por ejemplo 2x RTX 3070 Ti).
-- Cabe en GPU de consumo: sí, en modelos con 12 GB o más de VRAM en configuración de una GPU, o en dos GPUs de 8 GB con `--tp 2`.
-- Opciones de despliegue: servidor HTTP de Flide (`pip install flide`, `flide serve`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 505 ms medianos por captura con 7 preguntas en la configuración dual de 8 GB. El throughput no está documentado.
-- Flags relevantes para la configuración dual: `NCCL_P2P_DISABLE=1`, `--budget 4096`, `--no-cuda-graphs`, `--session-cache-gb 0`.
+- VRAM estimada: 12 GB mínimo en una sola GPU para servir el checkpoint en bfloat16 (según el quickstart de Flide); con cuantización INT8 los benchmarks se ejecutan en una GPU de 8 GB.
+- GPU recomendadas: A100 para entrenamiento (usada en el fine-tuning); para inferencia sirven RTX 3070 Ti, RTX 4080/4090, A10, L4 y similares con al menos 8–12 GB.
+- Cabe en GPU de consumo: sí, con una GPU de 12 GB o mediante tensor-parallel sobre dos GPUs de 8 GB (por ejemplo, 2x RTX 3070 Ti).
+- Opciones de despliegue: Flide (pip install flide; flide serve con soporte de tensor-parallel, budget de 4096 y desactivación de CUDA graphs en multi-GPU). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 260 ms de mediana por captura de 7 preguntas en INT8 sobre una GPU de 8 GB; no se publican cifras de throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| chatux-onejev-4b | 4.539 millones | no disponible | Gate visual calibrado System-One | Apache 2.0 | Hugging Face |
-| OmniJev/OneJev1.6-4B | no disponible | no disponible | Modelo base multimodal OneJev | no disponible | Hugging Face |
-| hugonis/chatux-onejev-4b-lora | adaptador LoRA | no disponible | Adaptador de ajuste del base | no disponible | Hugging Face |
+| chatux-onejev-4b v2 | 4.539M | no disponible | Evaluación visual de UI de chat | Apache 2.0 | Hugging Face |
+| OmniJev/OneJev1.6-4B (base) | 4B (aprox.) | no disponible | Modelo multimodal System-One general | no disponible en la información | Hugging Face |
+| chatux-onejev-4b v1 | 4.539M | no disponible | Evaluación visual de UI de chat | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos alternativos de la misma categoría en la información proporcionada, por lo que la comparación cuantitativa se limita al modelo base y al adaptador de origen.
+No se dispone de datos de otros modelos comparables de evaluación visual de UI en la información proporcionada. Frente a su base zero-shot, la v2 mejora la accuracy global de 68,25% a 86,51% y reduce el Brier de 0.4177 a 0.1898; frente a la v1, mejora calibración (ECE -26,8%) y separación limpia/defectuosa (3,1x), a costa de una ligera caída de accuracy (-0,79 pts) y de primary_defect (-11,1 pts).
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente sobre aplicaciones de chat con IA en inglés, en viewport de escritorio y móvil; paneles que no sean de chat o tipografías no latinas pueden requerir datos de dominio adicionales.
-- El autor advierte que el gate `ship_ready` tiende a ser conservador tras el ajuste (la model card queda truncada en ese punto).
-- Riesgo de alucinación en las probabilidades: al ser un evaluador calibrado, la calibración se midió sobre un conjunto reducido de 84 filas y 12 pantallas, por lo que puede degradarse en dominios visuales distintos.
-- La precisión en `ship_ready` es del 66,7 % y en `design_quality` del 66,7 %, insuficiente para automatización sin revisión humana en decisiones críticas.
-- Los benchmarks se obtuvieron con la librería Flide y una configuración concreta de hardware; el rendimiento en otros runners no está validado.
-- No se documentan idiomas soportados ni comportamiento multilingüe.
-- Licencia Apache 2.0 permite uso comercial, pero no se especifican restricciones adicionales sobre los datos de entrenamiento ni sobre el modelo base.
-- El modelo no genera texto: cualquier caso de uso que requiera explicaciones en lenguaje natural necesita un componente adicional.
-- Solo se documenta despliegue mediante Flide; la integración con otros servidores de inferencia no está soportada explícitamente.
+- Dominio muy restringido: solo evalúa UI de chat con IA; no es un modelo de propósito general ni genera texto libre.
+- Regresión en primary_defect respecto a v1 (77,8% frente a 88,9% de accuracy), por lo que la clasificación del defecto dominante es menos fiable que en la versión anterior.
+- El holdout es pequeño (18 pantallas, 126 filas), lo que limita la significación estadística de las métricas.
+- Riesgo de sesgo hacia el estilo visual de las capturas de entrenamiento (T3 Chat, assistant-ui, capturas de escritorio y móvil concretas); puede no generalizar a otras estéticas o sistemas de diseño.
+- Posible alucinación en las puntuaciones ordinales cuando la captura se aleja de la distribución de entrenamiento; se recomienda validar umbrales con datos propios.
+- Idiomas soportados no documentados; las instrucciones de las preguntas están en inglés.
+- Requiere la herramienta Flide para el endpoint /v1/systemone; no hay integración documentada con stacks de inferencia estándar.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base OmniJev/OneJev1.6-4B debe verificarse por separado.
+- El modelo está congelado en visión y lm_head, lo que limita su adaptación a nuevas taxonomías de defectos sin reentrenamiento del adaptador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hugonis/chatux-onejev-4b
-- Adaptador LoRA de origen: https://huggingface.co/hugonis/chatux-onejev-4b-lora
+- Adaptador LoRA v2: https://huggingface.co/hugonis/chatux-onejev-4b-lora
 - Modelo base: https://huggingface.co/OmniJev/OneJev1.6-4B
-- Librería Flide en PyPI: https://pypi.org/project/flide/
+- Paquete Flide en PyPI: https://pypi.org/project/flide/

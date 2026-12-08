@@ -2,101 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-GGUF es una conversión a formato GGUF del checkpoint NVFP4 publicado por RadixArk, que a su vez cuantiza el modelo Qwen4-35B-A3B de Qwen. El resultado es un artefacto listo para llama.cpp que empaqueta la arquitectura MoE de Qwen4 (40 capas más una capa MTP, 256 expertos con top-8) en un contenedor optimizado para GPUs Blackwell con tensor cores FP4 nativos. La conversión la firma el usuario noctem-alveare y no introduce reentrenamiento ni recalibración: solo cambia el formato de contenedor.
+Qwen4-35B-A3B-NVFP4-GGUF es una conversión al formato GGUF del modelo RadixArk/Qwen4-35B-A3B-NVFP4, una versión cuantizada en NVFP4 de Qwen4-35B-A3B de Qwen. El trabajo lo publica el usuario noctem-alveare y su objetivo es permitir la ejecución del modelo en llama.cpp, incluyendo su tabla PLE (engram) y la cabeza MTP para decodificación especulativa. La arquitectura es un transformer MoE con 40 capas más una capa MTP, 256 expertos con enrutamiento top-8, dimensión oculta de 2048 y FFN de experto de 512. La longitud de contexto declarada es de 1.048.576 tokens.
 
-La relevancia de esta ficha es doble. Por un lado, demuestra que un modelo MoE con 20.480 millones de parámetros reales en safetensors puede servirse en una GPU de 32 GB manteniendo los expertos en NVFP4 y delegando la tabla engram (PLE) de 20,5 GB a la CPU. Por otro, expone las peculiaridades de convertir checkpoints ModelOpt a GGUF: escalas por experto, escalas de activación y una tabla PLE en FP8 E4M3 que requiere parchear el convertidor para no perder su escala escalar.
+El modelo resuelve el problema de desplegar un MoE de gran tamaño en hardware de consumo y profesional sin necesidad de re-cuantizar los expertos: conserva los códigos NVFP4 calibrados de RadixArk y sus escalas de activación por experto, mientras que las capas densas se almacenan en Q8_0. La tabla PLE se mantiene en FP8 E4M3 con su escala escalar y el proyector visual (torre Qwen3-VL) en BF16. El repositorio ocupa 65,6 GB y se distribuye en tres ficheros GGUF.
 
-El contexto declarado es de 1.048.576 tokens, aunque la configuración de ejemplo del autor arranca con 16.384 y recomienda bajar a 8.192 en tarjetas de 16 GB. La licencia es Apache-2.0 y el idioma declarado en la model card es únicamente inglés.
+Es relevante porque demuestra una ruta práctica para servir un modelo MoE de 20.480.458.753 parámetros reales en tarjetas de 16, 24 y 32 GB mediante offload selectivo de la tabla PLE a CPU y decodificación especulativa con la cabeza MTP. La licencia es Apache-2.0 y el idioma declarado en la model card es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capa MTP y tabla engram (PLE); 40 capas + 1 capa MTP |
-| Parametros totales | 20.480.458.753 (dato real de safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | 3B aproximados (256 expertos, top-8) |
-| Longitud de contexto | 1.048.576 tokens (declarado); ejemplo de ejecución con 16.384 |
-| Tipos de cuantizacion | Expertos NVFP4 (W4A4), densos Q8_0, PLE FP8 E4M3, torre de visión y cabeza MTP en BF16 |
-| Idiomas soportados | Inglés (declarado en la model card) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (tres ficheros: backbone 22,1 GB, PLE 20,5 GB, mmproj 903 MB) |
+| Arquitectura | Transformer MoE (qwen4exp) con 40 capas + 1 capa MTP, 256 expertos, top-8 |
+| Parametros totales | 20.480.458.753 (dato real de safetensors) |
+| Parametros activos | no disponible (top-8 sobre 256 expertos; el autor no publica el recuento activo) |
+| Longitud de contexto | 1.048.576 tokens (declarada); en la práctica 4k-128k según VRAM |
+| Tipos de cuantizacion | Expertos NVFP4 (W4A4) con escalas por experto; capas densas Q8_0; PLE en FP8 E4M3; MTP y torre visual en BF16 |
+| Idiomas soportados | en (inglés, según model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp), tres ficheros: backbone 22,1 GB, PLE 20,5 GB, mmproj 903 MB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con 40 capas más una capa MTP (multi-token prediction) para decodificación especulativa. Cada capa enruta entre 256 expertos con top-8, dimensión oculta 2048 y FFN de experto 512. El checkpoint incorpora además una tabla engram PLE (per-layer embedding) de 128 × 160.003.584 entradas en FP8 E4M3 con escala escalar 0,005126953125, que actúa como memoria n-gram por capa. La torre de visión corresponde a Qwen3-VL y se exporta como proyector BF16 independiente.
+El modelo base es un transformer de mezcla de expertos con 40 capas más una capa de predicción multi-token (MTP), 256 expertos con activación top-8, dimensión oculta de 2048 y FFN de experto de 512. La capa MTP se exporta como `blk.40.*` y habilita la decodificación especulativa mediante `--spec-type draft-mtp`. La tabla PLE (engram, n-gram) tiene forma 128 × 160.003.584 en FP8 E4M3 con una escala escalar de 0,005126953125. Los 120 tensores de expertos NVFP4 ocupan 18,1 GB del backbone y conservan tanto las escalas por experto (256 valores) como las escalas de entrada.
 
-No hay información sobre el entrenamiento original de Qwen4-35B-A3B en la documentación proporcionada: no se detallan tokens, composición del dataset ni si hubo RLHF o DPO. La conversión a GGUF se hizo con `convert_hf_to_gguf.py` de llama.cpp (commit `d8c5a34`) y un parche local: `--ple-only` eliminaba `per_layer_token_embd.scale`, que el runtime busca con `TENSOR_NOT_REQUIRED` y habría caído a 1.0, un error de 195× en la tabla engram. El parche conserva la escala junto a la tabla. Los 120 tensores de expertos NVFP4 mantienen los códigos calibrados de RadixArk y sus escalas de activación por experto; los tensores densos quedan en Q8_0 (594 de 707) sin restos de BF16/F16.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. Esta conversión no reentrena, no recalibra ni recuantiza los expertos: solo cambia el formato de contenedor desde el release NVFP4 de RadixArk. Las innovaciones técnicas destacables son el uso de tensor cores FP4 nativos en Blackwell (sm_120/sm_121) para W4A4, la cabeza MTP para decodificación especulativa y la separación de la tabla PLE en un fichero independiente que puede residir en CPU mediante `-ot per_layer_token_embd=CPU`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés, con sanity check verificado (`17 * 23 = 391`) y definiciones coherentes según el autor.
-- Capacidad multimodal: incluye torre de visión Qwen3-VL exportada como `mmproj` BF16, por lo que acepta entrada de imagen además de texto.
-- Decodificación especulativa mediante la cabeza MTP (`--spec-type draft-mtp`), que acelera la generación usando predicciones multi-token.
-- Memoria n-gram por capa (engram PLE) que aporta contexto léxico adicional, a costa de latencia en los primeros tokens de cada contexto n-gram nuevo.
-- No hay mención explícita a tool calling, function calling ni razonamiento agéntico multi-paso en la información disponible.
-- Capacidades multilingües limitadas al inglés según la model card.
-- No se documenta modo thinking ni soporte de audio.
+- Generación de texto y razonamiento general, con resultados de coherencia verificados en pruebas de sanidad (por ejemplo, `17 * 23 = 391`).
+- Procesamiento multimodal: incluye proyector visual basado en la torre Qwen3-VL en BF16 (fichero `mmproj`).
+- Decodificación especulativa mediante cabeza MTP, con aceptación de borrador medida entre 0,49 y 0,86 según prompt.
+- Contexto largo: ventana declarada de 1.048.576 tokens, viable en la práctica hasta 128k con offload de expertos.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la model card.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente en la model card.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estación de trabajo con GPU Blackwell de 32 GB: el par backbone + PLE cabe con `--load-mode mmap --lazy-mode on` y PLE en CPU, permitiendo servir un MoE de 20B reales sin clúster.
-- Asistente de documentación técnica en inglés: la ventana de 1M tokens permite ingerir manuales completos y hacer preguntas sobre ellos, aunque en la práctica conviene limitar `-c` a 16k-32k por memoria.
-- Análisis de capturas y diagramas: la torre de visión Qwen3-VL permite extraer texto y describir figuras en pipelines de documentación técnica.
-- Prototipado de agentes con decodificación especulativa: la cabeza MTP con `--spec-draft-n-max 2` reduce el coste por token en flujos de generación larga.
-- Servidor HTTP compatible con la API de llama.cpp: el ejemplo usa `llama-server` en el puerto 8080, integrable como backend de aplicaciones web o plugins de IDE.
-- Evaluación comparativa de cuantizaciones: útil para medir la degradación de NVFP4 frente a BF16 en tareas de razonamiento y matemáticas antes de adoptar el checkpoint original en vLLM o SGLang.
-- Experimentación con memoria engram: la tabla PLE separada permite estudiar el efecto del contexto n-gram en la perplejidad sin recargar el backbone.
+- Servicio de inferencia local en estación de trabajo: con una RTX PRO 4500 Blackwell de 32 GB y la PLE en CPU se obtienen 226-229 t/s de generación a contextos de 4k a 64k, suficiente para asistentes interactivos de baja latencia.
+- Procesamiento de documentos largos: la ventana de 128k con `-ncmoe 6` y caché KV q8_0 permite resumir o extraer información de contratos, informes o código extenso en una sola pasada.
+- Análisis de imágenes con texto: el proyector Qwen3-VL en BF16 permite tareas de descripción, OCR o respuesta a preguntas sobre imágenes dentro del mismo servidor llama.cpp.
+- Despliegue en tarjetas de 24 GB: el conjunto corre a 4k-32k sin offload de expertos, adecuado para prototipos y entornos de desarrollo con GPUs de gama profesional.
+- Evaluación de cuantización NVFP4: sirve como referencia para comparar calidad y velocidad frente a otras cuantizaciones del mismo modelo base en pipelines de investigación.
+- Generación asistida con decodificación especulativa: la cabeza MTP aporta un 18,7 % de mejora de generación (226,7 frente a 191,8 t/s en la prueba del autor), útil en cargas de trabajo de alto throughput.
+- Servicio HTTP compatible con la API de endpoints: el uso de `llama-server` permite exponer el modelo como endpoint compatible con clientes OpenAI.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en una RTX PRO 4500 Blackwell (32 GB), PLE en CPU y contexto de 4k. Son un único equipo y una única configuración; el propio autor recomienda reproducirlas.
+El autor publica mediciones de rendimiento en RTX PRO 4500 Blackwell (32 GB, PLE en CPU, contexto 4k), no benchmarks de calidad académica:
 
 | Prueba | Resultado |
 |---|---|
-| Procesamiento de prompt (prompt corto) | 501 t/s |
+| Procesamiento de prompt (corto) | 501 t/s |
 | Procesamiento de prompt (bench de 641 tokens) | 2926 t/s |
-| Generación de tokens | 129–132 t/s |
-| Carga del par completo (43 GB) | menos de un minuto con mmap + lazy |
-| Sanity check aritmético | `17 * 23 = 391` correcto |
+| Generación de tokens | 129-132 t/s sin MTP; 224-229 t/s con MTP |
+| Carga del par completo (43 GB) | menos de un minuto (mmap + lazy) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Cabeza MTP | gen t/s (3 prompts) | Aceptación de borrador | Longitud media aceptada |
+|---|---|---|---|
+| Previa al 7-12-2026 | 191,8 / 204,3 / 157,7 | 0,56 / 0,60 / 0,39 | 2,56 |
+| Re-publicación 7-12-2026 | 226,7 / 255,2 / 175,4 | 0,75 / 0,86 / 0,49 | 3,10 |
+
+| Contexto | `-ncmoe` | KV | VRAM | gen t/s |
+|---|---|---|---|---|
+| 4k | 0 | f16 | 21,6 GB | 229 |
+| 8k | 0 | f16 | 21,7 GB | 224 |
+| 16k | 0 | f16 | 22,0 GB | 227 |
+| 32k | 0 | f16 | 22,5 GB | 226 |
+| 64k | 0 | f16 | 23,6 GB | 229 |
+| 128k | 6 | q8_0 | 22,1 GB | 162 |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 22,1 GB para el backbone en NVFP4 + Q8_0; la PLE de 20,5 GB puede residir en CPU o sumarse a VRAM si hay 64 GB o más.
-- GPU recomendadas: Blackwell con FP4 nativo (sm_120/sm_121), como RTX PRO 4500/6000 Blackwell o B200, para aprovechar la aceleración W4A4.
-- En GPUs anteriores a Blackwell, llama.cpp ejecuta NVFP4 con activaciones Q8: se mantiene el ahorro de memoria pero se pierde la ventaja de velocidad FP4.
-- Cabe en consumer GPU de 32 GB (RTX 5090 y similares) con PLE en CPU; en tarjetas de 16 GB hay que añadir `-ncmoe 20` y bajar el contexto a 8.192.
-- Despliegue: exclusivamente llama.cpp, build 12973 o superior con soporte `qwen4exp` y NVFP4; imagen oficial `ghcr.io/ggml-org/llama.cpp:full-cuda13`. No probado en vLLM ni SGLang.
-- Throughput medido: 129–132 t/s de generación y hasta 2.926 t/s de prefill en el equipo de referencia.
-- Latencia adicional: las consultas a la tabla engram son CPU-bound y penalizan los primeros tokens de cada contexto n-gram nuevo.
+- VRAM estimada: 21,6 GB a contexto 4k con PLE en CPU; 23,6 GB a 64k; 22,1 GB a 128k con `-ncmoe 6` y KV q8_0.
+- GPU recomendadas: RTX PRO 4500 Blackwell (32 GB) para el conjunto completo; RTX PRO 4000 Blackwell (24 GB) para 4k-32k sin offload; GPUs Blackwell sm_120/sm_121 para aceleración FP4 nativa.
+- En GPUs anteriores a Blackwell, llama.cpp ejecuta NVFP4 con activaciones Q8: se mantiene el ahorro de memoria pero se pierde la aceleración FP4.
+- Cabe en GPU de consumo: en 16 GB con `-ncmoe 20-24` y contexto reducido a 8192, con generación de 90-110 t/s.
+- Opciones de despliegue: llama.cpp con soporte `qwen4exp` y NVFP4 (imagen `ghcr.io/ggml-org/llama.cpp:full-cuda13`, build 12973 o superior); requiere además build `b8d5e84` (7-12-2026) o posterior para la cabeza MTP re-publicada.
+- Latencia y throughput: 129-132 t/s sin MTP y 224-229 t/s con MTP en RTX PRO 4500; 162 t/s a 128k con offload de expertos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4-GGUF (este) | 20,48B reales, ~3B activos | 1.048.576 | NVFP4 + Q8_0 + FP8 PLE | Apache-2.0 | GGUF en HF, solo llama.cpp |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | 20,48B reales, ~3B activos | 1.048.576 | NVFP4 | Apache-2.0 | Safetensors en HF, para vLLM/SGLang |
-| Qwen4-35B-A3B (original) | 20,48B reales, ~3B activos | 1.048.576 | BF16 | Apache-2.0 | Safetensors en HF |
+| Qwen4-35B-A3B-NVFP4-GGUF (este) | 20.480.458.753 | 1.048.576 | GGUF NVFP4/Q8_0/FP8 | apache-2.0 | Conversión llama.cpp con PLE y MTP separados |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | no disponible | no disponible | NVFP4 (ModelOpt) | apache-2.0 | Modelo base del que deriva esta conversión |
+| Qwen4-35B-A3B (original) | no disponible | no disponible | safetensors | no disponible | Modelo original de Qwen; sin datos de cuantización en la información disponible |
 
-La comparación con otras familias (Mixtral, DeepSeek MoE, Llama 4) no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los expertos están en 4 bits: la calidad esperada es la del release NVFP4 de RadixArk, no la del modelo BF16.
-- La tabla engram añade latencia en CPU en los primeros tokens de cada contexto n-gram nuevo; puede notarse en cargas interactivas.
-- Solo probado en llama.cpp; usuarios de vLLM o SGLang deben usar el checkpoint original.
-- Las cifras de rendimiento provienen de una sola máquina y configuración; hay que reproducirlas antes de dimensionar producción.
+- Los expertos están en 4 bits: la calidad esperada es la del release NVFP4 de RadixArk, no la del modelo original en precisión completa.
 - El idioma declarado es únicamente inglés; el rendimiento en castellano no está verificado.
-- Riesgo de alucinación no cuantificado: no hay benchmarks de fidelidad publicados.
-- La licencia Apache-2.0 permite uso comercial, pero exige atribución a RadixArk y Qwen; conviene revisar también los términos del modelo base original.
-- El parche del convertidor (`--ple-only` con pérdida de escala) es un fallo upstream pendiente de reportar; conversiones futuras sin el parche producirían un modelo silenciosamente degradado.
-- El nombre comercial "35B-A3B" no coincide con los 20,48B reales de safetensors; hay que dimensionar hardware con la cifra real.
+- La cabeza MTP anterior al 7-12-2026 produce borradores incorrectos sin aviso en builds antiguos; es obligatorio usar `b8d5e84` o posterior.
+- El conversor upstream pierde la escala de la tabla PLE (`per_layer_token_embd.scale`) con `--ple-only`, lo que introduce un error de 195× en el engram si no se aplica el parche local del autor.
+- Riesgo de alucinación: no cuantificado en la información disponible.
+- Sesgos conocidos: no documentados en la información disponible.
+- La licencia Apache-2.0 permite uso comercial, pero requiere atribución a RadixArk y Qwen.
+- El despliegue exige una build de llama.cpp con soporte `qwen4exp` y NVFP4; las builds estándar no cargarán el modelo.
+- La ventana de 1.048.576 tokens no es alcanzable en hardware de consumo; en la práctica el límite es 128k con offload.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/noctem-alveare/Qwen4-35B-A3B-NVFP4-GGUF
-- Modelo base cuantizado: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Imagen Docker de llama.cpp: ghcr.io/ggml-org/llama.cpp:full-cuda13
-- Script de conversión: `convert_hf_to_gguf.py` en el repositorio de llama.cpp
+- Repositorio Hugging Face: https://huggingface.co/noctem-alveare/Qwen4-35B-A3B-NVFP4-GGUF
+- Modelo base: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Imagen de contenedor: ghcr.io/ggml-org/llama.cpp:full-cuda13
+- Script de conversión: `convert_hf_to_gguf.py` de llama.cpp

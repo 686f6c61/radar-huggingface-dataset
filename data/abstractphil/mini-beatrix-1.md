@@ -2,75 +2,101 @@
 
 ## Resumen
 
-mini-beatrix-1 es un modelo de lenguaje de 112,5 millones de parámetros desarrollado por AbstractPhil, presentado como un punto de control intermedio de preentrenamiento y anneal de un sistema experimental denominado AlephLM. Su característica más distintiva es que opera directamente sobre bytes UTF-8, sin tokenizador: cada posición de entrada compone un trigrama de bytes y la red aprende internamente sus propias representaciones. El modelo emplea una arquitectura con enrutamiento basado en direcciones geométricas con signo, bancos FFN anclados y una variante de atención de coste lineal en tres de sus dieciséis capas.
+mini-beatrix-1 es un modelo de lenguaje de 112,6 millones de parámetros desarrollado por AbstractPhil dentro de la línea AlephLM. Su rasgo diferencial es que prescinde por completo del tokenizador: opera directamente sobre bytes UTF-8 (valores 0-255), de modo que cada posición de entrada compone un trigrama de bytes y los "tokens" se aprenden dentro de la propia red. Esto elimina el sesgo de vocabulario fijo y permite procesar cualquier texto sin artefactos de segmentación.
 
-Este checkpoint concreto, etiquetado como "pre-classroom", fija el estado del modelo tras haber visto 17.301 millones de bytes de datos (una mezcla de wikitext, fineweb-edu y un mix de anneal). El autor lo presenta como el punto de partida para una fase posterior de "currículo temprano" en la que se experimentará con la elección de cabezales y brazos de condicionamiento desmontables. Su relevancia radica en ser una exploración abierta de arquitecturas sin tokenizador y con mecanismos de enrutamiento alternativos al softmax, más que en su rendimiento práctico, que el propio autor reconoce como limitado por su tamaño y etapa de entrenamiento.
+El checkpoint publicado corresponde al punto de "annealment" del preentrenamiento, en el paso 58.664, tras haber visto 17,301 mil millones de bytes (0,3B de warmup con WikiText, 15B de FineWeb-Edu y 2B de mezcla de anneal). Alcanza 1,045 bits por byte en el conjunto de validación fineweb-holdout. Se trata de un modelo pequeño y temprano, descrito por el propio autor como conversacional en forma pero escaso en conocimiento y propenso a equivocarse con seguridad.
 
-## Especificaciones tecnicas
+La arquitectura es un transformer de 16 capas con pre-norm cuyo enrutamiento usa direcciones geométricas con signo (despacho sinh/Σcosh sobre anclas unitarias aprendidas), sin softmax sobre opciones, sin top-k y sin pérdidas de balanceo. Las capas 4, 9 y 14 sustituyen la atención softmax por una lectura de dirección de coste lineal (CausalSplatHUB). Es relevante como experimento de investigación sobre arquitecturas sin tokenizador y enrutamiento alternativo, no como modelo de producción.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | AlephLM byte-level, 16 capas pre-norm, enrutamiento por direcciones geometricas con signo (sin softmax, sin top-k), bancos FFN anclados, atencion CausalSplatHUB en capas 4/9/14, cabezal dual con lectura aleph |
-| Parametros totales | 112.626.993 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (operacion a nivel de byte, sin ventana especificada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no especificado (byte-level, compatible con cualquier texto UTF-8) |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer de 16 capas pre-norm con enrutamiento por direcciones geométricas con signo (sin softmax ni top-k); atención lineal por dirección en capas 4/9/14 (CausalSplatHUB) |
+| Parámetros totales | 112.626.993 |
+| Parámetros activos | No aplica (no es MoE; el banco FFN anclado por capa no es un MoE disperso convencional) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos en safetensors; no se documentan GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | No disponible (operación byte-level, potencialmente cualquier UTF-8) |
+| Licencia | CC BY-NC-SA 4.0 (pesos, no comercial); código y diseño MIT |
+| Formato de pesos | safetensors (requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 16 capas con pre-normalizacion, pero con varias innovaciones respecto a la arquitectura convencional. No utiliza tokenizador: los `input_ids` son valores de byte (0-255) y cada posicion compone un trigrama de bytes con una fila de padding dedicada, de modo que los "tokens" se aprenden como representaciones internas. El enrutamiento entre capas emplea direcciones geometricas con signo, basadas en una funcion `sinh/Σcosh` sobre anclas unitarias aprendidas, con inhibicion como mecanismo de primera clase y sin perdidas de equilibrio. Cada capa incorpora un banco FFN anclado que inicialmente contribuye exactamente cero, y las capas 4, 9 y 14 utilizan una lectura de direccion de coste lineal (CausalSplatHUB) en lugar de atencion softmax. El cabezal dual incluye una lectura aleph cuyo gate esta plegado a 1.0, lo que constituye un no-op semantico verificado (diferencia maxima de logits de 2.4e-07) y no contribuye al rendimiento en este checkpoint.
+El modelo es un transformer de 16 capas con pre-norm. Cada capa incorpora un banco FFN anclado que nace contribuyendo exactamente cero y que, según el autor, se electó a sí mismo como carga estructural: eliminar los bancos cuesta +2,25 bits por byte y eliminar la atención de hub cuesta +3,73 bits por byte en el holdout de FineWeb. El enrutamiento emplea direcciones geométricas con signo mediante un despacho sinh/Σcosh sobre anclas unitarias aprendidas, con la inhibición como elemento de primera clase. No hay softmax sobre elecciones, ni top-k, ni pérdidas de balanceo. La cabeza dual incluye una lectura "aleph" con su compuerta plegada a 1,0 (verificado como no-op semántico, diferencia máxima de logits 2,4e-07), que contribuye 0,0000 bits por byte en este checkpoint.
 
-El entrenamiento acumulado es de 17.301 millones de bytes, distribuidos en 0.3B de warmup con wikitext, 15B con fineweb-edu y 2B con un mix de anneal. La validacion sobre un holdout de fineweb arroja 1.045 bits/byte. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion supervisada; el unico condicionamiento conversacional presente proviene del mix de anneal, que incluyo dialogo y una textura de identidad, algo que el autor ha decidido descartar en futuros corpus.
+El entrenamiento cubrió 17,301 mil millones de bytes en 58.664 pasos: 0,3B de warmup con WikiText, 15B de FineWeb-Edu y 2B de mezcla de anneal. La mezcla de anneal incluyó diálogo en la plantilla de chat del modelo y una pequeña textura de identidad, de modo que el modelo desnudo conversa y conoce su nombre; el autor señala que ese comportamiento se ha excluido posteriormente de los corpus centrales. La innovación principal es la ausencia total de tokenizador: la red lee bytes crudos y aprende sus propias unidades internas.
 
 ## Capacidades
 
-- Generacion de texto a nivel de byte, capaz de procesar cualquier secuencia UTF-8 sin necesidad de tokenizacion previa.
-- Conversacion basica: el mix de anneal incluyo dialogo, por lo que el modelo puede mantener chats simples y responde a su nombre ("Beatrix").
-- Aprendizaje de representaciones internas de "tokens" a partir de trigramas de bytes, lo que permite adaptarse a cualquier idioma o dominio sin vocabulario fijo.
-- Enrutamiento adaptativo con inhibicion, que permite a las capas seleccionar rutas de procesamiento sin depender de softmax ni top-k.
-- Lectura de direcciones de coste lineal en tres capas, lo que reduce la complejidad de atencion en comparacion con softmax clasico.
-- No dispone de tool calling, capacidades de agente, vision ni audio.
+- Generación de texto byte-level sobre UTF-8 arbitrario, sin tokenizador ni vocabulario fijo.
+- Conversación en formato de chat (heredada de la mezcla de anneal) y conocimiento de su propia identidad.
+- Aprendizaje interno de unidades tipo token mediante composición de trigramas de bytes por posición.
+- Enrutamiento condicional aprendido por direcciones con signo, con inhibición explícita.
+- Atención de coste lineal en tres capas (4, 9 y 14) mediante lectura de dirección.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no documentadas; al operar sobre bytes, en principio puede procesar cualquier idioma codificado en UTF-8.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas sin tokenizador: el modelo sirve como banco de pruebas para estudiar como las redes aprenden representaciones sublexicas a partir de bytes crudos, algo util para lenguas con morfologia compleja o dominios muy especializados.
-- Experimentacion con enrutamiento alternativo: su mecanismo de direcciones geometricas con signo y bancos FFN anclados permite analizar el impacto de eliminar softmax y top-k en la seleccion de rutas, con aplicaciones en eficiencia y interpretabilidad.
-- Generacion de texto en entornos con vocabulario abierto: al operar sobre bytes, puede procesar emojis, simbolos raros o codigo fuente sin problemas de tokenizacion, aunque con limitaciones de calidad por su tamano.
-- Educacion y divulgacion: como modelo pequeno y de codigo abierto, es util para ensenar conceptos de arquitecturas de lenguaje, entrenamiento desde cero y evaluacion con bits-per-byte.
-- Pruebas de curriculum de entrenamiento: el checkpoint esta disenado como punto de partida para experimentos de "currículo temprano" y eleccion de cabezales, por lo que puede usarse en estudios sobre condicionamiento y modularidad.
-- Desarrollo de sistemas de chat experimentales: aunque no es recomendable para produccion, puede integrarse en prototipos que exploren interacciones conversacionales con modelos byte-level.
+- Investigación sobre modelos sin tokenizador: permite estudiar cómo una red aprende sus propias unidades internas a partir de bytes UTF-8, comparando bits por byte frente a modelos con vocabulario BPE.
+- Evaluación de enrutamiento alternativo a softmax: sirve para medir el impacto de los bancos FFN anclados y de la atención de hub mediante los ledgers de ablación publicados por el autor.
+- Reproducción de experimentos de currículo temprano: el checkpoint es el punto de partida fijo de la fase de "classroom", útil para comparar puntos de control posteriores del mismo linaje.
+- Generación de texto experimental en entornos de investigación: con 112,6M de parámetros y pesos en safetensors, se puede ejecutar en una GPU de consumo para pruebas de muestreo con temperatura y top-p.
+- Medición de bits por byte sobre corpus propios: pasar `labels=input_ids` y dividir la pérdida (nats/byte) entre ln 2 permite evaluar el modelo sobre dominios concretos.
+- Estudio de robustez ante texto arbitrario: al no depender de un vocabulario fijo, es adecuado para analizar el comportamiento ante secuencias fuera de distribución (código, símbolos, idiomas poco representados).
+- Base para experimentos de cabezas electivas: la cabeza dual con la compuerta aleph plegada es el sujeto del experimento de elección de cabeza en la fase de classroom.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica metrica reportada es la validacion sobre el holdout de fineweb, con **1.045 bits/byte**. Ademas, el autor documenta experimentos de ablacion: eliminar los bancos FFN anclados incrementa la perdida en +2.25 bits/byte, y eliminar la atencion CausalSplatHUB en +3.73 bits/byte, lo que indica que ambos componentes son esenciales para el rendimiento actual.
+| Métrica | Valor |
+|---|---|
+| Validación fineweb-holdout (bits por byte) | 1,045 |
+| Ablación: eliminar bancos FFN anclados | +2,25 bpb |
+| Ablación: eliminar atención de hub | +3,73 bpb |
+| Contribución de la cabeza aleph | 0,0000 bpb |
+| Diferencia máxima de logits de la compuerta aleph | 2,4e-07 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 112,6 millones de parametros en fp32, el modelo ocupa aproximadamente 450 MB; en fp16 serian unos 225 MB. Cabe en cualquier GPU consumer moderna (incluso integradas) y en CPU.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM, como NVIDIA GTX 1650, RTX 3060, o incluso Apple Silicon con Metal.
-- Despliegue: compatible con la libreria transformers mediante `trust_remote_code=True`. No se mencionan integraciones con vLLM, llama.cpp u Ollama; el wrapper proporcionado no incluye cache de KV, por lo que la generacion recomputa el prefijo en cada paso, lo que limita la velocidad en secuencias largas.
-- Latencia y throughput: no disponibles, pero dado el tamano y la ausencia de cache, se espera una generacion lenta en comparacion con modelos similares con cache estandar.
+- VRAM estimada para inferencia: alrededor de 0,25 GB en fp16 para los 112,6M de parámetros, más memoria de activaciones; el repositorio completo ocupa 0,5 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; A100 o H100 no son necesarias.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060 o superiores, e incluso en GPUs integradas con suficiente memoria compartida.
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `trust_remote_code=True`; el wrapper de Hugging Face no implementa caché KV y recalcula el prefijo en cada paso, por lo que para decodificación con caché debe usarse la pila nativa del repositorio de código. No se documentan soportes de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; la ausencia de caché KV en el wrapper de HF implica un coste de generación proporcional al cuadrado de la longitud.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos directamente comparables en la misma categoria (byte-level, sin tokenizador, con enrutamiento geometrico). Alternativas genericas de tamano similar (como GPT-2 small o TinyLlama) usan tokenizadores y arquitecturas convencionales, por lo que la comparacion no es significativa. Se indica "no disponible" para una comparativa formal.
+| Modelo | Parámetros | Contexto | Tokenizador | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mini-beatrix-1 | 112,6M | No disponible | Byte-level (sin tokenizador) | CC BY-NC-SA 4.0 (pesos) | Hugging Face, 47 descargas |
+| mini-beatrix-2s | 237M | No disponible | Byte-level (sin tokenizador) | CC BY-NC-SA 4.0 (línea Beatrix) | Hugging Face |
+| GPT-2 small | 124M | 1.024 tokens | BPE | MIT | Hugging Face |
+| Pythia-160M | 160M | 2.048 tokens | BPE | Apache 2.0 | Hugging Face |
+
+La comparación con GPT-2 small y Pythia-160M es aproximada por tamaño; no se dispone de resultados de benchmarks comunes que permitan una comparación de rendimiento directa.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeno y en etapa temprana: el propio autor advierte que es "conversacional en forma, delgado en conocimiento y confiadamente equivocado a veces". No es apto para tareas que requieran precision factual.
-- Alucinaciones frecuentes: debido a su tamano y entrenamiento limitado, puede generar afirmaciones incorrectas con gran seguridad.
-- Sin tokenizador: aunque esto permite procesar cualquier byte, la generacion es mas lenta y menos eficiente que con tokenizadores convencionales, y no hay cache de KV en el wrapper de transformers.
-- Comportamiento conversacional accidental: el mix de anneal incluyo dialogo e identidad, lo que hace que el modelo "chatee y sepa su nombre", un comportamiento que el autor ha descartado para futuros corpus. Esto puede confundir en usos no conversacionales.
-- Licencia MIT: permite uso comercial y modificacion, pero no hay garantias de soporte ni de idoneidad para produccion.
-- Sin benchmarks estandar: no se ha evaluado en tareas clasicas de NLP, por lo que su rendimiento relativo es desconocido.
+- Modelo pequeño y temprano: el propio autor lo describe como escaso en conocimiento y propenso a equivocarse con confianza.
+- Riesgo de alucinación elevado por su tamaño y por el estado temprano del entrenamiento.
+- Sesgos conocidos: no documentados, pero los corpus de entrenamiento (WikiText-103 y FineWeb-Edu) pueden introducir sesgos de dominio y de estilo.
+- Longitud de contexto no documentada; la ausencia de caché KV en el wrapper de Hugging Face degrada el rendimiento en generaciones largas.
+- Licencia de pesos no comercial (CC BY-NC-SA 4.0): restringe el uso comercial y exige compartir bajo la misma licencia las obras derivadas.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar el repositorio antes de usarlo en producción.
+- El comportamiento conversacional y de identidad proviene de la mezcla de anneal y el autor lo considera no deseable en corpus centrales; puede condicionar respuestas no solicitadas.
+- Idiomas soportados no documentados; el rendimiento fuera del inglés no está evaluado.
 
 ## Enlaces
 
-- [Hugging Face: AbstractPhil/mini-beatrix-1](https://huggingface.co/AbstractPhil/mini-beatrix-1)
-- [Repositorio de entrenamiento: alephllm-mini-beatrix-training](https://huggingface.co/AbstractPhil/alephllm-mini-beatrix-training)
-- [Codigo fuente: github.com/AbstractEyes/alephllm](https://github.com/AbstractEyes/alephllm)
-- [Sistema de brazos amoe-lora: github.com/AbstractEyes/amoe-lora](https://github.com/AbstractEyes/amoe-lora)
-- [Demo de chat: alephllm-chat](https://huggingface.co/spaces/AbstractPhil/alephllm-chat)
+- Modelo en Hugging Face: https://huggingface.co/AbstractPhil/mini-beatrix-1
+- Repositorio de entrenamiento: https://huggingface.co/AbstractPhil/alephllm-mini-beatrix-training
+- Modelo hermano mini-beatrix-2s: https://huggingface.co/AbstractPhil/mini-beatrix-2s
+- Código: https://github.com/AbstractEyes/alephllm
+- Sistema de brazos amoe-lora: https://github.com/AbstractEyes/amoe-lora
+- Demo de chat: https://huggingface.co/spaces/AbstractPhil/alephllm-chat
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/

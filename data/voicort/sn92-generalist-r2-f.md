@@ -2,51 +2,50 @@
 
 ## Resumen
 
-sn92-generalist-r2-f es un ajuste fino (fine-tune) del modelo MachinePulseAI/karpo-decision-31B, publicado por el usuario voicort en Hugging Face. Se trata de un modelo de 31.273.088.876 parámetros (~31,3 mil millones) orientado a tareas de clasificación de texto y toma de decisiones, construido sobre la arquitectura Gemma 4 según los tags del repositorio. El pipeline declarado es text-classification, aunque los tags también incluyen image-text-to-text, lo que sugiere capacidades multimodales heredadas del modelo base.
+sn92-generalist-r2-f es un ajuste fino (finetune) del modelo MachinePulseAI/karpo-decision-31B, desarrollado por el usuario voicort y publicado en Hugging Face. Se trata de un modelo de decisión tipada: en lugar de generar texto libre, responde a preguntas de decisión estructuradas sirviéndose del mismo esquema de servicio que su modelo base, denominado `karpo-blocks-v1`, con atención bidireccional en las capas globales y una lectura de 255 códigos.
 
-El modelo se distribuye bajo licencia Apache 2.0, con pesos en formato safetensors y compatible con la librería transformers. El repositorio ocupa 62,6 GB y está sujeto a acceso restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo. Fue creado y actualizado el 23 de noviembre de 2026, y en el momento de redactar esta ficha no registra descargas ni interacciones.
+El modelo hereda la arquitectura del karpo-decision-31B, que a su vez se construye sobre Google Gemma 4, y cuenta con 31.273.088.876 parámetros (aproximadamente 31,3 mil millones). Solo las matrices de proyección de atención y MLP del modelo de lenguaje difieren del modelo base; el resto de ficheros (config.json, tokenizer, plantilla de chat, decision_config.json y readout.safetensors) son los del padre sin modificar.
 
-La relevancia de este modelo radica en su especialización declarada como "decision-model" y "reax" (etiquetas del autor), lo que apunta a un uso en sistemas de decisión automatizada más que en generación de texto generalista. No obstante, la ausencia de documentación técnica publicada, de model card detallada y de resultados de benchmarks limita considerablemente la evaluación objetiva de su rendimiento frente a alternativas.
+Es relevante porque aborda el problema de la toma de decisiones automatizada con etiquetas de referencia (gold labels) y un formato de salida tipado, orientado a tareas de clasificación de decisiones en entornos laborales y de documentación profesional. La licencia Apache-2.0 facilita su reutilización comercial, aunque la model card incluye una corrección pública sobre la procedencia de parte de los datos de entrenamiento que conviene revisar antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 4 (según tags del repositorio; detalles no disponibles) |
+| Arquitectura | Transformer basado en Gemma 4, con atención bidireccional en capas globales (layout `karpo-blocks-v1`) |
 | Parametros totales | 31.273.088.876 (~31,3 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en MachinePulseAI/karpo-decision-31B, que a su vez emplea la arquitectura Gemma 4 según los tags del repositorio. Se trata por tanto de un transformer decoder-only de aproximadamente 31,3 mil millones de parámetros. Los tags incluyen image-text-to-text, lo que indica que el modelo base incorpora capacidades de entrada multimodal (imagen y texto), aunque la pipeline declarada para este fine-tune es text-classification.
+El modelo es un finetune del karpo-decision-31B, que se apoya en la arquitectura de Google Gemma 4. Mantiene el layout de servicio del padre (`karpo-blocks-v1`), su atención bidireccional en las capas globales y su lectura de 255 códigos. El ajuste se realizó mediante LoRA en el propio layout de servicio del padre y se fusionó en los pesos, de modo que en tiempo de ejecución se sirve un único modelo sin adaptador. Solo cambian las matrices de proyección de atención y MLP; el resto de artefactos son idénticos al modelo base.
 
-No se dispone de información sobre el proceso de entrenamiento del fine-tune: no se especifican el número de tokens utilizados, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.) más allá de las que pueda aportar la arquitectura Gemma 4 subyacente, cuyos detalles no se detallan en la información disponible.
+El entrenamiento combinó datos públicos con licencia limpia, ejercicios generados de forma procedimental por el autor y datos sintéticos escritos por modelos de pesos abiertos. Las etiquetas objetivo son gold labels; para las preguntas sintéticas sobre documentos laborales (basadas en ocupaciones de O*NET 31.0, CC BY 4.0) se usó la respuesta mayoritaria de tres modelos abiertos (DeepSeek-V4-Pro, DeepSeek-V4.1-Flash y GLM-5.3), y para las preguntas de tipo "hold-in-place" se usó la distribución de respuestas del propio modelo base. Parte de los datos proviene del split `train_pref` de When2Call de NVIDIA (CC BY 4.0).
 
 ## Capacidades
 
-- Clasificación de texto: pipeline principal declarada (text-classification), orientada a tareas de categorización y etiquetado.
-- Toma de decisiones: los tags "decision-model" y "reax" sugieren un uso especializado en sistemas de decisión automatizada.
-- Procesamiento image-text-to-text: capacidad heredada del modelo base según los tags, aunque no se documenta su alcance en este fine-tune.
-- Generación de texto: implícita en la arquitectura transformer del modelo base, aunque no se declara como capacidad principal.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se listan idiomas).
-- Capacidades especiales (thinking mode, visión, audio): solo se insinúa visión por el tag image-text-to-text; el resto no disponible.
+- Respuesta a preguntas de decisión tipadas mediante un esquema de lectura de 255 códigos.
+- Clasificación de decisiones (pipeline declarado: text-classification).
+- Procesamiento de entrada imagen-texto (tag image-text-to-text), aunque no se detallan las capacidades de visión en la información disponible.
+- Soporte de tool calling y function calling implícito en el formato de decisión (el modelo base se asocia a When2Call y a descripciones de funciones BFCL).
+- Razonamiento multi-paso orientado a la selección de acciones o herramientas.
+- Capacidades multilingües: no disponibles.
+- Modo "thinking" o etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Clasificación automática de documentos: el modelo puede emplearse para etiquetar textos en pipelines de procesamiento documental, aprovechando su pipeline declarada de text-classification y su tamaño de 31,3 B para capturar matices semánticos complejos.
-- Moderación de contenido: uso como clasificador de contenido en plataformas, categorizando textos según políticas predefinidas mediante ajuste adicional o prompting estructurado.
-- Sistemas de decisión en entornos empresariales: los tags "decision-model" y "reax" apuntan a su uso en motores de decisión que requieren evaluar entradas textuales y emitir una categoría o veredicto.
-- Enrutamiento de tickets de soporte: clasificación de consultas entrantes en categorías para su derivación automática a los equipos correspondientes, aprovechando la ventana de contexto del modelo base (no documentada).
-- Análisis de sentimiento y opinión: categorización de reseñas o comentarios en clases de polaridad, con la ventaja de un modelo de gran tamaño para captar ironía y contexto.
-- Procesamiento multimodal de documentos escaneados: si se confirma la capacidad image-text-to-text, podría clasificar documentos que combinan texto e imágenes (facturas, formularios) en una sola pasada.
-- Extracción de señales para pipelines de datos: uso como clasificador intermedio que etiqueta grandes volúmenes de texto antes de pasarlos a modelos generativos o bases de datos vectoriales.
+- Automatización de decisiones en atención al cliente: el modelo puede clasificar y seleccionar la acción adecuada (escalar, responder, invocar herramienta) ante consultas tipadas, aprovechando el esquema de 255 códigos para respuestas consistentes.
+- Enrutamiento de herramientas en agentes: dado que el modelo base se vincula a When2Call y BFCL, puede usarse para decidir qué función invocar en un pipeline de agentes con tool calling.
+- Clasificación de documentos laborales: entrenado con documentos de ocupaciones O*NET 31.0, puede etiquetar y decidir sobre documentación profesional de recursos humanos.
+- Soporte a la decisión en flujos de trabajo internos: preguntas de tipo "hold-in-place" para decidir si mantener o cambiar una acción en procesos administrativos.
+- Filtrado y triaje de tickets: clasificación de incidencias en categorías tipadas para su derivación automática a equipos o herramientas.
+- Evaluación de políticas y cumplimiento: selección de la respuesta preferida entre opciones según etiquetas gold, útil en sistemas de recomendación de acciones normativas.
+- Integración en pipelines de CI/CD para decisiones de despliegue: el modelo puede clasificar solicitudes y decidir la acción (aprobar, bloquear, revisar) dentro de un flujo automatizado.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 62,6 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda un mínimo de 80 GB para contexto corto.
-- VRAM estimada en cuantización INT8: alrededor de 31-35 GB, viable en una A100 40 GB o H100 40 GB con margen limitado.
-- VRAM estimada en cuantización INT4: alrededor de 16-20 GB, potencialmente viable en una RTX 4090 (24 GB) con contexto reducido, aunque no se publican variantes cuantizadas oficiales.
-- GPU recomendadas: A100 80 GB, H100 80 GB para precisión completa; A100 40 GB o L40S para INT8; RTX 4090/RTX 6000 Ada para INT4 con limitaciones.
-- Cabe en GPU consumer: solo en cuantizaciones agresivas (INT4) y con contexto limitado; no en FP16.
-- Opciones de despliegue: transformers (librería declarada); vLLM, TGI, llama.cpp u Ollama no están confirmados por el autor, aunque la arquitectura Gemma suele tener soporte en vLLM y llama.cpp para variantes convertidas.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 31,3 B parámetros en safetensors (pesos en bf16/fp16), se requieren aproximadamente 62,6 GB solo para los pesos; el tamaño del repo es de 62,6 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para servir el modelo en precisión completa.
+- Cabe en GPU de consumo: no en precisión completa; requeriría cuantización (no se ofrecen variantes GGUF/AWQ/GPTQ en la información disponible), por lo que no se puede confirmar compatibilidad con RTX 4090 (24 GB) u otras.
+- Opciones de despliegue: transformers (librería declarada); no se confirman vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| voicort/sn92-generalist-r2-f | ~31,3 B | no disponible | Apache 2.0 | Gated en HF | Fine-tune de clasificación sobre Gemma 4; sin benchmarks publicados |
-| MachinePulseAI/karpo-decision-31B | ~31 B (presumible) | no disponible | no disponible | HF (modelo base) | Modelo base del que deriva; sin datos verificados en esta ficha |
-| Gemma 2 27B (Google) | 27 B | 8K tokens | Gemma License | Abierto en HF | Alternativa consolidada de tamaño similar, con benchmarks públicos y amplio soporte de herramientas |
-| Qwen2.5 32B (Alibaba) | 32,5 B | 128K tokens | Apache 2.0 | Abierto en HF | Contexto muy superior y licencia permisiva; ecosistema maduro |
+| sn92-generalist-r2-f | ~31,3 B | no disponible | Apache-2.0 | Hugging Face | Finetune de decisión tipada sobre Gemma 4 |
+| MachinePulseAI/karpo-decision-31B | ~31 B (heredado) | no disponible | Apache-2.0 | Hugging Face | Modelo base; misma arquitectura y esquema de servicio |
+| Gemma 4 (Google) | no disponible | no disponible | no disponible | no disponible | Arquitectura subyacente del modelo base |
 
-La comparación con Gemma 2 27B y Qwen2.5 32B se ofrece como referencia de categoría (modelos densos de ~30 B), no como equivalencia funcional: sn92-generalist-r2-f está especializado en clasificación y decisión, mientras que los otros son modelos generativos generalistas.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card detallada: no se documentan datos de entrenamiento, hiperparámetros, evaluación ni limitaciones conocidas.
-- Sin benchmarks publicados: imposible verificar su rendimiento frente a alternativas; no se recomienda su adopción en producción sin evaluación propia.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede añadir fricción en despliegues automatizados.
-- Idiomas no declarados: se desconoce si soporta castellano u otros idiomas distintos del inglés; riesgo de degradación en usos multilingües.
-- Longitud de contexto no documentada: limita la planificación de aplicaciones con documentos largos.
-- Riesgo de alucinación: inherente a los modelos transformer de este tamaño, especialmente si se usa fuera de su tarea de clasificación para la que fue ajustado.
-- Sesgos: no documentados; al desconocerse el dataset de ajuste, no puede evaluarse el sesgo de dominio ni demográfico.
-- Licencia Apache 2.0: permisiva para uso comercial, pero conviene verificar que el modelo base (MachinePulseAI/karpo-decision-31B) no imponga restricciones adicionales que prevalezcan.
-- Sin variantes cuantizadas oficiales: el despliegue en hardware limitado requiere conversión manual (GGUF, AWQ, GPTQ) y validación posterior.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni de validación por terceros.
+- La model card incluye una corrección del 30 de noviembre de 2026: parte de los datos de entrenamiento (split `train_pref` de When2Call) contiene filas con consultas de test de ToolRet (benchmark del Hugging Face Decision Index), lo que supone una posible contaminación de benchmarks; el autor lo reportó a REAX.
+- La comprobación del autor no puede detectar paráfrasis ni cubrir conjuntos de test privados o con acceso restringido.
+- Riesgo de alucinación inherente a modelos generativos, aunque el formato de decisión tipada reduce la superficie de texto libre.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Limitaciones de contexto e idioma: no disponibles; no se declaran idiomas soportados.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe respetar el NOTICE, los ficheros de `licenses/` y la atribución a O*NET (CC BY 4.0), que no avala ni respalda este modelo.
+- El modelo está diseñado para el esquema `karpo-blocks-v1`; usarlo fuera de ese layout de servicio puede degradar su comportamiento.
+- Solo 47 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/voicort/sn92-generalist-r2-f
 - Modelo base: https://huggingface.co/MachinePulseAI/karpo-decision-31B
-- Paper, blog, repositorio o demo adicionales: no disponible
+- O*NET 31.0 Database (USDOL/ETA, CC BY 4.0): https://www.onetcenter.org/database.html
+- When2Call de NVIDIA (split `train_pref`, CC BY 4.0): no disponible en la información proporcionada
+- ToolRet (Hugging Face Decision Index): no disponible en la información proporcionada
+- BFCL (Berkeley Function Calling Leaderboard): no disponible en la información proporcionada

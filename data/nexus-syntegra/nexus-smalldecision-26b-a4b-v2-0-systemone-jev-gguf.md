@@ -2,103 +2,108 @@
 
 ## Resumen
 
-Nexus SmallDecision 26B A4B v2.0 SystemOne Jev es un modelo de clasificación zero-shot desarrollado por nexus-syntegra. No genera texto: recibe un estado escrito en lenguaje natural junto con preguntas tipadas (sí/no, elección entre hasta 255 opciones o una puntuación ordenada de hasta 10 niveles) y devuelve una probabilidad para cada respuesta en un único forward pass. Está pensado para decisiones de software acotadas: clasificación de intención, análisis de sentimiento, selección de herramienta o enrutamiento de peticiones.
+Nexus SmallDecision 26B-A4B v2.0 SystemOne Jev es un modelo de clasificación zero-shot desarrollado por nexus-syntegra. No genera texto: recibe un estado descrito en lenguaje natural junto con preguntas tipadas (sí/no, elección entre hasta 255 opciones, o puntuación ordenada de hasta 10 niveles) y devuelve una probabilidad calibrada para cada respuesta en un único forward pass. Está construido sobre Gemma 4 26B-A4B (NVFP4) con un adaptador LoRA fusionado a fuerza 0.75, entrenado exclusivamente en las posiciones de respuesta, de modo que el texto de estado nunca se entrena como lenguaje.
 
-Técnicamente es un Gemma 4 26B-A4B (NVFP4) con un adaptador LoRA fusionado a fuerza 0.75. El adaptador es un "uniform soup" de cuatro ejecuciones de fine-tuning que solo entrenan en las posiciones de respuesta, de modo que el texto del estado nunca se entrena como lenguaje. La arquitectura es un transformer MoE con 25.233.910.814 parámetros totales y aproximadamente 4.000 millones activos, empaquetado en formato GGUF para llama.cpp.
+La arquitectura es un transformer MoE (mixture of experts) con 25.233.910.814 parámetros totales y aproximadamente 4B activos, según la nomenclatura A4B del nombre. Se sirve en el layout "read twice": el estado y la pregunta se escriben dos veces y la respuesta se lee en un token de respuesta tras la segunda copia, aplicable a peticiones de hasta 3.000 tokens. Para peticiones más largas se escribe una sola vez, con el estado primero.
 
-La versión publicada en este repositorio es la cuantización GGUF del modelo base, con licencia Apache-2.0. Su relevancia radica en dos factores: la calibración reportada (ECE de 0.0687 en MMLU-Pro frente a 0.3680 de Gemma estándar) y la latencia (55,6 ms de mediana por respuesta, 24,7 req/s con 16 clientes en una RTX 5090). Requiere un runtime externo específico, alojado en el repositorio Decision Index, para interpretar peticiones y respuestas.
+El modelo es relevante porque aborda una categoría de tareas (decisiones tipadas sobre texto: clasificación de intención, análisis de sentimiento, selección de herramienta) con una sola pasada, sin generación autorregresiva, y con calibración explícita. Esta versión GGUF cuantizada está pensada para despliegue en llama.cpp, con un runtime propio incluido en el repositorio (`nexus_systemone/`) bajo la misma licencia Apache-2.0.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Gemma 4 26B-A4B, NVFP4) con adaptador LoRA fusionado |
+| Arquitectura | Transformer MoE (mixture of experts), base Gemma 4 26B-A4B (NVFP4) con adaptador LoRA fusionado a 0.75 |
 | Parámetros totales | 25.233.910.814 |
-| Parámetros activos | ~4.000 millones (A4B) |
-| Longitud de contexto | no disponible (la model card menciona tratamiento especial para peticiones de hasta 3.000 tokens) |
-| Tipos de cuantización | GGUF: IQ4_XS-dyn (15,0 GB), Q6_K (22,6 GB); builds -dyn mantienen atención, MLP denso y embeddings a 8 bits |
-| Idiomas soportados | en |
+| Parámetros activos | Aproximadamente 4B (nomenclatura A4B) |
+| Longitud de contexto | No disponible de forma explícita; el layout "read twice" aplica a peticiones de hasta 3.000 tokens, y las más largas se escriben una sola vez |
+| Tipos de cuantización | GGUF, incluyendo IQ4_XS-dyn (15,0 GB) y Q6_K (22,6 GB); los builds `-dyn` mantienen atención, MLP denso y embeddings a 8 bits y reducen solo los pesos de expertos |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
+| Formato de pesos | GGUF (quantized, llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Gemma 4 26B-A4B en NVFP4, un transformer de mezcla de expertos con 25.233 millones de parámetros totales y unos 4.000 millones activos por token. Sobre esa base se fusiona un adaptador LoRA a fuerza 0.75, construido como "uniform soup" de cuatro ejecuciones de fine-tuning independientes. El entrenamiento se restringe a las posiciones de respuesta (answer slots), de modo que el modelo aprende a asignar probabilidad a las opciones sin modelar el texto del estado como lenguaje generativo.
+El modelo parte de Gemma 4 26B-A4B en formato NVFP4, un transformer con mezcla de expertos de aproximadamente 25.230 millones de parámetros totales y unos 4.000 millones activos por token. Sobre esta base se fusiona un adaptador LoRA a fuerza 0.75, que es un "uniform soup" de cuatro ejecuciones de fine-tuning. El entrenamiento se realiza únicamente en las posiciones de respuesta (answer slots), de modo que el texto de estado se procesa pero no se entrena como lenguaje generativo. Esta decisión de diseño es la que permite que el modelo responda en una sola pasada sin generar tokens de texto.
 
-El conjunto de entrenamiento suma 165.747 ítems contados una vez por ejecución. De ellos, 165.717 no tienen vínculo con ningún benchmark puntuado en la model card; los 30 restantes son descripciones de funciones del paquete BFCL, sin casos de prueba ni respuestas. Las fuentes incluyen MASSIVE y MultiDoGO (intenciones), ABCD (diálogos de atención al cliente), DynaSent (sentimiento), xLAM y Hermes (function calling), documentación de funciones BFCL y synth-intents-v1, generado por el modelo profesor. La innovación destacable es el layout "read twice": el estado y la pregunta se escriben dos veces y la respuesta se lee en un token `<ans>` tras la segunda copia, aplicable a peticiones de hasta 3.000 tokens; las más largas se escriben una sola vez, con el estado primero. Los kernels por defecto no son reproducibles entre lotes; los kernels batch-invariant devuelven la misma respuesta independientemente del resto del lote.
+El conjunto de entrenamiento total comprende 165.747 ítems contados una vez por ejecución, de los cuales 165.717 no tienen vínculo con ningún benchmark evaluado en la model card. Las fuentes incluyen MASSIVE y MultiDoGO (intenciones), ABCD (diálogos de atención al cliente), DynaSent (sentimiento), xLAM y Hermes (function calling), documentación de funciones BFCL y synth-intents-v1, generado por el modelo profesor para este proyecto. Los 30 ítems restantes son descripciones de funciones del paquete BFCL, sin casos de prueba ni respuestas, lo que implica que el benchmark Decision Index no es estrictamente zero-shot para este modelo. La model card declara que no se usaron splits de entrenamiento, test ni claves de respuesta de los benchmarks puntuados, ni se reescribieron datos de benchmarks en su propio formato.
+
+Como innovación destacable, el modelo emplea kernels batch-invariant que devuelven la misma respuesta independientemente del contenido del lote, lo que garantiza reproducibilidad a costa de velocidad (55,6 ms de mediana y 24,7 req/s con 16 clientes en una RTX 5090, frente a 42,5 ms y 32,0 req/s con los kernels por defecto no reproducibles).
 
 ## Capacidades
 
-- Clasificación zero-shot de texto mediante preguntas tipadas: sí/no, elección entre hasta 255 opciones y puntuación ordenada de hasta 10 niveles.
-- Devuelve una distribución de probabilidad por respuesta en un único forward pass, sin generar texto.
-- Clasificación de intención y enrutamiento de peticiones.
-- Análisis de sentimiento (entrenado con DynaSent; evaluado en SST-5 e IMDB).
-- Function calling y selección de herramienta (entrenado con xLAM y Hermes; evaluado en BFCL).
-- Calibración de confianza: ECE de 0.0687 en MMLU-Pro y 0.0093 en el conjunto de validación propio.
-- Capacidad de conocimiento tipo examen (MMLU-Pro 60,15%).
-- Solo inglés; no soporta otros idiomas.
-- No soporta generación de texto, razonamiento multi-paso ni agentes autónomos.
+- Clasificación zero-shot de texto en una sola pasada, sin generación autorregresiva.
+- Preguntas de sí/no con probabilidad calibrada para cada respuesta.
+- Elección entre hasta 255 opciones por pregunta.
+- Puntuación ordenada con hasta 10 niveles.
+- Clasificación de intención (intent classification) sobre mensajes de usuario.
+- Análisis de sentimiento (sentiment analysis) con salida probabilística.
+- Selección de herramienta (tool selection) a partir de descripciones de funciones, con soporte de function calling en el entrenamiento.
+- Calibración de confianza: ECE de 0.0687 en MMLU-Pro frente a 0.3680 de Gemma stock, y 0.0093 frente a 0.1166 en el conjunto held-out propio del modelo.
+- Capacidad de conocimiento en preguntas de opción múltiple (MMLU-Pro 60,15%).
+- Soporte multilingüe limitado al inglés.
+- No soporta visión, audio ni modo de razonamiento extendido (thinking mode) según la información disponible.
 
 ## Casos de uso
 
-- Enrutamiento de intenciones en asistentes conversacionales: el modelo recibe el mensaje del usuario como estado y devuelve la probabilidad de cada intención entre hasta 255 opciones, en una sola pasada y con latencia de decenas de milisegundos, lo que permite decidir el flujo antes de invocar un LLM generativo.
-- Selección de herramienta en pipelines de function calling: dado el texto de la petición y las descripciones de las funciones disponibles, devuelve la probabilidad de cada herramienta y permite aplicar un umbral de confianza calibrado para derivar a un humano cuando la certeza es baja.
-- Análisis de sentimiento en producción: clasificación de reseñas o tickets en cinco niveles (SST-5) o polaridad (IMDB) con probabilidades por clase, útil para priorización de colas de soporte sin coste de generación.
-- Moderación y triaje de contenido: preguntas binarias tipadas sobre textos entrantes, con la ventaja de que la confianza calibrada permite fijar umbrales operativos reproducibles mediante kernels batch-invariant.
-- Clasificación de tickets de atención al cliente: entrenado con ABCD (diálogos de servicio), puede asignar categoría o departamento a cada ticket en un único paso, con 24,7 req/s por RTX 5090 y 16 clientes concurrentes.
-- Evaluación de conocimiento en pipelines de QA: uso como clasificador de opción múltiple (MMLU-Pro) para filtrar respuestas candidatas antes de una verificación más costosa.
-- Despliegue en hardware de gama alta para servicios de decisión: IQ4_XS-dyn ocupa 15,0 GB y mantiene el nivel de Q6_K (22,6 GB) en coincidencia con las respuestas de vLLM, lo que permite servir el modelo en una sola GPU con memoria limitada.
+- Clasificación de intención en asistentes conversacionales: el modelo recibe el mensaje del usuario como estado y una pregunta con las intenciones candidatas (hasta 255 opciones), devolviendo una distribución de probabilidad que permite enrutar la conversación con umbrales de confianza calibrados.
+- Análisis de sentimiento en reseñas y tickets: con preguntas de elección entre niveles (positivo/negativo/neutro o escala de hasta 10 niveles), el modelo produce una puntuación ordenada por reseña en una sola pasada, adecuado para pipelines de alto volumen.
+- Enrutamiento de herramientas en agentes: dado un estado con la petición del usuario y las descripciones de las funciones disponibles, el modelo selecciona la herramienta adecuada mediante una pregunta de elección múltiple, integrándose en orquestadores de agentes que necesitan decidir la siguiente acción sin coste de generación.
+- Moderación y triaje de contenido: preguntas de sí/no sobre textos de entrada permiten clasificar mensajes como spam, abusivos o válidos con probabilidad calibrada, lo que facilita fijar umbrales operativos reproducibles gracias a los kernels batch-invariant.
+- Extracción de decisiones en atención al cliente: sobre diálogos de servicio (tipo ABCD), el modelo puede responder preguntas tipadas sobre el estado de la conversación (si el cliente está satisfecho, si se ha resuelto el problema) para alimentar sistemas de calidad y enrutamiento.
+- Clasificación de documentos y correos: con preguntas de elección entre categorías, el modelo etiqueta documentos en una sola pasada, con la ventaja de que IQ4_XS-dyn ocupa 15,0 GB y cabe en GPUs de consumo alto, reduciendo el coste de despliegue frente a modelos generativos.
+- Evaluación de conocimiento en pipelines de control de calidad: preguntas de opción múltiple sobre textos permiten verificar la coherencia de contenido generado, usando la calibración del modelo para detectar casos de baja confianza que requieran revisión humana.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Nexus SmallDecision | Gemma estándar | Diferencia |
+| Benchmark | Nexus SmallDecision 26B-A4B | Gemma stock | Diferencia |
 |---|---|---|---|
-| MMLU-Pro (exactitud) | 60,15% | 52,51% | +7,64 pts |
-| MMLU-Pro (ECE, menor es mejor) | 0.0687 | 0.3680 | -0.2993 |
-| Banking77 (nibzard) | no disponible (ganancia +1,95 pts) | no disponible | +1,95 pts |
-| SST-5 completo | no disponible (ganancia +1,94 pts) | no disponible | +1,94 pts |
-| CLINC150 (nibzard) | no disponible (ganancia +1,51 pts) | no disponible | +1,51 pts |
-| IMDB polaridad | no disponible (ganancia +0,55 pts) | no disponible | +0,55 pts |
-| IMDB polaridad (variante) | no disponible (caída -0,25 pts) | no disponible | -0,25 pts |
-| ECE en conjunto propio | 0.0093 | 0.1166 | -0.1073 |
+| MMLU-Pro (accuracy) | 60,15% | 52,51% | +7,64 pts |
+| MMLU-Pro (sin offset por posición) | — | — | +5,81 pts |
+| MMLU-Pro (ECE, menor es mejor) | 0,0687 | 0,3680 | — |
+| Conjunto held-out propio (ECE) | 0,0093 | 0,1166 | — |
+| nibzard banking77 | — | — | +1,95 pts |
+| SST-5 completo | — | — | +1,94 pts |
+| nibzard clinc150 | — | — | +1,51 pts |
+| IMDB polarity-choice | — | — | +0,55 pts |
+| IMDB polarity | — | — | -0,25 pts |
 
-Rendimiento medido en una RTX 5090 sin servidor web intermedio: 55,6 ms de mediana con un cliente y 24,7 req/s con 16 clientes usando kernels batch-invariant; con kernels por defecto, 42,5 ms y 32,0 req/s, no reproducibles entre lotes. La ganancia en MMLU-Pro mezcla el adaptador con el layout read twice; con un offset por posición eliminado, la diferencia se reduce a 5,81 puntos.
+Rendimiento medido en una RTX 5090 con el motor sin servidor web: 55,6 ms de mediana y 24,7 req/s con 16 clientes usando kernels batch-invariant; 42,5 ms y 32,0 req/s con los kernels por defecto. Los resultados de MMLU-Pro mezclan el efecto del adaptador con el layout "read twice", y la model card advierte que el par MMLU-Pro es la comparación más justa frente al conjunto held-out propio. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 15,0 GB para IQ4_XS-dyn y 22,6 GB para Q6_K.
-- GPU recomendadas: RTX 5090 (mediciones oficiales), A100 y H100 por memoria y ancho de banda; cualquier GPU con al menos 24 GB para Q6_K.
-- Cabe en GPU de consumo: sí, en RTX 5090 (32 GB) con ambas cuantizaciones y en GPUs de 24 GB con IQ4_XS-dyn.
-- Despliegue: llama.cpp para los GGUF; el runtime de interpretación de peticiones y respuestas está en el pull request #542 del repositorio Decision Index (apolinario/decision-index) y no se incluye en este repositorio.
-- Latencia y throughput: 55,6 ms y 24,7 req/s (kernels batch-invariant, 16 clientes, RTX 5090); 42,5 ms y 32,0 req/s con kernels por defecto.
+- VRAM estimada: IQ4_XS-dyn ocupa 15,0 GB y Q6_K 22,6 GB; el repositorio completo pesa 135,9 GB por incluir todas las cuantizaciones.
+- GPU recomendadas: RTX 5090 (mediciones oficiales del autor), A100 y H100 para despliegues de mayor concurrencia; el modelo cabe en GPUs de consumo con 16 GB o más en la cuantización IQ4_XS-dyn.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y RTX 5090 (32 GB) con IQ4_XS-dyn o Q6_K; en GPUs de 16 GB solo con la cuantización más pequeña.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo) y el runtime `nexus_systemone/` incluido en el repositorio, necesario para renderizar peticiones y leer las respuestas según el layout previsto.
+- Latencia y throughput: 55,6 ms de mediana con un cliente y 24,7 req/s con 16 clientes en RTX 5090 con kernels batch-invariant; 42,5 ms y 32,0 req/s con kernels por defecto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nexus SmallDecision 26B A4B | 25,2B totales / ~4B activos | no disponible | Clasificación zero-shot con probabilidades | Apache-2.0 | GGUF público |
-| Jev (System One original) | no disponible | no disponible | Clasificación zero-shot con probabilidades | no disponible | no disponible |
-| Gemma 4 26B-A4B estándar | 25,2B totales / ~4B activos | no disponible | Generación de texto | no disponible | safetensors |
+| Nexus SmallDecision 26B-A4B v2.0 SystemOne Jev | 25,2B totales / ~4B activos | Hasta 3.000 tokens en layout read twice | Clasificación zero-shot con probabilidades calibradas | Apache-2.0 | GGUF en Hugging Face |
+| Gemma 4 26B-A4B (stock) | 25,2B totales / ~4B activos | No disponible | Modelo generativo base | Términos de Gemma | Pesos originales |
+| Jev (System One original) | No disponible | No disponible | Clasificación tipo System One | No disponible | No disponible |
 
-La model card compara explícitamente con Jev, el modelo System One original, y con Gemma estándar como línea base en MMLU-Pro y calibración. No se dispone de datos de benchmarks de Jev en la información proporcionada.
+La model card compara explícitamente con Gemma stock (MMLU-Pro 52,51% frente a 60,15%, ECE 0,3680 frente a 0,0687) y menciona a Jev como el modelo System One original del que este es una implementación independiente. No se dispone de datos de otros modelos comparables de clasificación zero-shot en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no soporta castellano ni otros idiomas.
-- No genera texto: requiere un runtime externo (pull request #542 de Decision Index) para renderizar peticiones y leer respuestas; sin él no responde como se pretende.
-- El layout read twice solo se aplica a peticiones de hasta 3.000 tokens; las más largas se procesan en modo de una sola escritura, con comportamiento potencialmente distinto.
-- Los kernels por defecto no son reproducibles entre lotes; para producción con resultados deterministas hay que usar los kernels batch-invariant, más lentos.
-- El benchmark Decision Index no es estrictamente zero-shot para este modelo por las 30 descripciones de funciones BFCL incluidas en entrenamiento.
-- La ganancia en MMLU-Pro mezcla el adaptador con el layout read twice y no se aisló en Gemma estándar; con el offset por posición eliminado, la ventaja cae a 5,81 puntos.
-- Riesgo de alucinación no aplica en el sentido generativo, pero la calibración puede degradarse fuera de la distribución de entrenamiento (ECE 0.0687 en MMLU-Pro frente a 0.0093 en el conjunto propio).
-- Licencia Apache-2.0: permite uso comercial y modificación, con las obligaciones habituales de atribución y aviso de cambios.
-- Sin datos publicados sobre sesgos demográficos o lingüísticos.
+- El modelo solo soporta inglés; no se declaran capacidades multilingües.
+- No genera texto: requiere un runtime específico (`nexus_systemone/`) para renderizar peticiones y leer las respuestas; sin él no funciona según lo previsto.
+- El layout "read twice" solo aplica a peticiones de hasta 3.000 tokens; las más largas se procesan con una sola escritura, lo que puede alterar el comportamiento respecto al entrenamiento.
+- El benchmark Decision Index no es estrictamente zero-shot para este modelo, ya que 30 descripciones de funciones BFCL estuvieron presentes en el entrenamiento (sin casos de prueba ni respuestas).
+- Los resultados de MMLU-Pro mezclan el efecto del adaptador con el layout "read twice"; la comparación limpia (sin offset por posición) reduce la ventaja a 5,81 puntos.
+- Los kernels por defecto son más rápidos pero no reproducibles; los kernels batch-invariant garantizan consistencia a costa de throughput.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero la calibración puede degradarse fuera de la distribución de entrenamiento; la model card recomienda usar el par MMLU-Pro como referencia de calibración más fiable que el conjunto held-out propio.
+- Licencia Apache-2.0 permite uso comercial y modificación, pero el modelo base Gemma 4 puede estar sujeto a términos adicionales de Google que conviene verificar antes de producción.
+- El repositorio ocupa 135,9 GB por incluir múltiples cuantizaciones; el despliegue real solo necesita una de ellas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nexus-syntegra/Nexus-SmallDecision-26B-A4B-v2.0-SystemOne-Jev-GGUF
 - Modelo base: https://huggingface.co/nexus-syntegra/Nexus-SmallDecision-26B-A4B-v2.0-SystemOne-Jev
-- Runtime (pull request): https://github.com/apolinario/decision-index/pull/542
 - Paper de referencia (arXiv:2204.08582): https://arxiv.org/abs/2204.08582
 - Paper de referencia (arXiv:2012.15349): https://arxiv.org/abs/2012.15349
 - Paper de referencia (arXiv:2406.18518): https://arxiv.org/abs/2406.18518
+- Runtime incluido en el repositorio: carpeta `nexus_systemone/` del repositorio de Hugging Face

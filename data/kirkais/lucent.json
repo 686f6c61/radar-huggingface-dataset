@@ -62,31 +62,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models.dev - An open-source database of AI models",
-      "url": "https://models.dev/",
-      "snippet": "Models.dev is a comprehensive open-source database of AI model specifications, pricing, and features."
-    },
-    {
-      "title": "Lucent - Make Winning Ads with AI",
-      "url": "https://uselucent.com/",
-      "snippet": "Choose from our most popular AI-powered workflows and launch campaigns in minutes. The AI ad engine for performance …"
-    },
-    {
-      "title": "Lucent | AI Risk Management",
-      "url": "https://get-lucent.ai/",
-      "snippet": "AI-first, easy-to-use, and measurable. Unify all your data into one AI-native platform to automate repetitive …"
-    },
-    {
-      "title": "AI Model Release Calendar: Latest AI Model Releases by Date",
-      "url": "https://www.scriptbyai.com/ai-model-release-calendar/",
-      "snippet": "1 day ago · This AI model release calendar tracks major model launches across OpenAI, Anthropic, Google DeepMind, SpaceXAI, …"
-    },
-    {
-      "title": "Lucent.AI — Human-led. AI-enabled.",
-      "url": "https://lucent-ai.net/",
-      "snippet": "Make the redesigned model work in the real business. Hands-on implementation in one area, working dashboards, first measurable …"
-    }
-  ]
+  "sources": []
 }

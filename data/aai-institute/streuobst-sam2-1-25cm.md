@@ -2,92 +2,106 @@
 
 ## Resumen
 
-Streuobst SAM 2.1 25 cm es un modelo de segmentación de imágenes aéreas desarrollado por el appliedAI Institute for Europe dentro de su proyecto qgis-segment. Se trata de un ajuste fino (fine-tuning) del codificador de imágenes de SAM 2.1 (hiera-b+) de Meta, especializado en la detección de Streuobstwiesen (prados de frutales tradicionales) sobre ortofotos RGB de Baden-Württemberg. El modelo resuelve un problema muy concreto de teledetección: identificar y delimitar estos hábitats agrarios de alto valor ecológico en imágenes aéreas de resolución submétrica.
+Streuobst-sam2.1-25cm es un modelo de segmentación de imágenes desarrollado por el appliedAI Institute for Europe (aai-institute) dentro de su proyecto qgis-segment. Se trata de un ajuste fino de SAM 2.1 en su variante hiera-b+ de Meta, especializado en detectar Streuobstwiesen (prados de frutales tradicionales) en ortofotografías aéreas RGB de la región de Neckar-Alb, en Baden-Wurtemberg (Alemania).
 
-El ajuste se realizó sobre 1.778 km² de la región de Regionalverband Neckar-Alb (RVNA), utilizando las ortofotos digitales de 2020 y el censo de frutales de 2021 como referencia. Las imágenes se procesan en teselas de 1024×1024 píxeles a 0,25 m/píxel (256 m × 256 m sobre el terreno), con una única caja delimitadora que cubre toda la tesela como prompt. El modelo devuelve una puntuación de probabilidad de frutal por píxel.
+El modelo parte del checkpoint `sam2.1_hiera_base_plus.pt` (80,9 millones de parámetros) y solo se reentrena el codificador de imágenes (69,1 millones de parámetros, todos los pesos, sin adaptadores); el codificador de prompts y el decodificador de máscaras permanecen tal y como los publicó Meta. La entrada es un mosaico RGB de 1024 x 1024 píxeles a 0,25 m/píxel (256 m x 256 m sobre el terreno), y la salida es una puntuación de orquídea por píxel.
 
-Es relevante porque demuestra que un ajuste fino ligero de SAM 2.1 (solo el codificador de imágenes, 69,1M de parámetros) puede igualar la precisión de enfoques anteriores basados en SAM v1 con adaptadores LoRA, reduciendo el tiempo de inferencia en aproximadamente un 30%. Con 80,9M de parámetros totales y licencia Apache-2.0, es un modelo compacto y desplegable para flujos de trabajo de SIG.
+La relevancia actual del modelo reside en su aplicación práctica: es el modelo por defecto del plugin de QGIS del proyecto, que localiza estos prados en imágenes aéreas para su inventario y seguimiento. Sobre el vuelo de 2025 del LGL alcanza un IoU agrupado de 0,601 en una región de calibración no vista durante el entrenamiento, frente a 0,552 de la versión anterior entrenada solo con el vuelo de 2017.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | SAM 2.1 (Hiera image encoder con feature pyramid neck, prompt encoder y mask decoder) |
-| Parámetros totales | 80,9M (codificador de imagen: 69,1M) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de 1024×1024 px) |
-| Tipos de cuantización | no disponible (pesos publicados en float32) |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Arquitectura | SAM 2.1 hiera-b+ (codificador de imágenes Hiera con cuello de pirámide de características, codificador de prompts y decodificador de máscaras) |
+| Parametros totales | 80,9 millones |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de 1024 x 1024 píxeles) |
+| Tipos de cuantizacion | no disponible (pesos en float32) |
+| Idiomas soportados | no disponible (modelo de segmentación de imágenes, no lingüístico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch state dict (`.pt`, 324 MB, float32; SHA-256 `f88712d2...2d69c9`) |
+| Formato de pesos | PyTorch state dict (`.pt`), float32, 324 MB |
+| Parametros entrenados | 69,1 millones (solo el codificador de imágenes) |
+| Resolución de entrada | 1024 x 1024 px a 0,25 m/px (256 m x 256 m en el terreno) |
+| Prompt | una caja delimitadora que cubre todo el mosaico |
+| Salida | puntuación de orquídea por píxel (logit); orquídea si la puntuación supera 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint `sam2.1_hiera_base_plus.pt` de Meta. La arquitectura es la de SAM 2.1: un codificador de imágenes Hiera con cuello de pirámide de características (69,1M de parámetros), un codificador de prompts y un decodificador de máscaras. Los módulos de memoria de vídeo de SAM 2 no se utilizan para imágenes individuales. Solo se entrenó el codificador de imágenes (todos sus pesos, sin adaptadores); el codificador de prompts y el decodificador de máscaras permanecen tal como los publicó Meta.
+La arquitectura es SAM 2.1 en tamaño hiera-b+, con un codificador de imágenes Hiera y cuello de pirámide de características de 69,1 millones de parámetros, más un codificador de prompts y un decodificador de máscaras que se mantienen congelados tal y como los publicó Meta. Los módulos de memoria de vídeo no se utilizan para imágenes individuales. El ajuste fino entrena únicamente el codificador de imágenes, con todos los pesos y sin adaptadores.
 
-El entrenamiento se realizó sobre 27.133 teselas (6.541 con presencia de frutal) procedentes de 1.778 km², con imágenes DOP 2020 RGB a 0,20 m remuestreadas bilinealmente a 0,25 m y etiquetas del censo RVNA 2021 (13.083 polígonos). Se usó una NVIDIA Tesla V100-SXM2 de 32 GB, 27.981 pasos de optimizador con batch de 4 teselas (112.000 vistas de tesela), 4,75 h de entrenamiento en precisión mixta (float16 autocast). Optimizador AdamW con weight decay 0,1 (sin decaimiento en sesgos y layer norms), learning rate 5,5e-5 con decaimiento coseno hasta 5,5e-6 y decaimiento por capas de 0,87 por bloque del codificador. El recorte de gradiente fue de norma global 0,1. La separación entre entrenamiento, calibración y test se hizo sobre el terreno (no por teselas), con un búfer de 256 m alrededor de los bloques de calibración y test para evitar fugas de información.
+El entrenamiento se realizó sobre 1.778 km² del Regionalverband Neckar-Alb (RVNA), utilizando dos vuelos de ortofotos digitales del LGL (2017 y 2025) remuestreados bilinealmente a 0,25 m/px, con la encuesta de orquídeas del RVNA de 2021 (13.083 polígonos) como referencia rasterizada. Se usaron 27.936 pasos de optimizador con lote de 4 mosaicos (112.000 vistas de mosaico), una NVIDIA Tesla V100-SXM2 de 32 GB, precisión mixta (float16 autocast), optimizador AdamW con weight decay 0,1, tasa de aprendizaje 5,5e-5 con decaimiento coseno hasta 5,5e-6, decaimiento por capas de 0,87 por bloque del codificador y recorte de gradiente con norma global 0,1. La función de pérdida combina entropía cruzada binaria por píxel (peso 29,75) y Dice (peso 1), aplicada tanto sobre el prompt de caja como sobre un paso simulado de clic de corrección; en los mosaicos sin orquídeas la entropía cruzada se aplica con un peso de 0,3 respecto a un mosaico con orquídeas. El tiempo de pared fue de aproximadamente 5,4 horas con validación periódica.
+
+La separación entre entrenamiento, calibración y prueba se dibuja sobre el terreno, no por mosaico, de modo que ninguna parcela aparece en dos conjuntos: 1.778 km² de entrenamiento (27.133 mosaicos, 6.541 con orquídeas), 123 km² de sonda de entrenamiento, 113 km² de calibración y 113 km² de prueba reservada, con un búfer de 256 m alrededor de los bloques de calibración y prueba que no se usa para nada.
 
 ## Capacidades
 
-- Segmentación semántica binaria de prados de frutales tradicionales (Streuobstwiesen) en ortofotos RGB aéreas.
-- Procesamiento de teselas de 1024×1024 px a 0,25 m/píxel (256 m × 256 m sobre el terreno).
-- Prompt mediante una única caja delimitadora que cubre toda la tesela (mismo esquema en entrenamiento y uso).
-- Salida de puntuación logit por píxel; umbral de decisión de 0,03 (prácticamente indistinguible de 0).
-- Detección de parcelas pequeñas: encuentra el 82% de las parcelas de frutal menores de 0,5 ha en la región de calibración y el 84% en la región de test.
-- Integración con el plugin QGIS del proyecto qgis-segment, el servicio de inferencia y la interfaz de línea de comandos (`python -m streuobst.inference.inference --model sam2.1-25cm`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es un modelo puramente visual.
+- Segmentación de imágenes aéreas RGB para detectar prados de frutales tradicionales (Streuobstwiesen).
+- Segmentación guiada por prompt de caja delimitadora que cubre todo el mosaico de entrada.
+- Salida de puntuación por píxel (logit) con polaridad positiva para orquídea, umbral de decisión configurable.
+- Manejo de mosaicos sin orquídeas: el modelo aprende a devolver vacío en ellos.
+- Paso simulado de clic de corrección durante el entrenamiento, lo que permite refinar la máscara con clics adicionales.
+- Integración con el plugin de QGIS del proyecto qgis-segment, el servicio de inferencia y la interfaz de línea de comandos.
+- Capacidades multilingües: no aplica (modelo de visión).
+- Tool calling / function calling: no aplica.
+- Modo thinking, visión general, audio: no disponible; el modelo está especializado en un único dominio de teledetección.
 
 ## Casos de uso
 
-- Cartografía de hábitats agrarios: inventariar y delimitar prados de frutales tradicionales a escala regional a partir de ortofotos, sustituyendo la digitalización manual de polígonos y reduciendo el coste de actualización de censos.
-- Planificación territorial y conservación: identificar parcelas de alto valor ecológico para programas de protección, subvenciones agroambientales o evaluación de impacto ambiental, usando la salida por píxel como capa vectorizable en un SIG.
-- Monitorización de cambios: comparar segmentaciones sobre ortofotos de distintos años para detectar pérdida o recuperación de superficie de frutales, aprovechando que el modelo trabaja sobre una cuadrícula fija de teselas.
-- Integración en QGIS: usar el modelo como capa de segmentación dentro del plugin qgis-segment, permitiendo a técnicos sin formación en aprendizaje automático ejecutar la detección directamente en su entorno de trabajo habitual.
-- Generación de capas auxiliares para modelos posteriores: producir máscaras de frutal que alimenten clasificadores de cultivos, modelos de biomasa o análisis de conectividad ecológica del paisaje.
-- Automatización de flujos de teledetección: desplegar el modelo en un servicio de inferencia o pipeline por lotes que procese mosaicos completos de ortofotos, dado su reducido tamaño (80,9M de parámetros) y su menor tiempo de inferencia frente a SAM v1 con LoRA.
-- Validación de censos existentes: contrastar los polígonos del censo oficial con las predicciones del modelo para detectar omisiones o discrepancias en la cartografía de referencia.
+- Inventario de prados de frutales tradicionales: el modelo segmenta automáticamente las Streuobstwiesen en ortofotos aéreas de 0,25 m/px, lo que permite generar inventarios actualizados a escala regional sin digitalización manual.
+- Seguimiento temporal de la superficie de orquídeas: al funcionar sobre los vuelos de 2017 y 2025 del LGL, permite comparar la evolución de la superficie de estos hábitats entre ambas fechas y detectar pérdidas o ganancias.
+- Integración en el plugin de QGIS: el modelo es el predeterminado del plugin qgis-segment, de modo que técnicos y planificadores pueden ejecutar la segmentación directamente en su entorno SIG habitual.
+- Planificación de conservación y subvenciones agrícolas: la identificación precisa de parcelas de frutales tradicionales sirve para orientar ayudas agroambientales y programas de conservación del paisaje.
+- Procesamiento por lotes a escala comarcal: con mosaicos de 256 m y una cuadrícula fija compartida entre vuelos, se pueden procesar grandes extensiones de forma sistemática mediante el servicio de inferencia o la CLI.
+- Investigación en teledetección: el modelo y su partición de datos por terreno sirven como referencia reproducible para evaluar técnicas de segmentación de coberturas arbóreas en imágenes aéreas.
+- Control de calidad asistido por clic: el paso de corrección con clic permite a un operador refinar máscaras dudosas sobre la salida inicial del modelo.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Métrica | Resultado |
-|---|---|---|
-| Calibración (3 semillas de entrenamiento) | IoU agrupado | 0,655 |
-| Calibración | Parcelas < 0,5 ha encontradas | 82% |
-| Test retenido (evaluación única) | IoU | 0,622 |
-| Test retenido | Parcelas < 0,5 ha encontradas | 84% |
-| Test retenido (comparación, 3 semillas) | IoU SAM 2.1 vs SAM v1+LoRA | 0,620 vs 0,616 (una pasada) |
-| Inferencia | Tiempo relativo | ~30% menos que SAM v1+LoRA |
+Resultados publicados en la model card, medidos a través del procesamiento propio del plugin sobre la región de calibración y la prueba reservada:
+
+| Region | Vuelo | IoU agrupado (este modelo) | IoU agrupado (version anterior) |
+|---|---|---|---|
+| Calibracion (no vista en entrenamiento) | 2025 | 0,601 | 0,552 |
+| Prueba reservada | 2025 | 0,582 | 0,514 |
+| Prueba reservada | 2017 | 0,616 | 0,622 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que se trata de un modelo de segmentación de imágenes y no de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene 80,9M de parámetros en float32 (324 MB de pesos); la inferencia cabe holgadamente en GPUs de consumo, con un uso de VRAM de pocos GB incluyendo activaciones para teselas de 1024×1024.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para inferencia; el entrenamiento se realizó en una NVIDIA Tesla V100-SXM2 de 32 GB, pero no es necesaria para uso en producción.
-- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 y similares.
-- Opciones de despliegue: el proyecto proporciona un servicio de inferencia propio, el plugin QGIS y una CLI (`python -m streuobst.inference.inference`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no se publican cifras absolutas; solo se indica que SAM 2.1 requiere aproximadamente un 30% menos de tiempo de inferencia que SAM v1 con adaptadores LoRA en la misma partición.
+- VRAM estimada para inferencia: los pesos ocupan 324 MB en float32; con activaciones para mosaicos de 1024 x 1024 px se estima un consumo moderado, aunque no se especifica una cifra exacta en la información disponible.
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA Tesla V100-SXM2 de 32 GB; para inferencia es suficiente una GPU mucho menor.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer con al menos unos pocos GB de VRAM, dado el tamaño reducido del modelo (80,9 M de parámetros).
+- Opciones de despliegue: el proyecto ofrece un servicio de inferencia propio, una interfaz de línea de comandos (`python -m streuobst.inference.inference --model sam2.1-25cm`) y el plugin de QGIS; la carga se realiza con `streuobst.inference.model_specs.load_model("sam2.1-25cm")`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | IoU en test | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Streuobst SAM 2.1 25 cm (este modelo) | 80,9M | 1024×1024 px a 0,25 m/px | 0,622 | Apache-2.0 | Hugging Face |
-| SAM v1 + LoRA (modelo previo del proyecto) | no disponible | misma entrada | 0,616 | no disponible | no disponible |
-| SAM 2.1 hiera-b+ base (Meta, sin ajustar) | 80,9M | 1024×1024 px | no disponible | Apache-2.0 | Hugging Face (facebook/sam2.1-hiera-base-plus) |
+| streuobst-sam2.1-25cm | 80,9 M (69,1 M entrenados) | 1024 x 1024 px a 0,25 m/px | IoU 0,601 en calibracion (vuelo 2025) | Apache-2.0 | Hugging Face |
+| SAM 2.1 hiera-b+ (Meta, base) | 80,9 M | 1024 x 1024 px | No especializado en orquídeas; sin datos de IoU en este dominio | Apache-2.0 | Hugging Face |
+| Version anterior del proyecto (solo vuelo 2017) | no disponible | 1024 x 1024 px a 0,25 m/px | IoU 0,552 en calibracion (vuelo 2025) | Apache-2.0 | No disponible |
+
+No se dispone de datos de otros modelos comparables de segmentación de orquídeas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente sobre ortofotos de Baden-Württemberg (DOP 2020, 0,25 m/px) y el censo RVNA 2021; su generalización a otras regiones, sensores, resoluciones o fechas no está validada.
-- El esquema de prompt es fijo: una caja que cubre toda la tesela. No se ha validado con prompts de punto, cajas parciales ni entradas de otra resolución.
-- La salida es binaria (frutal / no frutal) con un umbral de 0,03; no distingue tipos de frutal ni otras clases de cubierta.
-- Riesgo de falsos positivos y negativos en parcelas pequeñas o con mezcla de cubiertas; el propio modelo reporta que encuentra el 82-84% de las parcelas menores de 0,5 ha, lo que implica omisiones.
-- No hay datos publicados sobre sesgos geográficos o de sensor más allá de la región de entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero el repositorio incluye ficheros `LICENSE` y `NOTICE` que deben conservarse con cada copia de los pesos.
-- El código del proyecto (plugin QGIS, servicio de inferencia) aún no era público en el momento de la model card; las rutas `config/...` y `models/...` se refieren a un repositorio que se enlazará cuando esté disponible.
+- El modelo está especializado exclusivamente en la detección de prados de frutales tradicionales en ortofotos RGB de la región de Neckar-Alb; su generalización a otras regiones, sensores o resoluciones no está garantizada.
+- La entrada debe ser un mosaico RGB de 1024 x 1024 px a 0,25 m/px; las imágenes de otras resoluciones deben remuestrearse, lo que puede afectar al rendimiento.
+- El prompt es siempre una caja que cubre todo el mosaico; no se ha validado su comportamiento con otros tipos de prompt.
+- Riesgo de falsos positivos y negativos en parcelas con coberturas arbóreas similares (otros tipos de árboles, setos, bosques) o en mosaicos con mezcla de usos del suelo.
+- La separación de datos por terreno mitiga la fuga de información, pero el rendimiento en regiones fuera del RVNA no se ha evaluado.
+- Sesgos conocidos: no se documentan sesgos específicos más allá de la dependencia del dominio geográfico y del tipo de imagen aérea.
+- Licencia Apache-2.0, que permite uso comercial; deben conservarse los archivos `LICENSE` y `NOTICE` con cada copia de los pesos.
+- El modelo base SAM 2.1 y sus módulos de memoria de vídeo no se utilizan para imágenes individuales; el modelo no está pensado para vídeo.
+- No se han publicado resultados de latencia, throughput ni cuantización, lo que limita la planificación de despliegues en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aai-institute/streuobst-sam2.1-25cm
-- Modelo base: https://huggingface.co/facebook/sam2.1-hiera-base-plus
-- Paper SAM 2 (Ravi et al., 2024): no disponible en la información proporcionada
-- Repositorio del proyecto qgis-segment: no disponible (pendiente de publicación según la model card)
-- appliedAI Institute for Europe: no disponible en la información proporcionada
+- Modelo base SAM 2.1 hiera-b+ de Meta: https://huggingface.co/facebook/sam2.1-hiera-base-plus
+- Paper de SAM 2 (Ravi et al., 2024, "SAM 2: Segment Anything in Images and Videos"): no disponible en la información proporcionada
+- Repositorio del proyecto qgis-segment: no disponible (el autor indica que se enlazará cuando sea público)
+- Plugin de QGIS del proyecto: no disponible en la información proporcionada
+- Datos de ortofotos del LGL (open data de Baden-Wurtemberg): no disponible en la información proporcionada

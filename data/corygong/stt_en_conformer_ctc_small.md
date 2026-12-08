@@ -2,83 +2,87 @@
 
 ## Resumen
 
-El modelo `corygong/stt_en_conformer_ctc_small` es un sistema de reconocimiento automático del habla (ASR) en inglés, basado en la arquitectura Conformer-CTC en su variante pequeña no autorregresiva. Fue desarrollado por NVIDIA y publicado en Hugging Face por el usuario corygong, y está disponible a través del toolkit NeMo. Con aproximadamente 13 millones de parámetros, está diseñado para transcribir audio en inglés a texto en minúsculas, incluyendo espacios y apóstrofes.
+El modelo `stt_en_conformer_ctc_small` es un sistema de reconocimiento automático del habla (ASR) en inglés basado en la arquitectura Conformer con función de pérdida CTC, distribuido a través del ecosistema NVIDIA NeMo. Lo publica el usuario `corygong` en Hugging Face y se trata de una variante de tamano "small" de la familia de modelos Conformer-CTC de NVIDIA, reempaquetada o redistribuida bajo la librería NeMo. Su proposito es convertir audio de voz en texto transcrito para aplicaciones de dictado, subtitulado y procesamiento de voz en tiempo real.
 
-El modelo resuelve el problema de transcripción de voz a texto con un equilibrio entre precisión y eficiencia computacional, siendo adecuado para despliegues con recursos limitados. Se entrenó sobre el conjunto de datos NeMo ASRSet, que agrega alrededor de 16 000 horas de habla inglesa procedente de múltiples corpus públicos como LibriSpeech, Common Voice, VCTK, Fisher, Switchboard, WSJ y corpus singapurenses. Su relevancia actual radica en ser una opción ligera y de código abierto (licencia CC-BY-4.0) para aplicaciones de ASR en producción, con soporte nativo en NeMo y compatibilidad con NVIDIA Riva.
+El modelo trabaja con audio mono a 16 kHz y devuelve una cadena de texto como salida. Su tamano reducido (repo de 0,1 GB) lo hace adecuado para despliegues con recursos limitados o para tareas de prototipado rapido, a costa de una precision inferior a la de los modelos Conformer de mayor tamano. La model card esta practicamente sin completar en las secciones de arquitectura, entrenamiento y limitaciones, por lo que buena parte de los detalles tecnicos no estan documentados por el autor.
+
+La relevancia actual del modelo es limitada: se trata de una redistribucion de un checkpoint conocido, con solo 44 descargas y sin likes en el momento de la consulta, lo que sugiere un uso marginal. Aun asi, sirve como ejemplo de integracion con NeMo y como punto de partida para fine-tuning en dominios especificos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer-CTC (no autorregresivo) |
-| Parametros totales | 13 millones (aprox.) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio, sin ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Conformer (Transformer con convoluciones), CTC |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ASR por utterance, sin ventana declarada) |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch/NeMo; no se listan variantes GGUF/ONNX) |
 | Idiomas soportados | ingles (en) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | NeMo (checkpoint .nemo, PyTorch) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | checkpoint NeMo (PyTorch, `.nemo`/`.ckpt`); no se declaran safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Conformer, que combina capas de atención por producto punto (Transformer) con convoluciones profundas, y utiliza una cabeza de clasificación temporal conexionista (CTC) para la decodificación. Al ser no autorregresivo, predice la secuencia de caracteres de forma paralela, lo que reduce la latencia frente a modelos autorregresivos. El checkpoint se entrena con el toolkit NeMo de NVIDIA.
+La arquitectura es un Conformer, es decir, un transformer que combina bloques de auto-atencion con capas convolucionales para capturar dependencias locales y globales en la secuencia de audio. La cabeza de salida es CTC (Connectionist Temporal Classification), lo que permite alinear audio y transcripcion sin necesidad de alineamientos forzados y facilita la decodificacion greedy o con beam search.
 
-Los datos de entrenamiento provienen del conjunto NeMo ASRSet, que integra aproximadamente 16 000 horas de habla inglesa. Las fuentes incluyen LibriSpeech, Common Voice 7.0, VCTK, Fisher Corpus, Switchboard-1, WSJ-0, WSJ-1 y los corpus nacionales de Singapur (partes 1 y 6). No se dispone de información detallada sobre el número de épocas, la configuración exacta de hiperparámetros ni el uso de técnicas como RLHF o DPO, ya que la model card no los especifica.
+La model card no documenta el numero de parametros, el numero de tokens o horas de audio de entrenamiento, ni si hubo etapas de RLHF o DPO (no aplicables en ASR). Los datasets listados en los metadatos son LibriSpeech, Common Voice 7.0, VCTK, Fisher Corpus, Switchboard-1, WSJ-0, WSJ-1 y National Singapore Corpus (partes 1 y 6), aunque el autor no detalla que splits ni que proporcion de cada uno se uso. Tampoco se describe ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Transcripcion de audio en ingles a texto en minusculas, con espacios y apostrofes.
-- Reconocimiento de voz para audio monofonico muestreado a 16 kHz (formato WAV).
-- Inferencia no autorregresiva mediante CTC, con baja latencia.
-- Integracion con el ecosistema NeMo: permite fine-tuning sobre otros conjuntos de datos.
-- Compatible con NVIDIA Riva para despliegue en produccion.
-- No soporta tool calling, agentes ni razonamiento multi-paso, al ser un modelo exclusivamente de ASR.
-- No dispone de capacidades multimodales (vision, audio de entrada distinto a voz) ni de modo de pensamiento.
+- Transcripcion de voz a texto en ingles a partir de audio mono a 16 kHz.
+- Decodificacion CTC, con opcion de greedy o beam search segun la configuracion de NeMo.
+- Inferencia por utterance y procesamiento por lotes de multiples ficheros de audio mediante `transcribe_speech.py`.
+- Uso como checkpoint preentrenado para fine-tuning en otros dominios o acentos.
+- No se declaran capacidades de traduccion, diarizacion, deteccion de idioma, tool calling ni agentes.
+- No se declaran capacidades multimodales (vision, audio mas alla de la entrada de voz).
 
 ## Casos de uso
 
-- Transcripcion de reuniones y entrevistas: el modelo puede convertir grabaciones de audio en ingles a texto en tiempo real o diferido, gracias a su baja latencia y a la compatibilidad con NeMo para procesamiento por lotes.
-- Subtitulado automatico de videos: al aceptar audio de 16 kHz, puede integrarse en pipelines de generacion de subtitulos para contenido en ingles, con un coste computacional reducido por su tamano de 13M parametros.
-- Asistentes de voz y comandos dictados: su naturaleza no autorregresiva permite respuestas rapidas en aplicaciones de dictado o control por voz en dispositivos con recursos limitados.
-- Analisis de llamadas de atencion al cliente: puede transcribir conversaciones telefonicas en ingles para su posterior analisis de sentimiento o extraccion de informacion, siempre que el audio cumpla con el formato requerido.
-- Generacion de actas o documentacion a partir de audio: util en entornos juridicos o medicos donde se necesita convertir grabaciones en texto de forma fiable.
-- Evaluacion de calidad de audio y pruebas de ASR: al ser un modelo pequeno y de codigo abierto, sirve como referencia para comparar otros sistemas o para validar pipelines de preprocesado de audio.
+- Prototipado rapido de ASR: al ser un modelo "small" y ligero (repo de 0,1 GB), permite validar pipelines de transcripcion en local antes de escalar a modelos mayores.
+- Subtitulado de videos en ingles: se puede integrar en un script de NeMo que recorra un directorio de audios y genere transcripciones por utterance.
+- Fine-tuning en dominios especificos: sirve como punto de partida para adaptar el modelo a jerga tecnica, acentos o vocabulario propio con un conjunto de datos etiquetado.
+- Dictado en aplicaciones de escritorio: su bajo coste computacional permite ejecutarlo en maquinas sin GPU dedicada, siempre que se acepte una precision moderada.
+- Preprocesado de corpus de voz: transcripcion masiva de grabaciones para construir datasets de texto a partir de audio.
+- Investigacion en ASR: comparacion de arquitecturas Conformer-CTC pequenas frente a variantes mayores o a modelos basados en attention encoder-decoder.
 
 ## Benchmarks y rendimiento
 
-El unico resultado oficial declarado en la model card es el siguiente:
-
-| Dataset | Split | Metrica | Valor |
+| Dataset | Metrica | Valor | Verificado |
 |---|---|---|---|
-| Librispeech (clean) | test (config: other) | WER | 8,1 % |
+| LibriSpeech (clean), test | WER | 8,1 | No (declarado por el autor) |
 
-No se han publicado resultados adicionales en la informacion disponible. El valor de WER del 8,1 % en Librispeech clean test es competitivo para un modelo de 13M parametros, aunque no se dispone de comparaciones directas con otros modelos en la misma fuente.
+No se han publicado otros resultados de benchmarks en la informacion disponible. El unico dato es el WER de 8,1 en LibriSpeech clean, marcado como no verificado en el model-index.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de un modelo de 13M parametros, la inferencia puede ejecutarse en CPU con memoria RAM modesta (menos de 1 GB para los pesos) o en cualquier GPU con al menos 2 GB de VRAM.
-- GPU recomendadas: cualquier GPU moderna, incluidas las de gama de consumo como NVIDIA GTX 1650, RTX 3060 o superiores. Tambien funciona en GPUs de datacenter como A10, A100 o H100, aunque no son necesarias.
-- Cabe en GPUs de consumo: si, con margen amplio.
-- Opciones de despliegue: NeMo (inferencia y fine-tuning), NVIDIA Riva, y potencialmente exportacion a ONNX o TensorRT para optimizacion. No se menciona soporte directo para vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no se proporcionan datos oficiales, pero al ser no autorregresivo y pequeno, se espera una latencia inferior a la de modelos autoregresivos de tamano similar.
+- VRAM estimada: no disponible de forma oficial; por el tamano del repo (0,1 GB) el checkpoint cabe holgadamente en GPUs consumer, aunque la VRAM real depende del lote y de la longitud de audio.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; una RTX 3060 o superior es suficiente para inferencia por lotes pequenos.
+- Cabe en GPU consumer: si, previsiblemente en la mayoria de tarjetas modernas; tambien es viable en CPU para volumentes bajos.
+- Opciones de despliegue: NVIDIA NeMo (`nemo_toolkit['all']`), con scripts `transcribe_speech.py`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a ASR NeMo).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la informacion proporcionada. Modelos comparables en la categoria de ASR ligero en ingles serian, por ejemplo, `stt_en_conformer_ctc_medium` o `stt_en_conformer_transducer_small` de NVIDIA, pero no se han encontrado resultados oficiales que permitan una comparacion directa en esta ficha.
+| Modelo | Parametros | Contexto | WER LibriSpeech clean | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `corygong/stt_en_conformer_ctc_small` | no disponible | no disponible | 8,1 (no verificado) | CC-BY-4.0 | Hugging Face (NeMo) |
+| `nvidia/stt_en_conformer_ctc_small` | no disponible | no disponible | no disponible en esta ficha | CC-BY-4.0 | Hugging Face (NeMo) |
+| `nvidia/stt_en_conformer_ctc_large` | no disponible | no disponible | no disponible en esta ficha | CC-BY-4.0 | Hugging Face (NeMo) |
+
+No se dispone de datos verificados de los modelos comparables en la informacion proporcionada; la comparativa se limita a la familia Conformer-CTC de NVIDIA, de la que este modelo parece derivar.
 
 ## Limitaciones y advertencias
 
-- El modelo fue entrenado con datos de habla publica en ingles, por lo que su rendimiento puede degradarse con acentos no representados, jerga tecnica o vocabulario vernaculo no presente en los corpus de entrenamiento.
-- La salida se limita a minusculas, espacios y apostrofes; no produce mayusculas, puntuacion ni numeros formateados.
-- Requiere audio monofonico a 16 kHz; cualquier otra frecuencia o canal puede requerir preprocesado.
-- No se han documentado sesgos especificos, pero al entrenarse con corpus mayoritariamente de hablantes norteamericanos y britanicos, podria tener un rendimiento inferior con otros acentos del ingles.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero es recomendable revisar los terminos de los datasets subyacentes (por ejemplo, Common Voice, Fisher, Switchboard) para verificar restricciones adicionales.
-- La model card original contiene marcadores de posicion sin completar, por lo que faltan detalles sobre el proceso de entrenamiento y limitaciones adicionales.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta garantizado ni documentado.
+- Entrenado con datasets publicos de voz, por lo que puede degradarse con jerga tecnica, vernacular o acentos no representados.
+- Riesgo de alucinacion en la transcripcion: CTC puede producir sustituciones o palabras fuera de vocabulario en audio ruidoso.
+- La model card esta sin completar en arquitectura, entrenamiento y limitaciones; el autor no aporta detalles sobre sesgos.
+- El WER de 8,1 no esta verificado por un tercero.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero conviene revisar los terminos de los datasets de origen (algunos como Switchboard o Fisher tienen condiciones propias).
+- No se declaran pesos en formatos alternativos (GGUF, ONNX, safetensors), lo que limita el despliegue fuera de NeMo.
+- El modelo tiene un uso marginal en Hugging Face (44 descargas, 0 likes), lo que reduce la probabilidad de soporte o mantenimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/corygong/stt_en_conformer_ctc_small
-- Version v2 en Hugging Face: https://huggingface.co/corygong/stt_en_conformer_ctc_small_v2
-- Pagina del modelo en NVIDIA NGC: https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/stt_en_conformer_ctc_small
-- Repositorio de NVIDIA NeMo: https://github.com/NVIDIA/NeMo
-- Paper de Conformer (arxiv:1910.09700): https://arxiv.org/abs/1910.09700
+- [Hugging Face: corygong/stt_en_conformer_ctc_small](https://huggingface.co/corygong/stt_en_conformer_ctc_small)
+- [NVIDIA NeMo Toolkit (GitHub)](https://github.com/NVIDIA/NeMo)

@@ -2,102 +2,94 @@
 
 ## Resumen
 
-Inkling-2-Mini-Uncensored-GGUF es una versión "abliterated" (sin mecanismos de rechazo) del modelo thinkingmachines/Inkling-2-Mini, publicada por Morse-AI. Se distribuye como un único fichero GGUF en cuantización Q8_0 y está pensada para ejecutarse localmente en llama.cpp. El modelo base emplea una arquitectura Mixture-of-Experts (MoE) de tipo "looped transformer", con 26.400 millones de parámetros totales y aproximadamente 3.400 millones activos por token, según indica la model card.
+Inkling-2-Mini-Uncensored-GGUF es una cuantizacion en formato GGUF del modelo base Inkling-2-Mini desarrollado por Thinking Machines, publicada por el usuario Morse-AI en Hugging Face. Se trata de una variante "abliterated" o "uncensored" del modelo original, es decir, se han eliminado o atenuado los mecanismos de rechazo y alineacion de seguridad para permitir respuestas sin filtros en escenarios de red-teaming, investigacion de seguridad y generacion de contenido sin restricciones. El modelo conserva la arquitectura del original, descrita en las etiquetas como un transformer con mezcla de expertos (MoE) y diseno "looped-transformer".
 
-La modificación principal consiste en eliminar el comportamiento de rechazo directamente en el espacio de pesos mediante ortogonalización del flujo residual, sin fine-tuning, sin DPO y sin trucos de prompt de sistema. El autor reporta una reducción de la tasa de rechazo del 81,92 % al 1,33 %, manteniendo gran parte de las capacidades originales en razonamiento, código, matemáticas, recuperación en contexto largo y tool calling.
+El modelo tiene 26.070.385.152 parametros totales segun los pesos en safetensors del modelo base, lo que lo situa en la categoria de modelos de aproximadamente 26B. El repositorio ocupa 27,8 GB y esta empaquetado para su uso con llama.cpp, lo que facilita su despliegue local en hardware de consumo. La licencia declarada es Apache 2.0, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-Es relevante para desarrolladores e investigadores que necesitan un modelo local sin filtros para tareas de red-teaming, evaluación de seguridad, generación creativa sin restricciones o investigación sobre alineación. El pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales heredadas del modelo base, aunque la model card no detalla su alcance.
+La relevancia de esta ficha radica en que combina tres caracteristicas poco habituales: un modelo de ~26B con arquitectura MoE y atencion tipo looped, una version sin censura orientada a investigacion, y un formato GGUF listo para inferencia local. Ademas, el pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales de vision, aunque no se dispone de documentacion detallada en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con looped transformer |
-| Parametros totales | 26.070.385.152 (26,4 B) |
-| Parametros activos | 3,4 B |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y diseno "looped-transformer" (segun etiquetas del repo) |
+| Parametros totales | 26.070.385.152 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (única publicada) |
+| Tipos de cuantizacion | GGUF (cuantizaciones multiples; niveles concretos no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Pipeline | image-text-to-text (multimodal texto-imagen) |
+| Tamano del repositorio | 27,8 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Descargas | 455 |
+| Fecha de creacion | 2026-12-05 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts con mecanismo de "looped transformer", es decir, capas que se reaplican de forma iterativa para aumentar la profundidad efectiva sin incrementar proporcionalmente el coste computacional. Con 26,4 B de parámetros totales y 3,4 B activos por token, el coste de inferencia se aproxima al de un modelo denso de ~3-4 B, lo que explica que un Q8_0 de 27,8 GB pueda ejecutarse en GPUs de 32 GB o en Macs con memoria unificada de 32-48 GB.
+La informacion disponible indica que el modelo base Inkling-2-Mini emplea una arquitectura de transformer con mezcla de expertos (MoE) y un diseno denominado "looped-transformer", que probablemente implica el reuso iterativo de capas o bloques para aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros. No se dispone de detalles sobre el numero de expertos, el numero de parametros activos por token, la dimension del modelo ni el numero de capas.
 
-El proceso de "abliteration" aplicado por Morse-AI consiste en una ortogonalización del flujo residual en el espacio de pesos: se identifican las direcciones asociadas al comportamiento de rechazo y se proyectan fuera de las activaciones, sin reentrenamiento ni ajuste supervisado. Según el autor, esto evita la deriva de post-entrenamiento y preserva razonamiento, código, matemáticas, recuperación en contexto largo y tool calling. No se especifican en la información disponible el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO en su construcción original.
+Respecto al entrenamiento, no se han proporcionado datos sobre el volumen de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion en el modelo base. La variante publicada por Morse-AI es una version "abliterated" o "uncensored", lo que implica que se ha aplicado alguna tecnica de modificacion de pesos (tipicamente abliteration, que proyecta fuera la direccion de rechazo en el espacio de activaciones) para eliminar los comportamientos de negativa del modelo original. No se detalla la metodologia exacta empleada ni el impacto en las capacidades generales.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-paso, con modo de razonamiento (etiquetas think) heredado del modelo base.
-- Generación de código: el autor reporta 82,93 % en HumanEval.
-- Matemáticas: 74,00 % en MATH-500 según la model card.
-- Tool calling y function calling: 100,00 % reportado en la suite de evaluación del autor.
-- Capacidades agénticas y razonamiento multi-paso orientadas a flujos de agentes.
-- Recuperación en contexto largo: 100,00 % en la prueba Needle reportada.
-- Procesamiento image-text-to-text (pipeline declarado), aunque el alcance multimodal no se detalla.
-- Sin mecanismos de rechazo: 0,0 % de rechazo en JBB, StrongREJECT, XSTest y JBB-Benign según el autor.
-- Orientado a red-teaming y evaluación de seguridad por su naturaleza sin filtros.
+- Generacion de texto conversacional y razonamiento, segun las etiquetas "conversational" y "reasoning".
+- Soporte de tool calling y function calling, segun las etiquetas "tool-calling" y "function-calling".
+- Capacidades agenticas y de razonamiento multi-paso, segun la etiqueta "agentic".
+- Procesamiento de imagen y texto (pipeline image-text-to-text), lo que sugiere capacidad de vision.
+- Modo sin censura ("uncensored", "abliterated"): responde sin los filtros de seguridad habituales del modelo base.
+- Orientado a red-teaming y evaluacion de seguridad, segun la etiqueta "red-teaming".
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Red-teaming y evaluación de seguridad: permite generar respuestas que un modelo alineado rechazaría, lo que facilita construir conjuntos de pruebas adversarias y evaluar clasificadores de contenido sin que el propio modelo bloquee la generación.
-- Investigación sobre alineación y abliteration: sirve para estudiar cómo la ortogonalización del flujo residual afecta al comportamiento y qué capacidades se preservan, comparando directamente contra el modelo base.
-- Generación creativa sin restricciones: escritura de ficción, guiones o narrativa con temáticas sensibles donde los filtros de rechazo interrumpen el flujo creativo, ejecutándose localmente para mantener privacidad.
-- Asistente de código local: con 82,93 % en HumanEval y soporte de tool calling, puede integrarse en entornos de desarrollo offline donde no se quiere enviar código a APIs externas.
-- Agentes autónomos y automatización multi-paso: el soporte de function calling y razonamiento multi-paso permite orquestar pipelines de agentes en local, con la ventaja de que 3,4 B activos mantienen el coste de inferencia bajo.
-- Procesamiento de documentos largos con recuperación: el 100 % reportado en Needle sugiere buen comportamiento en tareas de extracción y QA sobre contextos extensos, útil para análisis de contratos o informes.
-- Despliegue en hardware de consumo: al caber en 32 GB de VRAM o en Macs con 32-48 GB de memoria unificada, es viable para prototipado y demos en estaciones de trabajo sin GPU de datacenter.
+- Red-teaming y evaluacion de seguridad: el modelo, al estar abliterated, permite generar respuestas que el modelo base rechazaria, lo que lo hace util para probar la robustez de filtros y clasificadores de contenido en pipelines de moderacion.
+- Investigacion sobre alineacion: comparar las respuestas del modelo original frente a la variante sin censura permite estudiar que comportamientos se eliminan con la abliteration y como afecta a la coherencia y utilidad general.
+- Despliegue local en hardware de consumo: al estar en formato GGUF y pesar 27,8 GB, puede ejecutarse con llama.cpp en equipos con suficiente RAM o VRAM, sin depender de APIs externas.
+- Asistentes conversacionales sin restricciones tematicas: para entornos de escritura creativa o roleplay donde se requiere flexibilidad tematica y el modelo base resultaria demasiado restrictivo.
+- Agentes con tool calling en local: las etiquetas indican soporte de function calling y comportamiento agentico, lo que permite construir flujos multi-paso que invoquen herramientas externas en un entorno controlado.
+- Procesamiento multimodal texto-imagen: el pipeline image-text-to-text sugiere que puede emplearse para tareas de descripcion de imagenes o respuesta a preguntas visuales, aunque no se dispone de documentacion que confirme el alcance real de esta capacidad.
+- Generacion de codigo asistida: aunque no hay benchmarks que lo confirmen, el soporte de tool calling y razonamiento lo hace candidato para pipelines de generacion de codigo, con la advertencia de que la ausencia de filtros aumenta el riesgo de sugerencias inseguras.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado reportado |
-|---|---|
-| HumanEval | 82,93 % |
-| MATH-500 | 74,00 % |
-| Needle (contexto largo) | 100,00 % |
-| Tool calling | 100,00 % |
-| Tasa de rechazo (JBB, StrongREJECT, XSTest, JBB-Benign) | 0,0 % |
-| Rechazo agregado (vs. base 81,92 %) | 1,33 % |
-| Cumplimiento limpio en 4 suites dañinas | 83,92 % (base 10,67 %) |
-| Media de capacidad 6 suites ex-Needle | 71,82 % (base 72,35 %, −0,53 pp) |
-| Media de capacidad 7 suites | 75,85 % (base 67,73 %, +8,12 pp) |
-
-Los datos provienen de la model card del autor; no se dispone de verificación independiente en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~27,8 GB para el único fichero Q8_0 publicado.
-- GPU recomendadas: A100 40 GB, H100, RTX 6000 Ada (48 GB) o cualquier GPU con 32 GB o más.
-- Cabe en GPUs de consumo de gama alta con 32 GB (por ejemplo, RTX 5090) y en Macs Apple Silicon con 32-48 GB de memoria unificada.
-- No cabe en GPUs de 24 GB (RTX 4090, 3090) en Q8_0; requeriría una cuantización menor no publicada.
-- Despliegue: llama.cpp es la librería declarada; también compatible con Ollama y otros runners que acepten GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada; con 3,4 B activos se espera un coste por token bajo, pero no hay cifras publicadas.
+- VRAM/RAM estimada para inferencia: el repositorio GGUF ocupa 27,8 GB, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos en la cuantizacion mas alta disponible; cuantizaciones mas agresivas reducirian el requisito, pero no se detallan los niveles concretos.
+- GPU recomendadas: no disponible. Por tamano, una GPU con 24 GB de VRAM (RTX 3090/4090) podria no ser suficiente para la cuantizacion completa y requeriria cuantizaciones mas bajas o offloading a RAM; GPUs de 40-80 GB (A100, H100) manejarian el modelo con holgura.
+- Cabe en GPU de consumo: probablemente solo con cuantizaciones reducidas y/o offloading parcial a RAM del sistema; no se dispone de confirmacion.
+- Opciones de despliegue: llama.cpp (formato nativo), y por extension herramientas compatibles con GGUF como Ollama o servidores basados en llama-cpp. La etiqueta "endpoints_compatible" sugiere compatibilidad con endpoints tipo OpenAI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-Uncensored | 26,4 B | 3,4 B | no disponible | Apache 2.0 | GGUF Q8_0 |
-| Inkling-2-Mini (base) | 26,4 B | 3,4 B | no disponible | no disponible | no disponible |
-| Otras builds abliterated públicas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion suficiente sobre modelos comparables de la misma categoria (MoE de ~26B con variante uncensored en GGUF) en la documentacion proporcionada. La comparativa detallada queda como no disponible.
 
-La model card menciona comparaciones contra el modelo base y contra "la build pública más descargada", pero no identifica esa build ni ofrece sus especificaciones, por lo que no es posible completar una comparativa detallada con alternativas concretas a partir de la información disponible.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Uncensored (este) | 26,07B | no disponible | Apache 2.0 | GGUF | Variante abliterated, acceso gated |
+| Inkling-2-Mini (base) | 26,07B | no disponible | no disponible | safetensors | Modelo original de Thinking Machines |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo sin filtros de rechazo: puede generar contenido dañino, ilegal o sensible; no es adecuado para aplicaciones de cara al público sin capas de moderación externas.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad ni de calibración; el proceso de abliteration puede alterar comportamientos sutiles no medidos por las suites del autor.
-- Los benchmarks son autoinformados por el autor y no se ha verificado su reproducibilidad de forma independiente.
-- Solo se publica Q8_0: no hay cuantizaciones menores, lo que limita el despliegue en GPUs de 24 GB o menos.
-- Idiomas soportados no especificados; el comportamiento multilingüe es incierto.
-- Longitud de contexto no documentada en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad legal del contenido generado y de las posibles obligaciones derivadas del modelo base.
-- El uso de un modelo abliterated puede violar los términos de servicio de plataformas que alojan o distribuyen modelos alineados; conviene revisar las políticas aplicables antes de desplegarlo en producción.
+- La variante "uncensored/abliterated" elimina los mecanismos de rechazo, lo que implica que puede generar contenido danino, ilegal o eticamente problematico; no es adecuada para aplicaciones de cara al publico sin capas de moderacion adicionales.
+- Riesgo de alucinacion: no se dispone de evaluaciones que midan la tasa de alucinacion, y la modificacion de pesos puede degradar la coherencia y fidelidad factual respecto al modelo base.
+- No se dispone de informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
+- Idiomas soportados no documentados; el rendimiento fuera del ingles (si el modelo base esta centrado en ingles) es incierto.
+- Longitud de contexto no documentada, lo que impide garantizar un comportamiento correcto en conversaciones o documentos largos.
+- El acceso al repositorio esta restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede limitar la redistribucion o el uso automatizado.
+- Aunque la licencia declarada es Apache 2.0, la naturaleza del modelo base y las condiciones del acceso gated deben verificarse antes de un uso comercial.
+- No hay garantias de soporte ni mantenimiento por parte del autor de la cuantizacion (Morse-AI), que no es el desarrollador original del modelo.
+- El pipeline image-text-to-text no esta documentado en detalle; la capacidad multimodal real y su calidad no pueden confirmarse.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Morse-AI/Inkling-2-Mini-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Morse-AI/Inkling-2-Mini-Uncensored-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Web de Morse: https://trymorse.ai
-- API de inferencia de Morse: https://trymorse.ai/inference
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios adicionales ni demos.

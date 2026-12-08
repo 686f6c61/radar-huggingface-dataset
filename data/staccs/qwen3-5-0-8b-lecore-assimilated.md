@@ -2,87 +2,95 @@
 
 ## Resumen
 
-El modelo `staccs/Qwen3.5-0.8B-lecore-assimilated` es una variante del modelo de lenguaje Qwen3.5-0.8B (desarrollado por Alibaba) que ha sido sometido a un proceso de asimilación mediante el kit leCore/Unicron. Este proceso aplica un filtrado espectral basado en el criterio de Marchenko-Pastur a cada matriz de proyección de atención y MLP: conserva los valores singulares que se consideran estructura aprendida (outliers) y elimina el "bulk" que es indistinguible de ruido de inicialización, reconstruyendo después las matrices con las mismas formas y nombres de tensores. El resultado es un modelo que carga exactamente igual que el original con `transformers`, `llama.cpp` o cualquier otra herramienta compatible, pero con una huella de información reducida (la forma factorizada es aproximadamente 2 veces más pequeña).
+Qwen3.5-0.8B-lecore-assimilated es una variante derivada de Qwen/Qwen3.5-0.8B (Apache-2.0) publicada por el usuario staccs, que aplica una pasada del motor de compresion espectral leCore/Unicron sobre las matrices de proyeccion de atencion y MLP del modelo base. El proceso filtra cada matriz por su espectro de valores singulares usando un criterio de Marchenko-Pastur: conserva los valores singulares que sobresalen del borde de la distribucion aleatoria y descarta el grueso que resulta indistinguible del ruido de inicializacion, reconstruyendo despues los pesos en la arquitectura original. No hay reentrenamiento: los nombres y formas de los tensores se mantienen, por lo que el modelo carga igual que el original.
 
-El modelo tiene 873.438.784 parámetros (0,8B) y está licenciado bajo Apache-2.0, lo que permite uso comercial. La relevancia de esta publicación radica en que demuestra una técnica de compresión post-entrenamiento que no requiere reentrenamiento y que mantiene la perplejidad prácticamente intacta (incluso mejora ligeramente en wikitext-2). Es un experimento reproducible y auditado, con métricas de perplejidad antes y después reportadas de forma transparente. Está pensado para desarrolladores que buscan modelos pequeños y eficientes para entornos con recursos limitados, sin sacrificar la compatibilidad con el ecosistema estándar.
+El modelo tiene 873.438.784 parametros y se distribuye en safetensors, con un footprint base de 1,63 GiB y un minimo recomendado de 5 GiB de RAM/VRAM. La relevancia de esta ficha es metodologica: documenta un experimento reproducible de filtrado espectral con medicion de perplejidad antes y despues, y publica los informes por capa del filtro aplicado.
+
+La model card incluye ademas un ecosistema promocional (Qwencoin, Leanify/1, servicio aichat.fyi) que no forma parte del modelo en si y que conviene tratar con cautela. El autor declara que la unica adaptacion realizada son los pesos filtrados, sin cambios en la arquitectura ni en el vocabulario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3.5-0.8B) |
+| Arquitectura | Transformer decoder-only (Qwen3.5), sin cambios estructurales; filtrado espectral post-hoc de matrices de atencion y MLP |
 | Parametros totales | 873.438.784 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | fp16 (safetensors); forma factorizada leCore (~2x menor) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (denso y factorizado `.lecore.safetensors`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3.5-0.8B) |
+| Tipos de cuantizacion | no disponible (se distribuye en safetensors; la model card menciona compatibilidad con llama.cpp y pesos MLX, sin detallar tipos) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (dense reconstruido) + `*.lecore.safetensors` (forma factorizada U, V) + `*.unicron_report.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.5-0.8B, un transformer de 0,8B parámetros con capacidad conversacional. Sobre este, el kit leCore/Unicron aplica un filtrado espectral por capas: para cada matriz de proyección (atención y MLP), se calcula su espectro de valores singulares y se compara con la distribución de Marchenko-Pastur predicha para una matriz aleatoria del mismo tamaño. Los valores singulares por encima del borde de MP se consideran señal aprendida y se conservan; los que quedan por debajo se descartan por considerarse ruido de inicialización. Después, las matrices se reconstruyen con las mismas dimensiones originales, de modo que el modelo resultante es funcionalmente idéntico en estructura al original.
+El modelo base es un transformer decoder-only de la familia Qwen3.5 con 873 millones de parametros. Sobre el se aplica una unica pasada de asimilacion Unicron: para cada matriz de proyeccion de atencion y MLP se calcula la descomposicion en valores singulares, se compara el espectro con la distribucion de Marchenko-Pastur correspondiente a la forma de la matriz y se conservan los valores singulares que superan el borde superior de esa distribucion, descartando el resto. Las capas cuyos outliers concentran menos del 1% de la energia se protegen en lugar de filtrarse. Los embeddings y las normas quedan excluidos por politica. El motor de reescritura de pesos usa solo NumPy y la libreria estandar; torch se emplea unicamente en el arnes de medicion.
 
-No hay entrenamiento con datos en este proceso: es un post-procesado determinista que no utiliza GPU para la asimilación (solo NumPy y stdlib), aunque la medición de perplejidad sí usa torch. Las capas de embeddings y normas se omiten por política, y las capas cuyos outliers representan menos del 1% de la energía total se protegen en lugar de filtrarse, para no eliminar estructura útil. El resultado es un modelo con la misma perplejidad (dentro de un margen del 0,86% en la muestra del kit y una mejora del 0,04% en wikitext-2 completo), pero con una representación factorizada más compacta.
+No hay entrenamiento adicional, RLHF ni DPO en esta variante: es una transformacion determinista de los pesos del modelo base. La model card reporta que el pipeline es reproducible bit a bit, con deltas de perplejidad identicos en dos maquinas distintas (RTX 3060 y RTX 4090). El repositorio incluye informes por shard y por capa con el rango conservado y descartado, ademas de la forma factorizada (pares U, V) que representa el tamano de informacion real del modelo, aproximadamente 2 veces menor segun el autor; esa forma factorizada requiere la funcion `unicron_reconstruct` de leCore y un shim de transformers que la card describe como trabajo futuro.
 
 ## Capacidades
 
-- Generacion de texto y conversacion en ingles, heredadas del modelo base Qwen3.5-0.8B.
-- Razonamiento, generacion de codigo y matematicas (capacidades esperadas del modelo base, aunque no se detallan en la documentacion).
-- Compatibilidad total con el ecosistema transformers: carga con `AutoModelForCausalLM` y `AutoTokenizer` sin modificaciones.
-- Soporte de tool calling y function calling (si el modelo base lo soporta, no se especifica en la documentacion).
-- Capacidad de despliegue en multiples entornos: `transformers`, `llama.cpp`, `Ollama`, `vLLM`, entre otros.
-- La forma factorizada `.lecore.safetensors` permite reconstruccion con `unicron_reconstruct` y un shim de transformers esta planificado.
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen3.5-0.8B.
+- Razonamiento basico y respuesta a instrucciones propias de un modelo de 0,8B; no se documentan modos de pensamiento extendido en esta variante.
+- Carga directa con transformers, llama.cpp y otros entornos compatibles con Qwen3.5-0.8B, sin cambios en nombres ni formas de tensores.
+- Verificacion de integridad de pesos mediante el comando `qwencoin verify`, con shards laterales SHA-256.
+- Inferencia en Apple Silicon via `mlx_lm.server`.
+- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible, pese a que el tag del repo incluye `image-text-to-text` (probablemente heredado del pipeline del modelo base y no verificado para esta variante).
 
 ## Casos de uso
 
-- **Asistentes conversacionales en dispositivos edge**: al ser un modelo de solo 0,8B parámetros, puede ejecutarse en hardware modesto (Raspberry Pi, moviles) para chatbots de soporte tecnico o preguntas frecuentes, con baja latencia y sin conexion a la nube.
-- **Generacion de codigo asistida en IDEs locales**: integrable en editores como VS Code o Neovim para autocompletado y sugerencias de codigo, aprovechando que el modelo base tiene capacidad de generacion de codigo y que su tamano permite inferencia en tiempo real en una GPU consumer.
-- **Clasificacion y etiquetado de texto**: util para tareas de analisis de sentimiento, categorizacion de documentos o deteccion de spam, donde un modelo pequeno y rapido es suficiente y la licencia Apache-2.0 permite uso comercial.
-- **Resumen automatico de documentos**: puede generar resumenes de articulos, correos o informes en entornos con restricciones de memoria, como servidores de bajo coste o contenedores con limites de VRAM.
-- **Extraccion de informacion estructurada**: mediante prompts adecuados, puede extraer entidades, fechas o relaciones de texto, sirviendo como componente de pipelines de procesamiento de lenguaje natural en produccion.
-- **Prototipado rapido y experimentacion**: al ser una variante comprimida de un modelo conocido, es ideal para validar ideas de productos o investigaciones sin incurrir en los costes de inferencia de modelos mas grandes, manteniendo la compatibilidad con el stack estandar.
+- Evaluacion de tecnicas de compresion espectral: el modelo sirve como caso de estudio reproducible para medir el impacto del filtrado Marchenko-Pastur en perplejidad, con informes por capa incluidos en el repo.
+- Despliegue en entornos con poca VRAM: con 1,63 GiB de pesos en safetensors y un minimo declarado de 5 GiB, cabe en GPUs de gama media y en placas integradas para tareas de generacion de texto corto.
+- Prototipado rapido de chatbots en ingles: al cargar con transformers sin adaptaciones, se puede integrar en scripts de generacion conversacional de baja latencia.
+- Inferencia local en Apple Silicon: el soporte de `mlx_lm.server` permite levantar un endpoint compatible con OpenAI en un Mac sin GPU dedicada.
+- Benchmarking de pipelines de cuantizacion: al mantener la arquitectura original, es util para comparar el comportamiento de llama.cpp y otras herramientas frente al modelo base sin filtrar.
+- Verificacion de procedencia de pesos: los shards SHA-256 y los informes JSON permiten auditar que la transformacion aplicada es determinista y reproducible en distintas maquinas.
+- Educacion e investigacion: ejemplo didactico de aplicacion de teoria de matrices aleatorias a pesos de redes neuronales, con codigo abierto del motor (MIT).
 
 ## Benchmarks y rendimiento
 
-La unica metrica publicada es la perplejidad, medida por el kit leCore y reproducida de forma independiente. No se han publicado resultados en benchmarks estandar como MMLU, HumanEval o GSM8K.
+Los unicos datos publicados en la informacion disponible son mediciones de perplejidad del autor:
 
 | Metrica | Original | Asimilado | Delta |
 |---|---|---|---|
-| Perplejidad (muestra del kit, fp16) | 2.506 | 2.528 | +0.86% |
-| Perplejidad (wikitext-2 test, sliding window 2048/1024) | 15.2443 | 15.2389 | -0.04% |
+| Perplejidad, muestra de evaluacion del kit | 2,506 | 2,528 | +0,86% |
+| Perplejidad, wikitext-2 test completo (ventana deslizante 2048/1024) | 15,2443 | 15,2389 | -0,04% |
 
-El delta en wikitext-2 es negativo, lo que indica una mejora marginal sobre el original. El proceso es deterministico: la misma pasada en RTX 3060 y RTX 4090 produjo deltas identicos (+0.86% en ambos casos).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: en fp16, el modelo ocupa ~1,6 GB de pesos (873M × 2 bytes). Con overhead de activaciones y cache KV, se recomienda al menos 3-4 GB de VRAM para secuencias de longitud media. En cuantizacion 4-bit (GGUF) cabria en ~0,5 GB.
-- **GPU recomendadas**: cualquier GPU consumer con 4 GB o mas de VRAM, como RTX 3060, RTX 4060, GTX 1660 Super, o incluso iGPUs con suficiente memoria compartida. El kit de asimilacion se probo en RTX 3060 12GB y RTX 4090.
-- **Despliegue**: compatible con `transformers` (pipeline estandar), `llama.cpp` (formato GGUF si se convierte), `Ollama`, `vLLM` y `TGI`. La forma factorizada requiere el shim de `unicron_reconstruct` (aun no disponible en transformers).
-- **Latencia y throughput**: no se han publicado mediciones formales, pero para un modelo de 0,8B en una GPU moderna se espera una latencia de decodificacion de pocos milisegundos por token y un throughput de cientos de tokens por segundo en batch.
+- VRAM/RAM estimada: 1,63 GiB para los pesos en safetensors; minimo declarado de 5 GiB en la tabla de la model card.
+- GPU recomendadas: el autor reporta ejecucion en RTX 3060 12 GB y reproduccion en RTX 4090; cualquier GPU con 5-6 GB o mas deberia bastar para inferencia en fp16.
+- Cabe en GPUs de consumo: si, incluidas RTX 3060, RTX 4060 y similares; tambien en Apple Silicon via MLX.
+- Opciones de despliegue: transformers, vLLM, SGLang, llama.cpp, `mlx_lm.server`, y endpoint alojado en aichat.fyi.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos de tamano similar. La comparacion mas directa es con el modelo base sin asimilar:
-
-| Modelo | Parametros | Perplejidad (wikitext-2) | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen3.5-0.8B (original) | 873M | 15.2443 | Apache-2.0 | Modelo base |
-| Qwen3.5-0.8B-lecore-assimilated | 873M | 15.2389 | Apache-2.0 | Misma arquitectura, pesos filtrados espectralmente |
-
-Otras alternativas como Qwen2.5-0.5B o Llama-3.2-1B existen, pero no se han incluido por falta de datos de rendimiento en la informacion disponible.
+| Qwen3.5-0.8B-lecore-assimilated | 873 M | no disponible | Apache-2.0 | Variante filtrada espectralmente; perplejidad wikitext-2 de 15,2389 |
+| Qwen/Qwen3.5-0.8B | 873 M | no disponible | Apache-2.0 | Modelo base sin filtrar; perplejidad wikitext-2 de 15,2443 |
+| Otras variantes de compresion de Qwen3.5-0.8B | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- **Modelo experimental**: es el resultado de una tecnica de compresion post-entrenamiento, no un modelo entrenado desde cero. Aunque la perplejidad se mantiene, no se ha verificado el comportamiento en tareas especificas (razonamiento, codigo, matematicas) con benchmarks estandar.
-- **Sesgos y alucinaciones**: al ser un modelo pequeno y derivado, puede presentar sesgos presentes en los datos de entrenamiento del modelo base y una tendencia a alucinar en contextos ambiguos o poco frecuentes.
-- **Idioma**: solo se ha validado en ingles. No se garantiza un rendimiento adecuado en otros idiomas, aunque el modelo base podria tener cierta capacidad multilingue.
-- **Longitud de contexto**: no se especifica en la documentacion; se recomienda verificar la del modelo base Qwen3.5-0.8B antes de usarlo en aplicaciones con contextos largos.
-- **Licencia**: Apache-2.0 permite uso comercial y modificacion, pero se debe mantener el aviso de licencia y atribucion. El kit leCore es MIT, por lo que no hay restricciones adicionales.
-- **Riesgo en produccion**: la asimilacion no ha sido auditada por terceros mas alla de la reproduccion independiente de la perplejidad. Antes de desplegar en produccion, se recomienda validar el modelo en el dominio de uso concreto.
+- El filtrado espectral no aporta mejoras de calidad medibles: la ganancia en perplejidad sobre wikitext-2 (-0,04%) esta dentro del ruido y no se traduce en capacidades nuevas.
+- Solo se declara soporte de ingles; el rendimiento en otros idiomas no esta verificado.
+- No hay benchmarks de tareas (razonamiento, codigo, matematicas) que permitan afirmar que las capacidades del modelo base se conservan mas alla de la perplejidad.
+- La forma factorizada (pares U, V) no es cargable directamente con transformers; requiere herramientas de leCore y un shim aun no publicado.
+- El repositorio incluye contenido promocional de Qwencoin y Leanify/1 (servicios, colecciones, plugins) que no forma parte del modelo y cuya relevancia tecnica no esta verificada.
+- El tag `image-text-to-text` aparece en el repo pese a que la model card no documenta capacidades multimodales; conviene no asumirlas.
+- Riesgo de alucinacion y sesgos: heredados del modelo base de 0,8B, no evaluados en esta variante.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo filtrado en produccion.
+- La publicacion la realiza un tercero (openzoo crew), no el autor del motor leCore; la trazabilidad del proceso depende de los informes incluidos en el repo.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/staccs/Qwen3.5-0.8B-lecore-assimilated)
-- [Modelo base Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B)
-- [Repositorio leCore (kit de asimilacion)](https://github.com/AnOversizedMooseWithSocks/leCore)
+- Modelo en Hugging Face: https://huggingface.co/staccs/Qwen3.5-0.8B-lecore-assimilated
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Motor leCore: https://github.com/AnOversizedMooseWithSocks/leCore
+- Herramienta qwencoin: https://github.com/staccDOTsol/qwencoin
+- Chat alojado: https://aichat.fyi/?model=staccs/Qwen3.5-0.8B-lecore-assimilated
+- Plugin Buzz: https://aichat.fyi/buzz?model=staccs/Qwen3.5-0.8B-lecore-assimilated
+- Coleccion Qwencoin Universal Models: https://huggingface.co/collections/staccs/qwencoin-universal-models-6b0f2c3099ecdf79a6e34e53

@@ -5,7 +5,7 @@
   "author": "prompt-agnostic-language-models",
   "url": "https://huggingface.co/prompt-agnostic-language-models/Qwen-8B_single_1",
   "created_at": "2026-06-11T23:33:47.000Z",
-  "updated_at": "2026-11-19T17:38:48.000Z",
+  "updated_at": "2026-12-07T12:46:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

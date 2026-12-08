@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Inkling-2-Small-abliterated-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) del modelo multimodal Inkling-2-Small de Thinking Machines, a la que se ha aplicado una edicion de "abliteracion" de rango 2 para reducir la tasa de rechazos del modelo. El resultado es un pack de pesos de 126.230.587.392 parametros totales (arquitectura MoE, aunque el numero de parametros activos no se detalla en la informacion disponible) que acepta entradas de imagen y texto y genera respuestas conversacionales. El repositorio tiene un tamano de 380,8 GB y esta pensado exclusivamente para ejecutarse sobre Apple Silicon mediante la libreria MLX.
+Inkling-2-Small-abliterated-MLX-4bit es una derivacion del modelo multimodal Inkling-2-Small de Thinking Machines, publicada por el usuario sanoopy. Se trata de un pack de pesos en formato MLX cuantizado a 4 bits, al que se le ha aplicado la edicion de "abliteration" de rango 2 publicada por OpenUncensored sobre el modelo original. El objetivo es reducir la tasa de rechazos (refusals) del modelo base manteniendo la mayor parte de sus capacidades, en un formato optimizado para ejecucion en Apple Silicon.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso poco habitual de edicion post-entrenamiento selectiva: solo 39 de los 97 shards del pack base se modifican (226 tensores reemplazados, todos proyecciones de salida), mientras que 58 shards permanecen byte a byte identicos al original. Por otro, sirve como referencia de como se compone un modelo "uncensored" sobre una cuantizacion ya existente, con trazabilidad completa mediante un manifiesto de parches y hashes SHA-256.
+El modelo es de tipo Mixture-of-Experts (MoE) con capacidad image-text-to-text, es decir, acepta entradas de imagen y texto y genera texto. Cuenta con 126.230.587.392 parametros totales segun los safetensors del repositorio, aunque al ser MoE solo una fraccion de ellos se activa por token (dato de parametros activos no disponible en la informacion proporcionada). La ventana de contexto, los idiomas y los detalles de entrenamiento originales no se detallan en la model card de esta derivacion.
 
-El modelo se publica bajo licencia Apache-2.0 y solo declara soporte para ingles. No se han publicado resultados de benchmarks ni datos de entrenamiento en la informacion disponible, por lo que las secciones tecnicas se limitan a lo que el autor documenta explicitamente.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo MoE multimodal de gran tamano, una edicion de abliteration quirurgica documentada tensor a tensor, y una cuantizacion MLX 4-bit orientada a hardware de Apple. La model card es inusualmente transparente sobre el proceso de parcheo, incluyendo un manifiesto con SHA-256 de los tensores modificados, lo que facilita la auditoria de la derivacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo MoE (mezcla de expertos), multimodal image-text-to-text |
+| Arquitectura | Mixture-of-Experts (MoE) transformer multimodal (image-text-to-text) |
 | Parametros totales | 126.230.587.392 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (afin g64 para atencion; nvfp4 o mxfp8 para expertos) |
+| Tipos de cuantizacion | 4-bit (afin 4-bit g64 en atencion; nvfp4 o mxfp8 en expertos) |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX, 97 shards) |
+| Formato de pesos | safetensors (MLX, 4-bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con mezcla de expertos (MoE) y torre de vision, segun se deduce de la presencia de proyecciones `mlp.experts.down_proj` y de un "vision tower" mencionado como no modificado. La cuantizacion del pack base emplea esquemas mixtos: atencion en 4 bits afin con grupo de 64, y expertos en nvfp4 (31 capas) o mxfp8. Esta edicion no entrena el modelo: parte del pack `mlx-community/Inkling-2-Small-4bit` (revision `b87fc014a68214e1c852d24c23e9dbfde21369aa`) y aplica el delta de abliteracion publicado por `OpenUncensored/Inkling-2-Small-Uncensored` (revision `88a0173f32de078697b4cc66c8fff546aadad8a5`).
+El modelo original Inkling-2-Small es un transformer MoE multimodal con torre de vision, segun se deduce de la pipeline image-text-to-text y de las referencias a "vision tower" en la model card. La derivacion aqui descrita no entrena el modelo: parte del pack cuantizado `mlx-community/Inkling-2-Small-4bit` y aplica una edicion de abliteration de rango 2 sobre un conjunto definido de proyecciones de salida. Concretamente, se reemplazan 226 tensores correspondientes a `self_attn.o_proj` y `mlp.experts.down_proj` en las capas 9 a 47 (39 capas), junto con sus escalas y sesgos, y el `global_scale` por experto en las 31 capas nvfp4.
 
-La edicion concreta consiste en reemplazar 226 tensores correspondientes a proyecciones de salida (`self_attn.o_proj` y `mlp.experts.down_proj`) en las capas 9 a 47 (39 capas). Cada tensor se de-cuantiza a fp32, se edita como W' = W - s · Q·Qᵀ·W (rango 2, con fuerza por capa) y se re-cuantiza en su propio esquema. Las proyecciones de entrada de atencion, el router, los embeddings, las normas y la torre de vision quedan intactos. El repositorio incluye `PATCH_MANIFEST.json` con la lista de tensores parcheados por shard, la revision de origen y el SHA-256 del fichero `edit.pt` utilizado. La herramienta de parcheo es `tools/patch_inkling2_abl.py` del repositorio `sanosano/mlx-model-ops`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+Cada tensor reemplazado se de-cuantiza a fp32, se edita como W' = W - s · Q·Qᵀ·W (rango 2, con fuerza por capa) y se re-cuantiza en su propio esquema. Las proyecciones de entrada de atencion, el router, los embeddings, las normas y la torre de vision permanecen intactos. De los 97 shards del pack, 58 son byte-identicos al base (enlaces simbolicos a los blobs originales) y 39 contienen los tensores parcheados. El repositorio incluye un `PATCH_MANIFEST.json` con la lista de tensores parcheados por shard, la revision de origen y el SHA-256 del `edit.pt` utilizado. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Comprension de imagenes: pipeline image-text-to-text con soporte de entrada de imagen mediante `--image` en `mlx_lm generate` y el placeholder `<|unused_200054|>`.
-- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible, aunque es esperable en un modelo de esta familia.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Modo "abliterated": reduce la tasa de rechazos del modelo base mediante la edicion de proyecciones de salida, sin eliminarla por completo.
+- Generacion de texto conversacional en ingles.
+- Procesamiento de imagenes y texto combinados (image-text-to-text), con soporte de entrada de imagen mediante `--image` en `mlx_lm generate`.
+- Razonamiento multimodal basado en la arquitectura MoE del modelo original.
+- Capacidad de seguir instrucciones conversacionales multi-turno.
+- Reduccion de rechazos respecto al modelo base gracias a la edicion de abliteration.
+- No se documenta soporte explicito de tool calling, function calling, agentes o multi-step reasoning en la informacion disponible.
+- Capacidades multilingues limitadas al ingles segun el campo `language: en`.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo se ejecuta integramente en Apple Silicon via MLX, lo que permite desplegar un asistente multimodal sin conexion a servicios en la nube y con los datos permaneciendo en el dispositivo.
-- Analisis de imagenes en flujos de trabajo de escritorio: gracias al pipeline image-text-to-text, se puede integrar en herramientas que reciben capturas, diagramas o fotografias y generan descripciones o respuestas contextuales.
-- Investigacion sobre alineacion y rechazos: el pack permite comparar el comportamiento del modelo base frente a la version abliterated sobre los mismos prompts, util para estudiar como la edicion de proyecciones de salida afecta a la tasa de rechazos y a la calidad general.
-- Prototipado de aplicaciones multimodales en local: con 126.000 millones de parametros totales en 4 bits, el modelo cabe en equipos de gama alta con memoria unificada, lo que facilita iterar sobre prototipos sin depender de infraestructura GPU dedicada.
-- Generacion de contenido creativo sin filtros estrictos: la reduccion de rechazos resulta util en tareas de escritura creativa, guiones o ficcion donde el modelo base podria negarse a responder.
-- Evaluacion de cuantizaciones mixtas: el uso combinado de afin 4-bit g64, nvfp4 y mxfp8 en distintas partes del modelo lo convierte en un caso de estudio para medir el impacto de cada esquema de cuantizacion en la calidad final.
+- Prototipado local en Apple Silicon: el pack MLX 4-bit permite ejecutar un modelo MoE de 126 mil millones de parametros en hardware de Apple, lo que facilita experimentacion sin GPU dedicada.
+- Investigacion sobre abliteration: el manifiesto de parcheo y los SHA-256 permiten reproducir y auditar el efecto de la edicion de rango 2 sobre las proyecciones de salida, util para estudiar tecnicas de reduccion de refusals.
+- Generacion de descripciones de imagenes: al ser image-text-to-text, puede usarse para captioning o analisis visual en ingles, con la torre de vision intacta del modelo base.
+- Evaluacion comparativa de censura: util para comparar la tasa de rechazos frente al modelo base en el mismo conjunto de prompts, ya que solo difieren en las proyecciones parcheadas.
+- Asistente conversacional sin filtros para entornos controlados: adecuado para pruebas internas donde se requiere baja tasa de rechazo, siempre con revision humana.
+- Docencia y divulgacion sobre cuantizacion MLX: el repositorio ilustra como se combinan cuantizacion 4-bit, esquemas nvfp4/mxfp8 y ediciones de bajo rango en un mismo pack.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 380,8 GB, aunque el pack de 4 bits puede requerir menos al cargarse; no se especifica el consumo exacto en la informacion disponible.
-- Hardware objetivo: Apple Silicon exclusivamente (MLX). No es compatible con CUDA ni con GPUs discretas convencionales.
-- GPU recomendadas: equipos Apple con memoria unificada suficiente para alojar el pack (Mac Studio o MacBook Pro de gama alta); no se detalla el minimo exacto.
-- Cabe en consumer GPU: no aplica en el sentido tradicional; requiere Apple Silicon, no tarjetas graficas de consumo tipo RTX.
-- Opciones de despliegue: `mlx_lm` (con una build que soporte Inkling, fijada en la PR #2061 del repositorio de herramientas) o `mlx-serve`.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM/RAM unificada estimada: el repositorio ocupa 380,8 GB, por lo que se requiere un Mac con memoria unificada muy alta (del orden de 400 GB o mas) para cargar el pack completo en 4 bits.
+- GPU recomendadas: Apple Silicon de gama alta (M2 Ultra, M3 Ultra o superiores) con memoria unificada suficiente; no es compatible de forma nativa con CUDA.
+- No cabe en GPUs de consumo convencionales (RTX 4090, etc.) por el tamano del pack y por el formato MLX.
+- Opciones de despliegue: `mlx-lm` (con la build que incluye el PR #2061) o `mlx-serve`; no aplica vLLM, llama.cpp ni TGI de forma nativa para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros totales | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Small-abliterated-MLX-4bit | 126,2 B (MoE) | no disponible | Apache-2.0 | MLX, Apple Silicon | Version abliterated en 4 bits |
-| mlx-community/Inkling-2-Small-4bit | 126,2 B (MoE) | no disponible | Apache-2.0 | MLX, Apple Silicon | Pack base sin editar |
-| OpenUncensored/Inkling-2-Small-Uncensored | 126,2 B (MoE) | no disponible | Apache-2.0 | Pesos completos | Delta de abliteracion de origen |
-| thinkingmachines/Inkling-2-Small | 126,2 B (MoE) | no disponible | Apache-2.0 | Pesos originales | Modelo de origen |
+| sanoopy/Inkling-2-Small-abliterated-MLX-4bit | 126,2 B (MoE) | no disponible | MLX 4-bit safetensors | Apache-2.0 | Abliterated, solo Apple Silicon |
+| mlx-community/Inkling-2-Small-4bit | 126,2 B (MoE) | no disponible | MLX 4-bit safetensors | Apache-2.0 | Base sin editar, mismo layout |
+| OpenUncensored/Inkling-2-Small-Uncensored | 126,2 B (MoE) | no disponible | no disponible | Apache-2.0 | Delta de abliteration de origen |
+| thinkingmachines/Inkling-2-Small | 126,2 B (MoE) | no disponible | no disponible | Apache-2.0 | Modelo original de Thinking Machines |
 
 ## Limitaciones y advertencias
 
-- La abliteracion reduce los rechazos pero no los elimina, y segun el propio autor tiene un coste pequeno en capacidad general; conviene evaluar sobre prompts propios antes de usar en produccion.
-- Solo se declara soporte para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- No hay datos publicados sobre sesgos, tasa de alucinacion ni evaluaciones de seguridad del modelo editado.
-- La edicion solo afecta a proyecciones de salida de capas 9 a 47; el resto del modelo (incluida la torre de vision y el router) es identico al pack base, por lo que los sesgos del modelo original persisten.
-- Requiere hardware Apple Silicon y una build especifica de `mlx-lm`; no es portable a CUDA, vLLM, llama.cpp ni Ollama.
-- El repositorio ocupa 380,8 GB, lo que exige almacenamiento considerable y memoria unificada elevada.
-- Aunque la licencia es Apache-2.0, la responsabilidad sobre el contenido generado por una version sin filtros recae en el usuario.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del resultado del parcheo.
+- La abliteration reduce los rechazos pero no los elimina, y conlleva una ligera perdida de capacidad general; conviene evaluar con prompts propios.
+- El modelo solo declara soporte de ingles, por lo que el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
+- Sesgos conocidos del modelo original no documentados en esta derivacion.
+- El pack esta disenado exclusivamente para Apple Silicon y MLX; no es portable a CUDA sin conversion.
+- El tamano del repositorio (380,8 GB) y los 126 mil millones de parametros totales exigen hardware con memoria unificada muy elevada.
+- La licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado sin filtros recae en el usuario.
+- La model card advierte de que la edicion afecta solo a proyecciones de salida y no a la torre de vision ni al router, por lo que el comportamiento multimodal puede diferir del texto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sanoopy/Inkling-2-Small-abliterated-MLX-4bit
-- Modelo de origen: https://huggingface.co/thinkingmachines/Inkling-2-Small
-- Pack base MLX 4-bit: https://huggingface.co/mlx-community/Inkling-2-Small-4bit
-- Delta de abliteracion: https://huggingface.co/OpenUncensored/Inkling-2-Small-Uncensored
-- Herramienta de parcheo: https://github.com/sanosano/mlx-model-ops
+- Hugging Face: https://huggingface.co/sanoopy/Inkling-2-Small-abliterated-MLX-4bit
+- Modelo base (pack MLX): https://huggingface.co/mlx-community/Inkling-2-Small-4bit
+- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Small
+- Delta de abliteration: https://huggingface.co/OpenUncensored/Inkling-2-Small-Uncensored

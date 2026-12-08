@@ -2,84 +2,109 @@
 
 ## Resumen
 
-Zeno Divergent v1 es un prototipo de investigación desarrollado por mbarbosa1 que aborda un problema distinto al de los detectores de anomalías convencionales: en lugar de responder si un punto de datos es inusual, responde si el modelo de referencia que se está utilizando está a punto de dejar de ser válido. Para ello, toma como entrada un conjunto de expectativas de referencia (predictores, simuladores, límites físicos, reglas de política) junto con sus residuos y validez, y produce un informe estructurado de sorpresa relativa al modelo. Está pensado como un "sidecar" que observa y supervisa stacks de forecasting o simulación existentes, sin reemplazarlos ni retrenarlos.
+Zeno Divergent es un modelo de series temporales orientado a la combinación y selección de pronósticos (forecast combination), desarrollado por el usuario mbarbosa1 bajo el identificador `mbarbosa1/zeno-divergent-v1`. Su planteamiento es el de un "modelo de modelos": en lugar de generar una predicción desde cero, recibe pronósticos ya existentes con sus marcas temporales, la información disponible en el momento de la predicción y el resultado observado, y aprende a decidir a qué pronóstico dar peso, cuándo aplicar una corrección acotada y cuándo dejar intacta la mejor estimación disponible. La formulación explícita que publica el autor es `predicción = pronóstico de confianza + puerta × corrección acotada`, donde la puerta puede permanecer cerrada si la corrección no se justifica en datos de validación.
 
-Con solo 69 082 parámetros, es un modelo extremadamente ligero que puede ejecutarse en cualquier máquina moderna, incluso en CPU. Su relevancia actual radica en que introduce una arquitectura de atención sobre modelos en lugar de sobre características, y en que ofrece un canal explícito de "ceguera" para datos no observados, evitando que la ausencia de evidencia se interprete como seguridad. No obstante, se trata de un prototipo de investigación: está entrenado exclusivamente con datos sintéticos y no ha sido validado en escenarios reales, por lo que no debe usarse para decisiones operativas.
+El modelo es deliberadamente pequeño: 6.623.800 parámetros según los pesos en safetensors, con un repositorio de 1,1 GB que incluye además checkpoints de investigación en `.pt`, fixtures de replay y hashes de verificación. Se distribuye con licencia CC-BY-4.0 y etiquetas de investigación (`research`), no de producción. La versión liberada es la v0.15.0, mientras que la rama `v0.28-preview` contiene el candidato de investigación más reciente y una v0.29 está anunciada como pendiente de entrenamiento con nuevos dominios.
+
+Su relevancia actual es acotada pero específica: cubre un nicho poco atendido por los modelos generativos grandes, el de la metacognición sobre pronósticos existentes en dominios donde el error es costoso (hidrología, riesgo financiero, infraestructura crítica, observación de la Tierra). No es un modelo de lenguaje ni un modelo multimodal, y no debe evaluarse con los criterios habituales de MMLU o HumanEval.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se especifica en la documentación; se describe como atención sobre modelos) |
-| Parámetros totales | 69 082 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de texto) |
-| Tipos de cuantización | no disponible (no se mencionan) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | research-preview (otra licencia) |
-| Formato de pesos | safetensors |
+| Arquitectura | No disponible con detalle; el autor describe un diseño "anchored" (anclado a un pronóstico de referencia) con una puerta de corrección acotada. No se especifica si es transformer, MLP u otra familia |
+| Parámetros totales | 6.623.800 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (se distribuyen pesos en safetensors y `.pt`; no se documentan cuantizaciones GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | No disponible (modelo numérico de series temporales, no lingüístico) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | safetensors y `.pt` (PyTorch); el repositorio incluye además ONNX entre sus etiquetas |
+| Framework | PyTorch |
+| Pipeline declarado | time-series-forecasting |
+| Tamaño del repositorio | 1,1 GB |
+| Descargas / likes | 39 / 2 |
+| Fecha de creación | 2026-08-23 |
+| Última actualización | 2026-09-26 |
 
 ## Arquitectura y entrenamiento
 
-La documentación no proporciona detalles concretos sobre la arquitectura interna (tipo de red, número de capas, atención, etc.). Lo que se indica es que el modelo opera sobre un espacio latente de diez ejes (denominado `z^S`) y que la atención se ejecuta sobre los modelos de referencia y sus residencias, no sobre las características de los datos. La salida es un `SurpriseReport` con campos como `kind` (región del espacio latente), `potential_units` (una métrica de ranking), `blindness`, probabilidades de fallo del modelo por horizonte, contra-expectativas y una acción de admisión (`ignore`, `remember`, `open a regime`, `request information`, `rebuild`).
+La documentación pública describe el mecanismo pero no la topología interna de la red. El principio de diseño es el anclaje: el modelo parte de un pronóstico de referencia considerado fiable y aprende una corrección de magnitud acotada, modulada por una compuerta que puede cerrarse por completo. La evidencia que aporta el autor sobre la rama `v0.28-preview` es que los modelos anclados obtuvieron una pérdida de desarrollo de aproximadamente 6,64 en las tres semillas ensayadas, mientras que la variante sin anclaje colapsó en 2 de 3 semillas con 8,73. Es decir, el anclaje no es un detalle de implementación sino la condición de estabilidad del entrenamiento.
 
-El entrenamiento se realizó exclusivamente sobre un corpus sintético, con un solo simulador y una sola semilla. No hay datos sobre número de tokens, composición del dataset ni uso de RLHF o DPO. El propio autor declara que no hay validación en datos reales ni test de transferencia. La innovación principal no está en la arquitectura, sino en el protocolo de evaluación y en el diseño de la entrada (referencias de expectativas y residencias) y la salida (informe de sorpresa con canal de ceguera).
+En cuanto a datos, la v0.15.0 se evaluó en la "hydrology evidence lane" y superó a una línea base de gradient boosting. La v0.28 se entrenó con 754 casos de desarrollo, de los cuales solo 34 eran elegibles como evidencia y 0 tenían referencia de mercado o de multitud comparable; la media entre semillas reportada es 6,638. La v0.29 prevista incorpora meteorología, terremotos, incendios forestales, datos económicos y el registro público de pronósticos del propio proyecto como nuevas líneas de entrenamiento. No se documentan volúmenes de tokens, composición exacta del dataset ni si hubo RLHF o DPO, algo esperable en un modelo de esta naturaleza.
 
 ## Capacidades
 
-- Detección de sorpresa relativa al modelo: identifica cuándo las predicciones de un modelo dejan de ser válidas, en lugar de solo marcar puntos anómalos.
-- Canal de ceguera explícito: distingue entre "no observado" y "no en riesgo", evitando falsas seguridades.
-- Salida estructurada de `SurpriseReport` con múltiples campos: tipo de sorpresa, ranking de potencial, ceguera, probabilidades de fallo por horizonte, contraexpectaciones y acción de admisión.
-- Acción de admisión `REQUEST_INFORMATION`: el modelo puede declinar emitir una afirmación de validez si no tiene suficiente evidencia.
-- Diseñado para series temporales y para supervisión de modelos de forecasting o simulación.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes. No tiene capacidades de visión ni audio.
+- Combinación y ponderación de pronósticos: selecciona qué pronóstico de un conjunto merece peso en cada instante, en lugar de promediar indiscriminadamente.
+- Corrección acotada condicional: aplica ajustes solo cuando la compuerta los habilita; si no superan la validación en datos retenidos, el pronóstico original se mantiene.
+- Manejo explícito de información temporal: consume pronósticos fechados junto con lo que era conocible en el momento de la predicción y el resultado observado, lo que evita fuga de información futura.
+- Cuantificación de incertidumbre: la etiqueta `uncertainty` y la formulación de compuerta implican una señal de confianza sobre la corrección propuesta.
+- Reproducibilidad verificable: cada checkpoint de la rama `v0.28-preview` incluye fixture de replay y hashes esperados para confirmar predicciones idénticas.
+- Multi-dominio en evolución: hidrología en la versión liberada; meteorología, sismicidad, incendios y economía en la v0.29 anunciada.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso textual ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Supervisión de modelos de predicción meteorológica: un equipo de observación de la Tierra puede usar Zeno Divergent como sidecar para detectar cuándo las salidas de un simulador meteorológico empiezan a divergir de las observaciones, activando una alerta de "cambio de régimen" antes de que el fallo se haga crítico.
-- Vigilancia de modelos financieros de riesgo: en un sistema de gestión de riesgo, el modelo puede monitorear si las hipótesis de un modelo de valor en riesgo (VaR) siguen siendo válidas bajo condiciones de mercado cambiantes, solicitando información adicional o abriendo un régimen de alerta.
-- Monitoreo de simuladores físicos en infraestructura crítica: para una planta de energía o una red de agua, el modelo puede detectar cuándo las simulaciones de comportamiento dejan de coincidir con los sensores reales, indicando que el modelo subyacente ya no es fiable.
-- Control de calidad en pipelines de forecasting: integrado como etapa de validación, puede emitir un `REQUEST_INFORMATION` si los residuos de un modelo de predicción son ambiguos, evitando decisiones automáticas basadas en datos no confirmados.
-- Evaluación de modelos en producción: como herramienta de investigación, permite comparar la validez de distintos modelos de referencia sobre un mismo conjunto de expectativas, priorizando los que presentan menos divergencia.
-- Detección temprana de cambios de régimen en series temporales sintéticas o experimentales: útil en entornos de investigación para probar hipótesis sobre cuándo un modelo deja de ser válido.
+- Gestión de riesgo financiero: dado un conjunto de modelos de volatilidad y sus predicciones fechadas, Zeno decide cuál ponderar en cada ventana temporal y cuándo una corrección es defendible, lo que permite construir un meta-modelo de riesgo en lugar de confiar en un único proveedor de señales.
+- Operación de infraestructura crítica: en gestión de embalses o redes eléctricas donde ya se ejecutan varios modelos hidrológicos o de demanda, el modelo actúa como capa de arbitraje que señala qué pronóstico está fallando antes de que el error tenga consecuencias operativas.
+- Observación de la Tierra: combinación de pronósticos meteorológicos y de variables ambientales procedentes de fuentes heterogéneas, aprovechando que la v0.29 incorpora meteorología, incendios y sismicidad como líneas de entrenamiento.
+- Monitorización de deriva de modelos en producción: al aprender cuándo un pronóstico deja de merecer confianza, puede usarse como detector de degradación de modelos de terceros en pipelines existentes.
+- Investigación en combinación de pronósticos: su tamaño reducido (6,6 M de parámetros) y su reproducibilidad con hashes lo hacen adecuado como banco de pruebas académico para experimentos de anclaje y compuertas de corrección.
+- Evaluación comparativa de proveedores de pronóstico: en un contexto con varios vendors de predicción (energía, clima, mercados), el modelo cuantifica qué proveedor acierta más por régimen temporal, útil para decisiones de compra o de asignación de peso.
+- Registro público auditable: integración con el scoreboard append-only del proyecto para publicar y puntuar pronósticos diarios contra líneas base estándar, un caso de uso de transparencia más que de rendimiento.
 
 ## Benchmarks y rendimiento
 
-El autor declara resultados en el protocolo `SurpriseBench/1.0.0` (conjunto de validación sintético) con métrica primaria AUPRC a prevalencia 0.399 y AUROC como métrica secundaria. Los intervalos son bootstrap de 95% sobre episodios completos. La tabla muestra los resultados del modelo frente a dos alternativas reportadas en la model card:
+Los únicos datos publicados son métricas internas de desarrollo, no benchmarks de terceros.
 
-| Detector | AUPRC | AUPRC 95% CI | AUROC | AUROC 95% CI | Lead@FAR | step-FPR | FA(clean) | Detection | ECE |
-|---|---|---|---|---|---|---|---|---|---|
-| surprise_index (Zeno Divergent) | 0.990 | [0.988, 0.992] | 0.993 | [0.992, 0.995] | 7.25 | 0.10 | 0.26 | 1.00 | 0.030 |
-| logistic_signals | 0.894 | [0.869, 0.916] | 0.921 | [0.906, 0.934] | 4.10 | 0.07 | 0.34 | 0.65 | 0.042 |
-| conformal_width | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Métrica | Valor | Contexto |
+|---|---|---|
+| Pérdida de desarrollo, modelo anclado (v0.28) | ~6,64 en las 3 semillas | Estable |
+| Pérdida de desarrollo, modelo sin anclaje (v0.28) | 8,73, colapso en 2 de 3 semillas | Evidencia del valor del anclaje |
+| Media entre semillas (v0.28) | 6,638 | Sobre 754 casos de desarrollo |
+| Casos elegibles como evidencia (v0.28) | 34 de 754 | Cobertura limitada |
+| Casos con referencia de mercado o multitud (v0.28) | 0 | Sin comparación externa |
+| Comparación con gradient boosting (v0.15.0) | Superado en la línea de hidrología | Sin cifra publicada |
 
-Los datos de la fila de conformal_width no se proporcionan en la información disponible. El autor advierte que estos números son evidencia de que la arquitectura y el protocolo de evaluación funcionan de extremo a extremo, pero no son evidencia sobre el mundo real.
+No se han publicado resultados en benchmarks independientes (FutureEval está anunciado como objetivo, no como resultado obtenido). No se han publicado cifras de MMLU, HumanEval ni GSM8K, que además no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- Con 69 082 parámetros, el modelo es extremadamente ligero y puede ejecutarse en CPU, incluso en dispositivos de bajo consumo.
-- No se requiere GPU para inferencia; cualquier máquina con suficiente memoria RAM (menos de 1 GB) es suficiente.
-- Al ser un modelo de transformers, puede desplegarse con librerías estándar de Hugging Face (Transformers) o con ONNX Runtime para optimización en CPU.
-- No se dispone de datos de latencia o throughput en la información proporcionada, pero dado el tamaño, la inferencia debería ser prácticamente instantánea en cualquier hardware moderno.
-- No hay datos sobre despliegue en plataformas específicas como vLLM u Ollama; el modelo no está diseñado para generación de texto.
+- VRAM para inferencia: con 6,6 M de parámetros, los pesos en precisión completa ocupan del orden de 26 MB (fp32) o 13 MB (fp16). Cualquier GPU consumer de la última década es suficiente; el repositorio de 1,1 GB se explica por checkpoints adicionales, fixtures y artefactos, no por el tamaño del modelo.
+- GPU recomendadas: no se requieren GPU dedicadas para inferencia; una CPU moderna basta. Para entrenamiento o barridos de semillas, una RTX 4090 o una A100 son sobredimensionadas pero cómodas para paralelizar experimentos.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM libre, incluidas GTX 1650, RTX 3060 y superiores.
+- Opciones de despliegue: PyTorch nativo mediante el `load_example.py` incluido en la rama `v0.28-preview`; exportación a ONNX posible dada la etiqueta `onnx` del repositorio. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, herramientas orientadas a modelos de lenguaje que no aplican aquí.
+- Latencia y throughput: no disponibles. Por el tamaño del modelo se espera latencia de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No hay disponibles modelos comparables de la misma categoría (detección de validez de modelos) en la información proporcionada. La model card incluye una comparación con métodos de detección de anomalías y conformal prediction, pero no se proporcionan sus especificaciones técnicas ni sus pesos. Los resultados de SurpriseBench de la tabla anterior son la única comparación cuantitativa disponible. En ausencia de otras alternativas, se indica que no hay comparativa disponible.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La categoría natural de comparación serían meta-aprendices de combinación de pronósticos (stacking, gradient boosting sobre predicciones, ensembles bayesianos), y el propio autor reporta una comparación cualitativa con gradient boosting en la línea de hidrología de la v0.15.0, sin cifras.
+
+| Modelo | Parámetros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Zeno Divergent v0.15.0 / v0.28-preview | 6,62 M | No disponible | CC-BY-4.0 | Investigación, 39 descargas |
+| Gradient boosting (línea base del autor) | No disponible | No aplica | No disponible | Superado en hidrología, sin cifras |
+| Otros meta-modelos de forecast combination | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente con un corpus sintético de un solo simulador y una sola semilla; no ha sido validado con datos reales ni con otros simuladores.
-- No tiene test de transferencia; su comportamiento fuera del dominio sintético es desconocido.
-- La licencia `research-preview` restringe el uso comercial y operativo; el autor indica explícitamente que no debe usarse para decisiones operativas.
-- El modelo no es un detector de anomalías genérico: su salida es un informe de validez de modelos, no un score de anomalía.
-- Riesgo de falsas alarmas o de solicitudes de información innecesarias en entornos con ruido; el umbral de tasa de falsos positivos está fijado a 0.10 en la validación, pero no se ha probado en escenarios reales.
-- No hay información sobre sesgos de género, raza o lenguaje, ya que no es un modelo de texto.
+- El propio autor califica la v0.28 como "candidato de investigación seleccionado en desarrollo, no un pronosticador probado". No debe desplegarse en producción sin validación independiente.
+- Cobertura de evidencia muy baja: solo 34 de 754 casos de desarrollo eran elegibles y ninguno tenía referencia de mercado o de multitud, por lo que no hay evidencia de que supere a un ensemble simple o a un promedio ponderado.
+- La comparación con gradient boosting se limita a una única línea (hidrología) y no se publican cifras, solo la afirmación de que lo superó.
+- Riesgo de sobreajuste al dominio hidrológico en la versión liberada; el resto de dominios están anunciados para la v0.29, no validados.
+- Sin benchmarks de terceros: la entrada en FutureEval y otros certámenes está anunciada como intención, no ejecutada.
+- Al ser un modelo numérico, no hay sesgos lingüísticos, pero sí posible sesgo hacia los regímenes temporales presentes en los datos de entrenamiento; no se documenta análisis de sesgo por región, horizonte o tipo de serie.
+- La licencia CC-BY-4.0 permite uso comercial con atribución, pero el estado de investigación y la ausencia de garantías hacen desaconsejable su uso en decisiones con consecuencias reales sin supervisión humana.
+- No hay información sobre manejo de valores perdidos, resolución temporal soportada, horizonte máximo de predicción ni formato exacto de entrada, lo que dificulta la integración sin leer el código del repositorio.
+- El proyecto depende de infraestructura propia (zenodivergent.dev) para el registro público y la evaluación; no hay un ecosistema de terceros que lo respalde.
+- Descargas muy bajas (39) y ausencia de comunidad: no hay informes independientes de reproducibilidad más allá de los fixtures del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mbarbosa1/zeno-divergent-v1
-- Demo Space: https://huggingface.co/spaces/mbarbosa1/zeno-divergent
-- Sitio web del proyecto: https://zenodivergent.dev
-- Benchmark.json: https://huggingface.co/mbarbosa1/zeno-divergent-v1/raw/main/benchmark.json
-- Benchmark interactivo: https://zenodivergent.dev/app/benchmark
+- Modelo en Hugging Face: https://huggingface.co/mbarbosa1/zeno-divergent-v1
+- Nota de release v0.15.0: https://huggingface.co/mbarbosa1/zeno-divergent-v1/blob/main/releases/v0.15.md
+- Rama v0.28-preview: https://huggingface.co/mbarbosa1/zeno-divergent-v1/tree/v0.28-preview
+- Scoreboard público: https://zenodivergent.dev/scoreboard
+- Evidencia: https://zenodivergent.dev/evidence
+- Arena: https://zenodivergent.dev/arena
+- Sitio del proyecto: https://zenodivergent.dev

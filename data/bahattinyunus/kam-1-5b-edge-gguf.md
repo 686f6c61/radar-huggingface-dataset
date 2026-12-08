@@ -2,92 +2,95 @@
 
 ## Resumen
 
-KAM 1.5B Edge GGUF es una adaptación cuantizada en formato GGUF del modelo base KAM, un modelo de generación de texto de 1.543.714.304 parámetros (aproximadamente 1,5 mil millones) desarrollado por Bahattin Yunus Çetin (usuario `bahattinyunus`). Según la model card, el modelo se presenta como un "cerebro cognitivo autónomo" que combina la ontología chamánica de la estepa altái con conceptos de cibernética moderna, el principio de energía libre de Karl Friston, telemetría de núcleo eBPF de Linux y mutación JIT en memoria con C++20. Se trata de una propuesta conceptual y experimental más que de un modelo de producción convencional.
+KAM-1.5B Edge (denominado "Uç Gözcü" por su autor, Bahattin Yunus Çetin) es un modelo de generación de texto de 1.543.714.304 parámetros distribuido en formato GGUF y pensado para ejecutarse en entornos de muy bajos recursos, con un objetivo declarado de operar en una envolvente de 1 GB de RAM y 5 W de TDP. Forma parte del ecosistema "KAM Sovereign OS v4.0", una arquitectura de agente local que el autor presenta como un motor cognitivo autónomo con integración de eBPF, JIT en C++20 y planificación ReAct/CodeAct, aunque el repositorio de Hugging Face únicamente publica los pesos del modelo base en GGUF.
 
-El modelo está construido, según los tags de Hugging Face, sobre las arquitecturas Qwen2.5 y DeepSeek-R1, aunque no se especifican detalles sobre el proceso de destilación, mezcla o ajuste fino. Su enfoque principal es el turco como idioma nativo, con soporte secundario de inglés, y una longitud de contexto declarada de 16.384 tokens. La distribución en formato GGUF con cuantizaciones de 4 y 8 bits está pensada para ejecución en CPU y GPU de consumo, y se ofrece integración directa con Ollama mediante el comando `ollama run hf.co/bahattinyunus/kam-1.5b-edge-gguf`.
+El modelo se posiciona como una pieza de dos usos: por un lado, un generador de texto ligero para despliegue en el borde (edge AI) y, por otro, un generador de borradores especulativos para el modelo mayor `kam:7b`, con una aceleración declarada de 3,53x. Soporta turco e inglés y se distribuye bajo licencia Apache 2.0.
 
-La relevancia del modelo es limitada en el panorama actual: no cuenta con descargas ni likes en el momento de la consulta, no se han publicado resultados de benchmarks y la documentación mezcla terminología técnica con referencias culturales y filosóficas que dificultan una evaluación rigurosa. La licencia Apache 2.0 permite uso comercial, pero la ausencia de datos verificables sobre entrenamiento y rendimiento obliga a tratarlo como un experimento de nicho.
+La relevancia actual reside en su propuesta de inferencia 100 % local y air-gapped sobre hardware restringido, un nicho donde los modelos de 1,5B en GGUF cuantizado son habituales, pero donde las afirmaciones del autor sobre integración con el núcleo Linux y agentes autónomos van más allá de lo que el propio artefacto GGUF puede verificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basada en Qwen2.5 y DeepSeek-R1 según tags; detalles no disponibles) |
-| Parametros totales | 1.543.714.304 (aproximadamente 1,5B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 16.384 tokens |
-| Tipos de cuantizacion | 4-bit y 8-bit (GGUF optimizado) |
-| Idiomas soportados | Turco (tr) e inglés (en) |
+| Arquitectura | No disponible (el autor menciona inferencia activa, redes neuronales líquidas y BitNet b1.58 en las etiquetas, sin detallar la del checkpoint) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | No disponible (no se declara como MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (el repo ocupa 1,0 GB; no se detallan los niveles Q4/Q5/Q8) |
+| Idiomas soportados | Turco (tr), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 1,0 GB); se mencionan safetensors para el modelo base original |
+| Formato de pesos | GGUF (compatible con Ollama y endpoints_compatible) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna más allá de los tags que la asocian a Qwen2.5 y DeepSeek-R1. No se especifica si se trata de un transformer denso, una mezcla de expertos o un modelo híbrido, ni se documentan el número de capas, la dimensión oculta, el número de cabezas de atención ni el tipo de atención utilizado. Tampoco se detalla el proceso de entrenamiento: no hay información sobre el número de tokens, la composición del dataset, la existencia de RLHF, DPO u otras técnicas de alineación, ni sobre métodos de destilación o ajuste fino que justifiquen la combinación de las dos arquitecturas citadas.
+La model card no describe la arquitectura del checkpoint de forma técnica. Las etiquetas del repositorio mencionan "active-inference", "free-energy-principle", "liquid-neural-networks" y "bitnet-b158", y el texto del README vincula el sistema a la matemática de inferencia activa de Karl Friston (minimización de energía libre) y a un "Refleks Çekirdek" separado (`kam-edge-moe-b158`, de 848 parámetros) que sí se declara como tri-híbrido RK4 + BitNet b1.58. No se especifica si el modelo de 1,5B hereda alguna de estas técnicas ni cómo se combinan con un transformer convencional.
 
-La única innovación técnica mencionada de forma explícita es la integración conceptual del principio de energía libre de Friston y la minimización de entropía de Shannon como marco para la "inferencia activa", junto con referencias a telemetría eBPF y mutación JIT en C++20. No se aporta evidencia de que estas ideas se materialicen en mecanismos concretos dentro del modelo (por ejemplo, decodificación especulativa, atención lineal o módulos de memoria externa). La información disponible es insuficiente para evaluar la arquitectura y el entrenamiento con rigor.
+No se aportan datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones de decodificación verificables en el propio artefacto. La afirmación de "3,53x de aceleración especulativa" para `kam:7b` es una métrica del sistema completo descrito en el README, no un resultado reproducible a partir del GGUF publicado.
 
 ## Capacidades
 
-- Generación de texto conversacional en turco e inglés, con especial énfasis declarado en un turco "puro, fluido y literariamente rico", adaptado a la estructura SOV y a la fonética aglutinante.
-- Razonamiento y respuesta a instrucciones en formato conversacional (pipeline `text-generation`, tag `conversational`).
-- Capacidades asociadas a los modelos base citados (Qwen2.5 y DeepSeek-R1), que en sus versiones originales incluyen matemáticas, código y razonamiento; no se confirma qué parte de estas capacidades se conserva en KAM.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; la model card menciona "inferencia activa" y "sistemas autónomos" como concepto, sin especificar implementación.
-- Capacidades multilingües: limitadas a turco e inglés según los metadatos.
-- Capacidades especiales: no se documentan modos de pensamiento (thinking), visión, audio ni otras modalidades.
-- Integración con Ollama mediante `Modelfile` con parámetros recomendados: `temperature 0.5`, `top_p 0.90`, `repeat_penalty 1.18`, `num_ctx 16384`.
+- Generación de texto conversacional en turco e inglés.
+- Modo de razonamiento de cadena de pensamiento (el ecosistema incluye variantes con etiquetas think, aunque no se confirma para este checkpoint).
+- Soporte declarado de tool calling y function calling a través del runtime KAM (40+ herramientas Win32/PowerShell/Python/Web/Archivos).
+- Planificación de agentes multi-paso mediante un bucle ReAct + CodeAct de 6 pasos con auto-reparación.
+- Análisis visual multimodal (declarado en el sistema, no verificable en el GGUF).
+- Perfiles de persona dinámicos (`sovereign`, `engineer`, `secops`, `minimal`).
+- Memoria episódica de largo plazo y motor de recuperación BM25/TF-IDF (a nivel de sistema, no del modelo).
+- Ejecución local air-gapped sin envío de datos a la nube.
 
 ## Casos de uso
 
-- Asistencia conversacional en turco para usuarios que necesitan respuestas con registro literario y corrección gramatical: el modelo declara un enfoque nativo en la estructura aglutinante y la fonética turca, lo que puede ser útil en aplicaciones de escritura, edición o tutoría lingüística.
-- Despliegue en dispositivos de borde (edge computing) con recursos limitados: al ser un modelo de 1,5B en GGUF de 4 u 8 bits, puede ejecutarse en CPU o en GPU de consumo, lo que facilita su integración en entornos sin aceleradores dedicados.
-- Prototipado rápido con Ollama: el comando de una línea y el `Modelfile` de ejemplo permiten poner en marcha un servicio de generación de texto en minutos, adecuado para pruebas de concepto y demos internas.
-- Experimentación educativa sobre conceptos de cibernética y energía libre: el modelo se presenta como una implementación conceptual del marco de Friston, por lo que puede servir como material de estudio o discusión en cursos de sistemas autónomos, aunque sin garantías de rigor técnico.
-- Generación de texto en inglés con contexto de hasta 16.384 tokens: útil para resúmenes o conversaciones multi-turno de longitud moderada en aplicaciones de documentación o atención al cliente de baja complejidad.
-- Integración en pipelines de CI/CD para tareas de generación de texto auxiliar (por ejemplo, redacción de mensajes de commit o documentación): el tamaño reducido y la licencia Apache 2.0 facilitan su inclusión en herramientas internas, siempre con validación humana.
-- Base para ajuste fino (fine-tuning) en turco: al partir de un modelo de 1,5B con licencia permisiva, puede servir como punto de partida para especializaciones en dominios concretos, aunque la falta de documentación sobre el entrenamiento original añade incertidumbre.
+- Asistente conversacional en el borde: el tamaño de 1,5B en GGUF permite ejecutarlo en dispositivos con 1 GB de RAM, útil para interfaces de voz o chat en microcontroladores de gama alta y SBCs.
+- Borrador especulativo para `kam:7b`: el autor lo presenta como generador de drafts para decodificación especulativa, lo que reduciría la latencia del modelo mayor en pipelines de inferencia local.
+- Automatización de escritorio con agentes: integrado en el runtime KAM, podría orquestar scripts de PowerShell, Python y operaciones de ficheros en máquinas Windows sin conexión.
+- Procesamiento de texto en turco para entornos con requisitos de soberanía de datos: útil en administraciones o empresas turcas que no pueden enviar contenido a APIs externas.
+- Filtrado y clasificación de texto en gateways de borde: su reducido consumo permite desplegarlo como primera capa de moderación o enrutamiento antes de modelos mayores.
+- Telemetría y respuesta a incidentes: el ecosistema declara integración con eBPF para monitorización del kernel Linux con latencias inferiores a 12 μs, aplicable a agentes de defensa locales.
+- Prototipado educativo de agentes autónomos: sirve como banco de pruebas de bajo coste para arquitecturas ReAct/CodeAct en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El README únicamente cita métricas internas del sistema (3,53x de aceleración especulativa, 87/87 tests pasando, latencias de eBPF de menos de 12 μs y JIT de 41,2 ms), que no son comparables con MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,0-1,5 GB en cuantización de 4 bits y 1,5-2,5 GB en 8 bits, considerando el tamaño del repo (1,0 GB) y el overhead de contexto (hasta 16.384 tokens).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para 4 bits (por ejemplo, GTX 1650, RTX 3050); para 8 bits se recomienda al menos 6-8 GB (RTX 3060, RTX 4060).
-- Compatibilidad con GPU de consumo: sí, cabe en la mayoría de GPU consumer modernas e incluso en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: Ollama (soporte explícito documentado), llama.cpp (formato GGUF), y potencialmente otros runners compatibles con GGUF como LM Studio o KoboldCpp; no se documenta soporte para vLLM ni TGI, que suelen requerir pesos en safetensors.
-- Latencia y throughput estimados: no disponibles; no se proporcionan mediciones de tokens por segundo ni de latencia en ningún hardware.
+- VRAM/RAM estimada: el autor declara una envolvente de 1 GB de RAM; el repositorio ocupa 1,0 GB, por lo que la inferencia en Q4 debería caber en 1-2 GB de memoria unificada.
+- GPU recomendadas: no disponibles. Por tamaño, cualquier GPU con 4 GB o más (GTX 1650, RTX 3050, RTX 4060) es suficiente; también es viable en CPU.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPUs consumer actuales e incluso en iGPU y SBCs con 2 GB de RAM.
+- Opciones de despliegue: Ollama (`ollama run hf.co/bahattinyunus/kam-1.5b-edge-gguf`), llama.cpp y cualquier runtime compatible con GGUF y endpoints compatibles con la API de OpenAI.
+- Latencia y throughput: no disponibles. El autor menciona 5 W de TDP como objetivo de diseño, sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| KAM 1.5B Edge GGUF | ~1,5B | 16.384 | Apache 2.0 | GGUF | Hugging Face, Ollama |
-| Qwen2.5-1.5B | ~1,5B | 32.768 (versión Instruct) | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| DeepSeek-R1-Distill-Qwen-1.5B | ~1,5B | 32.768 | MIT | safetensors, GGUF | Hugging Face, Ollama |
-| Llama 3.2 1B | ~1,2B | 128.000 | Llama 3.2 Community License | safetensors, GGUF | Hugging Face, Ollama |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| KAM-1.5B Edge | 1,54B | No disponible | Apache 2.0 | GGUF en HF, Ollama |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | Safetensors, GGUF, Ollama |
+| Llama 3.2 1B Instruct | 1,24B | 128.000 tokens | Llama 3.2 Community | Safetensors, GGUF, Ollama |
+| SmolLM2-1.7B-Instruct | 1,71B | 8.192 tokens | Apache 2.0 | Safetensors, GGUF, Ollama |
 
-La comparativa se basa en datos públicos de los modelos alternativos; para KAM no se dispone de benchmarks que permitan comparar rendimiento real. Qwen2.5-1.5B y DeepSeek-R1-Distill-Qwen-1.5B son los parientes arquitectónicos más directos según los tags del modelo, con contextos superiores y documentación técnica completa. Llama 3.2 1B ofrece un contexto mucho mayor pero con licencia restrictiva para uso comercial a gran escala.
+Los tres modelos de referencia cuentan con benchmarks públicos y contextos documentados; KAM-1.5B Edge no publica ni contexto ni evaluaciones, por lo que la comparación cuantitativa de rendimiento no está disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no es posible verificar el rendimiento del modelo en tareas estándar (MMLU, HumanEval, GSM8K, etc.) ni compararlo objetivamente con alternativas.
-- Documentación insuficiente: la model card mezcla conceptos técnicos con referencias culturales y filosóficas, y no detalla arquitectura, datos de entrenamiento ni proceso de alineación.
-- Riesgo elevado de alucinación: al ser un modelo pequeño (1,5B) sin datos de evaluación, es probable que genere información incorrecta con fluidez, especialmente en dominios especializados.
-- Sesgos conocidos: no documentados; los modelos entrenados predominantemente en turco e inglés pueden presentar sesgos culturales y lingüísticos no evaluados.
-- Limitaciones de idioma: solo turco e inglés; no se garantiza un rendimiento aceptable en castellano ni en otras lenguas.
-- Limitación de contexto: 16.384 tokens, inferior al de modelos comparables de la misma familia (Qwen2.5 y DeepSeek-R1-Distill ofrecen 32.768).
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad sobre el cumplimiento normativo y la calidad del resultado, dado que no hay garantías del autor.
-- Caveat para producción: la falta de métricas, de historial de descargas y de mantenimiento documentado desaconseja su uso en sistemas críticos sin una evaluación exhaustiva previa.
-- Posible confusión en la nomenclatura: el título de la model card menciona "kam:7b GGUF" mientras que el repositorio y los parámetros reales corresponden a 1,5B; esta inconsistencia debe tenerse en cuenta al integrar el modelo.
+- No se documenta la longitud de contexto, lo que impide planificar aplicaciones multi-turno o de contexto largo con garantías.
+- No hay benchmarks públicos: el rendimiento real frente a modelos de tamaño similar es desconocido.
+- El README mezcla las capacidades del modelo con las del runtime KAM (eBPF, JIT, agentes, visión); buena parte de esas funciones no residen en el GGUF y no pueden reproducirse solo con el checkpoint.
+- Riesgo de alucinación no evaluado; en modelos de 1,5B es habitualmente elevado en tareas de razonamiento y matemáticas.
+- Cobertura lingüística limitada a turco e inglés; el rendimiento en castellano no está declarado.
+- Sesgos no documentados: no se describe la composición del dataset ni procesos de alineación.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la procedencia de los datos de entrenamiento y la cadena de dependencias del runtime KAM.
+- El repositorio tiene 279 descargas y 0 likes, con lo que la validación comunitaria es prácticamente nula.
+- Las afirmaciones de defensa autónoma, guerra electrónica y criptografía post-cuántica del README no deben interpretarse como capacidades verificadas del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bahattinyunus/kam-1.5b-edge-gguf
-- GitHub del autor: https://github.com/bahattinyunus/kam
-- Perfil del autor: https://github.com/bahattinyunus
-- Repositorio base Qwen2.5 (referencia arquitectónica): https://huggingface.co/Qwen/Qwen2.5-1.5B
-- Repositorio base DeepSeek-R1-Distill-Qwen-1.5B (referencia arquitectónica): https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
-- Documentación de Ollama: https://ollama.com
+- Repositorio GitHub del proyecto: https://github.com/bahattinyunus/kam
+- Modelo principal del ecosistema: https://huggingface.co/bahattinyunus/kam-apex-8b-gguf
+- Modelo `kam:7b`: https://huggingface.co/bahattinyunus/kam-7b-gguf
+- Modelo `kam:r1`: https://huggingface.co/bahattinyunus/kam-r1-gguf
+- Modelo `kam:coder`: https://huggingface.co/bahattinyunus/kam-coder-7b-gguf
+- Modelo `kam:r1-nano`: https://huggingface.co/bahattinyunus/kam-r1-nano-1.5b-gguf
+- Modelo `kam:coder-nano`: https://huggingface.co/bahattinyunus/kam-coder-nano-1.5b-gguf
+- Modelo `KAM-Edge-MoE`: https://huggingface.co/bahattinyunus/kam-edge-moe-b158

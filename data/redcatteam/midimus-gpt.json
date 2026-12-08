@@ -5,7 +5,7 @@
   "author": "RedCatTeam",
   "url": "https://huggingface.co/RedCatTeam/MidiMus-GPT",
   "created_at": "2026-12-07T18:24:39.000Z",
-  "updated_at": "2026-12-07T18:24:56.000Z",
+  "updated_at": "2026-12-07T19:03:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-audio",

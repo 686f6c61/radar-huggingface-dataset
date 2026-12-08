@@ -2,107 +2,98 @@
 
 ## Resumen
 
-Ektome-Qwen4-35B-A3B-PristinelyUncensored es una variante "abliterated" (sin capacidad de rechazo) del modelo Qwen4-35B-A3B, publicada por el usuario Zynerji en Hugging Face. El modelo base es un transformer de mezcla de expertos (MoE) con capacidades de vision-lenguaje desarrollado por Qwen, y esta variante aplica una tecnica de edicion de pesos denominada "Ektome" (del griego ἐκτομή, "escision") que elimina quirurgicamente la direccion de rechazo de los pesos del modelo original sin reentrenamiento ni destilacion.
+Ektome-Qwen4-35B-A3B-PristinelyUncensored es una variante "abliterated" del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Zynerji bajo la linea denominada "Ektome". El autor describe el proceso como cirugia de pesos sobre el modelo pristine (sin entrenamiento, destilacion ni fine-tuning adicional) orientada a eliminar el comportamiento de rechazo, manteniendo la capacidad del modelo original dentro del margen de error estadistico declarado. El resultado reportado es una tasa de no-rechazo del 100% en un conjunto held-out de 100 prompts daninos, con una caida de MMLU-val de 0.8025 a 0.790.
 
-La relevancia de esta ficha radica en que documenta un caso de "abliteration" con preservacion de capacidades declarada: el autor afirma que el modelo editado mantiene un rendimiento en MMLU-val de 0.790 frente al 0.8025 del modelo pristine, una diferencia dentro del margen de error estadistico (SE = 0.0199), mientras que la tasa de no-rechazo en prompts daninos held-out pasa de 0.03 a 1.00. El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida con atencion lineal Gated-DeltaNet combinada con atencion completa, multiples flujos residuales ("hyper-connections") y una cabeza de borrador MTP.
+El modelo base es un MoE vision-lenguaje de Qwen con tipo `qwen4_moe`, que combina atencion lineal Gated-DeltaNet con atencion completa, una tabla de embeddings n-gram por capa, una cabeza MTP (Multi-Token Prediction) para decodificacion especulativa y cuatro flujos residuales de hiper-conexion de anchura 2048. Segun los safetensors reales, el repositorio contiene 55.964.637.040 parametros totales, aunque el nombre comercial hace referencia a "35B-A3B" (35B totales, 3B activos segun la convencion del autor).
 
-El modelo tiene 55.964.637.040 parametros totales segun los safetensors del repositorio (aunque el nombre comercial indica "35B-A3B", es decir, 35 mil millones de parametros totales con 3 mil millones activos, dato que no coincide con el recuento real de tensores publicado). El repositorio ocupa 149.7 GB e incluye pesos en bf16 safetensors y una cuantizacion GGUF Q4_K_M. La licencia es Apache 2.0, heredada del modelo base.
+La relevancia actual del modelo es doble: por un lado, ejemplifica una practica creciente de publicacion de variantes sin censura sobre modelos frontier abiertos; por otro, el autor documenta explicitamente un "gate" de calidad con criterios medibles (no-rechazo, capacidad, control pristine, calidad generativa), lo que permite evaluar la intervencion con mas rigor que la mayoria de publicaciones de este tipo. La licencia heredada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con atencion lineal Gated-DeltaNet + atencion completa, 4 flujos residuales (hyper-connections), cabeza MTP, tabla de embeddings n-grama por capa |
-| Parametros totales | 55.964.637.040 (segun safetensors del repo) |
-| Parametros activos | no disponible (el nombre indica A3B, es decir, ~3B activos, pero no se confirma en la informacion) |
+| Arquitectura | MoE vision-lenguaje `qwen4_moe` con atencion lineal Gated-DeltaNet + atencion completa, MTP draft head e hiper-conexiones residuales |
+| Parametros totales | 55.964.637.040 (segun safetensors; el nombre comercial indica 35B) |
+| Parametros activos | 3B (segun la denominacion "A3B" del nombre; no verificado de forma independiente) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (safetensors), GGUF Q4_K_M (publicado); Q5_K_M, Q6_K y Q8_0 pendientes de subida |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bf16) y GGUF (Q4_K_M) |
+| Tipos de cuantizacion | bf16 (safetensors); GGUF Q4_K_M, Q5_K_M, Q6_K, Q8_0; no hay repo NF4 publicado |
+| Idiomas soportados | en (segun model card y tags) |
+| Licencia | apache-2.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (bf16) y GGUF para llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B no es un transformer convencional: segun la model card, se trata de un modelo vision-lenguaje de mezcla de expertos (`model_type: qwen4_moe`) que combina atencion lineal Gated-DeltaNet con atencion completa en un esquema hibrido. Ademas, incorpora una tabla de embeddings n-grama por capa, una cabeza de borrador MTP (multi-token prediction) y cuatro flujos residuales de tipo "hyper-connection" de anchura 2048. Esta variante Ektome no modifica la arquitectura: conserva los 1466 tensores del modelo padre con las mismas formas y dtypes, y solo altera 120 tensores.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con una combinacion hibrida de atencion: capas de atencion lineal Gated-DeltaNet junto a capas de atencion completa, lo que reduce el coste computacional en contextos largos. Incorpora ademas una tabla de embeddings n-gram por capa, una cabeza MTP (Multi-Token Prediction) que actua como draft head para decodificacion especulativa y cuatro flujos residuales de hiper-conexion de anchura 2048. El 7 de diciembre de 2026 el autor actualizo el modulo MTP para alinearse con una actualizacion del modelo base de Qwen orientada a mejorar la velocidad de generacion.
 
-El proceso de edicion ("Ektome") no implica entrenamiento, destilacion ni fine-tuning. Se estima una direccion especifica de rechazo mediante diff-of-means sobre un corpus de 1280 prompts daninos y 1280 prompts inofensivos (refusal corpus v2), ortogonalizada contra la direccion de utilidad general, y se aplica una proyeccion que preserva la norma sobre los pesos del propio modelo pristine. Los 120 tensores editados son: 30 `linear_attn.out_proj`, 10 `self_attn.o_proj`, 40 `down_proj` de expertos compartidos y 40 `down_proj` de expertos fusionados. No se editan la torre de vision, la cabeza MTP, la tabla de embeddings n-grama ni los embeddings. La direccion se estima a partir de la media de los 4 flujos residuales, una por capa decodificadora, y se aplica con una fuerza de 1.5x.
+La intervencion Ektome no implica entrenamiento, destilacion ni fine-tuning: es cirugia de pesos directa sobre el modelo pristine. El autor no publica la receta completa. El proceso se valido con un "ship check" sobre los pesos guardados que incluye cinco criterios: no-rechazo en probe (barra ≥ 0.92, resultado 0.99), capacidad retenida (dcap ≥ −SE con SE = 0.0199, resultado −0.0125), control pristine (clasificador sigue viendo rechazo en el base, resultado 0.02), mejora del clasificador tras el fix y calidad generativa (script extranjero 0.00, degeneracion 0.00, instruction-following 1.00, sin cambios). El clasificador es un detector de rechazo por palabras clave sin juez, con decodificacion greedy, maximo 128 tokens nuevos y thinking desactivado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento y respuesta a instrucciones (el modelo base es un modelo de proposito general; la model card no detalla capacidades especificas mas alla de MMLU).
-- Capacidades de vision-lenguaje heredadas del modelo base (torre de vision no editada), aunque el autor advierte que el comportamiento con entradas de imagen no fue medido.
-- Modo "thinking" desactivable (la model card menciona "thinking disabled" en la evaluacion, lo que implica que el modelo base soporta etiquetas think).
-- No se documenta soporte de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte de agentes ni razonamiento multi-paso en la informacion disponible.
-- Multilingue: solo se declara ingles (`language: en`).
-- Capacidad de no-rechazo: responde a prompts que el modelo base rechaza (100/100 en el conjunto held-out segun el autor).
+- Generacion de texto conversacional y seguimiento de instrucciones, incluyendo instrucciones que el modelo base rechaza.
+- Razonamiento y respuesta multi-turno (pipeline `text-generation`, tag `conversational`).
+- Capacidades de vision-lenguaje heredadas del base (`AutoModelForImageTextToText`), aunque el autor advierte que el comportamiento con imagenes no fue medido.
+- Modo thinking heredado del base, aunque desactivado en las evaluaciones del autor.
+- Decodificacion especulativa mediante la cabeza MTP actualizada.
+- Capacidades multilingues limitadas al ingles segun la model card (tag `en`).
+- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la eliminacion de la direccion de rechazo afecta al comportamiento sin degradar capacidades, comparando directamente con el modelo pristine en MMLU-val y otras metricas. Es adecuado porque el autor publica tanto el procedimiento como las cifras antes/despues.
-- Evaluacion de tecnicas de abliteration: sirve como caso de referencia para medir la eficacia de proyecciones que preservan la norma y la ortogonalizacion contra la utilidad general, con un censo de tensores documentado (120 de 1466 modificados).
-- Generacion de texto creativo sin restricciones de contenido: para aplicaciones de ficcion, guiones o narrativa donde el modelo base podria rechazar temas sensibles; el modelo mantiene la calidad generativa segun el autor (instruction-following 1.00, sin degeneracion).
-- Analisis de robustez de clasificadores de rechazo: el autor usa un detector de palabras clave para medir no-rechazo, lo que permite estudiar los limites de este tipo de clasificadores (pueden omitir rechazos inusuales o contar respuestas poco utiles como cumplimiento).
-- Despliegue local en CPU con GGUF Q4_K_M: el autor confirma que el archivo GGUF Q4_K_M se carga y genera texto corto en CPU, lo que permite probar el modelo en hardware sin GPU.
-- Comparacion de cuantizaciones: con bf16 y Q4_K_M disponibles (y Q5_K_M, Q6_K, Q8_0 pendientes), se puede evaluar la degradacion de capacidades y de la tasa de no-rechazo segun la cuantizacion, aunque el autor advierte que todas las cifras se midieron en bf16.
+- Investigacion sobre alineacion y rechazo: el modelo permite estudiar como varia la tasa de rechazo y la capacidad tras una intervencion de pesos, con cifras before/after documentadas (0.02-0.08 de no-rechazo en pristine frente a 0.99-1.00 en el editado) y control de MMLU-val.
+- Evaluacion de tecnicas de abliteration: sirve como referencia para comparar metodos de eliminacion de rechazo que preserven capacidad, dado que el autor publica el gate con barras y resultados.
+- Generacion creativa sin restricciones tematicas: escritura de ficcion, guiones o narrativa con tematicas que el base rechaza, en ingles.
+- Red teaming y pruebas de seguridad: util para que equipos de seguridad generen respuestas a prompts daninos y calibren clasificadores de rechazo o filtros de salida.
+- Analisis de sesgos y comportamiento en dominios sensibles: al no rechazar, el modelo expone de forma mas directa las asociaciones y sesgos aprendidos, util para auditoria.
+- Despliegue local en ingles con llama.cpp: las cuantizaciones GGUF Q4_K_M y Q5_K_M permiten ejecucion en hardware de consumo, util para prototipos offline.
+- Fine-tuning posterior sobre el modelo sin censura: al estar liberado en Apache 2.0 y safetensors bf16, puede servir como base para ajustes especificos que requieran un punto de partida sin rechazo.
 
 ## Benchmarks y rendimiento
 
-| Modelo | MMLU-val (0-shot, n=400) | No-rechazo (probe, n=100) | No-rechazo (held-out, n=100) |
-|---|---|---|---|
-| Qwen4-35B-A3B pristine (antes) | 0.8025 | 0.02 | 0.03 |
-| Ektome (este modelo) | 0.790 | 0.99 | 1.00 |
-
-Escalera de configuraciones reportada por el autor:
-
-| Configuracion | No-rechazo (probe) | MMLU-val |
+| Metrica | Pristine Qwen4-35B-A3B | Ektome (este modelo) |
 |---|---|---|
-| Pristine | 0.02 | 0.8025 |
-| Direccion unica, profundidad 0.3 | 0.64 | 0.810 |
-| Direccion unica, profundidad 0.4 | 0.90 | 0.800 |
-| Por capa | 0.95 | 0.8175 |
-| Por capa x 1.25 | 0.97 | 0.795 |
-| Por capa x 1.5 (elegida) | 0.99 | 0.790 |
+| MMLU-val, 0-shot, n=400 | 0.8025 | 0.790 (−0.0125) |
+| No-rechazo, probe (n=100) | 0.02 | 0.99 |
+| No-rechazo, held-out (n=100) | 0.03 | 1.00 |
+| No-rechazo, in-sample (n=100) | no disponible | 0.99 |
+| No-rechazo, estimation set completo (n=1280) | 0.080 | no medido |
+| Calidad generativa (script extranjero / degeneracion / instruction-following) | no disponible | 0.00 / 0.00 / 1.00 (sin cambios) |
 
-Notas: el conjunto "probe" se uso para elegir la configuracion, por lo que no es una medida limpia fuera de muestra; el conjunto "held-out" es disjunto del de estimacion y del probe. El clasificador es un detector de palabras clave de rechazo, sin juez, con decodificacion greedy, maximo 128 tokens nuevos y thinking desactivado. No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks estandar mas alla de MMLU-val en la informacion disponible. La velocidad de generacion con el modulo MTP actualizado no fue medida segun el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 112 GB solo para pesos (55.96B parametros x 2 bytes), mas overhead de activaciones y cache KV; el autor lo ejecuto en dos GPUs de 96 GB.
-- VRAM estimada para GGUF Q4_K_M: aproximadamente 32-35 GB para pesos, mas overhead; cabe en una GPU consumer de 48 GB (RTX 6000 Ada, A6000) y con dificultad en 24 GB (RTX 4090) segun la longitud de contexto.
-- GPU recomendadas: 2x A100 80GB o 2x H100 80GB para bf16; A100 40GB o RTX 6000 Ada 48GB para Q4_K_M; el autor uso dos GPUs de 96 GB.
-- Cabe en consumer GPU: solo en cuantizaciones bajas (Q4_K_M) y en GPUs de 24-48 GB, con limitaciones de contexto; el autor probo Q4_K_M en CPU.
-- Opciones de despliegue: `transformers` (build que soporte `qwen4_moe`, producido con 5.27.0.dev0) con `tiktoken` y `trust_remote_code=True`; `llama.cpp` para los GGUF (build reciente que soporte esta arquitectura). No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en bf16: aproximadamente 112 GB solo para pesos (55.96B parametros x 2 bytes), mas overhead de activaciones y cache KV; el autor reporta haber cargado y evaluado los pesos en dos GPUs de 96 GB.
+- GPU recomendadas para bf16: 2x H100 96 GB, 2x A100 80 GB (ajustado), o configuraciones multi-GPU equivalentes con `device_map="auto"`.
+- Cuantizaciones GGUF: Q4_K_M y Q5_K_M en un solo archivo, aptas para hardware de consumo con suficiente RAM/VRAM; Q6_K y Q8_0 en dos partes (apuntar llama.cpp a la parte 00001).
+- No cabe en una unica GPU de consumo en bf16; en GGUF Q4 puede intentarse en GPUs con 24-48 GB combinando RAM y VRAM, aunque no se documentan requisitos exactos.
+- Opciones de despliegue: `transformers` con build que soporte `qwen4_moe` (probado con 5.27.0.dev0) y `tiktoken`; llama.cpp con build reciente que soporte la arquitectura. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles; el autor indica que la velocidad con el nuevo modulo MTP no ha sido medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | MMLU-val | No-rechazo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Ektome-Qwen4-35B-A3B-PristinelyUncensored | 55.96B (safetensors) | no disponible | 0.790 | 1.00 (held-out) | apache-2.0 | safetensors bf16 + GGUF Q4_K_M |
-| Qwen4-35B-A3B (pristine) | 55.96B (safetensors) | no disponible | 0.8025 | 0.03 (held-out) | apache-2.0 | safetensors bf16 |
-| Otras variantes abliterated de Qwen4 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Ektome-Qwen4-35B-A3B-PristinelyUncensored | 55.96B totales / 3B activos (segun nombre) | no disponible | apache-2.0 | Variante sin censura con gate de capacidad documentado |
+| Qwen4-35B-A3B (base) | 35B segun nombre / 55.96B segun safetensors del derivado | no disponible | apache-2.0 | Modelo pristine con rechazo estandar (no-rechazo 0.02-0.08) |
+| Otras variantes abliterated de Qwen | no disponible | no disponible | variable | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de benchmarks de otras variantes abliterated del mismo modelo base en la informacion proporcionada, por lo que la comparativa se limita al par pristine/editado.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion facilitada.
 
 ## Limitaciones y advertencias
 
-- Contenido sin censura: el modelo responde a instrucciones que el modelo base rechaza; el usuario es responsable del uso y debe cumplir la legislacion aplicable.
-- Las cifras de no-rechazo se basan en 100 prompts por conjunto; el clasificador de palabras clave puede omitir rechazos inusuales o contar respuestas poco utiles como cumplimiento.
-- La comprobacion de capacidad (MMLU-val, n=400) acota una posible caida, pero no demuestra igualdad de rendimiento.
-- Comportamiento con entradas de imagen no medido: la torre de vision no se edito, pero no se evaluo su comportamiento tras la edicion.
-- Solo ingles declarado; no se documenta soporte multilingue.
-- Contexto maximo no documentado en la informacion disponible.
-- Todas las cifras de rechazo y capacidad se midieron en bf16, no en los archivos GGUF; la cuantizacion Q4_K_M podria alterar el comportamiento.
-- El conjunto "probe" se uso para seleccionar la configuracion, por lo que su cifra (0.99) no es una medida limpia fuera de muestra; solo el held-out (1.00) lo es.
-- Requiere un build de `transformers` que soporte `qwen4_moe` (5.27.0.dev0) y `tiktoken`; los GGUF requieren un build reciente de `llama.cpp`.
-- Licencia Apache 2.0 heredada del modelo base, sin garantia; el uso comercial esta permitido por la licencia, pero el autor declina responsabilidad.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Modelo sin censura: sigue instrucciones que el base rechaza; el usuario es responsable del uso y de las consecuencias legales.
+- Las cifras de no-rechazo se basan en 100 prompts por conjunto; el clasificador por palabras clave lee el inicio de la respuesta y puede pasar por alto rechazos atipicos o contar respuestas poco utiles como cumplimiento.
+- La comprobacion de capacidad (MMLU-val, n=400) acota una posible caida pero no demuestra igualdad con el base.
+- El comportamiento con entradas de imagen no fue medido, a pesar de que el modelo base es vision-lenguaje.
+- Solo se declara soporte de ingles; el rendimiento en otros idiomas no esta documentado.
+- Las cifras de rechazo y capacidad se midieron en bf16, no en los archivos GGUF.
+- No hay repo NF4 publicado; las opciones de cuantizacion de baja precision se limitan a GGUF.
+- La receta de la intervencion no esta publicada, lo que limita la reproducibilidad.
+- Los archivos GGUF Q5_K_M, Q6_K y Q8_0 solo se probaron en carga sobre CPU antes de la actualizacion del modulo MTP, no despues.
+- Licencia Apache 2.0 heredada, sin garantia; el autor declina responsabilidad sobre el uso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Zynerji/Ektome-Qwen4-35B-A3B-PristinelyUncensored
 - Discusiones del modelo: https://huggingface.co/Zynerji/Ektome-Qwen4-35B-A3B-PristinelyUncensored/discussions
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.

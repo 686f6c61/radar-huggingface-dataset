@@ -59,6 +59,79 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Biomedical & Clinical Information Retrieval (nDCG@10)",
+      "dataset": "Medical-8 Pooled Benchmark Suite (n=1,794 queries)",
+      "metric": "Macro nDCG@10 (Medical-8)",
+      "value": 0.6473
+    },
+    {
+      "task": "Biomedical & Clinical Information Retrieval (nDCG@10)",
+      "dataset": "Medical-8 Pooled Benchmark Suite (n=1,794 queries)",
+      "metric": "Micro nDCG@10 (Medical-8)",
+      "value": 0.6505
+    },
+    {
+      "task": "Biomedical & Clinical Information Retrieval (nDCG@10)",
+      "dataset": "Medical-8 Pooled Benchmark Suite (n=1,794 queries)",
+      "metric": "All-9 Macro nDCG@10 (incl. SciDOCS)",
+      "value": 0.6
+    },
+    {
+      "task": "Biomedical & Clinical Information Retrieval (nDCG@10)",
+      "dataset": "Medical-8 Pooled Benchmark Suite (n=1,794 queries)",
+      "metric": "NFCorpus Test nDCG@10",
+      "value": 0.3934
+    },
+    {
+      "task": "Biomedical & Clinical Information Retrieval (nDCG@10)",
+      "dataset": "Medical-8 Pooled Benchmark Suite (n=1,794 queries)",
+      "metric": "SciFact Test nDCG@10",
+      "value": 0.7787
+    },
+    {
+      "task": "Biomedical & Clinical Information Retrieval (nDCG@10)",
+      "dataset": "Medical-8 Pooled Benchmark Suite (n=1,794 queries)",
+      "metric": "PubMedQA Holdout nDCG@10",
+      "value": 0.9922
+    },
+    {
+      "task": "Biomedical & Clinical Information Retrieval (nDCG@10)",
+      "dataset": "Medical-8 Pooled Benchmark Suite (n=1,794 queries)",
+      "metric": "TREC-COVID Test nDCG@10",
+      "value": 0.7665
+    },
+    {
+      "task": "Biomedical & Clinical Information Retrieval (nDCG@10)",
+      "dataset": "Medical-8 Pooled Benchmark Suite (n=1,794 queries)",
+      "metric": "CUREv1 Genetics Holdout nDCG@10",
+      "value": 0.5915
+    },
+    {
+      "task": "Biomedical & Clinical Information Retrieval (nDCG@10)",
+      "dataset": "Medical-8 Pooled Benchmark Suite (n=1,794 queries)",
+      "metric": "CUREv1 Gastroenterology (First-Look) nDCG@10",
+      "value": 0.5542
+    },
+    {
+      "task": "Biomedical & Clinical Information Retrieval (nDCG@10)",
+      "dataset": "Medical-8 Pooled Benchmark Suite (n=1,794 queries)",
+      "metric": "CUREv1 Neurology (First-Look) nDCG@10",
+      "value": 0.4905
+    },
+    {
+      "task": "Biomedical & Clinical Information Retrieval (nDCG@10)",
+      "dataset": "Medical-8 Pooled Benchmark Suite (n=1,794 queries)",
+      "metric": "CUREv1 Dermatology (First-Look) nDCG@10",
+      "value": 0.6113
+    },
+    {
+      "task": "Biomedical & Clinical Information Retrieval (nDCG@10)",
+      "dataset": "Medical-8 Pooled Benchmark Suite (n=1,794 queries)",
+      "metric": "SciDOCS Test nDCG@10",
+      "value": 0.2215
+    }
+  ],
   "sources": []
 }

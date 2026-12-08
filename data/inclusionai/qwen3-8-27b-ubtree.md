@@ -1,70 +1,68 @@
 # inclusionAI/Qwen3.8-27B-UBTree
 
 ## Resumen
+Qwen3.8-27B-UBTree es un modelo auxiliar de decodificacion especulativa (draft model) desarrollado por inclusionAI para acelerar la inferencia de Qwen/Qwen3.8-27B. No es un modelo de lenguaje autonomo: se carga junto al modelo objetivo, que aporta el tokenizador, los embeddings y la cabeza de lenguaje, y su funcion es proponer continuaciones candidatas que el modelo grande verifica en paralelo. La innovacion central es UBTree, un mecanismo que combina predicciones unigram (que token proponer en cada posicion futura) con un selector entrenable de bigramas (que combinacion de candidatos vecinos encaja mejor) para construir un arbol de verificacion en lugar de una simple secuencia.
 
-Qwen3.8-27B-UBTree-B16 es un modelo borrador (*draft model*) para decodificacion especulativa con arbol, desarrollado por inclusionAI como acelerador del modelo objetivo Qwen/Qwen3.8-27B. No es un modelo generativo autonomo: produce candidatos de tokens que el modelo objetivo verifica, de modo que acelera la inferencia sin alterar la distribucion de salida del modelo base. Su relevancia actual radica en que la decodificacion especulativa se ha consolidado como la tecnica estandar para reducir latencia en despliegues de LLM en produccion, y UBTree aporta una construccion de arbol entrenable en lugar de heuristicas fijas.
+El checkpoint almacena 1.841.887.774 parametros (1.842B) en BF16, con un backbone de cinco capas Transformer de atencion completa, hidden size 5.120 y 24 cabezas de atencion con 4 cabezas KV. El bloque de draft es de 16 tokens (incluyendo el ancla) y el perfil de servicio utiliza un presupuesto de arbol de 32 nodos. La relevancia actual es directa: la decodificacion especulativa con arboles mejora la longitud de aceptacion efectiva frente a esquemas lineales, y este modelo reporta incrementos de throughput de hasta 1.108x sobre DFlash2 en el conjunto de 670 problemas evaluado.
 
-La innovacion central es la combinacion de un backbone borrador de cinco capas Transformer de atencion completa con un selector de bigramas entrenable. El borrador predice candidatos para varias posiciones futuras en una sola pasada paralela (unigramas) y el selector estima la compatibilidad entre candidatos vecinos (bigramas) para ensamblar un arbol de verificacion hasta un presupuesto de nodos configurable. El checkpoint almacena 1.841.887.774 parametros en BF16 y se sirve exclusivamente con SGLang mediante una build parcheada del proyecto UBTree.
-
-El checkpoint se publica bajo licencia MIT, cubre chino e ingles y esta pensado para despliegues de alta concurrencia sobre GPU de datacenter. Los resultados reportados por el autor muestran una longitud media de aceptacion de 6,548 tokens y 845,18 tok/s de media en seis datasets, frente a 4,520 y 660,99 tok/s de DFlash2 en la misma configuracion de hardware.
+La licencia es MIT y los idiomas declarados son chino e ingles. El modelo esta pensado para despliegues de alto rendimiento con SGLang sobre GPUs de datacenter, no para consumo en hardware de gama de entrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3UBTreeModel` (borrador especulativo): 5 capas Transformer de atencion completa + selector de bigramas entrenable |
-| Parametros totales | 1.841.887.774 (1,842B) en este checkpoint; excluye embeddings y cabeza de salida, que se cargan del modelo objetivo |
+| Arquitectura | `Qwen3UBTreeModel`: draft con 5 capas Transformer de atencion completa y selector de bigramas entrenable |
+| Parametros totales | 1.841.887.774 (1.842B), excluye embeddings y cabeza de salida cargados del modelo objetivo |
 | Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 16K en el perfil de servicio publicado (contexto del modelo objetivo: no disponible) |
-| Tipos de cuantizacion | BF16 (pesos); estados SSM en FP32 durante el servicio. No se documentan otras cuantizaciones |
-| Idiomas soportados | chino (zh), ingles (en) |
-| Licencia | MIT (pesos del borrador); el modelo objetivo Qwen3.8-27B se distribuye aparte bajo Apache 2.0 |
+| Longitud de contexto | 16K en el perfil de servicio documentado |
+| Tipos de cuantizacion | no disponible; los pesos del checkpoint estan en BF16 |
+| Idiomas soportados | zh, en |
+| Licencia | MIT |
 | Formato de pesos | safetensors (BF16) |
 
-Especificaciones adicionales del borrador:
-
-| Parametro | Valor |
-|---|---|
-| Tamano oculto | 5.120 |
-| Cabezas de atencion / cabezas KV | 24 / 4 |
-| Capas auxiliares del objetivo (base 0) | 5, 19, 33, 47, 61 |
-| Tamano de bloque del borrador (B16) | 16, incluido el ancla |
-| Top-k de candidatos | 64 por posicion de borrador |
-| Presupuesto de arbol por defecto del checkpoint | 64 nodos no raiz + 1 ancla |
-| Presupuesto de arbol en el perfil de servicio | 32 nodos, incluida el ancla |
-| Tamano del repositorio | 3,7 GB |
-
 ## Arquitectura y entrenamiento
+UBTree es un draft model de decodificacion especulativa basado en arboles. El backbone parte de un calentamiento con DFlash y despues se entrena de forma conjunta con el selector de bigramas. El pipeline funciona en cuatro pasos: primero predice candidatos para varias posiciones futuras en una sola pasada paralela de draft; despues estima con el selector que combinacion de candidatos vecinos encaja mejor; a continuacion ensambla un arbol de candidatos hasta el presupuesto de nodos solicitado; y finalmente el modelo objetivo ejecuta la verificacion y anade los tokens aceptados a la salida.
 
-UBTree es un esquema de decodificacion especulativa basado en arbol. El borrador es una red de cinco capas Transformer con atencion completa (24 cabezas de atencion, 4 cabezas KV, tamano oculto 5.120) que consume caracteristicas auxiliares de cinco capas del modelo objetivo (indices 5, 19, 33, 47 y 61, base cero). En una unica pasada paralela predice candidatos para varias posiciones futuras con top-k de 64 por posicion; un selector de bigramas entrenable puntua la compatibilidad entre candidatos vecinos y ensambla un arbol de candidatos hasta el presupuesto de nodos solicitado. El modelo objetivo verifica las continuaciones propuestas y los tokens aceptados se anexan a la salida.
-
-El entrenamiento parte de un *warm start* con DFlash y continua con entrenamiento conjunto del backbone y del selector, usando supervision nativa de arbol descrita en el paper (arXiv:2609.39972). El checkpoint B16 fija el tamano de bloque del borrador en 16 tokens, incluida el ancla; el presupuesto de arbol en servicio es un parametro independiente que el perfil publicado rebaja de 65 a 32 nodos. No se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+Los detalles tecnicos del checkpoint incluyen un tamano de bloque de draft de 16 (incluyendo el ancla), un top-k de 64 candidatos por posicion de draft y un presupuesto por defecto de 64 nodos no raiz mas un ancla (65 nodos en total). El perfil de servicio documentado sobrescribe ese valor con un arbol de 32 nodos. Las capas auxiliares de caracteristicas del modelo objetivo son las 5, 19, 33, 47 y 61 (indexadas desde cero). La supervision es nativa de arbol, segun se describe en el paper asociado.
 
 ## Capacidades
-
-- Aceleracion de inferencia de Qwen3.8-27B mediante decodificacion especulativa con verificacion exacta por parte del modelo objetivo.
-- Borrador paralelo multi-posicion: propone candidatos para varios tokens futuros en una sola pasada.
-- Seleccion de ramas mediante selector de bigramas entrenable, con construccion de arbol hasta un presupuesto de nodos configurable (32 nodos en el perfil de servicio, 65 por defecto en el checkpoint).
-- Perfil de decodificacion `xhigh-thinking` del modelo objetivo, verificado en las pruebas publicadas.
-- Generacion de texto en chino e ingles (heredada del modelo objetivo).
-- No soporta tool calling, function calling, agentes ni vision por si mismo: estas capacidades dependen del modelo objetivo Qwen3.8-27B.
-- No es un servicio de generacion de texto autonomo: requiere cargarse junto al modelo objetivo, que aporta tokenizer, embeddings y cabeza de lenguaje.
+- Generacion de texto acelerada: actua como draft para Qwen3.8-27B y acelera la decodificacion mediante verificacion especulativa por arbol.
+- Construccion de arboles de candidatos: propone multiples continuaciones por posicion y las conecta con un selector de bigramas.
+- Razonamiento y matematicas: los benchmarks cubren GSM8K, MATH-500 y AIME 2025 con modo de pensamiento xhigh del modelo objetivo.
+- Generacion de codigo: evaluado en HumanEval, MBPP y LiveCodeBench.
+- Soporte de decodificacion greedy y con temperatura 1.
+- Idiomas: chino e ingles, heredados del modelo objetivo.
+- No proporciona por si mismo servicio de generacion de texto ni tool calling; esas capacidades residen en Qwen3.8-27B.
 
 ## Casos de uso
-
-- Servicio de chat de baja latencia sobre Qwen3.8-27B: el borrador reduce el numero de pasos de decodificacion del modelo objetivo, lo que se traduce en menor tiempo hasta el primer token completado y mayor throughput por GPU en cargas interactivas.
-- Razonamiento matematico en produccion: con una longitud media de aceptacion de 7,562 en GSM8K y 7,133 en MATH-500, es adecuado para endpoints que resuelven problemas paso a paso con modo thinking y necesitan contención de coste por consulta.
-- Generacion de codigo en pipelines de CI/CD: los resultados en HumanEval (6,666), MBPP (6,175) y LiveCodeBench (5,523) lo hacen apto para tareas de autocompletado y sintesis de codigo donde la latencia de decodificacion domina el coste.
-- Evaluacion comparativa de tecnicas de decodificacion especulativa: sirve como referencia reproducible frente a DFlash2 en el mismo hardware (TP8, concurrencia 1, BF16), con metricas de aceptacion y tok/s por dataset.
-- Despliegue multi-GPU en datacenter: el perfil publicado usa TP8 con CUDA Graphs completos y FA3, pensado para nodos de 8 GPU en inferencia de un solo flujo o baja concurrencia.
-- Investigacion sobre construccion de arboles de borrador: el selector de bigramas y la supervision nativa de arbol permiten experimentar con presupuestos de nodos y tamanos de bloque sin reentrenar el modelo objetivo.
-- Reduccion de coste en inferencia por token: al aumentar la aceptacion media, disminuye el numero de pasadas del modelo de 27B por token emitido, lo que rebaja el coste energetico y de GPU por peticion.
+- Servicio de inferencia de alto throughput para Qwen3.8-27B: desplegar target y draft con SGLang en TP8 permite elevar los tokens por segundo en produccion manteniendo la calidad del modelo objetivo, ya que la verificacion garantiza que solo se aceptan tokens validados por el modelo grande.
+- Razonamiento matematico interactivo: en escenarios de resolucion de problemas tipo GSM8K o MATH-500, la longitud de aceptacion media de 6,548 tokens por ronda en greedy reduce el coste por respuesta en comparacion con drafts lineales.
+- Asistentes de codigo de baja latencia: con aceptacion de 6,666 en HumanEval en modo greedy, el modelo acelera la generacion de parches y autocompletado en IDE o pipelines de CI/CD que invocan al modelo objetivo.
+- Evaluacion de agentes multi-paso: el contexto de 16K del perfil de servicio permite mantener cadenas de razonamiento y llamadas a herramientas del modelo objetivo con menor latencia por paso.
+- Investigacion en decodificacion especulativa: sirve como referencia reproducible para comparar esquemas de draft por arbol frente a lineales, con metricas publicadas de aceptacion y TPS.
+- Despliegue en cluster con GPUs de datacenter: el perfil TP8 sobre ocho GPUs encaja en entornos con A100 u H100 donde el coste por token es el factor dominante.
+- Benchmarking interno de infraestructura: util para medir el impacto de CUDA Graphs, FA3 y verificacion GDN en la latencia de extremo a extremo.
 
 ## Benchmarks y rendimiento
+Ambos metodos usan TP8, concurrencia 1, BF16 y pensamiento xhigh. UBTree usa B16 / 32 nodos; DFlash2 usa B8 / 8 nodos. El TPS incluye prefill, pensamiento y generacion de respuesta, con un limite de salida de 8.192 tokens.
 
-Configuracion de medida: TP8, concurrencia 1, BF16, decodificacion greedy con `xhigh-thinking`, limite de salida de 8.192 tokens. UBTree con B16 / 32 nodos; DFlash2 con B8 / 8 nodos. Cada celda muestra longitud de aceptacion / TPS (tok/s); el TPS incluye prefill, thinking y generacion de respuesta.
+Temperatura = 1 (aceptacion efectiva / TPS):
 
-| Dataset | UBTree (aceptacion / tok/s) | DFlash2 (aceptacion / tok/s) |
+| Dataset | UBTree | DFlash2 |
+|---|---:|---:|
+| GSM8K | 6,030 / 719,73 | 4,635 / 623,79 |
+| MATH-500 | 5,654 / 706,81 | 4,304 / 615,66 |
+| AIME 2025 | 5,056 / 646,05 | 4,045 / 588,20 |
+| HumanEval | 4,909 / 626,55 | 4,041 / 581,19 |
+| MBPP | 5,289 / 667,28 | 4,237 / 603,54 |
+| LiveCodeBench | 4,514 / 576,74 | 3,587 / 521,08 |
+| Overall (670 problemas) | 4,943 / 626,90 | 3,931 / 565,67 |
+
+En el conjunto global, UBTree alcanza 1,108x el throughput de DFlash2.
+
+Decodificacion greedy (longitud de aceptacion / TPS):
+
+| Dataset | UBTree | DFlash2 |
 |---|---:|---:|
 | GSM8K | 7,562 / 890,98 | 4,994 / 677,64 |
 | MATH-500 | 7,133 / 926,78 | 4,599 / 676,14 |
@@ -74,53 +72,43 @@ Configuracion de medida: TP8, concurrencia 1, BF16, decodificacion greedy con `x
 | LiveCodeBench | 5,523 / 736,15 | 3,866 / 582,52 |
 | Media (6 datasets) | 6,548 / 845,18 | 4,520 / 660,99 |
 
-La longitud de aceptacion se promedia sobre rondas de decodificacion e incluye el token raiz/bonus. Los resultados corresponden a una unica ejecucion medida por dataset. No se publican resultados de benchmarks de calidad del modelo objetivo (MMLU, HumanEval como evaluacion de correccion, etc.) en la informacion disponible.
+La longitud de aceptacion se promedia sobre rondas de decodificacion e incluye el token raiz/bonus. Los resultados provienen de una unica ejecucion medida por dataset. No se publican resultados de calidad (MMLU, HumanEval en exactitud) porque este checkpoint no es un modelo de lenguaje autonomo.
 
 ## Requisitos de hardware
-
-- El borrador no funciona de forma aislada: requiere cargar simultaneamente Qwen3.8-27B, cuyo peso en BF16 no se detalla en la informacion disponible.
-- El checkpoint del borrador ocupa 3,7 GB en BF16; a ello se suman embeddings y cabeza de salida cargados del modelo objetivo.
-- Perfil de servicio publicado: 8 GPU (`CUDA_VISIBLE_DEVICES=0,...,7`) con tensor parallelism TP8, concurrencia 1, BF16, estados SSM en FP32, FlashAttention 3 y CUDA Graphs completos de decodificacion.
-- GPU recomendadas: nodos de 8 GPU de datacenter (A100/H100 o equivalentes) para reproducir el perfil TP8. No se documenta compatibilidad con GPU de consumo.
-- No cabe en una GPU de consumo individual en la configuracion publicada; no se documentan perfiles alternativos de menor paralelismo.
-- Despliegue: exclusivamente mediante SGLang, usando la build parcheada del proyecto UBTree fijada al commit `329c30b65946a51c46c60bb197419cbf3c44ecf6` de la rama `xiaoqiu/ubtree_qwen38_recent`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Instalacion: `python scripts/install.py inference` en un entorno virtual dedicado con Python 3.12; requiere CUDA y herramientas de compilacion segun la guia de instalacion del repositorio.
-- Servicio: el lanzador `scripts/serve.py qwen38-27b` escucha por defecto en `http://127.0.0.1:30000`, con contexto de 16K.
-- Latencia y throughput: 736,15 a 926,78 tok/s segun dataset con concurrencia 1 (media de 845,18 tok/s). No se documentan latencias por peticion ni throughput con concurrencia superior a 1.
+- VRAM estimada: el checkpoint draft ocupa aproximadamente 3,7 GB en BF16; a ello se suma el modelo objetivo Qwen3.8-27B, cuyo peso completo en BF16 ronda los 54 GB, por lo que el despliegue conjunto requiere agregar ambos.
+- GPUs recomendadas: el perfil documentado usa TP8 sobre ocho GPUs, lo que encaja en A100 80GB, H100 80GB o configuraciones equivalentes de datacenter.
+- GPU de consumo: no cabe en una GPU de consumo individual en BF16 junto al modelo objetivo; no se documentan perfiles cuantizados para este draft.
+- Opciones de despliegue: SGLang con el componente de inferencia del proyecto UBTree, fijado al commit `329c30b65946a51c46c60bb197419cbf3c44ecf6` de la rama `xiaoqiu/ubtree_qwen38_recent`. Se activan FA3, CUDA Graphs de decodificacion completas y rutas optimizadas de construccion de arbol y verificacion GDN.
+- Latencia y throughput: 626,90 tok/s globales con temperatura 1 y 845,18 tok/s en greedy segun los benchmarks del autor, con concurrencia 1.
+- El servidor escucha por defecto en `http://127.0.0.1:30000`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto en servicio | Licencia | Rendimiento publicado |
-|---|---|---:|---|---|---|
-| Qwen3.8-27B-UBTree-B16 | Borrador especulativo con arbol (5 capas + selector de bigramas) | 1,842B | 16K | MIT (borrador) | Aceptacion media 6,548; 845,18 tok/s |
-| DFlash2 (referencia del autor) | Borrador especulativo (B8 / 8 nodos) | no disponible | no disponible | no disponible | Aceptacion media 4,520; 660,99 tok/s |
-| Qwen/Qwen3.8-27B | Modelo objetivo, sin aceleracion | no disponible en la informacion | no disponible | Apache 2.0 | no disponible |
+| Modelo | Rol | Parametros | Contexto | Throughput global (temp. 1) | Licencia |
+|---|---|---:|---|---:|---|
+| Qwen3.8-27B-UBTree | Draft por arbol (B16/32 nodos) | 1,842B | 16K | 626,90 tok/s | MIT |
+| DFlash2 (referencia del autor) | Draft (B8/8 nodos) | no disponible | no disponible | 565,67 tok/s | no disponible |
+| Qwen/Qwen3.8-27B | Modelo objetivo | 27B (nominal) | no disponible en esta ficha | no disponible | no disponible |
 
-No se dispone de datos de otros borradores especulativos comparables (EAGLE, Medusa u otros) en la informacion proporcionada.
+DFlash2 es el unico comparador con datos publicados en la informacion disponible. No se dispone de cifras de otros esquemas de decodificacion especulativa para esta comparativa.
 
 ## Limitaciones y advertencias
-
-- No es un modelo autonomo: sin el modelo objetivo Qwen3.8-27B no ofrece generacion de texto. Cargarlo solo produce un checkpoint inutilizable para inferencia.
-- Dependencia estricta de una build parcheada de SGLang fijada a un commit concreto; actualizar SGLang o cambiar de framework puede romper la compatibilidad.
-- El perfil de servicio publicado usa concurrencia 1 y TP8; no se documenta comportamiento con batching continuo ni con mayor concurrencia, por lo que el throughput agregado en produccion real es desconocido.
-- Contexto limitado a 16K en el perfil de servicio, inferior al que muchos despliegues de Qwen3.8-27B podrian requerir.
-- Idiomas: solo chino e ingles documentados; el rendimiento en castellano u otras lenguas no esta evaluado.
-- Los benchmarks miden velocidad y aceptacion, no calidad de salida; no hay datos publicados de exactitud en MMLU, GSM8K u otras tareas para este checkpoint.
-- Resultados medidos en una unica ejecucion por dataset y con greedy decoding; la varianza entre ejecuciones no se reporta.
-- Riesgo de alucinacion: heredado del modelo objetivo, no mitigado ni evaluado por el borrador.
-- Sesgos: no se documenta ninguna evaluacion de sesgos en la informacion disponible.
-- Licencia MIT para los pesos del borrador, pero el uso comercial queda tambien sujeto a la licencia Apache 2.0 del modelo objetivo Qwen3.8-27B, que debe verificarse por separado.
-- El diagrama de arquitectura se reproduce bajo CC BY 4.0, con requisitos de atribucion si se redistribuye.
+- No es un modelo autonomo: sin el modelo objetivo no puede generar texto; requiere cargar tokenizador, embeddings y cabeza de lenguaje de Qwen3.8-27B.
+- Cobertura linguistica limitada a chino e ingles.
+- Los benchmarks se basan en una unica ejecucion por dataset y no incluyen intervalos de confianza; la varianza entre ejecuciones no esta documentada.
+- El contexto documentado en el perfil de servicio es de 16K; no se especifica el contexto maximo del draft mas alla de esa configuracion.
+- La aceleracion depende del regimen de decodificacion: las ganancias son mayores en greedy que con temperatura 1.
+- Requiere una version concreta y parcheada de SGLang, lo que complica la integracion con despliegues estandar y aumenta el coste de mantenimiento.
+- El perfil TP8 con concurrencia 1 limita el throughput agregado por GPU en cargas con alta concurrencia; no se publican datos para concurrencia superior.
+- Riesgo de alucinacion y sesgos: heredados del modelo objetivo, no evaluados de forma independiente en esta ficha.
+- Licencia MIT permite uso comercial, pero las condiciones del modelo objetivo deben verificarse por separado.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/inclusionAI/Qwen3.8-27B-UBTree
+- Hugging Face: https://huggingface.co/inclusionAI/Qwen3.8-27B-UBTree
 - Modelo objetivo: https://huggingface.co/Qwen/Qwen3.8-27B
 - Web del proyecto: https://www.inclusion-ai.org/ubtree
-- Paper (PDF): https://www.inclusion-ai.org/ubtree/UBTree.pdf
-- Paper (arXiv): https://arxiv.org/abs/2609.39972
-- Paper (HTML): https://arxiv.org/html/2609.39972v1
+- Paper: https://www.inclusion-ai.org/ubtree/UBTree.pdf
+- arXiv: https://arxiv.org/abs/2609.39972
 - Codigo: https://github.com/inclusionAI/ubtree
 - Guia de instalacion: https://github.com/inclusionAI/ubtree/blob/main/docs/installation.md
-- Build de SGLang parcheada: https://github.com/AsaHIXx/sglang/tree/xiaoqiu/ubtree_qwen38_recent
-- Licencia CC BY 4.0 del diagrama: https://creativecommons.org/licenses/by/4.0/
+- SGLang parcheado: https://github.com/AsaHIXx/sglang/tree/xiaoqiu/ubtree_qwen38_recent

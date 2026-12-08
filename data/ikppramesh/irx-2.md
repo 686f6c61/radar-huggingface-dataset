@@ -2,103 +2,102 @@
 
 ## Resumen
 
-IRx-2 es un modelo de chat de aproximadamente 4.200 millones de parametros (4.205.751.296 exactos segun los pesos safetensors), publicado por el desarrollador independiente ikppramesh en Hugging Face. Se presenta como el hermano mayor de IRx-1 (2B): comparte el mismo conjunto de datos y el mismo pipeline de entrenamiento, pero sobre una base de aproximadamente el doble de tamano, lo que se traduce en mejor razonamiento, redaccion y conocimiento general a costa de roughly la mitad de velocidad (26 frente a 54 tokens/s medidos en la misma CPU de un Mac).
+IRx-2 es un modelo de lenguaje de tipo chat, ajustado mediante LoRA sobre una base de la familia Qwen 3.5 y empaquetado en formato MLX para ejecución local en dispositivos Apple. Lo desarrolla el usuario independiente ikppramesh dentro de la familia IRx, una colección de cuatro asistentes conversacionales offline (IRx-mini, IRx-1, IRx-2 e IRx-2 Pro) cuyo objetivo es ofrecer respuestas de calidad razonable sin conexión a internet, sin cuentas de usuario y sin enviar datos fuera del dispositivo. IRx-2 se posiciona como la opción intermedia recomendada de la familia, con aproximadamente 2,7 GB de descarga y pensada para equipos con 8 GB de RAM o más.
 
-El objetivo declarado del modelo es el uso local, privado y sin conexion en telefonos, tablets y portatiles. Para ello ofrece pesos en formato MLX (Apple Silicon) y una variante GGUF publicada aparte (ikppramesh/irx-2-GGUF) compatible con PocketPal, LM Studio y llama.cpp. El tag qwen3_5 y el tag lora indican que se trata de un ajuste fino tipo LoRA sobre una base de la familia Qwen 3.5, cuantizado a 4 bits y distribuido bajo licencia Apache 2.0.
+El modelo cuenta con 4.205.751.296 parámetros totales según los pesos en safetensors, aunque el repositorio ocupa 7,1 GB, lo que sugiere pesos almacenados en precisión superior a la cuantización de 4 bits indicada en las etiquetas. La arquitectura subyacente es la de Qwen 3.5, un transformer denso, sobre el que se aplica un ajuste LoRA orientado a conversación, razonamiento paso a paso y resolución de problemas matemáticos y de la vida cotidiana. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-La relevancia actual del modelo radica en su enfoque "on-device": chat privado sin enviar datos a la nube, con el modo thinking desactivado por defecto (las respuestas empiezan de inmediato en lugar de tras un razonamiento oculto largo), identidad integrada en la plantilla de chat y una verificacion previa a la publicacion que descarta builds que entran en bucle o repiten respuestas anteriores en conversaciones multi-turno.
+Su relevancia actual radica en el nicho de asistentes privados en dispositivo: frente a servicios alojados en la nube, IRx-2 prioriza la confidencialidad y la disponibilidad sin red, a costa de renunciar a la capacidad de razonamiento de modelos de escala frontera. El autor publica reconstrucciones semanales con verificación de comportamiento y una plantilla de chat integrada que desactiva el modo de razonamiento extendido por defecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (ajuste fino LoRA sobre base de la familia Qwen 3.5, segun el tag qwen3_5) |
-| Parametros totales | 4.205.751.296 (~4,2B) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
+| Arquitectura | Transformer denso basado en Qwen 3.5, con ajuste LoRA |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (tag del repositorio); variante GGUF publicada en repositorio aparte |
-| Idiomas soportados | no disponible (el autor no especifica lista de idiomas) |
+| Tipos de cuantizacion | 4 bits (etiqueta del repositorio); build GGUF disponible en repositorio separado |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) y GGUF (repositorio ikppramesh/irx-2-GGUF) |
+| Formato de pesos | safetensors (MLX); GGUF en irx-2-GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de los tags del repositorio. Los tags qwen3_5 y lora indican que IRx-2 es un modelo derivado, entrenado como ajuste fino LoRA sobre una base de la familia Qwen 3.5, y distribuido en cuantizacion de 4 bits. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron fases de RLHF o DPO. El autor afirma que se empleo "el mismo conjunto de datos y pipeline que IRx-1", sin desglosarlo.
+IRx-2 parte de una base Qwen 3.5, un transformer denso de aproximadamente 4.200 millones de parámetros, y se ajusta mediante LoRA para especializarlo en conversación asistencial. El autor no detalla el número de tokens de entrenamiento ni la composición completa del dataset. La información publicada indica que la versión del 4 de noviembre de 2026 incorpora aproximadamente 450 soluciones nuevas de problemas matemáticos y de enunciado verbal, verificadas contra la respuesta correcta antes de incluirlas y descartando las incorrectas, y alrededor de 525 ejemplos nuevos de asistencia cotidiana (exámenes, entrevistas, mensajes familiares, presupuestos, agricultura y salud). No se menciona el uso de RLHF o DPO.
 
-El pipeline incluye varias decisiones tecnicas concretas: el modo thinking se mantiene siempre desactivado, de modo que el modelo no llena la ventana de contexto con razonamiento oculto (un problema en dispositivos con memoria limitada); la identidad del modelo esta integrada en la plantilla de chat; y existe una verificacion previa a la publicacion que rechaza aquellas builds que entran en bucle o repiten respuestas previas en conversaciones de varios turnos. El modelo se distribuye en dos formatos, MLX para Apple Silicon y GGUF para motores de inferencia genericos.
+Una innovación destacable es la plantilla de chat integrada: cuando no se proporciona un system prompt, el modelo inyecta automáticamente el suyo propio y mantiene siempre desactivado el modo de razonamiento extendido (etiquetas think). Además, el prompt incorpora un resumen de noticias con 15 titulares del día, actualizado en cada reconstrucción semanal, lo que funciona como mecanismo de conocimiento temporal sin acceso a red. Las respuestas de razonamiento se emiten en texto plano con pasos numerados en lugar de LaTeX, para que se muestren correctamente en cualquier aplicación de chat.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, orientada a chat.
-- Razonamiento general, redaccion y conocimiento del mundo "mejores que IRx-1" segun el autor, sin cifras publicadas.
-- Uso local y offline en telefonos, tablets y portatiles, con procesamiento en el dispositivo.
-- Modo thinking desactivado de forma permanente: las respuestas comienzan inmediatamente.
-- Identidad integrada: no requiere system prompt, la plantilla de chat aplica la identidad por defecto.
-- Compatibilidad con MLX (Apple Silicon) mediante mlx-lm y con motores GGUF (llama.cpp, LM Studio, PocketPal).
-- No soporta tool calling ni function calling nativo: el propio autor advierte de que no se entreno en ello.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No se documentan capacidades de vision, audio ni otras modalidades.
+- Generación de texto conversacional multi-turno con tono cercano y orientado a la ayuda práctica.
+- Razonamiento paso a paso en matemáticas y problemas verbales, con pasos numerados y respuesta final explícita.
+- Asistencia en programación: explicación de errores, escritura de funciones con pruebas y análisis de consultas SQL lentas.
+- Redacción y reescritura de textos (mensajes, cartas, guiones, mejora de tono profesional).
+- Planificación práctica: planes de estudio, presupuestos, planes de negocio sencillos y planificación de viajes o fines de semana.
+- Conocimiento temporal limitado mediante el resumen de noticias integrado en el prompt (hasta el 4 de noviembre de 2026).
+- Ejecución completamente offline en dispositivo, sin cuenta ni conexión.
+- Soporte de tool calling / function calling: no entrenado; el autor recomienda no activarlo en aplicaciones de chat.
+- Capacidades multimodales (visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistente de chat privado en el movil: al ejecutarse en el dispositivo (via MLX o GGUF), ninguna conversacion sale del telefono, lo que resulta adecuado para consultas con informacion personal o sensible.
-- Respuestas rapidas sin latencia de red: al no depender de un servicio en la nube, funciona en entornos sin conexion (vuelos, zonas rurales, redes restringidas) y evita tiempos de ida y vuelta al servidor.
-- Redaccion y edicion de texto en el portatil: para borradores de correos, resumenes o reescritura de parrafos, donde el objetivo es asistencia inmediata y privada en lugar de razonamiento complejo de multiples pasos.
-- Prototipado y desarrollo de aplicaciones on-device: sirve como modelo de referencia para probar pipelines MLX y GGUF en iOS, macOS, Android o escritorio antes de decidir el despliegue final.
-- Educacion y tutoria ligera offline: explicacion de conceptos generales y ayuda con dudas cotidianas en entornos sin conectividad, asumiendo que los datos concretos deben verificarse.
-- Demo o componente de chatbot embebido: al ser Apache 2.0, puede integrarse en productos propios sin obligacion de liberar el codigo, siempre respetando los terminos de la licencia.
-- Sustitucion de modelos de mayor tamano cuando la prioridad es la huella de memoria: con aproximadamente 2,4 GB de pesos en 4 bits es viable en hardware modesto donde no caben modelos de 7B o superiores.
+- Asistencia a desarrolladores en local: el modelo explica trazas de error, propone funciones con pruebas unitarias y razona sobre planes de consulta SQL, todo sin enviar código propietario a un servicio externo, lo que encaja en entornos con requisitos de confidencialidad.
+- Atención al cliente en quioscos o terminales sin red: al ejecutarse en el propio dispositivo, puede gestionar conversaciones multi-turno en mostradores, ferias o zonas con conectividad intermitente sin depender de una API.
+- Apoyo educativo para estudiantes: generación de planes de estudio semanales y explicaciones de conceptos científicos con ejemplos cotidianos, útil en tablets de bajo coste con 8 GB de RAM.
+- Herramienta para docentes: creación de planes de lección cronometrados con cuestionarios breves, aprovechando la capacidad de estructurar respuestas y el tono conversacional.
+- Redacción para pequeños negocios y creadores: borradores de planes de negocio, respuestas educadas a quejas de clientes y guiones para vídeos, con reescritura de tono profesional.
+- Búsqueda de empleo: mejora de viñetas de currículum y generación de preguntas probables de entrevista para un puesto concreto, en un contexto donde la privacidad de los datos personales es relevante.
+- Uso agrícola y rural: planificación de presupuestos mensuales para explotaciones pequeñas, comparación de métodos de riego y redacción de solicitudes de préstamo, en escenarios con conectividad limitada.
+- Asistente personal de escritorio en Mac: integración vía mlx-lm en scripts locales para tareas de redacción y planificación, con latencia medida de unos 26 tokens/s en CPU de Mac.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento facilitado por el autor es de velocidad, no de calidad:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Valor |
-|---|---|
-| Velocidad en CPU de Mac (IRx-2) | 26 tokens/s |
-| Velocidad en CPU de Mac (IRx-1) | 54 tokens/s |
-| MMLU, HumanEval, GSM8K u otros | no disponible |
+El único dato de rendimiento publicado por el autor es la velocidad de generación medida en la misma CPU de Mac: aproximadamente 26 tokens/s para IRx-2 frente a 54 tokens/s para IRx-1, es decir, cerca de la mitad de velocidad a cambio de respuestas notablemente mejores.
 
 ## Requisitos de hardware
 
-- Huella de pesos aproximada: el repositorio ocupa 2,4 GB, coherente con una cuantizacion de 4 bits de un modelo de ~4,2B parametros.
-- VRAM/RAM estimada para inferencia (valores orientativos, no publicados por el autor): en torno a 2,5-3,5 GB en 4 bits, 4,5-5 GB en 8 bits y aproximadamente 8,4 GB en fp16.
-- Apple Silicon: soporte nativo mediante MLX; el autor reporta 26 tokens/s en CPU de Mac, con mejor rendimiento previsible en GPU unificada.
-- GPU de consumo: por tamano, cabe en tarjetas con 4-8 GB de VRAM (por ejemplo, RTX 3050/3060, RTX 4060), si bien no hay cifras de throughput publicadas para estas.
-- GPU profesionales (A100, H100): compatibles en terminos de memoria, pero sobredimensionadas para un modelo de 4B; su uso solo tendria sentido por agregacion de peticiones.
-- Opciones de despliegue: mlx-lm (Apple Silicon), llama.cpp, LM Studio y PocketPal mediante el repositorio GGUF.
-- Latencia y throughput: solo se dispone del dato de 26 tokens/s en CPU de Mac; no hay cifras de latencia ni de throughput en GPU.
+- Descarga del repositorio MLX: aproximadamente 2,7 GB según la model card; el repositorio en safetensors ocupa 7,1 GB.
+- VRAM/RAM estimada para inferencia: alrededor de 3-4 GB en cuantización de 4 bits, con margen adicional para el contexto; la model card indica que funciona con comodidad en dispositivos de 8 GB de RAM o más.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070 y superiores); en Apple Silicon, en Mac con 8 GB de memoria unificada o más.
+- GPU de centro de datos (A100, H100): compatibles pero sobredimensionadas para este tamaño; el formato nativo es MLX, orientado a Apple Silicon.
+- Opciones de despliegue: mlx-lm en Mac; llama.cpp, Ollama u otros runners GGUF mediante el repositorio irx-2-GGUF para iPhone, Android y otros equipos; PocketPal como aplicación de chat móvil según la guía del autor.
+- Latencia y throughput: aproximadamente 26 tokens/s en CPU de Mac según medición del autor; no hay datos para GPU ni para móviles.
+- Muestreo recomendado: temperatura 0,7 y top_p 0,95; el autor advierte de usar temperatura distinta de cero.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye benchmarks que permitan una comparacion de calidad con alternativas. La comparacion mas directa documentada es con el propio IRx-1 de la misma familia:
-
-| Modelo | Parametros | Contexto | Velocidad (CPU de Mac) | Licencia | Formatos |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IRx-2 | ~4,2B | no disponible | 26 tokens/s | Apache 2.0 | MLX, GGUF |
-| IRx-1 | ~2B | no disponible | 54 tokens/s | Apache 2.0 (no confirmado en la informacion) | MLX, GGUF |
-| Otras alternativas de ~3-4B (Qwen, Llama y similares) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| IRx-2 | 4.205.751.296 | no disponible | Chat offline en dispositivo, MLX y GGUF | Apache 2.0 | Hugging Face (MLX y GGUF) |
+| IRx-1 | no disponible (~1,2 GB de descarga) | no disponible | Chat offline rápido para móviles | Apache 2.0 | Hugging Face (MLX y GGUF) |
+| IRx-2 Pro | no disponible (~5,3 GB de descarga) | no disponible | Respuestas largas y conversaciones extensas | Apache 2.0 | Hugging Face (MLX y GGUF) |
+| IRx-mini | no disponible (~1,1 GB de descarga) | no disponible | Respuestas simples en móviles de 4 GB de RAM | Apache 2.0 | Hugging Face (MLX y GGUF) |
 
-No se dispone de datos de rendimiento comparado frente a modelos de terceros de tamano similar; cualquier comparacion de calidad seria especulativa.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de IRx-2 con modelos de otros autores de tamaño similar; la comparativa se limita a la propia familia IRx según la información publicada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de escala frontera: con ~4B parametros no alcanza a los grandes modelos alojados en tareas de razonamiento multi-paso complejo, problemas de programacion dificiles o amplitud de conocimiento del mundo.
-- Riesgo de alucinacion: el autor advierte de que los hechos concretos (lugares, numeros, fechas) deben verificarse, como en cualquier modelo pequeno.
-- Sin conocimiento de actualidad: el conocimiento queda fijado en el momento del entrenamiento.
-- No soporta tool calling ni function calling nativo: activarlo en aplicaciones de chat produce resultados poco fiables segun el propio autor.
-- Idiomas soportados sin especificar: no hay lista oficial, por lo que el comportamiento multilingue es incierto.
-- Longitud de contexto no publicada: no puede planificarse el diseno de aplicaciones que dependan de ventanas largas.
-- Modelo derivado: al ser un ajuste fino LoRA sobre una base de terceros (familia Qwen 3.5 segun los tags), pueden heredarse sesgos y limitaciones de la base original.
-- Adopcion practicamente nula: cero descargas y cero "me gusta" en el momento de la consulta, con publicacion el 30 de septiembre de 2026, lo que implica ausencia de validacion independiente por parte de la comunidad.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene verificar las condiciones de la licencia de la base subyacente.
+- No es un modelo de escala frontera: no iguala a los servicios alojados en la nube en razonamiento multi-paso muy difícil, problemas profundos de programación ni amplitud de conocimiento del mundo.
+- Riesgo de alucinación: puede afirmar con seguridad datos falsos; el autor recomienda verificar precios, medicamentos y dosis, leyes y consejos agrícolas locales (variedades de semillas, cantidades de productos químicos, meteorología).
+- No sustituye a profesionales: las respuestas médicas, legales y financieras son información general.
+- Conocimiento temporal limitado al 4 de noviembre de 2026, sin capacidad de consultar información en línea; los detalles de actualidad pueden ser imprecisos.
+- Tool calling / function calling no entrenado: el autor desaconseja activarlo en aplicaciones de chat; solo el chat plano es fiable.
+- Idiomas soportados no declarados en la información disponible; no se puede garantizar un rendimiento multilingüe equivalente al inglés.
+- Longitud de contexto no publicada, lo que dificulta planificar cargas con documentos largos.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en producción; las reconstrucciones semanales pueden introducir cambios de comportamiento entre versiones, por lo que conviene fijar una revisión concreta.
+- El modelo se distribuye principalmente en formato MLX; para otros entornos es necesario recurrir al build GGUF, con posible pérdida de calidad por cuantización.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ikppramesh/irx-2
-- Variante GGUF: https://huggingface.co/ikppramesh/irx-2-GGUF
-- Modelo hermano IRx-1: https://huggingface.co/ikppramesh/irx-1
-- Variante GGUF de IRx-1: https://huggingface.co/ikppramesh/irx-1-GGUF
-- Libreria MLX-LM: https://github.com/ml-explore/mlx-lm
-
-Nota: los resultados de busqueda web proporcionados no contienen informacion relevante sobre el modelo y han sido descartados.
+- Build GGUF: https://huggingface.co/ikppramesh/irx-2-GGUF
+- Modelo IRx-1: https://huggingface.co/ikppramesh/irx-1
+- Build GGUF de IRx-1: https://huggingface.co/ikppramesh/irx-1-GGUF
+- Modelo IRx-mini: https://huggingface.co/ikppramesh/irx-mini
+- Build GGUF de IRx-mini: https://huggingface.co/ikppramesh/irx-mini-GGUF
+- Modelo IRx-2 Pro: https://huggingface.co/ikppramesh/irx-2-pro
+- Build GGUF de IRx-2 Pro: https://huggingface.co/ikppramesh/irx-2-pro-GGUF
+- Tablero comparativo de la familia IRx: https://claude.ai/artifact/1ha4zVccAwrKSm3mjKBLFU
+- Miniatura del modelo: https://huggingface.co/ikppramesh/irx-1/resolve/main/irx-1.png

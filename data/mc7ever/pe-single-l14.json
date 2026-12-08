@@ -69,31 +69,5 @@
       "value": 0.96
     }
   ],
-  "sources": [
-    {
-      "title": "MC7ever/custom-models-catalog · Datasets at Hugging Face",
-      "url": "https://huggingface.co/datasets/MC7ever/custom-models-catalog",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "MC7ever/MC7ever · Hugging Face",
-      "url": "https://huggingface.co/MC7ever/MC7ever",
-      "snippet": "charlie (MC7ever) neurodivergent doomer transfem pup building post-capitalist AI about me student at spcc gosford/narara. interested in LLMs, AI architecture, and building open-source intelligence that serves people, not profit. i write papers about multimodal cognitive ecosystems and then get mad about capitalism in the abstracts. what i do the manifesto - 10 papers outlining the Omni ..."
-    },
-    {
-      "title": "LLM Leaderboard & AI Model Benchmarks — October 2026",
-      "url": "https://benchlm.ai/",
-      "snippet": "Compare 783 AI models across 645 benchmarks, with 212 ranked scores, source evidence, API pricing, context windows, runtime, and head-to-head pages."
-    },
-    {
-      "title": "AI Model Release Calendar: Latest AI Model Releases by Date",
-      "url": "https://www.scriptbyai.com/ai-model-release-calendar/",
-      "snippet": "Track major AI model releases by date across OpenAI, Anthropic, Google, SpaceXAI, DeepSeek, Qwen, Kimi, Meta, Mistral, and more."
-    },
-    {
-      "title": "Maintainer «MC7ever» - llm-explorer.com",
-      "url": "https://llm-explorer.com/list/?mtr=MC7ever",
-      "snippet": "A Curated List of the Large and Small Language Models (Open-Source LLMs and SLMs). Maintainer «MC7ever» with Dynamic Sorting and Filtering."
-    }
-  ]
+  "sources": []
 }

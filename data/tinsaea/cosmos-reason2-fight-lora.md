@@ -1,84 +1,88 @@
 # TinsaeA/cosmos-reason2-fight-lora
 
 ## Resumen
-`TinsaeA/cosmos-reason2-fight-lora` es un adaptador LoRA (PEFT) publicado por el usuario TinsaeA sobre el modelo base `nvidia/Cosmos-Reason2-2B` de NVIDIA. Se trata por tanto de un ajuste fino ligero, no de un modelo completo: el repositorio contiene únicamente los pesos del adaptador en formato safetensors (0,7 GB), que deben combinarse con el modelo base para su uso. El pipeline declarado es `text-generation` y la librería asociada es `peft` junto con `transformers`.
 
-El nombre del repositorio ("fight-lora") sugiere un ajuste orientado a un dominio o tarea concreta relacionada con combates, aunque la model card no documenta ni el conjunto de datos de entrenamiento, ni el objetivo, ni los hiperparámetros. La ficha oficial es una plantilla sin rellenar, con la mayoría de campos marcados como "[More Information Needed]".
+TinsaeA/cosmos-reason2-fight-lora es un adaptador LoRA (Low-Rank Adaptation) publicado en Hugging Face por Tinsae Abreham sobre el modelo base nvidia/Cosmos-Reason2-2B. Se trata, por tanto, de un ajuste fino ligero y no de un modelo completo: el repositorio contiene únicamente los pesos del adaptador (0,7 GB en formato safetensors) que deben combinarse con el modelo base de NVIDIA para su uso. El nombre del adaptador ("fight-lora") sugiere un ajuste orientado a contenido relacionado con combates o peleas, aunque la model card no lo confirma explícitamente.
 
-La relevancia de esta publicación es limitada: no registra descargas ni interacciones, no declara licencia ni idiomas, y carece de evaluación. Su interés práctico radica en servir como ejemplo de adaptación de un modelo de razonamiento multimodal de 2B parámetros de NVIDIA mediante LoRA, pero cualquier uso en producción requeriría validar el comportamiento del adaptador de forma independiente.
+El modelo base, Cosmos-Reason2-2B, pertenece a la familia Cosmos de NVIDIA, orientada a razonamiento sobre vídeo y mundo físico, con aproximadamente 2.000 millones de parámetros. El adaptador hereda la arquitectura, la ventana de contexto y las capacidades del modelo base, y añade una especialización derivada del dataset de ajuste empleado, cuyos detalles no se han publicado. La licencia del adaptador no está declarada en el repositorio, lo que condiciona su uso comercial.
+
+La relevancia de esta ficha es limitada pero ilustrativa: muestra el patrón habitual de adaptadores comunitarios de bajo uso (43 descargas, 0 likes) construidos sobre modelos de razonamiento multimodal de NVIDIA, y sirve como ejemplo de cómo evaluar críticamente un artefacto de PEFT con documentación mínima antes de integrarlo en un pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer `nvidia/Cosmos-Reason2-2B`; arquitectura del modelo base no detallada en la información disponible |
-| Parametros totales | Adaptador LoRA de 0,7 GB en disco; parámetros totales del modelo base: 2B (según nomenclatura del ID) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; cuantización del base no documentada) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el modelo base `nvidia/Cosmos-Reason2-2B` |
-| Librería | PEFT 0.22.0, transformers |
-| Pipeline | text-generation |
-| Tamaño del repositorio | 0,7 GB |
-| Fecha de creación | 2026-11-20 |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer nvidia/Cosmos-Reason2-2B |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base tiene ~2B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (heredada del modelo base, no declarada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
-El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango inyectadas en las capas del modelo base que se entrenan manteniendo congelados los pesos originales. El modelo base es `nvidia/Cosmos-Reason2-2B`, un transformer de 2.000 millones de parámetros orientado a razonamiento; la información proporcionada no detalla su arquitectura interna (número de capas, atención, posible multimodalidad), su ventana de contexto ni su tokenizador.
 
-No se dispone de datos sobre el proceso de entrenamiento del adaptador: ni el dataset utilizado, ni el número de tokens, ni la composición del corpus, ni si hubo RLHF/DPO, ni los hiperparámetros LoRA (rango, alpha, capas objetivo), ni la precisión usada (fp32, bf16, etc.). La model card es una plantilla estándar de Hugging Face sin contenido sustantivo. El nombre "fight" sugiere un dominio de combate, pero no está confirmado por documentación alguna.
+El artefacto es un adaptador LoRA de bajo rango generado con PEFT 0.22.0 y la librería transformers, con pipeline declarado de text-generation. No se especifican el rango (r), el alpha, los módulos objetivo ni la tasa de aprendizaje empleados. El entrenamiento se realizó presumiblemente sobre el modelo nvidia/Cosmos-Reason2-2B, pero la model card no documenta el dataset, el número de tokens, la composición de los datos ni si hubo etapas de RLHF o DPO.
+
+No hay información sobre innovaciones técnicas propias del adaptador. Cualquier característica arquitectónica relevante (atención, modalidades soportadas, decodificación) proviene del modelo base de NVIDIA y no se detalla en este repositorio. La ausencia de hiperparámetros y de datos de entrenamiento impide reproducir el ajuste.
 
 ## Capacidades
-- Generación de texto conversacional, según el pipeline declarado (`text-generation`) y la etiqueta `conversational`.
-- Razonamiento heredado del modelo base `nvidia/Cosmos-Reason2-2B`, cuyo alcance exacto no está documentado en la información disponible.
-- Ajuste específico de dominio (presumiblemente relacionado con combates, a juzgar por el nombre), sin especificación de tareas.
-- Soporte de tool calling / function calling: no disponible.
+
+- Generación de texto conversacional, heredada del modelo base y del pipeline text-generation declarado.
+- Especialización temática probable en contenido de combates o peleas, inferida únicamente del nombre del adaptador; no confirmada por el autor.
+- Razonamiento multimodal: potencialmente heredado de Cosmos-Reason2-2B, pero no verificado en este adaptador.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Capacidades multilingües: no disponibles (idiomas no declarados).
+- Modo thinking o etiquetas think: no documentado en este repositorio.
 
 ## Casos de uso
-- Experimentación con PEFT: cargar el adaptador sobre `nvidia/Cosmos-Reason2-2B` con `PeftModel.from_pretrained` para estudiar cómo un LoRA de bajo rango modifica el comportamiento de un modelo de razonamiento de 2B.
-- Prototipado de dominio específico: si el ajuste está efectivamente orientado a contenido de combates, podría emplearse como base para generar descripciones, análisis o narrativa de ese dominio, previa validación empírica.
-- Investigación sobre ajuste fino eficiente: comparar el adaptador con el modelo base para medir el impacto de un LoRA en tareas de razonamiento, usando el repositorio como caso de estudio reproducible.
-- Generación de texto conversacional de bajo coste: al combinarse con un base de 2B, el conjunto puede desplegarse en hardware modesto para tareas de chat sencillas, siempre que se verifique la calidad del adaptador.
-- Docencia y formación: ejemplo práctico de publicación de adaptadores en Hugging Face con la librería PEFT y las etiquetas `base_model:adapter`.
-- Base para nuevos ajustes: el adaptador puede servir como punto de partida para fine-tunings adicionales en dominios relacionados, dado su reducido tamaño (0,7 GB).
+
+- Prototipado rápido de asistentes especializados en contenido de combates: el adaptador puede cargarse sobre el modelo base con PEFT para experimentar con respuestas temáticas sin reentrenar el modelo completo.
+- Investigación sobre ajuste fino ligero: sirve como ejemplo práctico de cómo un LoRA de 0,7 GB modifica el comportamiento de un modelo de 2B, útil en estudios de eficiencia de PEFT.
+- Generación de descripciones o análisis textual de combates en entornos de demostración, siempre que se valide la calidad con evaluaciones propias dado que no hay benchmarks.
+- Base para un segundo ajuste: el adaptador puede combinarse con otros LoRA o servir de punto de partida para un fine-tuning adicional sobre datos propios.
+- Pruebas de integración de PEFT en pipelines de transformers, verificando la carga del adaptador y la fusión con el modelo base.
+- Evaluación comparativa de adaptadores comunitarios: útil para medir la variabilidad de calidad entre LoRAs de bajo uso antes de adoptarlos en producción.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el adaptador LoRA en sí ocupa 0,7 GB; el modelo base de 2B requiere aproximadamente 4-5 GB en fp16 y unos 2-3 GB en cuantización de 4 bits (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 del base de 2B; A100/H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090, siempre que el base se cargue en fp16 o cuantizado.
-- Opciones de despliegue: `transformers` + `peft` para cargar el adaptador; para servir el modelo fusionado, vLLM o TGI tras hacer merge del LoRA; llama.cpp/Ollama requerirían convertir el modelo fusionado a GGUF.
+
+- El adaptador en sí ocupa 0,7 GB, pero la inferencia requiere cargar el modelo base Cosmos-Reason2-2B (~2B parámetros).
+- VRAM estimada para el modelo base en fp16: aproximadamente 4-5 GB, más overhead de activaciones y del adaptador.
+- En cuantización de 4 bits (si el modelo base lo permite), podría caber en GPUs consumer de 8 GB, como RTX 3060 Ti o RTX 4060.
+- GPU recomendadas para fp16: RTX 4090, A100 o H100 para mayor throughput; una RTX 3090 o 4090 es suficiente para uso individual.
+- Opciones de despliegue: transformers con PEFT, vLLM (si soporta el modelo base), llama.cpp u Ollama solo si existe conversión GGUF del modelo base, no disponible en este repositorio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| TinsaeA/cosmos-reason2-fight-lora | Adaptador LoRA sobre base de 2B | No disponible | No disponible | Safetensors (PEFT) | Sin benchmarks ni descargas |
-| nvidia/Cosmos-Reason2-2B (base) | 2B | No disponible | No disponible en esta información | Safetensors | Modelo original de NVIDIA |
-| Adaptadores LoRA comunitarios sobre modelos de 2B (genéricos) | Variable | Depende del base | Variable | Safetensors | Ecosistema amplio; comparación no disponible con datos concretos |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TinsaeA/cosmos-reason2-fight-lora | Adaptador sobre ~2B | no disponible | no disponible | Hugging Face, 43 descargas |
+| nvidia/Cosmos-Reason2-2B (base) | ~2B | no disponible | no disponible | Hugging Face (NVIDIA) |
+| Adaptadores LoRA comunitarios sobre modelos de 2B | Variable | Variable | Variable | Hugging Face |
 
-No se dispone de información suficiente para comparar rendimiento con alternativas concretas de la misma categoría.
+No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
-- La model card está sin completar: no hay información sobre sesgos, riesgos, datos de entrenamiento ni evaluación.
-- Riesgo elevado de alucinación y de comportamiento impredecible: al no existir evaluación publicada, no puede garantizarse la calidad del ajuste.
-- Licencia no declarada: no se puede asumir uso comercial; es imprescindible verificar la licencia del modelo base `nvidia/Cosmos-Reason2-2B` y contactar con el autor antes de cualquier despliegue.
-- Idiomas soportados no documentados: no se puede confirmar un buen rendimiento en castellano.
-- Contexto máximo desconocido: no se puede planificar su uso en tareas de contexto largo.
-- Sin descargas ni likes: repositorio sin validación por parte de la comunidad.
-- El adaptador requiere el modelo base para funcionar; no es un modelo autónomo.
-- Posible desalineación entre el nombre ("fight") y el contenido real: no hay documentación que confirme el dominio de entrenamiento.
+
+- Documentación mínima: la model card es una plantilla sin rellenar, con la mayoría de campos como "More Information Needed".
+- Licencia no declarada: no se puede asumir uso comercial; debe contactarse con el autor o verificar la licencia del modelo base.
+- Dataset de entrenamiento desconocido: imposible evaluar sesgos, calidad o cobertura.
+- Riesgo de alucinación: inherente al modelo base y no mitigado por un adaptador sin evaluación publicada.
+- Especialización temática incierta: el nombre "fight-lora" no está respaldado por documentación.
+- Uso en producción desaconsejado sin evaluación propia: 0 likes y 43 descargas indican escasa validación comunitaria.
+- Dependencia del modelo base: cualquier restricción de licencia o disponibilidad de nvidia/Cosmos-Reason2-2B se hereda.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/TinsaeA/cosmos-reason2-fight-lora
+
+- Repositorio del adaptador: https://huggingface.co/TinsaeA/cosmos-reason2-fight-lora
 - Modelo base: https://huggingface.co/nvidia/Cosmos-Reason2-2B
 - PEFT (librería): https://github.com/huggingface/peft
-- Referencia citada en los tags (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact
+- Paper de referencia citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto medioambiental: https://mlco2.github.io/impact

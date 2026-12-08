@@ -25,8 +25,8 @@
     "base_model:finetune:mosesman/DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B-Abliterated",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

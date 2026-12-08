@@ -2,98 +2,98 @@
 
 ## Resumen
 
-LexSPLADE (xlm-roberta-xl, silver, defining vocabulary) es un codificador disperso de palabras en contexto desarrollado por jadermcs. La particularidad del modelo es que su salida está restringida al Longman Defining Vocabulary (LDV), el conjunto de aproximadamente 2.000 palabras con el que el diccionario Longman redacta todas sus definiciones. Dado un enunciado con una palabra marcada mediante las etiquetas `<t>` y `</t>`, el modelo devuelve un vector disperso de 250.000 dimensiones en el que cada dimensión activa corresponde a uno de los 1.622 tokens XLM-R que deletrean una palabra del LDV (el 0,6% del vocabulario total). El vector resultante se puede leer como una lista corta de palabras con estilo de definición, lo que convierte la desambiguación léxica en un problema de recuperación directa.
+LexSPLADE (xlm-roberta-xl, silver, defining vocabulary) es un codificador léxico disperso (sparse encoder) desarrollado por jadermcs que representa el significado de una palabra en contexto mediante un vector disperso restringido al vocabulario definitorio de Longman (LDV, Longman Defining Vocabulary), el conjunto de unas 2.000 palabras con las que el diccionario Longman redacta todas sus definiciones. Dado un enunciado con una palabra marcada, el modelo devuelve un vector cuyas dimensiones no nulas son siempre tokens que deletrean palabras del LDV, de modo que el vector se puede leer como una lista de palabras al estilo de una definición.
 
-El modelo parte de `facebook/xlm-roberta-xl`, un transformer de 3.500 millones de parámetros (3.480.498.324 según los pesos en safetensors), y se ha afinado con LoRA (r=16) sobre 31.914 pares palabra-en-contexto del mismo lema, combinando datos silver verificados por LLM con el conjunto de entrenamiento de MCL-WiC. La arquitectura combina un codificador SPLADE clásico con un pooling restringido al span objetivo: la cabeza MLM se ejecuta solo sobre los tokens marcados, aplica centrado de logits (z=2,5) y restringe el vocabulario antes de la función de pérdida, evitando así tensores de logits de tamaño `[batch, seq, 250k]`.
+El modelo parte de facebook/xlm-roberta-xl (3.500 millones de parámetros) y se afina con LoRA sobre 31.914 pares de palabra en contexto de la misma lema, verificados con LLM (silver) y el conjunto de entrenamiento de MCL-WiC. La restricción del vocabulario de salida a 1.622 tokens de XLM-R (el 0,6 % del vocabulario de 250.000) es la innovación central: reduce el ruido y hace interpretables las representaciones, manteniendo un rendimiento en desambiguación léxica cercano al de modelos sin restricción.
 
-Es relevante ahora porque demuestra que se puede imponer una restricción semántica fuerte (un vocabulario de definición controlado) con un coste mínimo de rendimiento: la receta sin restricción obtiene 97,85 de AP en el test de MCL-WiC frente a 97,75 del modelo restringido, una diferencia de 0,10 puntos. El resultado es un encoder interpretable, con vectores legibles como palabras, útil para desambiguación de sentidos, recuperación léxica y análisis semántico de palabras en contexto.
+Es relevante para tareas de desambiguación de sentido de palabra (WSD), semántica léxica y recuperación de información léxica, además de como componente interpretable en pipelines de NLP. La licencia es Apache 2.0 y está entrenado únicamente con datos en inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa-XL) con cabeza MLM restringida y pooling sobre el span objetivo; encoder disperso tipo SPLADE |
+| Arquitectura | Transformer encoder (XLM-RoBERTa-XL) con cabeza MLM y pooling de span objetivo; codificador disperso SPLADE |
 | Parametros totales | 3.480.498.324 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (limitada por `max_seq_length` del tokenizer; el modelo card no especifica el valor exacto) |
-| Tipos de cuantizacion | bf16 (referenciado en el ejemplo de uso); no se documentan otras cuantizaciones |
-| Idiomas soportados | en (solo inglés; la máscara de stop-words es una lista inglesa) |
+| Longitud de contexto | no disponible (limitada por `max_seq_length` de XLM-R; el dato concreto no se especifica en la información proporcionada) |
+| Tipos de cuantizacion | no disponible (el autor recomienda bf16, ~7 GB) |
+| Idiomas soportados | en (inglés; el autor indica explícitamente que no está pensado para otros idiomas) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 7,0 GB) |
+| Formato de pesos | safetensors (librería sentence-transformers; requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer basado en XLM-RoBERTa-XL (3.500 millones de parámetros) adaptado como codificador disperso SPLADE. La innovación principal reside en el módulo de pooling: en lugar de ejecutar la cabeza MLM sobre toda la secuencia (lo que produciría un tensor de logits de `[batch, seq, 250k]`), se ejecuta únicamente sobre los tokens encerrados entre `<t>` y `</t>`. Sobre esos logits se aplica un centrado por token (resta de la media más 2,5 desviaciones típicas) antes de la ReLU, y después se enmascaran los tokens especiales, las stop-words y los tokens sin letras o dígitos. Finalmente, el vocabulario se restringe a los 1.622 tokens XLM-R que deletrean palabras del LDV (de las 2.188 palabras del LDV, 1.622 resuelven a tokens completos de XLM-R).
+El modelo es un encoder transformer basado en facebook/xlm-roberta-xl (3.500 millones de parámetros) con un módulo personalizado (`modeling_lexsplade.py`) que implementa el pooling del span objetivo. La cabeza MLM se aplica únicamente sobre los tokens marcados con las etiquetas `<t>` y `</t>`, se centran los logits por token (z = 2,5: se resta la media y se suma 2,5 veces la desviación típica antes de la ReLU) y se restringe la salida a los 1.622 tokens de XLM-R que deletrean palabras del LDV (de las 2.188 palabras LDV, 1.622 resuelven a tokens completos). Este diseño evita materializar un tensor de logits de `[batch, seq, 250k]`.
 
-El entrenamiento parte del checkpoint base en bf16 y aplica LoRA con rango 16 y learning rate 2e-4; los embeddings de los marcadores y la cabeza MLM se entrenan completos, y los adaptadores se fusionan en el checkpoint final. El conjunto de datos son 31.914 pares palabra-en-contexto del mismo lema (datos silver verificados por LLM más el train de MCL-WiC). La función de pérdida combina AnglE loss sobre los vectores dispersos de la palabra objetivo, un regularizador de FLOPS de SPLADE (1e-3) y un término de Barlow Twins sobre la representación densa del span. Se usó una única semilla (42). Si los marcadores quedan truncados fuera de la ventana, el pooling recae sobre toda la oración y devuelve un embedding de oración en lugar de uno de palabra.
+El afinado usa LoRA con r = 16 y tasa de aprendizaje 2e-4, con la base en bf16; los embeddings de marcador y la cabeza MLM se entrenan por completo y los adaptadores se fusionan en el checkpoint final. El objetivo combina pérdida AnglE sobre los vectores dispersos de la palabra objetivo, un regularizador SPLADE de FLOPS (1e-3) y un término Barlow Twins sobre la representación densa del span. Se usan 31.914 pares de palabra en contexto de la misma lema (silver verificado con LLM más el conjunto de entrenamiento de MCL-WiC). Las salidas enmascaran tokens especiales, stop words y tokens sin letra ni dígito. Semilla 42 (mejor de tres semillas). El enmascarado de stop words usa una lista en inglés.
 
 ## Capacidades
 
-- Codificación dispersa de palabras en contexto: dado un enunciado con una palabra marcada, produce un vector de 250.000 dimensiones con como máximo 1.622 dimensiones no nulas.
-- Salida legible como palabras: los índices activos corresponden a tokens que deletrean palabras del Longman Defining Vocabulary, de modo que el vector se puede interpretar como una lista corta de palabras estilo definición.
-- Desambiguación de sentidos (word-sense-disambiguation): distingue usos del mismo lema en contextos distintos; en el ejemplo del model card, `bank` en contexto fluvial y `bank` en contexto financiero producen vectores con similitud coseno de aproximadamente 0,24.
-- Extracción de características (`feature-extraction`): pipeline declarado del modelo.
-- Recuperación léxica: los vectores dispersos son directamente indexables para búsqueda léxica o híbrida.
-- Integración con `sentence-transformers` mediante la clase `SparseEncoder`, con `trust_remote_code=True` para cargar el módulo `modeling_lexsplade.py`.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Codificación dispersa de palabras en contexto: devuelve un vector de 250.000 dimensiones con como máximo 1.622 dimensiones no nulas.
+- Desambiguación de sentido de palabra (WSD) mediante similitud coseno entre vectores de la misma palabra en contextos distintos.
+- Representación interpretable: cada dimensión no nula corresponde a una palabra del vocabulario definitorio de Longman, legible como una definición.
+- Extracción de características (pipeline `feature-extraction`).
+- Similitud léxica contextualizada entre ocurrencias de una misma lema.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un encoder, no un modelo generativo.
+- Capacidades multilingües: no (solo inglés).
+- Capacidad especial: restricción de vocabulario de salida y pooling de span objetivo con etiquetas think (marcadores `<t>` y `</t>`).
 
 ## Casos de uso
 
-- Desambiguación de sentidos en lexicografía computacional: marcar una palabra en una oración y leer los tokens activos del vector como una definición aproximada; el vocabulario restringido al LDV hace que la salida sea directamente interpretable por lexicógrafos sin post-procesado.
-- Construcción de diccionarios y glosas automáticas: usar el vector disperso como glosa candidata de una palabra en contexto, aprovechando que las dimensiones activas son palabras del vocabulario de definición de Longman.
-- Búsqueda léxica sensible al contexto: indexar los 1.622 ids permitidos y recuperar pasajes donde una palabra se usa con un sentido concreto, útil en sistemas de recuperación híbrida (dispersa más densa).
-- Análisis de corpus y estudios de variación semántica: comparar vectores de la misma palabra en distintos contextos (similitud coseno) para medir cambios de sentido a lo largo de un corpus, con la ventaja de que cada dimensión es una palabra concreta.
-- Enriquecimiento de bases de datos terminológicas: generar automáticamente listas de palabras relacionadas con un uso concreto de un término, para alimentar tesauros o grafos léxicos.
-- Evaluación y depuración de sistemas de NLP: usar el modelo como sonda interpretable para comprobar qué información contextual captura un encoder sobre una palabra concreta, dado que la salida está limitada a un vocabulario controlado de aproximadamente 2.000 palabras.
-- Filtrado semántico en pipelines de anotación: marcar términos candidatos en textos ingleses y usar la similitud entre vectores para agrupar usos equivalentes antes de una anotación humana.
+- Desambiguación de sentido de palabra en pipelines de NLP: dado un término marcado en una oración, se obtiene un vector disperso que se compara por similitud coseno con el de otra ocurrencia; sirve para asignar sentidos o agrupar acepciones.
+- Construcción de diccionarios y glosas automáticas: como cada dimensión es una palabra del LDV, el vector se puede leer como una definición corta, útil para generar glosas o enriquecer recursos léxicos.
+- Búsqueda léxica interpretable: indexar solo los 1.622 ids permitidos y usar los vectores dispersos en un motor de recuperación léxica (estilo SPLADE) con bajo coste de almacenamiento.
+- Análisis de similitud semántica entre ocurrencias: comparar el uso de una palabra en distintos documentos o corpus para detectar cambios de sentido o acepciones novedosas.
+- Evaluación de sistemas de WSD: usar el modelo como referencia o componente en la evaluación de MCL-WiC y conjuntos crosslemma.
+- Anotación asistida de corpus léxicos: precomputar vectores para pares de ocurrencias y priorizar candidatos para revisión humana en tareas de anotación de sentidos.
+- Investigación en semántica distribucional interpretable: estudiar cómo se distribuyen las dimensiones del LDV para distintas acepciones y contextos.
 
 ## Benchmarks y rendimiento
 
-AP es la precisión media de la similitud coseno; accuracy se mide en el mejor umbral de cada split.
+Los datos de evaluación son del autor. AP es la precisión media de la similitud coseno; la exactitud se mide en el mejor umbral de cada partición.
 
-| Conjunto | Accuracy | AP |
+| Conjunto | Exactitud | AP |
 |---|---|---|
 | MCL-WiC test (en) | 93,10 | 97,75 |
 | MCL-WiC dev (en) | 91,70 | 96,39 |
 | crosslemma dev | 88,61 | 95,69 |
 
-Comparación con la receta sin restricción de vocabulario (misma semilla): 97,85 / 96,80 / 95,63 de AP en test, dev y crosslemma respectivamente. La restricción al LDV cuesta 0,10 puntos de AP en test. El número medio de dimensiones no nulas por uso en MCL-WiC test es de 186 sobre 1.622 posibles.
+Sobre tres semillas (42, 43, 44), la misma receta da un AP en MCL-WiC test de 97,10 ± 0,57 (dev 96,39 ± 0,09; crosslemma 95,00 ± 0,60); este checkpoint es el mejor de los tres, por 0,9 sobre los otros dos. Frente a la receta XL sin restricción (97,55 ± 0,35 / 96,70 ± 0,15 / 95,25 ± 0,39), la restricción cuesta 0,45 de AP en test de media. Queda a la altura de un RoBERTa-large sin restricción (97,08 ± 0,13) usando el 0,6 % del vocabulario. Media de dimensiones no nulas por uso en MCL-WiC test: 186 de 1.622.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 7 GB en bf16 para los 3.500 millones de parámetros, según el model card; no se documentan requisitos para otras precisiones.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, el modelo en bf16 encaja en GPUs con 8 GB o más de VRAM, aunque no se confirma oficialmente.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) y en tarjetas de 8-16 GB en bf16, aunque el dato no está confirmado en la documentación.
-- Opciones de despliegue: `sentence-transformers` con `SparseEncoder` y `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. El pooling restringido al span evita el tensor de logits `[batch, seq, 250k]`, lo que reduce el coste de memoria frente a una cabeza MLM completa, pero no se publican cifras.
+- VRAM estimada: ~7 GB en bf16 para los 3.500 millones de parámetros; en fp32 serían ~14 GB. No se proporcionan datos de cuantización a 8 o 4 bits.
+- GPU recomendadas: A100, H100 o GPUs con al menos 8-16 GB de VRAM para bf16; una RTX 4090 (24 GB) es suficiente.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bf16 (por ejemplo RTX 3070/4060 Ti en adelante), siempre que se use bf16.
+- Opciones de despliegue: sentence-transformers con `SparseEncoder` y `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (es un encoder, no un modelo generativo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Restricción de salida | AP MCL-WiC test | Licencia |
+| Modelo | Parámetros | Contexto | Rendimiento (MCL-WiC test AP) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LexSPLADE xlm-roberta-xl silver LDV (este) | 3.480.498.324 | no disponible | LDV, 1.622 tokens | 97,75 | apache-2.0 |
-| LexSPLADE xlm-roberta-xl silver (sin restricción) | 3.480.498.324 (según base) | no disponible | Vocabulario completo | 97,85 | apache-2.0 |
-| LexSPLADE roberta-large silver LDV | no disponible | no disponible | LDV | no disponible | apache-2.0 |
-| LexSPLADE bert-large silver LDV | no disponible | no disponible | LDV | no disponible | apache-2.0 |
-
-Las variantes roberta-large y bert-large forman parte del mismo proyecto y familia de recetas, pero el model card no publica sus parámetros ni resultados de evaluación.
+| lexsplade-xlm-roberta-xl-silver-ldv (este) | 3,5 B | no disponible | 97,75 (mejor semilla); 97,10 ± 0,57 en 3 semillas | apache-2.0 | Hugging Face |
+| lexsplade-xlm-roberta-xl-silver (sin restricción) | 3,5 B | no disponible | 97,55 ± 0,35 (3 semillas) | no disponible en la información | Hugging Face |
+| lexsplade-roberta-large-silver-ldv | no disponible (RoBERTa-large) | no disponible | no disponible | no disponible en la información | Hugging Face |
+| lexsplade-bert-large-silver-ldv | no disponible (BERT-large) | no disponible | no disponible | no disponible en la información | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo entrenado con datos en inglés; la máscara de stop-words es una lista inglesa y el checkpoint no está pensado para texto en otros idiomas.
-- La restricción al LDV limita la expresividad: solo se pueden activar 1.622 tokens, lo que puede impedir representar matices que quedarían fuera del vocabulario de definición.
-- Si los marcadores `<t>` y `</t>` quedan truncados fuera de `max_seq_length`, el pooling recae sobre toda la oración y devuelve un embedding de oración en lugar de uno de palabra, lo que produce resultados silenciosamente distintos.
-- Los vectores son de 250.000 dimensiones; deben mantenerse dispersos o indexar solo los 1.622 ids permitidos para evitar un uso de memoria desproporcionado.
-- Requiere `trust_remote_code=True` por el módulo `modeling_lexsplade.py` incluido en el repo, lo que implica ejecutar código del autor del modelo.
-- Entrenado con una única semilla (42); no se documenta variabilidad entre semillas.
-- Los datos de entrenamiento incluyen pares silver verificados por LLM, lo que puede introducir sesgos o errores de anotación automática no cuantificados.
-- No se documentan sesgos demográficos, sociales o culturales específicos, ni tasas de alucinación (el modelo no genera texto libre, sino vectores).
-- Licencia apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base `facebook/xlm-roberta-xl` y de los datos de MCL-WiC.
+- Entrenado solo con datos en inglés; el enmascarado de stop words usa una lista inglesa y el autor indica que no está pensado para texto no inglés. Para otros idiomas remite a la variante `xllexeme`.
+- El marcado con `<t>` y `</t>` debe quedar dentro de `max_seq_length`; si los marcadores se truncan, el pooling recae sobre toda la oración y devuelve un embedding de oración en lugar de uno de palabra.
+- Requiere `trust_remote_code=True` por el módulo personalizado de pooling; conviene auditar el código antes de desplegarlo en producción.
+- Vectores de 250.000 dimensiones: deben mantenerse dispersos o indexar solo los 1.622 ids permitidos para evitar un consumo de memoria desproporcionado.
+- La restricción al LDV cuesta 0,45 de AP en test de media frente a la variante sin restricción, y limita la expresividad del vector a palabras del vocabulario definitorio.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero la representación puede ser poco informativa en contextos ambiguos o con palabras fuera del LDV.
+- Sesgos: no se documentan sesgos específicos en la información proporcionada; al derivar de XLM-R y de datos silver verificados con LLM, puede heredar sesgos de esas fuentes.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base facebook/xlm-roberta-xl.
+- Solo 50 descargas y 0 likes en el momento de la consulta: ecosistema pequeño y poca validación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jadermcs/lexsplade-xlm-roberta-xl-silver-ldv
 - Modelo base: https://huggingface.co/facebook/xlm-roberta-xl
-- Variante sin restricción de vocabulario: https://huggingface.co/jadermcs/lexsplade-xlm-roberta-xl-silver
-- Variante RoBERTa-large con LDV: https://huggingface.co/jadermcs/lexsplade-roberta-large-silver-ldv
-- Variante BERT-large con LDV: https://huggingface.co/jadermcs/lexsplade-bert-large-silver-ldv
+- Variante sin restricción: https://huggingface.co/jadermcs/lexsplade-xlm-roberta-xl-silver
+- Variante multilingüe: https://huggingface.co/jadermcs/lexsplade-xlm-roberta-xl-silver-xllexeme
+- Variante RoBERTa-large: https://huggingface.co/jadermcs/lexsplade-roberta-large-silver-ldv
+- Variante BERT-large: https://huggingface.co/jadermcs/lexsplade-bert-large-silver-ldv

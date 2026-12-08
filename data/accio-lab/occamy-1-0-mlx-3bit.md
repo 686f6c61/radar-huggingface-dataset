@@ -2,104 +2,104 @@
 
 ## Resumen
 
-Occamy 1.0 MLX 3-bit es una version cuantizada del modelo base Accio-Lab/occamy-1.0, publicada por el propio laboratorio Accio-Lab. Se trata de una exportacion en formato MLX con cuantizacion afin nativa de 3 bits y group size 64, pensada para ejecucion local sobre Apple Silicon mediante la libreria mlx-lm. El tag de arquitectura `qwen3_5_moe` y la presencia de modulos de router y de puertas (gates) de expertos compartidos indican que el modelo base es un transformer con mezcla de expertos (MoE) de aproximadamente 34.660 millones de parametros totales.
+Occamy-1.0 MLX 3-bit es una cuantizacion nativa en formato MLX del modelo Occamy-1.0, desarrollado por Accio-Lab. Se trata de un export de 3 bits (afin nativo, group size 64) pensado para ejecucion en Apple Silicon mediante la libreria MLX y mlx-lm. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 34.660.608.768 parametros totales, segun los pesos en safetensors.
 
-El modelo resuelve el problema de desplegar un MoE de ~34,7 B en hardware de consumo: el repositorio ocupa 15,2 GB, frente a los aproximadamente 69,7 GB que requeriria el modelo en precision completa segun los datos publicados para occamy-1.0. Es, por tanto, una pieza orientada a inferencia local en Mac, no a servidores de alta densidad. El autor lo etiqueta explicitamente como "candidate release" con la aceptacion en Metal (macOS) pendiente, aunque la validacion nativa sobre Linux MLX si ha pasado.
+El artefacto resuelve un problema muy concreto: permitir desplegar un modelo de ~34,7 mil millones de parametros en equipos con memoria unificada limitada, reduciendo el peso en disco a 15,18 GB (14,14 GiB) frente al checkpoint BF16 original. Es relevante ahora porque el ecosistema MLX permite inferencia local en Mac con Metal, y este export forma parte de una familia completa de precisiones (3, 4, 5, 6 y 8 bits, ademas de MXFP4, MXFP8 y NVFP4) publicada por el mismo autor.
 
-La relevancia actual es doble: por un lado, permite evaluar un MoE de gran tamano en un portatil o Mac Studio sin GPU dedicada; por otro, es un ejemplo de cuantizacion nativa MLX aplicada a un modelo con expertos separados, incluyendo un adaptador sin perdida que apila los pesos de los expertos en orden numerico antes de invocar el saneador de Qwen3.5. La informacion publica es limitada: no hay licencia declarada, ni idiomas, ni longitud de contexto, ni benchmarks de calidad.
+Conviene subrayar que se trata de una release candidata: la validacion nativa en Linux con MLX ha pasado, pero la aceptacion en Mac Metal esta pendiente y la calidad amplia del modelo no esta verificada. El modelo es solo de texto: no incluye vision ni la cabeza MTP (multi-token prediction).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE); tag de arquitectura `qwen3_5_moe` |
-| Parametros totales | 34.660.608.768 (~34,66 mil millones) |
+| Arquitectura | Transformer MoE (tag `qwen3_5_moe`), derivada de la familia Qwen3.5 |
+| Parametros totales | 34.660.608.768 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3 bits con group size 64 (cuantizacion afin nativa MLX); router y modulos de puerta de expertos compartidos en 8 bits |
+| Tipos de cuantizacion | Afin nativa de 3 bits, group size 64; puertas de router y de expertos compartidos en 8 bits |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (pesos MLX), libreria `mlx` / `mlx-lm` |
-| Version base | Accio-Lab/occamy-1.0, revision `8f8e0e58a3c9df042be1a3fa2c191fd8047acfb8` |
-| Modalidad | solo texto (vision y MTP no incluidos en esta exportacion) |
-| Tamano del repositorio | 15,2 GB |
-| Herramientas de conversion | mlx 0.32.2 y mlx-lm 0.31.3 |
+| Licencia | Apache 2.0 (heredada de Occamy-1.0) |
+| Formato de pesos | safetensors (MLX), 15.179.224.395 bytes (15,18 GB / 14,14 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos (MoE), identificado por el tag `qwen3_5_moe` y por la presencia declarada de un router y de modulos de puerta (gate) de expertos compartidos. No se especifica el numero de expertos, la granularidad de activacion ni la longitud de contexto en la informacion disponible. El modelo base occamy-1.0 no aporta tampoco detalles publicos sobre el dataset de entrenamiento, el numero de tokens vistos, la composicion de la mezcla ni si hubo etapas de RLHF, DPO u otro ajuste por preferencias; todo ello debe considerarse no disponible.
+El modelo base Occamy-1.0 emplea una arquitectura transformer con mezcla de expertos (MoE), segun el tag `qwen3_5_moe` y la referencia al sanitizer de Qwen3.5 en el proceso de conversion. El export MLX conserva esa estructura y cuantiza los pesos con APIs nativas de MLX: cuantizacion afin de 3 bits con group size 64, manteniendo las puertas del router y de los expertos compartidos en 8 bits para preservar la calidad del enrutamiento. Un adaptador sin perdida apila los pesos de cada experto en orden numerico antes de invocar una unica vez el sanitizer de Qwen3.5; la recarga posterior usa el loader estandar sin adaptador.
 
-La innovacion tecnica documentada se limita al pipeline de cuantizacion. Segun la model card, la conversion emplea la cuantizacion afin nativa de MLX con 3 bits y group size 64, dejando el router y las puertas de expertos compartidos en 8 bits para preservar la precision del enrutado. Para manejar correctamente un MoE con pesos de expertos separados, se usa un adaptador sin perdida (lossless) que apila los pesos de cada experto en orden numerico antes de invocar el saneador (sanitizer) de Qwen3.5 una unica vez. La recarga posterior se hace con el cargador estandar de mlx-lm, sin adaptador. La validacion declarada incluye recarga estricta con el cargador de serie, comprobacion de todos los valores en coma flotante almacenados, desquantizacion nativa de cada fila cuantizada, comparacion de tokenizer y plantilla, y una generacion greedy con cache sobre CPU acotada y logits finitos. La prueba de humo con el prompt "Compute 2+2. Answer briefly." devolvio `4`; el propio autor advierte que no es un benchmark de calidad.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada. Tampoco se detallan innovaciones de decodificacion especulativa en este export: la cabeza MTP existe como checkpoint separado (occamy-1.0-MTP) y no esta incluida en este repositorio. La validacion realizada cubre recarga estricta con el loader estandar, comprobacion completa de valores en coma flotante almacenados, desquantizacion nativa de cada fila cuantizada, comparacion de tokenizer y plantilla, y una generacion greedy acotada con cache en CPU con logits finitos.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y matematicas basicas: la unica evidencia publicada es la prueba de humo aritmetica (`2+2 = 4`), sin datos de rendimiento en GSM8K, MATH o similares.
-- Generacion de codigo: no hay evidencia publicada especifica para este modelo; al ser un modelo de texto de proposito general derivado de un MoE Qwen3.5, es esperable, pero no esta documentado.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; no se declaran idiomas soportados.
-- Capacidades especiales: no incluye vision ni MTP (multi-token prediction) en esta exportacion; es un modelo exclusivamente de texto.
-- Ejecucion local en Apple Silicon mediante mlx-lm, con pesos ya cuantizados que no requieren conversion adicional por parte del usuario.
+- Generacion de texto conversacional y de proposito general (pipeline `text-generation`, tag `conversational`).
+- Modo de razonamiento activable o desactivable mediante la plantilla de chat (`enable_thinking`), segun el ejemplo de la model card.
+- Plantilla de chat compatible con el formato de Qwen3.5, con `apply_chat_template`.
+- Servidor HTTP compatible con la API de OpenAI a traves de `mlx_lm.server` (endpoint `/v1/chat/completions`).
+- Inferencia local en Apple Silicon mediante MLX y mlx-lm.
+- Capacidades de vision: no incluidas (entrada solo de texto).
+- Capacidades de prediccion multi-token (MTP): no incluidas en este export.
+- Soporte de tool calling, function calling y agentes multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac sin GPU dedicada: con 15,2 GB de pesos, el modelo puede cargarse en un Mac con memoria unificada suficiente y ejecutarse via `mlx_lm.load()`, sin necesidad de tarjetas graficas de datacenter ni de servicios en la nube.
-- Prototipado de aplicaciones conversacionales en local: al ser un modelo conversacional cuantizado, sirve para iterar sobre prompts, plantillas de chat y logica de dialogo sin incurrir en costes de API y con los datos confinados en la maquina.
-- Procesamiento de texto sensible a la privacidad: al ejecutarse enteramente en local, es adecuado para borradores legales, notas internas o documentacion confidencial que no deberia salir del equipo.
-- Experimentacion con cuantizacion MoE: el repositorio documenta el proceso de apilado de expertos, el saneador de Qwen3.5 y la cuantizacion afin con group size 64, por lo que es un caso de estudio util para quien quiera reproducir el pipeline sobre otros MoE.
-- Evaluacion comparativa de modelos base frente a sus versiones cuantizadas: permite medir la degradacion introducida por los 3 bits frente a occamy-1.0 en precision completa, siempre que se disponga de hardware para ambas variantes.
-- Desarrollo de asistentes desatendidos en estaciones de trabajo Apple: encaja en flujos batch o daemon que aprovechan la GPU integrada de los chips de la serie M durante periodos de inactividad.
-- Base para ajuste fino o destilado posterior: aunque no esta documentado, la estructura safetensors y el soporte de mlx-lm permiten plantear adaptaciones sobre la version cuantizada, teniendo en cuenta que la cuantizacion limita la calidad de cualquier ajuste adicional.
+- Prototipado local en Mac: cargar el modelo con mlx-lm para probar prompts y plantillas de chat sin depender de servicios en la nube, aprovechando que el peso en disco es de 15,18 GB y cabe en equipos con memoria unificada de 32 GB o mas.
+- Servicio de inferencia local con API compatible con OpenAI: levantar `mlx_lm.server` en `127.0.0.1:8000` y apuntar clientes existentes al endpoint `/v1`, util para integrar el modelo en herramientas que ya hablan el protocolo de OpenAI.
+- Evaluacion de cuantizacion: comparar este export de 3 bits con los de 4, 5, 6 y 8 bits del mismo autor para medir la perdida de calidad frente al ahorro de memoria en un caso de uso concreto.
+- Asistente de texto sin conexion: conversaciones multi-turno en entornos aislados o con requisitos de privacidad, dado que la inferencia se ejecuta en la maquina del usuario.
+- Generacion de texto en pipelines de investigacion: usar la API local para generar respuestas de forma reproducible con `temperature=0` y `max_tokens` acotado.
+- Pruebas de integracion continua del ecosistema MLX: validar recarga, tokenizer y generacion con versiones fijas de dependencias (mlx 0.32.2, mlx-lm 0.31.3, transformers 5.8.1) antes de desplegar en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La unica evidencia cuantitativa es la prueba de humo descrita en la model card: una generacion greedy con cache acotada sobre CPU que devolvio `4` ante el prompt "Compute 2+2. Answer briefly.". El propio autor la califica explicitamente como prueba de humo y no como benchmark de calidad. No hay datos de MMLU, HumanEval, GSM8K, MT-Bench ni de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica prueba registrada es un smoke test acotado en CPU con generacion greedy: el prompt "Compute 2+2. Answer briefly." devolvio `4`. El autor indica explicitamente que no es un benchmark de calidad ni un resultado de runtime en Mac.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: los pesos ocupan 15,2 GB en disco (3 bits, group size 64, con router y gates en 8 bits). Estimacion propia: hacen falta aproximadamente 16-20 GB de memoria unificada para pesos, activaciones y cache KV, aunque este ultimo dato no puede calcularse con precision porque se desconoce la longitud de contexto.
-- Comparativa con el modelo base: para occamy-1.0 en precision completa se han publicado 69,7 GB de VRAM estimada (fuente: LLM Explorer), es decir, unas 4,5 veces mas que esta version cuantizada.
-- GPU recomendadas: al ser un artefacto MLX, el objetivo principal es Apple Silicon (familias M1, M2, M3, M4 y sus variantes Pro, Max y Ultra). No se proporcionan recomendaciones para GPU NVIDIA o AMD.
-- Compatibilidad con GPU de consumo: disenado para memoria unificada de Apple Silicon; no se declara soporte para RTX 4090 ni similares en esta ficha.
-- Opciones de despliegue: `mlx-lm` (carga estandar mediante `from mlx_lm import load, generate`). No se mencionan vLLM, llama.cpp, Ollama ni TGI como opciones soportadas para este artefacto concreto.
-- Estado de validacion: Linux nativo con MLX validado; la aceptacion en Metal para macOS esta pendiente segun el autor. La generacion de prueba se ejecuto sobre CPU.
-- Latencia y throughput: no disponible.
+- Peso en disco del checkpoint: 15,18 GB (14,14 GiB). El autor advierte que el tamano de fichero no equivale al requisito de memoria unificada: hay que dejar margen para el sistema operativo, la cache KV y los buffers del runtime.
+- Memoria unificada estimada: no disponible de forma oficial; como referencia, el checkpoint ocupa 14,14 GiB, por lo que se necesita un equipo Apple Silicon con memoria unificada holgadamente superior a esa cifra.
+- GPU: el export esta pensado para Apple Silicon con Metal. No se documenta soporte para A100, H100 ni RTX 4090 en este repositorio.
+- Cabe en GPU de consumo: no aplica directamente, al ser un formato MLX para Mac; el equivalente GGUF del modelo base esta disponible por separado.
+- Despliegue: mlx-lm (`load` y `generate`) y `mlx_lm.server` con las versiones mlx 0.32.2, mlx-lm 0.31.3 y transformers 5.8.1. Para otros runtimes, usar los checkpoints GGUF, FP8 o NVFP4 del mismo autor.
+- Latencia y throughput: no disponibles. La aceptacion en Mac Metal esta pendiente.
 
 ## Comparativa con modelos similares
 
-Los datos de Occamy 1.0 son incompletos (sin contexto, sin parametros activos, sin licencia, sin benchmarks), por lo que la comparacion se limita a parametros, formato, licencia y disponibilidad. Los datos de los modelos de referencia provienen de sus fichas publicas.
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato de pesos |
+| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
 |---|---|---|---|---|---|
-| Occamy 1.0 MLX 3-bit | 34,66 B | no disponible | no disponible | no disponible | safetensors MLX (3 bits, group size 64) |
-| Occamy 1.0 (base) | 34,66 B | no disponible | no disponible | no disponible | safetensors (precision completa, ~69,7 GB) |
-| Qwen3-30B-A3B | 30,5 B | 3,3 B | 128 K | Apache 2.0 | safetensors, GGUF, MLX |
-| Mixtral 8x7B | 46,7 B | 12,9 B | 32 K | Apache 2.0 | safetensors, GGUF |
+| Occamy-1.0 MLX 3-bit | 34,66 mil millones | no disponible | MLX safetensors 3 bits | Apache 2.0 | Release candidata; Mac Metal pendiente |
+| Occamy-1.0 MLX 4-bit | no disponible | no disponible | MLX safetensors 4 bits | Apache 2.0 | Publicado por el mismo autor |
+| Occamy-1.0 MLX 8-bit | no disponible | no disponible | MLX safetensors 8 bits | Apache 2.0 | Checks HTTP de inferencia registrados |
+| Occamy-1.0 GGUF | no disponible | no disponible | GGUF | Apache 2.0 | Publicado por el mismo autor |
 
-Nota: no se dispone de resultados de benchmarks de Occamy 1.0 que permitan comparar calidad frente a estas alternativas. La comparacion de Qwen3-30B-A3B se incluye por proximidad en tamano total y por compartir familia arquitectonica MoE con el tag `qwen3_5_moe`.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada. Las alternativas de otros fabricantes con el mismo tamano y tarea no estan documentadas en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Estado de publicacion: el autor lo define como "candidate release" y afirma que la aceptacion en Metal para Mac esta pendiente; no hay validacion publicada de rendimiento ni de calidad en macOS.
-- Ausencia de licencia: la licencia figura como no disponible tanto en la ficha de Hugging Face como en la model card, lo que impide determinar si el uso comercial esta permitido. No debe asumirse uso comercial libre.
-- Idiomas no declarados: no se especifica que idiomas soporta el modelo ni su calidad relativa en cada uno.
-- Contexto desconocido: se desconoce la longitud de contexto, lo que impide planificar aplicaciones con documentos largos o conversaciones extensas.
-- Benchmarks inexistentes: no hay datos publicados de MMLU, HumanEval, GSM8K ni evaluaciones humanas; la unica evidencia es una prueba aritmetica trivial.
-- Riesgo de alucinacion: no evaluado. Como en cualquier modelo generativo de este tamano, existe riesgo de fabricacion de hechos, especialmente en dominios especializados. La cuantizacion de 3 bits puede incrementar la degradacion respecto al modelo base, aunque no hay mediciones publicadas.
-- Cuantizacion agresiva: 3 bits con group size 64 es una compresion elevada; aunque el router y las puertas de expertos se mantienen en 8 bits, se espera cierta perdida de calidad frente a occamy-1.0. El autor no cuantifica esa perdida.
-- Dependencia de hardware: artefacto especifico de MLX, orientado a Apple Silicon; no es directamente utilizable en el ecosistema CUDA sin reconvertir los pesos.
-- Sin vision ni MTP: esta exportacion es solo texto, por lo que no puede emplearse en tareas multimodales ni aprovechar multi-token prediction.
-- Trazabilidad: se declara la revision exacta del modelo base y la existencia de `SHA256SUMS` y `validation_summary.json`, pero no se documentan el dataset, el proceso de entrenamiento ni las etapas de alineacion.
-- Adopcion muy baja: 95 descargas y 0 "likes" en el momento de la consulta, lo que implica poca validacion por parte de la comunidad.
+- Release candidata: la aceptacion en Mac Metal esta pendiente; la inferencia, el rendimiento y la calidad amplia del modelo no estan verificados en Mac.
+- Solo texto: no incluye vision ni la cabeza MTP, por lo que no se puede usar para decodificacion especulativa con este repositorio.
+- La validacion se limita a comprobaciones estructurales y un smoke test de una sola generacion; no hay evidencia publicada de calidad en tareas reales.
+- La cuantizacion a 3 bits con group size 64 puede degradar la calidad frente al checkpoint BF16; el autor recomienda comparar las variantes de 3, 4, 6 y 8 bits antes de elegir.
+- El tamano de fichero (15,18 GB) no es el requisito de memoria: hay que sumar cache KV y buffers, y el modelo puede no caber en equipos con memoria unificada ajustada.
+- Idiomas soportados no documentados; no se puede garantizar un comportamiento correcto fuera de los idiomas del modelo base.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Licencia Apache 2.0 heredada de Occamy-1.0, permisiva para uso comercial, pero conviene revisar el fichero LICENSE del modelo base.
+- Dependencias fijadas: el ejemplo usa versiones concretas de mlx, mlx-lm y transformers; otras versiones pueden romper la carga o la plantilla de chat.
 
 ## Enlaces
 
-- Hugging Face (modelo cuantizado): https://huggingface.co/Accio-Lab/occamy-1.0-MLX-3bit
+- Modelo en Hugging Face: https://huggingface.co/Accio-Lab/occamy-1.0-MLX-3bit
 - Modelo base: https://huggingface.co/Accio-Lab/occamy-1.0
-- LLM Explorer (Occamy 1.0, VRAM estimada): https://llm-explorer.com/model/Accio-Lab%2Foccamy-1.0,1zolJ2bV0oV3tkE83bEMbI
-- Sitio del laboratorio (plataforma Accio Work): https://www.accio.com/
-- Aplicacion de escritorio de Accio: https://www.accio.com/work/app
-- Version en frances del sitio: https://fr.accio.com/
+- Coleccion de modelos Occamy-1.0: https://huggingface.co/collections/Accio-Lab/occamy-10-6ac00729659e8a86ec11e216
+- Coleccion MLX: https://huggingface.co/collections/Accio-Lab/occamy-10-mlx-6ac0072a7c1cdbc5e418e90b
+- Checkpoint explorer: https://huggingface.co/spaces/Accio-Lab/Occamy-Explorer
+- Pagina del proyecto: https://accio-lab.github.io/occamy/
+- Paper: https://arxiv.org/abs/2609.11977
+- Checkpoint GGUF: https://huggingface.co/Accio-Lab/occamy-1.0-GGUF
+- Checkpoint FP8: https://huggingface.co/Accio-Lab/occamy-1.0-FP8
+- Checkpoint NVFP4: https://huggingface.co/Accio-Lab/occamy-1.0-NVFP4
+- Checkpoint MLX 8-bit: https://huggingface.co/Accio-Lab/occamy-1.0-MLX-8bit
+- Checkpoint MLX 6-bit: https://huggingface.co/Accio-Lab/occamy-1.0-MLX-6bit
+- Checkpoint MLX 4-bit: https://huggingface.co/Accio-Lab/occamy-1.0-MLX-4bit
+- Cabeza MTP: https://huggingface.co/Accio-Lab/occamy-1.0-MTP
+- Resumen de validacion: https://huggingface.co/Accio-Lab/occamy-1.0-MLX-3bit/blob/main/validation_summary.json
+- Hashes de artefactos: https://huggingface.co/Accio-Lab/occamy-1.0-MLX-3bit/blob/main/SHA256SUMS
+- Licencia del modelo base: https://huggingface.co/Accio-Lab/occamy-1.0/blob/main/LICENSE

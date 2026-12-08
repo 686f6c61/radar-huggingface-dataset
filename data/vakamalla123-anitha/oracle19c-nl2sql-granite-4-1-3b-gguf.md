@@ -2,96 +2,87 @@
 
 ## Resumen
 
-El modelo `oracle19c-nl2sql-granite-4.1-3b-gguf` es un ajuste fino de tarea especifica publicado por el usuario Vakamalla123-Anitha sobre la base IBM Granite 4.1 3B Instruct. Su objetivo es la traduccion de lenguaje natural a SQL (NL2SQL) para el motor Oracle 19c, un caso de uso clasico en entornos empresariales donde los analistas necesitan consultar bases de datos sin dominar el dialecto SQL de Oracle ni el esquema subyacente.
+oracle19c-nl2sql-granite-4.1-3b-gguf es un modelo de generacion de SQL para Oracle 19c obtenido mediante fine-tuning QLoRA sobre el modelo base ibm-granite/granite-4.1-3b de IBM y posterior fusion del adaptador y conversion a formato GGUF con cuantizacion Q4_K_M. Lo publica el usuario Vakamalla123-Anitha en Hugging Face bajo licencia Apache 2.0, con un unico archivo de aproximadamente 1,95 GB pensado para ejecutarse en llama.cpp y aplicaciones compatibles como LM Studio.
 
-El modelo se distribuye exclusivamente en formato GGUF, lo que lo hace desplegable en llama.cpp, Ollama y LM Studio sin necesidad de GPU de datacenter. Con aproximadamente 3.400 millones de parametros, es una opcion ligera para integrarse en asistentes de consulta sobre bases de datos Oracle, catalogos de datos o herramientas internas de analitica.
+El modelo resuelve la tarea de traduccion de lenguaje natural a SQL (NL2SQL) especificamente para el dialecto y el esquema de Oracle 19c, un nicho poco cubierto por los modelos generalistas, que suelen generar SQL ANSI o de PostgreSQL. Con 3.402.836.480 parametros (3,4 B) y un repositorio de 2,1 GB, esta disenado para despliegues locales en hardware de consumo, lo que resulta relevante para equipos que necesitan automatizar consultas sobre bases de datos Oracle sin enviar esquemas ni datos a servicios en la nube.
 
-La relevancia de esta ficha es acotada: se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, y sin model card sustantiva mas alla de la declaracion de licencia. La informacion tecnica disponible procede casi integramente de la variante LoRA hermana del mismo autor, no del artefacto GGUF en si.
+La ficha se basa exclusivamente en la informacion publicada en la model card y en los metadatos de Hugging Face. El autor no documenta el dataset de entrenamiento, los idiomas soportados ni resultados de evaluacion, por lo que esos apartados se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de IBM Granite 4.1 3B Instruct) |
-| Parametros totales | 3.402.836.480 (~3,4 mil millones) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF; cuantizacion concreta no confirmada (el repositorio ocupa 2,1 GB, compatible con Q4_K_M o similar) |
-| Idiomas soportados | No disponible (la familia Granite 4.1 esta orientada principalmente a ingles; el autor no declara idiomas) |
+| Arquitectura | Transformer decoder-only (heredada de ibm-granite/granite-4.1-3b); detalles no disponibles en la informacion proporcionada |
+| Parametros totales | 3.402.836.480 (3,4 B) |
+| Parametros activos | no aplica (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (unica cuantizacion publicada) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (archivo granite-4.1-3b-oracle19c-nl2sql-Q4_K_M.gguf, ~1,95 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo es la de un transformer denso, sin mezcla de expertos ni mecanismos de estado recurrente, dado que deriva de la familia Granite 4.1 de IBM, descrita como densa en tamanos de 3B, 8B y 30B. El proceso de ajuste, segun los datos publicados para la variante LoRA del mismo autor, consistio en QLoRA de 4 bits con cuantizacion NF4 y doble cuantizacion sobre PEFT LoRA, con aprendizaje supervisado durante una sola epoca. El conjunto de entrenamiento sumo 3.200 ejemplos: 2.800 pares NL→SQL especificos de Oracle y 400 ejemplos de repeticion (replay) de SQL generico, con 350 ejemplos de validacion. No se documenta el volumen de tokens de entrenamiento ni el uso de RLHF o DPO.
+El modelo parte de ibm-granite/granite-4.1-3b, un transformer decoder-only de 3,4 B parametros, y se especializa mediante un adaptador QLoRA entrenado para generar SQL de Oracle 19c. El proceso descrito en la model card consiste en fusionar el adaptador con el modelo base y convertir el resultado a GGUF con cuantizacion Q4_K_M. El adaptador original esta publicado por separado en el repositorio oracle19c-nl2sql-granite-4.1-3b-lora.
 
-La innovacion principal no esta en la arquitectura, sino en la especializacion del dataset: el sesgo hacia Oracle 19c y la inclusion de ejemplos de replay para mitigar el olvido catastrofico del SQL generico. No hay constancia de tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento explicito en la informacion disponible. Tampoco se especifican hiperparametros completos (tasa de aprendizaje, rango LoRA, alpha) ni los pasos de entrenamiento totales.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, el esquema de Oracle utilizado como referencia, ni si se aplicaron tecnicas de alineacion adicionales como RLHF o DPO. Tampoco se detallan innovaciones de inferencia (decodificacion especulativa, atencion lineal u otras). La unica informacion tecnica verificable es el pipeline de creacion: QLoRA sobre el base, fusion de pesos y cuantizacion Q4_K_M.
 
 ## Capacidades
 
-- Generacion de sentencias SQL a partir de descripciones en lenguaje natural, con enfasis en el dialecto de Oracle 19c.
-- Traduccion de consultas sobre esquemas relacionales, presumiblemente incluyendo joins, filtros y agregaciones propias del modelo de datos Oracle.
-- Conservacion de competencia general en SQL gracias a los 400 ejemplos de replay, util para consultas no especificas de Oracle.
-- Conversacion multiturno basica, segun la etiqueta `conversational` del repositorio.
-- Compatibilidad con endpoints de inferencia, segun la etiqueta `endpoints_compatible` del repositorio.
-- Soporte de tool calling, function calling y razonamiento multi-paso: no confirmado para este ajuste fino; la familia base Granite 4.1 declara mejoras en uso de herramientas e instrucciones, pero el autor no verifica su conservacion tras el ajuste.
-- Capacidades de vision, audio o modo de razonamiento explicito: no disponibles.
-- Cobertura multilingue: no disponible.
+- Generacion de consultas SQL para Oracle 19c a partir de peticiones en lenguaje natural.
+- Traduccion de intenciones de negocio a sentencias SELECT, JOIN, agregaciones y filtros propios del dialecto Oracle.
+- Ejecucion local mediante llama.cpp y aplicaciones compatibles (LM Studio, entre otras).
+- Generacion de texto conversacional heredada del modelo base Granite 4.1 3B.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
+- Capacidades multilingues: no documentadas; la model card esta redactada en ingles y no declara idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistente de consulta para analistas de negocio: el modelo convierte preguntas en castellano o ingles ("ventas por region en el ultimo trimestre") en SQL ejecutable contra un esquema Oracle 19c, reduciendo la dependencia del equipo de datos para consultas recurrentes.
-- Generacion de informes automatizados: integrado en un pipeline que traduce plantillas de lenguaje natural a consultas SQL, permite generar informes periodicos sin escribir vistas materializadas a mano.
-- Aceleracion del onboarding de desarrolladores: un ingeniero nuevo en el esquema puede describir lo que necesita y obtener una primera version de la consulta como punto de partida, que despues revisa y corrige.
-- Migracion y refactorizacion de consultas: dado que el ajuste esta sesgado a Oracle, sirve para traducir pseudocodigo o SQL de otros dialectos a Oracle 19c, aunque conviene validar el resultado manualmente.
-- Chatbot interno de soporte a bases de datos: desplegado en Ollama o llama.cpp sobre una estacion de trabajo, responde dudas sobre como formular consultas sin enviar datos ni esquemas a servicios externos.
-- Generacion de consultas en herramientas de BI: sirve como capa de traduccion entre el lenguaje natural del usuario y el motor SQL subyacente en un cuadro de mando.
-- Prototipado rapido de APIs de datos: permite exponer consultas por lenguaje natural en un servicio interno ligero, aprovechando el reducido consumo de recursos del modelo cuantizado.
-- Educacion y formacion en SQL: util como generador de ejemplos de consultas Oracle para material didactico, siempre con revision humana.
+- Asistente de consultas para analistas de negocio: el modelo traduce preguntas en lenguaje natural a SQL de Oracle 19c, de modo que analistas sin conocimiento profundo del esquema puedan obtener datos sin escribir consultas manualmente.
+- Generacion de informes automatizados: integrado en un pipeline que recibe una pregunta y devuelve la consulta SQL, se puede encadenar con un ejecutor y un generador de resumenes para producir informes periodicos sobre una base Oracle.
+- Herramienta interna de autoservicio de datos: desplegado en local con llama.cpp, permite a los equipos consultar bases Oracle sin exponer el esquema ni los datos a APIs externas, algo relevante en entornos con requisitos de confidencialidad.
+- Aceleracion del desarrollo de ETL y scripts: el modelo puede proponer consultas de extraccion y transformacion que el ingeniero revisa y ajusta, reduciendo el tiempo de escritura de SQL repetitivo contra Oracle 19c.
+- Soporte a la migracion de consultas: util para reescribir logica de negocio expresada en lenguaje natural o en pseudocodigo a SQL valido de Oracle, especialmente en proyectos de modernizacion de sistemas legacy.
+- Formacion y documentacion tecnica: sirve como ejemplo practico de fine-tuning QLoRA sobre un modelo pequeno para una tarea de dominio, y puede usarse en entornos de aprendizaje para mostrar la generacion de SQL especifico de un motor.
+- Prototipado rapido en equipos con hardware limitado: al ocupar aproximadamente 1,95 GB en Q4_K_M, se puede ejecutar en portatiles y estaciones de trabajo sin GPU dedicada de gama alta, lo que facilita pruebas de concepto antes de invertir en infraestructura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye model card con metricas, y los resultados de busqueda solo aportan detalles de configuracion del entrenamiento (3.200 ejemplos, 1 epoca, validacion de 350 ejemplos) sin cifras de evaluacion. No procede inventar valores de MMLU, HumanEval, GSM8K ni de ejecucion exacta de SQL.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada (inferencia, calculo a partir de 3,4 mil millones de parametros):
-  - Cuantizacion Q4_K_M: aproximadamente 2,1 GB de pesos, en torno a 2,5-3 GB de VRAM con overhead de contexto.
-  - Cuantizacion Q8_0: aproximadamente 3,6 GB de pesos, en torno a 4-4,5 GB de VRAM.
-  - Precision FP16: aproximadamente 6,8 GB de pesos, en torno a 8 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM es suficiente en cuantizaciones de 4-8 bits (RTX 3060, RTX 4060, RTX 4070, RTX 4090). En entornos de servidor, una A100 o H100 esta sobredimensionada para este tamano y solo se justifica por agregacion de muchas instancias en paralelo.
-- Ejecucion en CPU: viable en cuantizacion Q4_K_M con 4-8 GB de RAM, con latencias mayores.
-- Opciones de despliegue: llama.cpp, Ollama y LM Studio son las rutas naturales al distribuirse en GGUF. vLLM y TGI no soportan GGUF de forma nativa, por lo que requeririan convertir los pesos a safetensors.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia: aproximadamente 2 a 3 GB con la cuantizacion Q4_K_M publicada (archivo de ~1,95 GB mas overhead de contexto y cache KV).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060); en GPUs de gama alta como RTX 4090, A100 o H100 el modelo ocupa una fraccion minima de la memoria y el cuello de botella pasa a ser el resto del pipeline.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas; tambien puede ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp, LM Studio y cualquier runtime compatible con GGUF; no se documenta soporte para vLLM, TGI u Ollama en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| oracle19c-nl2sql-granite-4.1-3b-gguf | ~3,4B | No disponible | NL2SQL sobre Oracle 19c | Apache 2.0 | GGUF |
-| oracle19c-nl2sql-granite-4.1-3b-lora | ~3,4B | No disponible | NL2SQL sobre Oracle 19c | Apache 2.0 | Safetensors (adaptador LoRA) |
-| IBM Granite 4.1 3B Instruct | ~3B | No disponible | Instrucciones generales, codigo y matematicas | Apache 2.0 | Safetensors y GGUF |
-| IBM Granite 4.2 30B | ~30B | No disponible | Instrucciones generales | Apache 2.0 | GGUF (distribucion via Ollama) |
+| oracle19c-nl2sql-granite-4.1-3b-gguf | 3,4 B | no disponible | GGUF Q4_K_M | Apache 2.0 | NL2SQL para Oracle 19c |
+| ibm-granite/granite-4.1-3b (base) | 3,4 B | no disponible | safetensors y otros | Apache 2.0 | Proposito general, sin especializacion en Oracle |
+| Adaptador oracle19c-nl2sql-granite-4.1-3b-lora | 3,4 B (base + adaptador) | no disponible | adaptador LoRA | Apache 2.0 | Misma tarea, requiere cargar el base por separado |
 
-La comparativa se limita a modelos de la propia familia Granite porque no se dispone de datos de rendimiento que permitan contrastar con alternativas de otros fabricantes, como Qwen o Llama, en la misma tarea.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento en NL2SQL frente a alternativas especializadas; la comparativa se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card sustantiva: el README del repositorio solo contiene la declaracion de licencia, sin documentacion de uso, esquema de entrada o formato de prompt.
-- Riesgo elevado de alucinacion de esquema: el modelo puede generar nombres de tablas y columnas plausibles pero inexistentes, algo especialmente peligroso en SQL donde una consulta valida sintacticamente puede devolver datos incorrectos o fallar.
-- Entrenamiento de una sola epoca sobre 3.200 ejemplos: volumen bajo para una tarea de dominio y con riesgo de sobreajuste al conjunto de entrenamiento.
-- Cero descargas y cero likes: no hay evidencia de uso en produccion ni de validacion por terceros.
-- Idiomas no declarados: no se puede asumir buen rendimiento en castellano; el entrenamiento, segun los datos de la variante LoRA, parece orientado al ingles.
-- Contexto no declarado: imposible planificar consultas sobre esquemas largos o conversaciones extensas sin conocer la ventana real.
-- Sin benchmarks: no hay ninguna metrica publica de exactitud de ejecucion, coincidencia exacta ni robustez ante esquemas desconocidos.
-- Licencia Apache 2.0: permisiva y apta para uso comercial, pero no cubre las obligaciones derivadas del uso de productos Oracle ni la verificacion de que el dataset de entrenamiento no incluya material con restricciones.
-- Recomendacion operativa: validar siempre la consulta generada contra el esquema real antes de ejecutarla, y evitar conceder permisos de escritura al usuario de base de datos que la ejecute.
+- El autor advierte explicitamente que las consultas SQL generadas deben revisarse contra el esquema y los permisos de la base de datos antes de usarse en produccion.
+- Riesgo de alucinacion: al ser un modelo de 3,4 B especializado mediante fine-tuning, puede inventar tablas, columnas o funciones que no existen en el esquema real de Oracle 19c.
+- El modelo esta entrenado para el dialecto de Oracle 19c; su uso con otros motores (PostgreSQL, MySQL, SQL Server) no esta soportado y probablemente produzca SQL incorrecto.
+- No se documentan sesgos conocidos, idiomas soportados ni el dataset de entrenamiento, lo que dificulta evaluar su robustez y cobertura.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo fusionado en precision completa; no se han publicado comparativas entre ambas versiones.
+- Solo se publica una cuantizacion; no hay variantes Q5, Q8 ni de mayor precision en el repositorio.
+- El modelo tiene un unico like y 127 descargas en el momento de la consulta, por lo que carece de validacion comunitaria amplia.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar el cumplimiento de la licencia del modelo base y de los datos con los que se entreno el adaptador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Vakamalla123-Anitha/oracle19c-nl2sql-granite-4.1-3b-gguf
-- Variante LoRA del mismo autor: https://huggingface.co/Vakamalla123-Anitha/oracle19c-nl2sql-granite-4.1-3b-lora
-- Ficha de la variante LoRA en FriendliAI: https://friendli.ai/models/Vakamalla123-Anitha/oracle19c-nl2sql-granite-4.1-3b-lora
-- Pagina de Granite 4.1 en LM Studio: https://lmstudio.ai/models/granite-4.1
-- Granite 4.2 30B en Ollama: https://ollama.com/library/granite4.2:30b
-- Guia de despliegue local de Granite 4.1: https://www.aimadetools.com/blog/how-to-run-granite-4-1-locally/
+- Adaptador QLoRA: https://huggingface.co/Vakamalla123-Anitha/oracle19c-nl2sql-granite-4.1-3b-lora
+- Modelo base: https://huggingface.co/ibm-granite/granite-4.1-3b

@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Ternary-Bonsai-2-4B-warp34 es una conversión cuantizada a 5 trits (ternario empaquetado, 1,75 bits por peso) del modelo prism-ml/Ternary-Bonsai-2-4B-mlx-2bit, un modelo denso de 4B parámetros de tipo vision-language basado en la arquitectura Qwen3_5ForConditionalGeneration (híbrida GatedDeltaNet + atención completa). Lo desarrolla el usuario nchapman como trabajo de cuantización post-entrenamiento (PTQ), manteniendo la torre de visión en W4A16-HGPTQ y una cabeza de borrador MTP nativa. El resultado ocupa 1,32 GB en un único shard de safetensors, lo que lo hace extremadamente compacto para despliegue en memoria reducida.
+Ternary-Bonsai-2-4B-warp34 es una requantizacion en formato ternario de 5 trits (1,75 bits por peso) del modelo multimodal prism-ml/Ternary-Bonsai-2-4B-mlx-2bit, desarrollado originalmente por PrismML. La publica el usuario nchapman bajo licencia Apache 2.0 y esta pensada para ejecutarse en el motor de inferencia warp34, que el mismo autor mantiene. El modelo toma como entrada imagen y texto y genera texto, y hereda del modelo base una arquitectura Qwen3.5 con tronco linguistico puramente ternario (W1.58) y una cabeza de prediccion multi-token (MTP) para decodificacion especulativa.
 
-El modelo resuelve el problema de ejecutar un modelo multimodal de 4B parámetros en entornos con restricciones severas de VRAM, preservando supuestamente la paridad bit a bit con la representación ternaria original (W2A16). Es relevante ahora porque combina tres tendencias: cuantización extrema por debajo de 2 bits por peso, arquitecturas híbridas con estado (GatedDeltaNet) y decodificación especulativa nativa mediante MTP (multi-token prediction).
+El interes practico esta en el peso: el repo ocupa 1,3 GB y la inferencia declarada consume 1,23 GiB de VRAM, lo que permite servir un modelo multimodal de 2.436.965.888 parametros en cualquier GPU de 4 GB o mas. Frente al empaquetado de 2 bits del modelo base, el repack de 5 trits reduce el tamano un 16 % y, segun el autor, corre mas rapido en los kernels CUDA de warp34.
 
-La ficha se basa exclusivamente en la información publicada en Hugging Face y en la model card del autor; no se dispone de datos de benchmarks, idiomas ni evaluación independiente.
+Se trata de un artefacto de cuantizacion, no de un modelo entrenado desde cero: la calidad final depende del modelo base de PrismML, y el autor afirma paridad bit a bit (repack sin perdida, PTQ1_0) con el tronco ternario original, ademas de un codificador visual calibrado en W4A16-HGPTQ. No hay resultados de benchmarks publicados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration: transformer denso híbrido GatedDeltaNet + atención completa, con torre de visión y cabeza MTP nativa |
-| Parametros totales | 2.436.965.888 (2,44B según safetensors) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Transformer multimodal tipo Qwen3.5 (tronco linguistico ternario W1.58, vision tower y cabeza MTP), con rotacion Hadamard H_512 y signos preplegados |
+| Parametros totales | 2.436.965.888 (~2,44 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Trunk, embeddings y lm_head en PTQ1_0 5-trit (1,75 bpw, group_size=128); torre de visión en W4A16-HGPTQ (g64-h64, linear_fc2 h16); cabeza MTP en W8_g64 y W4_g64 |
+| Tipos de cuantizacion | Ternario puro de 5 trits (1,75 bpw, empaquetado base-3), escalas de grupo en FP16, vision tower 4 bits W4A16-HGPTQ |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (un único shard, 1,3 GB), con pesos empaquetados `weight_5trit` (uint8), escalas FP16 nativas y metadatos en config.json |
+| Formato de pesos | safetensors (libreria transformers, compatible con compressed-tensors y con el motor warp34) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso híbrido que combina capas GatedDeltaNet (atención lineal con estado recurrente) con capas de atención completa, bajo la clase Qwen3_5ForConditionalGeneration. La cuantización realizada por nchapman aplica PTQ1_0 a 202 tensores del tronco lingüístico, embed_tokens y lm_head: cada bloque de 128 pesos se empaqueta en 26 bytes de trits (uint8) más 2 bytes de escala FP16 nativa, lo que da 1,75 bpw. Se aplica una rotación Hadamard normalizada (Sylvester, H_512, factor 1/22) en bloques de 512 para estabilizar la cuantización, con reglas de transformación específicas para `o_proj`, `out_proj`, `embed_tokens` y `lm_head`.
+El modelo base es un transformer multimodal de la familia Qwen3.5 con un tronco linguistico puramente ternario: los pesos se restringen a valores ternarios (W1.58) y se almacenan con empaquetado base-3 de 5 trits, es decir, 1,75 bits por peso. El repack de nchapman aplica una rotacion Hadamard H_512 con los signos preplegados, incluye los embeddings y la lm_head tambien en 5 trits, y mantiene el codificador visual en 4 bits con calibracion HGPTQ (W4A16) junto con la cabeza MTP nativa.
 
-La torre de visión (98 capas lineales) se cuantiza con W4A16-HGPTQ (grupos de 64 con Hadamard de 64, y Hadamard de 16 en `linear_fc2`). La cabeza de borrador MTP nativa se mantiene en W8_g64 (mtp.fc) y W4_g64 (mtp.layers.0), compartiendo el lm_head rotado mediante un `mtp.norm` con signos plegados. El autor declara verificación de paridad bit a bit de los trits (202/202 tensores) frente a la representación W2A16 original. No se dispone de información sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF o DPO en el modelo base.
+No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. La innovacion tecnica documentada es doble: por un lado, la cuantizacion ternaria post-entrenamiento (PTQ1_0) que el autor describe como lossless respecto al tronco de PrismML; por otro, la cabeza de prediccion multi-token (MTP) integrada para decodificacion especulativa, que acelera la generacion al proponer varios tokens por paso.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline image-text-to-text, etiqueta conversational).
-- Procesamiento de imagen y texto combinados (vision-language), gracias a la torre de visión cuantizada en W4A16.
-- Razonamiento multi-paso mediante decodificación especulativa con cabeza MTP nativa (borrador de tokens).
-- Capacidades de código y matemáticas: no confirmadas explícitamente en la información disponible.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; la model card no declara idiomas.
-- Modo thinking: no disponible.
-- Audio: no soportado según la información disponible.
+- Generacion de texto conversacional multi-turno (tag conversational).
+- Comprension de imagen y texto combinados (pipeline image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y razonamiento sobre capturas o documentos.
+- Decodificacion especulativa mediante la cabeza MTP nativa incluida en el paquete.
+- Ejecucion en GPU de gama baja gracias al formato de 1,75 bpw.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en GPUs de consumo con poca VRAM: con 1,32 GB de pesos, el modelo cabe en GPUs de 4-6 GB (por ejemplo, RTX 3050, GTX 1660) para prototipos de visión-lenguaje, aunque el rendimiento real dependerá de kernels compatibles con el formato 5-trit.
-- Investigación en cuantización extrema: sirve como referencia reproducible para estudiar la degradación de un modelo 4B multimodal al pasar a 1,75 bpw, comparando con la versión MLX 2-bit original.
-- Experimentos de decodificación especulativa: la cabeza MTP nativa permite medir aceleraciones de decodificación en pipelines de investigación sin necesidad de un modelo borrador separado.
-- Asistentes multimodales en dispositivos edge: al ocupar menos de 1,5 GB, puede integrarse en entornos con memoria limitada para tareas de captioning o VQA simple, siempre que exista runtime compatible con `warp34`.
-- Validación de kernels y formatos: útil para desarrolladores que implementen decodificadores base-3 branchless (5 trits por byte) y verifiquen paridad bit a bit con W2A16.
-- Reproducción académica de técnicas PTQ1_0 + Hadamard: el modelo documenta explícitamente las reglas de transformación, lo que facilita replicar el pipeline en otros modelos Qwen3_5.
-- Prototipado de pipelines image-text-to-text con `transformers`: al estar etiquetado como `endpoints_compatible`, puede probarse en infraestructuras de inferencia estándar una vez implementado el contrato de kernel.
+- Asistente visual en local para equipos con GPU modesta: con 1,23 GiB de VRAM, el modelo puede desplegarse en portatiles con GPU de 4 GB para responder preguntas sobre capturas de pantalla, diagramas o fotos sin enviar datos a la nube.
+- Clasificacion y extraccion de datos de documentos escaneados: el codificador visual en 4 bits permite procesar facturas o formularios y devolver campos estructurados como texto, con el coste de memoria de un modelo de menos de 3 GB.
+- Prototipado rapido de aplicaciones multimodales: al cargarse con transformers y safetensors, sirve para validar pipelines de image-text-to-text antes de migrar a un modelo mayor.
+- Despliegue en entornos con memoria unificada o embebidos: el empaquetado de 5 trits y el motor warp34 estan pensados para GPUs de 4 GB o mas, lo que habilita demos en hardware de bajo consumo.
+- Generacion aumentada por recuperacion con contexto visual: util para responder sobre imagenes de manuales tecnicos o graficos dentro de un asistente de soporte interno.
+- Investigacion en cuantizacion ternaria: el repo incluye el formato exacto (weight_5trit, escalas FP16 por grupo) y referencias al laboratorio warp34-quant-lab, lo que lo convierte en banco de pruebas para estudiar el impacto de 1,75 bpw en tareas multimodales.
+- Servicio de inferencia de bajo coste: con `warp34 serve` se levanta un endpoint compatible con el ecosistema de transformers para tareas de vision-lenguaje de baja latencia.
 
 ## Benchmarks y rendimiento
 
@@ -55,34 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 1,32 GB; con overhead de activaciones, KV cache y torre de visión, se estima un mínimo práctico de 3-4 GB, aunque no se proporcionan cifras oficiales.
-- GPU recomendadas: no disponible. Por tamaño, cabría en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores; también en A100/H100 para despliegues de investigación.
-- Cabe en GPU de consumo: sí, previsiblemente en modelos con 4 GB o más de VRAM, sujeto a la disponibilidad de kernels para el formato 5-trit.
-- Opciones de despliegue: `transformers` (librería declarada), con soporte de `compressed-tensors`; vLLM, llama.cpp, Ollama y TGI no están confirmados para este formato propietario `warp34`.
-- Latencia y throughput: no disponible. La cabeza MTP nativa está pensada para decodificación especulativa, pero no se publican métricas.
+- VRAM estimada para inferencia: 1,23 GiB segun el autor; 1,32 GB en disco (1,3 GB de repo).
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM, segun la model card; el motor warp34 esta optimizado con kernels CUDA propios.
+- Cabe en GPU de consumo: si, en tarjetas de 4 GB o superiores; no se especifican modelos concretos (RTX 4090, A100, H100) en la informacion disponible.
+- Opciones de despliegue: motor warp34 (`warp34 serve`), libreria transformers con safetensors y compatibilidad con compressed-tensors; soporte de vLLM, llama.cpp, Ollama o TGI no disponible.
+- Latencia y throughput: no disponibles; el autor afirma que el formato de 5 trits corre mas rapido que el de 2 bits en los kernels de warp34, sin cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ternary-Bonsai-2-4B-warp34 | 2,44B | no disponible | 5-trit (1,75 bpw) + W4A16 vision | Apache 2.0 | Hugging Face (nchapman) |
-| prism-ml/Ternary-Bonsai-2-4B-mlx-2bit (base) | 4B (nominal) | no disponible | MLX 2-bit | no disponible | Hugging Face (prism-ml) |
-| Modelos Qwen3_5 densos de ~4B | ~4B | no disponible | FP16/BF16/GGUF | no disponible | Hugging Face |
+| Ternary-Bonsai-2-4B-warp34 | ~2,44 mil millones | no disponible | 5 trits (1,75 bpw) | Apache 2.0 | Hugging Face, motor warp34 |
+| prism-ml/Ternary-Bonsai-2-4B-mlx-2bit (modelo base) | ~2,44 mil millones (estimado) | no disponible | 2 bits (MLX) | Apache 2.0 | Hugging Face |
+| Ternary-Bonsai-2-2B-warp34 (misma serie) | no disponible | no disponible | 5 trits (0,66 GiB) | Apache 2.0 | Hugging Face |
+| Ternary-Bonsai-2-9B-warp34 (misma serie) | no disponible | no disponible | 5 trits (2,20 GiB) | Apache 2.0 | Hugging Face |
 
-La comparativa con alternativas de la misma categoría (modelos multimodales de ~4B en cuantización extrema) no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 1,75 bpw puede degradar la calidad respecto al modelo base; no se publican evaluaciones que cuantifiquen la pérdida.
-- El formato `warp34` es propietario y requiere kernels específicos (decodificación base-3 branchless, rotación Hadamard H_512); sin ellos, el modelo no es ejecutable en runtimes estándar como vLLM o llama.cpp.
-- No se declaran idiomas soportados, por lo que el rendimiento multilingüe es desconocido.
-- No se dispone de información sobre sesgos, alucinación o robustez del modelo base ni de la cuantización.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base original (prism-ml) antes de uso comercial.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
-- La verificación de paridad bit a bit es una afirmación del autor; no hay evaluación independiente publicada.
-- El tamaño de parámetros reportado por safetensors (2,44B) difiere del "4B" nominal del nombre, lo que puede deberse a compartición de pesos o al empaquetado ternario; conviene tenerlo en cuenta al estimar requisitos.
+- Es un artefacto de cuantizacion: la calidad, los sesgos y las alucinaciones heredan del modelo base de PrismML, y la cuantizacion ternaria puede degradar tareas de precision como matematicas o codigo.
+- No hay benchmarks publicados que verifiquen la paridad de calidad con el modelo original; la afirmacion de repack "lossless" se refiere a la representacion de pesos, no al comportamiento en tareas.
+- La ventana de contexto no esta documentada, lo que impide planificar cargas con entradas largas.
+- Los idiomas soportados no estan declarados; no se puede garantizar un rendimiento aceptable en castellano.
+- El rendimiento optimo depende del motor warp34, mantenido por el mismo autor del repack; fuera de el, la decodificacion de los pesos de 5 trits puede no estar soportada por herramientas estandar.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y de los pesos originales de PrismML.
+- Modelo con muy poca traccion (49 descargas, 0 likes en el momento de la consulta): no hay validacion independiente de su comportamiento en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nchapman/Ternary-Bonsai-2-4B-warp34
 - Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-mlx-2bit
+- Motor warp34: https://github.com/nchapman/warp34
+- Laboratorio de cuantizacion warp34-quant-lab: https://github.com/nchapman/warp34-quant-lab
+- Variante 2B: https://huggingface.co/nchapman/Ternary-Bonsai-2-2B-warp34
+- Variante 9B: https://huggingface.co/nchapman/Ternary-Bonsai-2-9B-warp34
+- Variante 27B: https://huggingface.co/nchapman/Ternary-Bonsai-2.5-27B-warp34

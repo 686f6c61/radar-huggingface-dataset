@@ -2,111 +2,104 @@
 
 ## Resumen
 
-Nemotron-3.5-Super-VL-120B-A12B-W4A16-Merlin es una cuantización de 4 bits del modelo vision-lenguaje Nemotron-3.5-Super-VL-120B-A12B-BF16 de NVIDIA, publicada por el usuario independiente halt95. El modelo original es un Mixture-of-Experts (MoE) de 120B parámetros totales con 12B activos por token, que combina capas Mamba-2, atención y MoE, junto con un codificador visual C-RADIO. Esta versión reduce el peso en disco de 232 GiB a 68 GiB y permite ejecutar el contexto completo de 1.048.576 tokens (1M) en cuatro GPU de 24 GB.
+Nemotron-3.5-Super-VL-120B-A12B-W4A16-Merlin es una cuantización de 4 bits de los expertos del modelo vision-language Nemotron 3.5 Super VL de NVIDIA, publicada por el usuario independiente halt95. El modelo base es un mixture-of-experts (MoE) de 120B parámetros totales con 12B activos por token, que combina capas Mamba-2, atención y MoE en una arquitectura híbrida, e incorpora un codificador visual para tareas image-text-to-text. La cuantización reduce el peso de los expertos enrutados a INT4 (g128 simétrico), manteniendo en BF16 la atención principal, los routers, los embeddings y el codificador visual.
 
-La ficha está pensada para desarrolladores que quieran desplegar un modelo multimodal de contexto largo en hardware de consumo o estaciones de trabajo con GPU Ampere/Ada. El autor reporta cifras concretas en 4x RTX 3090: 101 tok/s de decodificación a 262K de contexto, 5.082 tok/s de prefill con un prompt de 100K y 444 tok/s agregados para 8 agentes simultáneos. El motor de inferencia es Merlin, un fork de vLLM 0.33.0 optimizado para Ampere y Ada con expert parallelism, Mamba-2 RecoverSSM y decodificación especulativa MTP.
+El interés principal de esta ficha es práctico: el checkpoint pasa de 232 GiB en BF16 a unos 68 GiB, lo que permite servir el modelo completo con su ventana de 1M tokens sobre cuatro GPUs de consumo de 24 GB (RTX 3090), algo inviable con los pesos originales. Para ello se apoya en el motor de inferencia Merlin 3.0.2.5, que implementa decodificación especulativa con una capa MTP (multi-token prediction) y caché KV en FP8 E4M3.
 
-Es importante señalar que se trata de un derivado independiente: no está hecho, revisado ni respaldado por NVIDIA. La model card original de NVIDIA se conserva sin cambios como `NVIDIA-MODEL-CARD.md`. La licencia es OpenMDW 1.1.
+Se trata de un derivado independiente no respaldado por NVIDIA, distribuido bajo licencia OpenMDW 1.1. No debe confundirse con el modelo oficial: la cuantización introduce aproximaciones numéricas y el rendimiento depende críticamente del motor Merlin, no de vLLM estándar pese a la etiqueta de librería.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida: capas Mamba-2, atención y MoE; codificador visual C-RADIO; cabeza MTP para decodificación especulativa |
-| Parametros totales | 128.958.078.472 (≈129B) |
-| Parametros activos | 12B por token |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | W4A16: expertos enrutados INT4 (grupo 128, simétrico, sin calibración); proyecciones Mamba-2 INT8; atención, expertos compartidos, routers, embeddings, `lm_head` y torre visual en BF16; KV cache FP8 E4M3 |
+| Arquitectura | Transformer híbrido con capas Mamba-2, atención y MoE (nemotron_h_omni), más codificador visual |
+| Parametros totales | 128.958.078.472 (≈120B según nomenclatura del autor; 128,96B en safetensors) |
+| Parametros activos | 12B (A12B, según nomenclatura del modelo base) |
+| Longitud de contexto | 1.000.000 tokens (1M); pool KV de 1.856.367 tokens en 4× RTX 3090 |
+| Tipos de cuantizacion | W4A16: expertos enrutados INT4 g128 simétrico; proyecciones Mamba-2 INT8 por canal; atención principal, routers, embeddings, lm_head y visión en BF16; caché KV en FP8 E4M3 |
 | Idiomas soportados | en, es, fr, de, it, ja |
 | Licencia | OpenMDW 1.1 (license: other) |
-| Formato de pesos | safetensors (63 shards, 67,9 GiB) + config.json con quantization_config; requiere vLLM/Merlin |
-| Parametros totales (safetensors) | 128.958.078.472 |
-| Tamano del repo | 72,9 GB |
-| Modelo base | nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 |
-| Libreria | vLLM (Merlin 3.0.2.4) |
-| Pipeline | image-text-to-text |
+| Formato de pesos | safetensors (compressed-tensors), custom_code; servido con vLLM/Merlin |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una arquitectura híbrida que intercala capas Mamba-2 (state space model) con capas de atención y capas MoE. Cada capa MoE contiene 512 expertos enrutados, de los cuales se activa un subconjunto por token, dando lugar a 12B parámetros activos sobre 129B totales. El codificador visual es C-RADIO, que alimenta un proyector multimodal para tareas image-text-to-text. Incluye una cabeza MTP (multi-token prediction) que se usa como modelo borrador en decodificación especulativa.
+El modelo base es un MoE vision-language con 40 capas que intercala bloques Mamba-2 (state-space model) con capas de atención y capas MoE. Cada capa MoE contiene 512 expertos enrutados, y existe además una capa MTP (multi-token prediction) con sus propios 512 expertos, utilizada como cabecera de borrador para decodificación especulativa. La componente visual se compone de un codificador de imagen y un proyector que vierten las representaciones visuales en el espacio del modelo de lenguaje.
 
-Esta cuantización concreta, realizada por halt95, aplica INT4 simétrico round-to-nearest con grupo 128 a los expertos enrutados (sin datos de calibración), INT8 por canal de salida a las proyecciones `in_proj`/`out_proj` de Mamba-2, y mantiene en BF16 la atención, los expertos compartidos, los routers, `conv1d`, embeddings, `lm_head` y la torre visual. La cabeza MTP usa INT4 en sus expertos enrutados e INT8 en `eh_proj`, atención y proyecciones latentes y de expertos compartidos. Unos 21K parámetros pequeños permanecen en F32 como en el modelo original. El KV cache se sirve en FP8 E4M3, configurado por el perfil del motor Merlin.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en el modelo base, ya que la model card proporcionada no incluye esos detalles.
+Esta publicación no entrena el modelo: es una cuantización post-entrenamiento del checkpoint BF16 de NVIDIA. La receta aplicada es selectiva: los expertos enrutados (el grueso de los parámetros) pasan a INT4 con grupos de 128 y simetría, las proyecciones de entrada y salida de Mamba-2 a INT8 por canal, y se preservan en BF16 los componentes sensibles a la precisión (atención de las 8 capas principales, proyecciones latentes, expertos compartidos, routers, convoluciones, embeddings, lm_head y todo el stack visual). La capa MTP recibe un tratamiento mixto: expertos en INT4, atención y proyecciones en INT8. La caché KV se almacena en FP8 E4M3, configurada por el motor. No hay información disponible sobre el volumen de tokens de entrenamiento del modelo base ni sobre las fases de RLHF/DPO en la documentación proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con modo "thinking" (la plantilla no tiene niveles de esfuerzo; es thinking completo).
-- Comprensión de imágenes y texto (image-text-to-text) mediante el codificador visual C-RADIO.
-- Contexto largo de hasta 1M tokens, con soporte de hasta cinco sesiones de 262K simultáneas o una de 1M.
-- Capacidades multilingües en inglés, español, francés, alemán, italiano y japonés.
-- Decodificación especulativa MTP para acelerar la generación.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: el autor reporta pruebas con 8 agentes concurrentes, lo que sugiere capacidad de servir múltiples conversaciones largas.
-- Capacidades de audio: no disponible.
+- Generación de texto y razonamiento multi-turno con modo de pensamiento activado (thinking on) en los benchmarks publicados.
+- Comprensión de imagen y texto combinados (pipeline image-text-to-text): descripción, respuesta a preguntas visuales y conversación sobre imágenes.
+- Procesamiento de contexto muy largo: hasta 1M tokens, con pool KV que permite una sesión de 1M o cinco sesiones simultáneas de 262K en 4× RTX 3090.
+- Decodificación especulativa mediante la capa MTP, integrada en el motor Merlin.
+- Soporte multilingüe en inglés, español, francés, alemán, italiano y japonés.
+- Conversación multimodal con historial largo, adecuada para documentos extensos con figuras.
+- No se documenta en la información disponible soporte explícito de tool calling, function calling ni uso como agente autónomo; debe verificarse contra la model card del modelo base.
 
 ## Casos de uso
 
-- Análisis de documentos largos con imágenes: el modelo puede procesar un PDF escaneado de cientos de páginas y responder preguntas sobre tablas, figuras y texto gracias a su ventana de 1M tokens y al codificador visual.
-- Atención al cliente automatizada multi-turno: con hasta cinco sesiones de 262K tokens en VRAM, puede mantener conversaciones largas con historial completo sin truncar contexto.
-- Generación y revisión de código en pipelines: su capacidad de razonamiento y contexto largo permite analizar repositorios completos o diffs extensos, aunque el soporte de tool calling no está confirmado.
-- Procesamiento de imágenes médicas o técnicas: la combinación de visión y contexto largo permite correlacionar informes textuales extensos con imágenes asociadas.
-- Investigación y análisis documental multilingüe: cubre inglés, español, francés, alemán, italiano y japonés, útil para equipos internacionales que trabajan con corpus heterogéneos.
-- Despliegue en estaciones de trabajo con 4 GPU de 24 GB: permite ejecutar un modelo de 129B con contexto de 1M en hardware Ampere (RTX 3090, A100, CMP 170HX) o Ada, sin necesidad de clústeres de 80 GB.
-- Servicio de agentes concurrentes: el autor reporta 444 tok/s agregados para 8 agentes con thinking activado, adecuado para orquestadores de agentes que necesitan varias conversaciones simultáneas.
+- Análisis de documentos extensos con imágenes: informes anuales, expedientes o manuales de cientos de miles de tokens donde el modelo puede correlacionar texto y figuras en una sola pasada gracias a la ventana de 1M tokens.
+- Asistencia sobre repositorios de código con capturas de pantalla: revisión de parches y de interfaces a partir de imágenes adjuntas en conversaciones multi-turno.
+- Digitalización y explotación de archivos históricos o técnicos escaneados: extracción de información de figuras, tablas y diagramas combinada con el texto circundante.
+- Atención al cliente multimodal: gestión de conversaciones con imágenes adjuntas (capturas de error, fotos de producto) manteniendo contexto largo entre sesiones, con cinco sesiones de 262K concurrentes en el hardware de referencia.
+- Evaluación de accesibilidad y contenido visual: generación de descripciones alternativas y resúmenes de material gráfico en varios idiomas (en, es, fr, de, it, ja).
+- Investigación en modelos híbridos Mamba-MoE: banco de pruebas reproducible en hardware de consumo para estudiar el equilibrio precisión/rendimiento de cuantizaciones W4A16 con decodificación especulativa.
+- Prototipado de asistentes de documentación técnica multilingüe en entornos con GPUs Ampere de 24 GB, donde el modelo BF16 no cabría.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí proporciona métricas de rendimiento de inferencia medidas en 4x RTX 3090 sin NVLink a 220W, con P2P activado y el módulo opcional gpu-unlock de Zagitta, en la bench card de 2026-11-12:
+Los únicos datos publicados en la información disponible son de rendimiento de inferencia (no de calidad de tarea), medidos en 4× RTX 3090 con el motor Merlin 3.0.2.5 y modo thinking activado:
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Decodificacion | 101 tok/s (rango 95,3–106,0) | 1 stream, thinking on, 261.888 tokens de prompt + 128 de salida, mediana de 3 envíos |
-| Prefill | 5.082 tok/s | Prompt frío de 106.725 tokens |
-| Agentes concurrentes | 444 tok/s agregados | 8 conversaciones de 16K + 8 follow-ups simultáneos de 512 tokens, thinking on |
-| Pool KV | 1.856.367 tokens en VRAM | Contexto de 1M configurado, FP8 |
-| Sesiones simultaneas | 1 de 1M o 5 de 262K | Medido en la versión 3.0.0 |
+| Métrica | Valor |
+|---|---|
+| Decodificación, un stream (4K de contexto) | 105 tok/s |
+| Decodificación, un stream (262K de contexto) | 101 tok/s |
+| Decodificación agregada, 8 peticiones concurrentes | 444 tok/s |
+| Prefill con prompt de 107K tokens | 5.082 tok/s |
+| Contexto máximo | 1M tokens |
 
-Las cifras corresponden a Merlin 3.0.2.1 y se trasladaron a Merlin 3.0.2.4 sin re-medición, tras una comprobación puntual en 3.0.2.2 (2026-11-21) dentro de las bandas de ±9 % en decodificación a 4K y ±3 % en prefill a 100K.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, MMMU u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 67,9 GiB en disco; en inferencia se distribuye entre 4 GPU de 24 GB (96 GB totales), con el pool KV FP8 en VRAM.
-- GPU recomendadas: 4x RTX 3090 (medido), perfiles para RTX 4090, tarjetas de estación de trabajo de 48 GB, A100 y CMP 170HX según la matriz de hardware de Merlin.
-- Cabe en GPU de consumo: sí, en 4x RTX 3090 de 24 GB (Ampere, sm86) con el motor Merlin; también hay perfiles para Ada.
-- Opciones de despliegue: Merlin 3.0.2.4 (fork de vLLM 0.33.0) con expert parallelism, Mamba-2 RecoverSSM y decodificación especulativa MTP. No se indica compatibilidad con llama.cpp, Ollama o TGI.
-- Latencia y throughput: 101 tok/s de decodificación a 262K de contexto; 5.082 tok/s de prefill en 100K; 444 tok/s agregados para 8 agentes.
-- Requiere el módulo opcional gpu-unlock de Zagitta en el host para las cifras reportadas en RTX 3090.
+- VRAM: el checkpoint ocupa unos 68 GiB en disco; el despliegue probado usa 4× RTX 3090 de 24 GB (96 GB totales), suficiente para los pesos, el pool KV de 1.856.367 tokens en FP8 y el estado del motor.
+- GPUs recomendadas: 4× RTX 3090 (probado); 4× RTX 4090 figura como "en pruebas" en la matriz de hardware del autor.
+- Cabe en GPU de consumo: sí, en cuatro RTX 3090 o 4090 de 24 GB; no cabe en una sola GPU de consumo.
+- Despliegue: motor Merlin 3.0.2.5 (servidor compatible con la API de OpenAI en 127.0.0.1:8000); la etiqueta de librería es vLLM, pero el procedimiento documentado es `setup.sh --model nemotron-super-vl` del repositorio de Merlin. No se documenta soporte en llama.cpp, Ollama ni TGI.
+- RAM de sistema: no medida por el autor.
+- Disco: aproximadamente 68 GiB más el motor y las cachés.
+- Latencia y throughput: ver tabla de benchmarks; el prefill a 107K tokens ronda los 5.082 tok/s y la decodificación en un stream se mantiene cerca de 101-105 tok/s incluso con 262K de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nemotron-3.5-Super-VL-120B-A12B-W4A16-Merlin (esta ficha) | 129B totales, 12B activos | 1M | OpenMDW 1.1 | Hugging Face, requiere Merlin/vLLM |
-| NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 (base) | 129B totales, 12B activos | 1M | OpenMDW 1.1 | Hugging Face, 232 GiB, requiere hardware mayor |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Hardware de referencia |
+|---|---|---|---|---|---|
+| Nemotron-3.5-Super-VL-120B-A12B-W4A16-Merlin (esta ficha) | 120B totales / 12B activos | 1M | INT4/INT8/BF16 mixta | OpenMDW 1.1 | 4× RTX 3090 |
+| NVIDIA Nemotron-3.5-Super-VL-120B-A12B-BF16 (base) | 120B totales / 12B activos | 1M | BF16 | OpenMDW 1.1 | No disponible en la información proporcionada (232 GiB de pesos) |
+| Alternativas de otros fabricantes con visión y contexto largo | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de calidad para comparar el rendimiento frente a otras alternativas de la misma categoría.
+La comparación de calidad frente a otros modelos de la misma categoría no está disponible: no hay benchmarks de tarea publicados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Derivado independiente: no está hecho, revisado ni respaldado por NVIDIA; la responsabilidad de validación recae en el usuario.
-- Cuantización sin calibración: los expertos enrutados usan INT4 round-to-nearest sin datos de calibración, lo que puede degradar la calidad frente al BF16 original; no se han publicado evaluaciones comparativas de calidad.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se han publicado tasas de alucinación específicas.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Limitaciones de idioma: solo se declaran seis idiomas (en, es, fr, de, it, ja); el rendimiento en otros idiomas no está garantizado.
-- Restricciones de licencia: OpenMDW 1.1 (license: other); es necesario revisar el archivo LICENSE para confirmar las condiciones de uso comercial.
-- Dependencia de hardware y software: requiere el motor Merlin (fork de vLLM) y perfiles específicos para Ampere/Ada; los perfiles Ada están en pruebas o sin probar según la model card.
-- Las cifras de rendimiento se midieron en 4x RTX 3090 con un módulo opcional de host; el rendimiento en otras configuraciones puede variar.
-- El contexto de 1M consume un pool KV de 1,86M tokens en VRAM; reducir el contexto o el número de sesiones simultáneas puede ser necesario en configuraciones con menos VRAM.
+- Derivado independiente: no está respaldado por NVIDIA; los problemas de calidad deben atribuirse tanto al modelo base como a la cuantización.
+- La cuantización INT4 de los expertos y la caché KV en FP8 introducen degradación numérica no cuantificada en la documentación; no hay evaluación publicada de la pérdida de calidad respecto al BF16.
+- Dependencia del motor Merlin: el rendimiento y posiblemente la corrección dependen de una implementación concreta; no se garantiza funcionamiento en vLLM estándar pese a la etiqueta de librería.
+- Riesgo de alucinación inherente a los modelos generativos, no medido en esta publicación.
+- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad en la información disponible.
+- Idiomas: solo se declaran en, es, fr, de, it y ja; el rendimiento fuera de ese conjunto no está verificado.
+- Capacidades de tool calling y agentes no documentadas para este checkpoint.
+- Licencia OpenMDW 1.1: deben revisarse las condiciones del archivo LICENSE antes de uso comercial; la licencia figura como "other" en los metadatos.
+- Hardware: el despliegue probado requiere cuatro GPUs; el soporte en RTX 4090 está aún en pruebas según el autor.
+- La RAM de sistema necesaria no ha sido medida, lo que dificulta planificar el aprovisionamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/halt95/Nemotron-3.5-Super-VL-120B-A12B-W4A16-Merlin
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16
-- Repositorio del motor Merlin: https://github.com/halt95/merlin-engine
-- Bench card: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.2.4/models/nemotron-super-vl/benchmarks/2026-11-12/BENCH-CARD.md
-- Matriz de hardware de Merlin: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.2.4/docs/merlin/hardware-matrix.md
-- Módulo gpu-unlock de Zagitta: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.2.4/docs/merlin/hardware-matrix.md#optional-host-upgrade-gpu-unlock-geforce-ga102
-- Discord del autor: https://discord.gg/jVDYAwdGzt
-- Ko-fi del autor: https://ko-fi.com/halt95
+- Motor Merlin: https://github.com/halt95/merlin-engine
+- Bench card: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.2.5/models/nemotron-super-vl/benchmarks/2026-11-12/BENCH-CARD.md
+- Changelog del motor: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.2.5/docs/CHANGELOG.md
+- Matriz de hardware: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.2.5/docs/merlin/hardware-matrix.md
+- Licencia: https://huggingface.co/halt95/Nemotron-3.5-Super-VL-120B-A12B-W4A16-Merlin/blob/main/LICENSE

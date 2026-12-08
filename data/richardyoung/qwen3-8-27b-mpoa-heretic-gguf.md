@@ -2,87 +2,90 @@
 
 ## Resumen
 
-Qwen3.8-27B-MPOA-heretic-GGUF es una cuantización en formato GGUF del modelo richardyoung/Qwen3.8-27B-MPOA-heretic, un derivado de la familia Qwen3.8 con aproximadamente 26.900 millones de parámetros. El autor, richardyoung, publica esta versión orientada a inferencia local mediante llama.cpp y Ollama, empleando técnicas de cuantización con matrices de importancia (imatrix) para preservar la calidad en niveles bajos de bits. La etiqueta "heretic" y "abliterated" indica que el modelo ha sido sometido a un proceso de eliminación o atenuación de comportamientos de rechazo (refusal), buscando un modelo "uncensored" orientado a investigación.
+Qwen3.8-27B-MPOA-heretic-GGUF es una cuantizacion en formato GGUF del modelo richardyoung/Qwen3.8-27B-MPOA-heretic, un derivado "abliterated" (sin censura) del modelo Qwen3.8-27B. Lo publica el usuario richardyoung en Hugging Face y esta pensado para su uso con llama.cpp y Ollama, incluyendo una variante cuantizada con imatrix. El modelo conserva los 26.895.998.464 parametros del checkpoint original (aproximadamente 27.000 millones) y se distribuye bajo licencia Apache 2.0, aunque el repositorio esta restringido y requiere aceptar condiciones de acceso.
 
-El modelo resuelve el problema de desplegar un LLM de ~27B en hardware de consumo o servidores modestos sin depender de infraestructura en la nube, manteniendo el contexto y capacidades del modelo base. Es relevante ahora porque la familia Qwen3.8 ofrece un equilibrio entre tamaño y rendimiento, y el ecosistema GGUF permite ejecutarlo en GPU consumer, CPU o configuraciones híbridas.
+La relevancia de esta ficha radica en que combina dos tendencias del ecosistema open source: por un lado, las tecnicas de "abliteration" o "heretic" que eliminan los mecanismos de rechazo del modelo alineado, y por otro, la cuantizacion GGUF para ejecutar modelos de casi 27.000 millones de parametros en hardware de consumo. No obstante, la informacion publica disponible es muy limitada: no hay datos de benchmarks, ni especificaciones detalladas de arquitectura, ni documentacion sobre el proceso de entrenamiento o las capacidades exactas.
 
-El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es Apache 2.0, aunque la naturaleza "abliterated" del modelo implica consideraciones adicionales para uso en producción.
+Es importante senalar que el nombre "Qwen3.8" no corresponde a una familia oficial verificable de Qwen, y no se dispone de informacion que confirme la procedencia exacta del checkpoint base. Cualquier evaluacion en produccion deberia partir de una validacion empirica propia, dado que la model card no aporta resultados medibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.8); detalles específicos no disponibles |
-| Parámetros totales | 26.895.998.464 (~26,9B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (derivado de Qwen3.8-27B; presumiblemente transformer decoder-only, sin confirmar) |
+| Parametros totales | 26.895.998.464 (~27B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF con imatrix (niveles concretos no especificados en la información disponible) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | GGUF, con variante imatrix; niveles concretos (Q4_K_M, Q5_K_M, etc.) no detallados en la informacion disponible |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de que se trata de un modelo de la familia Qwen3.8 con ~26,9B parámetros, presumiblemente un transformer denso (no se indica configuración MoE). El repositorio es una conversión a GGUF del modelo base richardyoung/Qwen3.8-27B-MPOA-heretic, realizada con llama.cpp y cuantización asistida por imatrix, técnica que calcula matrices de importancia a partir de datos de calibración para minimizar la pérdida de calidad en la cuantización.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. El tag `base_model:richardyoung/Qwen3.8-27B-MPOA-heretic` indica que este GGUF es una conversion del checkpoint homonimo en safetensors, y el nombre sugiere un proceso de "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) etiquetado como "heretic". El sufijo "MPOA" no aparece documentado en la informacion disponible. No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO.
 
-El modelo base incorpora las técnicas "heretic" y "abliterated", que consisten en intervenciones sobre los pesos o el comportamiento para reducir los rechazos del modelo alineado original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal.
+La innovacion tecnica destacable, segun los tags, es la cuantizacion con imatrix (importance matrix), que calibra la cuantizacion usando estadisticas de activacion para reducir la perdida de calidad en niveles bajos de bits. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni arquitecturas hibridas.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a diálogo multi-turno.
-- Razonamiento y respuesta a instrucciones heredadas del modelo base Qwen3.8.
-- Comportamiento "uncensored": menor probabilidad de rechazar peticiones que el modelo alineado original.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y con el ecosistema llama.cpp/Ollama.
-- Capacidades multilingües limitadas: el repositorio declara únicamente inglés.
-- Soporte de tool calling / function calling: no confirmado en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas explícitamente.
-- Visión o audio: no disponibles.
+- Generacion de texto conversacional en ingles, segun el tag `conversational` y el pipeline `text-generation`.
+- Modelo "uncensored"/"abliterated": se espera que reduzca o elimine los rechazos ante peticiones que el modelo alineado rechazaria, aunque no hay evaluacion publicada que lo cuantifique.
+- Compatibilidad con llama.cpp y Ollama (tags `llama.cpp`, `ollama`), lo que permite inferencia local en CPU y GPU.
+- Compatibilidad con endpoints (`endpoints_compatible`), es decir, desplegable en infraestructuras tipo TGI o servidores compatibles con la API de Hugging Face.
+- Soporte de tool calling / function calling: no disponible (no confirmado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no confirmado).
+- Capacidades multilingues: limitadas al ingles segun el campo de idiomas; no se confirma soporte de castellano.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de las técnicas abliterated/heretic comparando respuestas con el modelo alineado original, en entornos controlados.
-- Despliegue local en estación de trabajo: con ~27B parámetros en GGUF, puede ejecutarse en una GPU consumer de gama alta (por ejemplo, RTX 4090 con cuantización agresiva) o en configuraciones CPU+GPU, útil para prototipado sin coste de API.
-- Generación de texto creativo sin restricciones: escritura de ficción o guiones donde los rechazos del modelo alineado resultan un obstáculo, asumiendo la revisión humana posterior.
-- Asistente conversacional privado: al ejecutarse en local mediante Ollama o llama.cpp, los datos no salen del equipo, adecuado para entornos con requisitos de confidencialidad.
-- Evaluación comparativa de cuantizaciones: el uso de imatrix permite medir la degradación de calidad entre niveles de cuantización en tareas de razonamiento y generación.
-- Experimentación con pipelines de inferencia: integración en servidores compatibles con endpoints para probar latencia y throughput en hardware propio antes de escalar a modelos mayores.
-- Docencia y formación: demostraciones de LLM de gran tamaño en aulas o laboratorios con hardware limitado, gracias al formato GGUF.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un modelo "abliterated" frente a su version alineada, comparando tasas de rechazo y calidad de respuesta en tareas sensibles dentro de un entorno controlado.
+- Generacion creativa sin filtros: escritura de ficcion, guiones o narrativa con temas adultos donde los rechazos del modelo base resultan un obstaculo, ejecutando el GGUF en local con Ollama.
+- Prototipado de asistentes conversacionales en ingles: despliegue rapido con llama.cpp para validar flujos de dialogo multi-turno antes de invertir en infraestructura mayor.
+- Evaluacion de cuantizacion imatrix: comparar la calidad del GGUF imatrix frente a cuantizaciones estandar del mismo checkpoint para medir la degradacion en tareas de generacion larga.
+- Experimentacion academica con modelos de ~27B en hardware de consumo: al estar en GGUF, permite reproducir experimentos en una unica GPU de 24 GB con cuantizaciones agresivas, algo inviable con el checkpoint en bf16.
+- Generacion de datos sinteticos para fine-tuning: usar el modelo como generador de corpus en ingles en dominios donde se necesita diversidad estilistica sin restricciones de contenido, con revision humana posterior.
+- Banchmarking de pipelines de inferencia: medir throughput y latencia de llama.cpp frente a otros runtimes con un modelo de tamano representativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para ~27B parámetros, una cuantización de 4 bits requiere del orden de 15-18 GB (estimación basada en el tamaño del modelo; los niveles exactos de GGUF del repo no se detallan). El repo completo ocupa 60,3 GB, lo que sugiere múltiples niveles de cuantización publicados.
-- GPU recomendadas: A100 40/80 GB o H100 para precisión alta y contexto largo; RTX 4090 (24 GB) viable con cuantizaciones de 4 bits o inferiores.
-- GPU consumer: sí, en RTX 3090/4090 (24 GB) con cuantización Q4 o menor; en GPUs de 12-16 GB solo con cuantizaciones muy agresivas o descarga parcial a CPU.
-- Despliegue: llama.cpp, Ollama (tag `ollama`), servidores compatibles con endpoints; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el checkpoint en bf16 requiere aproximadamente 54 GB (27B x 2 bytes), por lo que no cabe en GPUs de consumo. En cuantizacion Q8_0 rondaria los 28-29 GB; en Q4_K_M, unos 16-17 GB; en Q3_K_M, unos 13-14 GB. Estas cifras son estimaciones por tamano y no estan confirmadas en la model card.
+- GPU recomendadas: A100 80 GB o H100 para el checkpoint sin cuantizar; RTX 4090 (24 GB) o RTX 3090 (24 GB) para cuantizaciones Q4/Q5; GPUs de 12-16 GB solo con cuantizaciones agresivas (Q2/Q3) y posible offload a CPU.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con Q4_K_M o inferiores; en GPUs de 16 GB con Q4 y offload parcial.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con endpoints (el tag `endpoints_compatible` sugiere despliegue en TGI o similar). vLLM no soporta GGUF de forma nativa generalizada, por lo que requeriria conversion a safetensors.
+- Latencia y throughput: no disponibles; dependen del hardware y del nivel de cuantizacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-MPOA-heretic-GGUF (este) | ~26,9B | no disponible | Apache 2.0 | GGUF | Variante abliterated, acceso gated, solo inglés |
-| Modelo base richardyoung/Qwen3.8-27B-MPOA-heretic | ~26,9B | no disponible | Apache 2.0 | safetensors | Mismo comportamiento, sin cuantizar |
-| Otros GGUF de la familia Qwen3.8 | no disponible | no disponible | Apache 2.0 | GGUF | No se dispone de datos verificados en la información proporcionada |
+| Qwen3.8-27B-MPOA-heretic-GGUF | ~27B | no disponible | apache-2.0 | GGUF | Abliterated, acceso restringido, solo ingles |
+| Modelo base richardyoung/Qwen3.8-27B-MPOA-heretic | ~27B | no disponible | apache-2.0 | safetensors | Version sin cuantizar del mismo checkpoint |
+| Alternativas de ~27B abliterated en GGUF | no disponible | no disponible | variable | GGUF | No se dispone de datos verificables en la informacion proporcionada |
 
-No se dispone de información suficiente para comparar rendimiento con alternativas concretas.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas; los datos de rendimiento, contexto y calidad no estan publicados.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated"/"uncensored": puede generar contenido que el modelo original rechazaría; requiere revisión y filtros adicionales en producción.
-- Riesgo de alucinación inherente a los LLM; no se han publicado evaluaciones específicas para este derivado.
-- Idiomas: solo se declara inglés; el rendimiento en castellano no está garantizado.
-- Longitud de contexto no documentada en la ficha del repositorio; verificar antes de usarlo en tareas de contexto largo.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face; la licencia Apache 2.0 declarada debe verificarse contra los términos del modelo base.
-- Al ser una cuantización, existe degradación de calidad respecto al modelo en safetensors, especialmente en niveles bajos de bits.
-- Sin datos de benchmarks publicados: no se puede avalar su rendimiento frente a alternativas.
-- El uso de modelos sin alineación conlleva riesgos legales y reputacionales según el contexto de despliegue.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar la automatizacion en pipelines.
+- Modelo "abliterated"/"uncensored": la eliminacion de rechazos implica un mayor riesgo de generar contenido danino, ofensivo o ilegal; no es adecuado para aplicaciones de cara al publico sin filtros adicionales.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; al ser un modelo conversacional sin benchmarks, la tasa de alucinacion es desconocida.
+- Idioma: solo se declara ingles; no hay evidencia de buen rendimiento en castellano.
+- Contexto: se desconoce la ventana de contexto efectiva, lo que impide planificar casos de uso con documentos largos.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el proceso de abliteration pueden arrastrar obligaciones o restricciones no documentadas; conviene revisar la licencia del checkpoint original de Qwen.
+- Procedencia incierta: el nombre "Qwen3.8-27B" no corresponde a una familia oficial verificable; no hay garantia sobre la calidad del checkpoint base ni sobre el proceso de entrenamiento.
+- Sin soporte comunitario: 0 likes y sin documentacion adicional; el mantenimiento y las actualizaciones no estan garantizados.
+- La cuantizacion GGUF introduce degradacion de calidad respecto al checkpoint en bf16, especialmente en niveles bajos de bits.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/richardyoung/Qwen3.8-27B-MPOA-heretic-GGUF
+- Modelo en Hugging Face: https://huggingface.co/richardyoung/Qwen3.8-27B-MPOA-heretic-GGUF
 - Modelo base: https://huggingface.co/richardyoung/Qwen3.8-27B-MPOA-heretic
-- Referencia arXiv citada en los tags: arxiv:2611.17846 (no verificada en la información disponible)
+- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

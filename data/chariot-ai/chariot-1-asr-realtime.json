@@ -1,0 +1,96 @@
+{
+  "schema": 2,
+  "id": "chariot-ai/chariot-1-asr-realtime",
+  "slug": "chariot-ai-chariot-1-asr-realtime",
+  "author": "chariot-ai",
+  "url": "https://huggingface.co/chariot-ai/chariot-1-asr-realtime",
+  "created_at": "2026-12-08T08:50:28.000Z",
+  "updated_at": "2026-12-08T08:59:19.000Z",
+  "license": "chariot-terms-of-use",
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en",
+    "hi",
+    "bn",
+    "gu",
+    "kn",
+    "ml",
+    "mr",
+    "or",
+    "pa",
+    "sa",
+    "ta",
+    "te"
+  ],
+  "tags": [
+    "speech-recognition",
+    "asr",
+    "indic",
+    "code-mixing",
+    "api",
+    "automatic-speech-recognition",
+    "en",
+    "hi",
+    "bn",
+    "gu",
+    "kn",
+    "ml",
+    "mr",
+    "or",
+    "pa",
+    "sa",
+    "ta",
+    "te",
+    "license:other",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Chariot - Leroy Merlin",
+      "url": "https://www.leroymerlin.fr/produits/quincaillerie/transport-et-manutention/chariot/?msockid=32261f42606368f32800076b61f36919",
+      "snippet": "Chariot: Vous garantir le bon achat, on y travaille tous les jours. Retrouvez chez Leroy Merlin notre sélection de 2000 produits, au …"
+    },
+    {
+      "title": "Amazon.fr : Chariot",
+      "url": "https://www.amazon.fr/chariot/s?k=chariot",
+      "snippet": "Chariot de Plage Pliable avec Poignée Réglable - Chariot à roulettes idéal pour la Plage, Camping, Courses, Jardin - Capacité 100L / …"
+    },
+    {
+      "title": "Chariot pliant - DECATHLON",
+      "url": "https://www.decathlon.fr/vc/chariot-pliant?msockid=32261f42606368f32800076b61f36919",
+      "snippet": "Ce chariot pliable vous suit partout : au camping, au jardin ou à la plage, pour transporter vos affaires sans effort."
+    },
+    {
+      "title": "Chariot — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Chariot",
+      "snippet": "Un chariot ou charriot (orthographe rectifiée de 1990) 1 est une plateforme simplement munie de roues pour servir à transporter des …"
+    },
+    {
+      "title": "Chariot de marche bébé - Chariot à pousser enfant sur vertbaudet.fr",
+      "url": "https://www.vertbaudet.fr/jouet/premier-age/bascules-chariots-de-marche-trotteurs-et-porteurs/chariots-de-marche.htm",
+      "snippet": "Dès 9 à 12 mois, lorsque l’enfant commence à se lever seul et montre l’envie de se déplacer, le chariot lui offre un appui stable et …"
+    }
+  ]
+}

@@ -5,7 +5,7 @@
   "author": "Ternii",
   "url": "https://huggingface.co/Ternii/Qwen3.8-Flash-Next-TR2.57-G",
   "created_at": "2026-11-05T18:07:09.000Z",
-  "updated_at": "2026-11-06T13:00:59.000Z",
+  "updated_at": "2026-12-07T20:03:44.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -16,6 +16,7 @@
   "tags": [
     "safetensors",
     "qwen4_exp",
+    "qwen",
     "qwen3.8",
     "moe",
     "trit",
@@ -37,8 +38,8 @@
     "license:other",
     "region:us"
   ],
-  "likes": 1,
-  "downloads_30d": 130,
+  "likes": 2,
+  "downloads_30d": 126,
   "trending_score": 0,
   "parameters": 40165408163,
   "parameters_human": "40.17B",
@@ -58,16 +59,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen3.8-Flash-Next · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Qwen3.8-Flash-Next - GitHub",
-      "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/",
-      "snippet": "Qwen3.8-Flash-Next features a 125B -parameter main model, supplemented by an additional 51B N-gram embeddings, with 6B parameters activated per token. Compared with Qwen3.7-Plus, Qwen3.8-Flash-Next substantially reduces both training and inference cost — training takes only about 1/9 as much, yet it delivers superior capabilities in coding ..."
-    }
-  ]
+  "sources": []
 }

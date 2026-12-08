@@ -2,96 +2,91 @@
 
 ## Resumen
 
-El modelo `8q0sb/qwen25-3b-psycholinguistic-reversal-lora` es un adaptador LoRA (entrenado con QLoRA) sobre el modelo base `Qwen/Qwen2.5-3B-Instruct`, desarrollado por el usuario 8q0sb. Su objetivo es la denominada "reversión psicolingüística": transformar texto generado por IA con alta densidad y estilo artificial en texto con características psicolingüísticas más próximas a la escritura humana, revirtiendo seis rasgos de dificultad estudiados en el trabajo de Clark, Martin y Mahowald (2026, arXiv:2610.29162). No es un modelo de propósito general, sino un adaptador especializado en simplificación de texto y mejora de legibilidad.
+El modelo `8q0sb/qwen25-3b-psycholinguistic-reversal-lora` es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario 8q0sb sobre el modelo base Qwen/Qwen2.5-3B-Instruct. Se trata, por tanto, de un ajuste fino paramétricamente eficiente que no constituye un modelo completo e independiente, sino un conjunto de pesos adicionales que deben combinarse con el modelo base para su uso. El nombre sugiere un entrenamiento orientado a tareas de "reversión psicolingüística", aunque la model card no documenta la metodología ni los datos empleados.
 
-El adaptador se ha entrenado en dos etapas: primero un ajuste supervisado (SFT) sobre pares generados mediante autodestilación Best-of-8 verificada psicolingüísticamente (131 pares retenidos más 30 regularizadores de identidad), y después una optimización de preferencias sin referencia (SimPO). El resultado es un adaptador de rango 16 y alpha 32 que se aplica sobre el modelo base de 3B parámetros de Qwen2.5.
+El adaptador se distribuye en formato PEFT/safetensors con un tamaño de repositorio de 0,3 GB, coherente con un rango LoRA reducido sobre un transformer denso de 3.000 millones de parámetros. La licencia declarada es apache-2.0 y el pipeline es text-generation. El número de descargas (45) y la ausencia de likes indican que es un experimento de autor individual con adopción muy limitada.
 
-Su relevancia radica en que ataca un problema concreto y medible: el texto generado por modelos de lenguaje presenta una perplejidad y una "dificultad psicolingüística" muy superiores a las del texto humano, lo que afecta a la naturalidad y a la legibilidad. Este adaptador reduce ese índice de forma sustancial (de 129,5 a 46,8 en el conjunto de prueba de frases densas) manteniendo la preservación de fragmentos de código al 100 %. El repositorio ocupa 0,1 GB y se distribuye bajo licencia Apache 2.0.
+La relevancia de esta ficha es acotada: sirve como ejemplo de adaptador LoRA de bajo perfil sobre Qwen2.5-3B-Instruct y como advertencia sobre la importancia de evaluar la documentación antes de desplegar adaptadores publicados sin model card sustantiva. La información técnica disponible es escasa y la mayor parte de los parámetros de entrenamiento, evaluación y uso previsto no están documentados por el autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (QLoRA) sobre transformer decoder-only Qwen2.5-3B-Instruct |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen2.5-3B-Instruct tiene 3B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen2.5-3B-Instruct: 32 768 tokens segun la especificacion publica de Qwen, no confirmado en la informacion proporcionada) |
-| Tipos de cuantizacion | No disponible (entrenado con QLoRA; el adaptador es compatible con cuantizacion del modelo base) |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only denso Qwen2.5-3B-Instruct |
+| Parametros totales | 3.000 millones (modelo base); rango y alpha del adaptador no disponibles |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en el adaptador; el modelo base Qwen2.5-3B-Instruct soporta hasta 32.768 tokens (dato del modelo base, no confirmado en esta ficha) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; admite combinación con cuantizaciones del base según herramienta) |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre `Qwen/Qwen2.5-3B-Instruct`, un transformer decoder-only de 3B parámetros. El adaptador LoRA tiene rango `r=16` y `alpha=32`, y fue entrenado con QLoRA (cuantización del modelo base durante el ajuste). El entrenamiento consta de dos etapas: una primera de ajuste supervisado (SFT) sobre un conjunto de pares generados por autodestilización Best-of-8 con verificación psicolingüística, que retuvo 131 pares más 30 regularizadores de identidad; y una segunda de optimización de preferencias sin referencia mediante SimPO. La innovación principal es el propio procedimiento de construcción del dataset: se generan múltiples candidatos, se filtran por un verificador psicolingüístico y se conservan solo los que revierten correctamente los seis rasgos de dificultad objetivo. El adaptador incorpora además un modo híbrido (`hybrid-lora`) que combina la reescritura del LoRA con un post-proceso clásico basado en spaCy para reducir aún más el índice de dificultad.
+El adaptador se construye sobre Qwen2.5-3B-Instruct, un transformer decoder-only denso de 3.000 millones de parámetros desarrollado por Alibaba Qwen. La técnica empleada es LoRA, que congela los pesos del modelo base e introduce matrices de bajo rango en determinadas capas, reduciendo drásticamente el número de parámetros entrenables y el coste de ajuste. El repositorio ocupa 0,3 GB, lo que es consistente con un adaptador de rango moderado sobre un modelo de este tamaño.
+
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos, la existencia de RLHF/DPO, el rango LoRA, el alpha, la tasa de aprendizaje ni la duración del entrenamiento. La model card es una plantilla sin rellenar y no aporta detalles sobre la hipótesis de "reversión psicolingüística" que da nombre al adaptador. La única referencia técnica explícita es la versión de PEFT utilizada (0.22.0) y la cita genérica al paper de Lacoste et al. (2019) sobre impacto ambiental, que aparece en la plantilla estándar de Hugging Face.
 
 ## Capacidades
 
-- Reescritura de texto generado por IA para reducir su "índice de dificultad psicolingüística" y acercarlo al de la escritura humana.
-- Mejora de la fluidez medida con perplejidad GPT-2 (de 847,8 a 156,6 en el conjunto de frases densas).
-- Preservación de fragmentos de código durante la reescritura (100 % de preservación de spans de código reportada).
-- Mantenimiento de la entailment bidireccional (NLI) para conservar el significado del texto original (0,764 en frases densas; 0,906 en párrafos múltiples).
-- Modo híbrido LoRA + post-proceso clásico (spaCy) para una reducción adicional del índice de dificultad.
-- Interfaz de línea de comandos `psycho-rev` con subcomandos `rewrite` y opciones `--method lora` / `--method hybrid-lora`.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
+- Generación de texto conversacional heredada del modelo base Qwen2.5-3B-Instruct.
+- Razonamiento de propósito general y respuesta a instrucciones, en la medida en que el adaptador no degrade las capacidades originales (no verificado).
+- Soporte de tool calling y function calling heredado del base (no confirmado tras el ajuste LoRA).
+- Capacidades multilingües del modelo base (Qwen2.5 soporta decenas de idiomas), aunque el adaptador podría haber alterado este comportamiento sin documentarlo.
+- Capacidad especial sugerida por el nombre: manipulación o "reversión" de estímulos psicolingüísticos, sin especificación técnica ni ejemplos.
+- No se documentan capacidades de visión, audio ni modo thinking explícito.
 
 ## Casos de uso
 
-- Simplificación de documentación técnica generada por IA: el adaptador reescribe párrafos densos manteniendo intactos los fragmentos de código (100 % de preservación reportada), lo que permite pasarlo sobre manuales y guías sin romper los ejemplos.
-- Humanización de contenido editorial: para blogs y artículos redactados con asistencia de IA, reduce la perplejidad GPT-2 (de 299,6 a 75,8 en párrafos múltiples) y acerca el texto a la referencia humana (49,4).
-- Post-proceso de respuestas de chatbots: integrado en un pipeline tras el modelo generador, reescribe las respuestas antes de enviarlas al usuario para reducir el estilo artificial y mejorar la legibilidad.
-- Preparación de materiales para audiencias con dificultades de lectura: la reducción del índice de dificultad psicolingüística (de 89,0 a 33,0 en párrafos) lo hace adecuado para adaptar textos a lectores que requieren simplificación.
-- Limpieza de corpus para entrenamiento: aplicar el adaptador a textos sintéticos antes de incorporarlos a un dataset de ajuste permite reducir el sesgo de estilo "IA" en los datos.
-- Evaluación de naturalidad en investigación: el adaptador y los detectores asociados (repo `perennialtech/psycholinguistic-reversal`) sirven como herramienta reproducible para medir y revertir rasgos de estilo en estudios de psicolingüística computacional.
-- Reescritura por lotes de borradores en Markdown: el comando `psycho-rev rewrite --method hybrid-lora --file draft.md --plain` permite procesar ficheros completos desde la CLI.
+- Investigación en psicolingüística computacional: el adaptador podría emplearse para experimentar con tareas de manipulación de estímulos lingüísticos, siempre que se valide empíricamente su comportamiento antes de sacar conclusiones.
+- Prototipado rápido de asistentes conversacionales en local: al ser un adaptador sobre un modelo de 3B, puede combinarse con el base y ejecutarse en hardware de consumo para pruebas de concepto.
+- Evaluación comparativa de adaptadores LoRA: sirve como caso de estudio sobre cómo adaptadores publicados sin documentación dificultan la reproducibilidad.
+- Fine-tuning educativo: útil como ejemplo práctico de carga de un adaptador PEFT con `PeftModel.from_pretrained` sobre Qwen2.5-3B-Instruct.
+- Experimentación con cuantización: el adaptador puede fusionarse con el base y cuantizarse a GGUF o AWQ para analizar el impacto en tareas específicas.
+- Base para ajustes posteriores: un investigador podría partir de este adaptador y continuar el entrenamiento con sus propios datos, dado que la licencia apache-2.0 lo permite.
+- No se recomienda su uso en producción sin una evaluación exhaustiva previa, dado que no hay benchmarks ni descripción de datos.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor con `cross-encoder/nli-deberta-v3-base`:
-
-| Metrica | Frases densas (30) | Parrafos multiples (18) |
-|---|---|---|
-| Indice de dificultad psicolinguistica (antes -> despues) | 129,5 -> 46,8 (32,4 con post-proceso spaCy) | 89,0 -> 33,0 (29,1 con post-proceso spaCy) |
-| Referencia humana del indice | 31,1 | 34,0 |
-| Perplejidad de fluidez GPT-2 (antes -> despues) | 847,8 -> 156,6 (152,9 con post-proceso) | 299,6 -> 75,8 (79,9 con post-proceso) |
-| Referencia humana de perplejidad | 145,3 | 49,4 |
-| Min-entailment NLI bidireccional | 0,764 (0,893 en Chat; 0,001 de contradiccion NLI) | 0,906 (0,000 de contradiccion NLI; control humano 0,996) |
-| Preservacion de spans de codigo | 100,0 % | 100,0 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; el adaptador no está orientado a esas tareas sino a la reescritura estilística.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 0,1 GB; el modelo base Qwen2.5-3B-Instruct requiere aproximadamente 6 GB en FP16 y en torno a 2-3 GB en cuantización de 4 bits.
-- Cabe en GPU de consumo: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB y superiores, así como en GPUs de datacenter (A100, H100) para despliegues de mayor throughput.
-- Despliegue mediante `transformers` + `peft` (carga del adaptador con `PeftModel.from_pretrained`), y mediante la CLI `psycho-rev`.
-- No se documentan opciones para vLLM, llama.cpp, Ollama o TGI en la información disponible; al ser un adaptador PEFT, su integración en esos motores dependería de la fusión previa con el modelo base.
-- No se publican datos de latencia ni throughput.
+- VRAM estimada para inferencia con el modelo base en fp16: aproximadamente 6-7 GB para los pesos, más overhead de activaciones y KV cache.
+- VRAM estimada en cuantización 8 bits: en torno a 3,5-4 GB; en 4 bits (GGUF Q4_K_M o AWQ): aproximadamente 2-2,5 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para uso en consumer; A100 o H100 para despliegues concurrentes de mayor throughput.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en cuantización 4/8 bits; en fp16 requiere al menos 8-12 GB.
+- Opciones de despliegue: transformers + PEFT para cargar el adaptador; vLLM y TGI admiten adaptadores LoRA en algunos casos, pero requieren verificar compatibilidad; llama.cpp y Ollama requieren fusionar el adaptador con el base y convertir a GGUF.
+- Latencia y throughput: no disponibles para este adaptador; los del modelo base Qwen2.5-3B-Instruct en una RTX 4090 en fp16 se sitúan en decenas de tokens por segundo, pero no se han medido aquí.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| 8q0sb/qwen25-3b-psycholinguistic-reversal-lora | 3B (base) + adaptador LoRA | No disponible | Reversion psicolinguistica / simplificacion | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-3B-Instruct | 3B | 32 768 (segun especificacion publica de Qwen) | Instrucciones generales | Apache 2.0 | Hugging Face |
-| Modelos de simplificacion de texto dedicados | No disponible | No disponible | Simplificacion lexica/sintactica | Variable | No disponible |
+| 8q0sb/qwen25-3b-psycholinguistic-reversal-lora | 3B (base) + adaptador LoRA | no disponible (base: 32k) | apache-2.0 | safetensors (PEFT) | Hugging Face, 45 descargas |
+| Qwen/Qwen2.5-3B-Instruct | 3B | 32.768 tokens | apache-2.0 | safetensors, GGUF | Hugging Face, ampliamente adoptado |
+| meta-llama/Llama-3.2-3B-Instruct | 3B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Hugging Face, muy adoptado |
+| google/gemma-2-2b-it | 2B | 8.192 tokens | Gemma Terms of Use | safetensors, GGUF | Hugging Face, ampliamente adoptado |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada; la comparación se limita a parámetros, contexto y licencia.
+El adaptador no aporta un rendimiento verificable frente a estos modelos; su comparación directa solo tiene sentido frente al modelo base, del que se desconoce la mejora o degradación introducida.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado sobre un conjunto muy pequeño (131 pares más 30 regularizadores), lo que limita su generalización a dominios y estilos no cubiertos.
-- Los benchmarks reportados son del propio autor y usan un conjunto de prueba reducido (30 frases y 18 párrafos), por lo que deben interpretarse con cautela.
-- No se documentan los idiomas soportados; dado el modelo base, es probable un buen rendimiento en inglés y limitado en otros idiomas, pero no está confirmado.
-- Riesgo de alteración semántica: aunque el min-entailment NLI es alto, no es perfecto (0,764 en frases densas), por lo que la reescritura puede modificar matices del original.
-- La preservación de código se reporta al 100 %, pero solo sobre los conjuntos de prueba del autor; conviene verificar en producción.
-- No se documentan sesgos conocidos; al heredar el modelo base Qwen2.5-3B-Instruct, puede arrastrar los sesgos de este.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en dominios críticos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- La model card está vacía: no hay información sobre datos de entrenamiento, metodología, evaluación ni uso previsto.
+- No se han publicado benchmarks, por lo que no puede afirmarse que el adaptador mejore al base en ninguna tarea.
+- Riesgo elevado de alucinación y de degradación de capacidades del modelo base, dado que no hay validación documentada.
+- Sesgos desconocidos: al no documentarse el dataset, no es posible evaluar sesgos de género, raza, idioma o dominio.
+- Idiomas soportados no documentados; el adaptador podría haber alterado el multilingüismo del base.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni asume responsabilidad sobre el comportamiento del adaptador.
+- El nombre "psycholinguistic-reversal" sugiere un uso muy específico que no está descrito; usarlo fuera de ese contexto sin evaluación es arriesgado.
+- Advertencia de reproducibilidad: sin hiperparámetros ni datos, no es posible reproducir el entrenamiento.
+- Para producción, se recomienda usar directamente Qwen2.5-3B-Instruct o un adaptador con documentación completa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/8q0sb/qwen25-3b-psycholinguistic-reversal-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Paper de referencia: https://arxiv.org/abs/2610.29162
-- Repositorio de codigo, detectores y evaluacion: https://github.com/perennialtech/psycholinguistic-reversal
+- Paper de PEFT (referencia de la librería): https://arxiv.org/abs/2106.09685
+- Paper de LoRA original: https://arxiv.org/abs/2106.09685
+- Paper citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact

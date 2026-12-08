@@ -2,89 +2,97 @@
 
 ## Resumen
 
-MedGemma-2-E4B-IT-WHT128-HLUT4 es una cuantizacion del modelo multimodal medico google/medgemma-2-e4b-it, desarrollada por el usuario kapitoshkina-ai (con atribucion a "bespoke ontology" y a Google DeepMind / Gemini en la model card). El modelo base es un modelo de la familia Gemma 4 especializado en dominio sanitario, con capacidad de entrada imagen-texto y salida de texto, orientado a tareas de salud. Esta version concreta aplica una cuantizacion propietaria denominada WHT128-HLUT4, que reduce el peso de las matrices lineales y de expertos a 4,125 bits por peso (bpw) mediante transformada de Walsh-Hadamard de 128 puntos y una tabla de codigos Lloyd-Max de 16 centroides.
+MedGemma-2-E4B-IT-WHT128-HLUT4 es una cuantización comunitaria del modelo médico multimodal google/medgemma-2-e4b-it, publicada por el usuario kapitoshkina-ai. Se trata de una conversión a 4.125 bits por peso (bpw) mediante una transformación de Walsh-Hadamard de 128 puntos combinada con una tabla de búsqueda de 4 bits (WHT128-HLUT4), aplicada sobre las 294 matrices lineales del modelo. El resultado se empaqueta en 9.4403 GiB distribuidos en dos shards safetensors sin división en partes, manteniendo en BF16 las componentes sensibles: embeddings, torre de visión, torre de audio, proyecciones y Per-Layer Embeddings.
 
-El interes practico de esta ficha es que permite ejecutar un modelo medico multimodal de unos 4.570 millones de parametros en un espacio de almacenamiento de aproximadamente 9,44 GiB, manteniendo en BF16 sin tocar las componentes consideradas criticas: embeddings, torre de vision, proyeccion de vision, embeddings por capa (PLE) y torre de audio. Es relevante para desarrolladores que quieran desplegar un modelo sanitario en hardware con VRAM limitada sin renunciar a las partes mas sensibles del modelo.
+El modelo base subyacente es un transformer denso de 42 capas con Per-Layer Embeddings de 256 dimensiones, 18 capas con KV compartida y anillos de KV deslizante de 1024 posiciones, además de una torre de visión de 16 capas y una de audio de 12 capas. Según la model card, el recuento efectivo de parámetros empaquetados es de 8.000 millones totales con 4.000 millones activos, mientras que el índice safetensors declara 7.996.157.418 parámetros desempaquetados.
 
-La cuantizacion afecta a 294 matrices (30.822.400 bloques de 1x128) con una relacion senal-ruido de cuantizacion (SQNR) media declarada de 20,5911 dB. No se dispone de datos de benchmarks ni de evaluacion clinica en la informacion proporcionada, por lo que debe tratarse como un artefacto experimental de cuantizacion mas que como un modelo validado para produccion clinica.
+La relevancia de esta ficha es doble: por un lado, documenta una técnica de cuantización agresiva orientada a hardware no convencional (Tenstorrent Blackhole P150A, AMD MI50/gfx906 y TPU Trillium v6e); por otro, sirve como ejemplo de los riesgos de las conversiones comunitarias, ya que la licencia upstream (Health AI Developer Foundations) impone restricciones estrictas y algunos metadatos del repo (pipeline any-to-any, fecha de creación futura) no son coherentes con el modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Gemma 4), con torre de vision, torre de audio y proyeccion de embeddings; detalles internos no disponibles |
-| Parametros totales | 4.574.888.906 |
-| Parametros activos | no disponible (no se confirma que sea MoE; la model card menciona "expert matrices" sin detallar configuracion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | WHT128-HLUT4 propietaria (4,125 bpw, bloques 1x128, centroides Lloyd-Max 0..15); componentes criticas en BF16 sin cuantizar |
+| Arquitectura | Transformer denso multimodal (texto + visión + audio), 42 capas, PLE=256, 18 capas KV-shared, sliding KV de 1024 posiciones; torre visión 16 capas, torre audio 12 capas |
+| Parametros totales | 4.574.888.906 (safetensors reales); 7.996.157.418 declarados en index.json (desempaquetados); 8.00B totales / 4B activos según model card |
+| Parametros activos | 4B efectivos (modelo denso, no MoE; el término "activos" se refiere a la representación empaquetada) |
+| Longitud de contexto | no disponible (el modelo base soporta contexto largo; la model card menciona prueba de paridad a pos=2055) |
+| Tipos de cuantizacion | WHT128-HLUT4 a 4.125 bpw sobre 294 matrices lineales; componentes no cuantizados en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | health-ai-developer-foundations (Health AI Developer Foundations Terms of Use) |
-| Formato de pesos | safetensors (repo de 10,2 GB; huella total declarada 9,44034 GiB) |
+| Formato de pesos | safetensors (2 shards, 9.4403 GiB, SHA256SUMS.txt incluido) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia Gemma 4 (tag gemma4) y es un modelo multimodal de tipo any-to-any segun el pipeline declarado, con torre de vision (gemma4_vision), torre de audio, proyeccion de embeddings de vision y embeddings por capa (PLE=256). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; estos datos no estan disponibles.
+El modelo base google/medgemma-2-e4b-it es un transformer denso de la familia Gemma 4 adaptado al dominio médico, con 42 capas y Per-Layer Embeddings (PLE) de 256 dimensiones. Incorpora 18 capas con KV compartida (donantes 22 y 23) y anillos de KV deslizante con 1024 posiciones por chunk, lo que reduce el coste de memoria en contexto largo. La multimodalidad se cubre con una torre de visión de 16 capas y una torre de audio de 12 capas, más una proyección embed_vision. Sobre esta base, la conversión cuantiza únicamente las 294 matrices lineales mediante una transformación WHT de 128 puntos seguida de una tabla de búsqueda de 4 bits con centroides Lloyd-Max monotónicos en el rango 0..15 y empaquetado planar SoA de 64 bytes. El padding de ceros se aplica cuando K % 128 != 0.
 
-La innovacion tecnica de esta version es exclusivamente la cuantizacion: se aplica una transformada de Walsh-Hadamard de 128 puntos seguida de una tabla de codigos Lloyd-Max monotona de 16 centroides (4 bits) sobre bloques de 1x128, con relleno de ceros limpio cuando K % 128 != 0. Se cuantizan 294 matrices lineales y de expertos, mientras que embeddings (con lm_head atado), torre de vision, proyeccion de vision, PLE, torre de audio, layer_scalar y pesos de RMSNorm se mantienen en BF16 sin perdida. El autor declara un SQNR medio de 20,5911 dB sobre las matrices cuantizadas. No hay informacion sobre el proceso de entrenamiento del modelo base ni sobre calibracion de la cuantizacion.
+No se dispone de información sobre el dataset de entrenamiento del modelo base en la información proporcionada (número de tokens, composición, RLHF/DPO). La model card de la conversión no documenta reentrenamiento alguno: se trata exclusivamente de una cuantización post-entrenamiento. Como innovación técnica destacable, la conversión incluye un motor propio en C++17/C++20 (repositorios bespokeontology/medgemma-mi50-p150a y bespokeontology/medgemma-tpu) que fija estáticamente 134.703 B por core en SRAM L1 y elimina barreras de host a mitad de token, lo que permite ejecutar el modelo en hardware no soportado por transformers estándar.
 
 ## Capacidades
 
-- Generacion de texto e imagen-texto a texto (pipeline any-to-any), orientada a dominio sanitario por herencia del modelo base MedGemma 2.
-- Procesamiento de imagenes medicas a traves de la torre de vision conservada en BF16.
-- Procesamiento de audio a traves de la torre de audio conservada en BF16.
-- Razonamiento multimodal y respuesta conversacional (sufijo IT, instruction-tuned) segun el modelo base; nivel de detalle no disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multimodal: el modelo base es image-text-to-text y el pipeline declarado es any-to-any, por lo que se espera soporte de entradas de imagen y audio además de texto.
+- Procesamiento de imágenes médicas: la torre de visión de 16 capas se mantiene en BF16 sin cuantizar, preservando la calidad de las representaciones visuales.
+- Procesamiento de audio: torre de audio de 12 capas también en BF16.
+- Capacidades médicas: el modelo base está orientado a tareas clínicas (preguntas y respuestas médicas, interpretación de imágenes radiológicas), aunque la model card de la conversión no detalla evaluaciones clínicas.
+- Contexto largo: las pruebas de paridad a pos=2055 con split-K sugieren manejo de secuencias largas, aunque no se especifica la ventana máxima.
+- Tool calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Prototipado de asistentes clinicos de triaje: el modelo puede procesar texto e imagenes en una misma conversacion gracias a la torre de vision conservada en BF16, lo que permite experimentar con flujos de preevaluacion de sintomas y derivacion sin necesidad de GPUs de gran capacidad.
-- Analisis preliminar de imagenes medicas en entornos de investigacion: al mantener intacta la torre de vision, se puede evaluar la capacidad de descripcion y clasificacion de radiografias o fotografias clinicas en un equipo con unos 10 GB de VRAM.
-- Transcripcion y analisis de audio clinico: la torre de audio sin cuantizar permite probar pipelines de dictado medico o analisis de consultas grabadas en hardware consumer.
-- Despliegue en estaciones de trabajo con VRAM limitada: la huella de 9,44 GiB permite cargar el modelo en GPUs de 12-16 GB, algo inviable con el modelo base en BF16 completo.
-- Investigacion sobre cuantizacion extrema: el artefacto sirve como caso de estudio para medir el impacto de WHT128-HLUT4 a 4,125 bpw en tareas medicas multimodales, comparando contra el modelo base.
-- Generacion de documentacion clinica asistida: el modelo puede redactar borradores de informes a partir de texto e imagenes en entornos de demo o validacion interna, siempre con supervision humana.
-- Educacion y simulacion medica: uso en entornos docentes para generar casos clinicos sinteticos y preguntas de practica a partir de imagenes de ejemplo.
+- Investigación en cuantización extrema: el modelo sirve como referencia reproducible para estudiar el impacto de WHT128-HLUT4 a 4.125 bpw sobre un modelo médico multimodal, con métricas de paridad KLD publicadas (cos=0.972172, D_KL=0.208116 frente a BF16).
+- Despliegue en Tenstorrent Blackhole P150A: la model card reporta 442.58 tok/s en prefill y 37.94 tok/s en decode con dos tarjetas, lo que lo hace adecuado para entornos de inferencia sobre aceleradores no GPU.
+- Despliegue en TPU Trillium v6e-1: con 9.0002 GiB de pesos BF16 en HBM y 109.57 tok/s medidos, es una opción para servir el modelo en infraestructura TPU con memoria limitada.
+- Prototipado en AMD MI50 (gfx906): el repositorio companion medgemma-mi50-p150a está pensado para GPUs AMD antiguas, útil para laboratorios con hardware heredado.
+- Evaluación de robustez de cuantizaciones comunitarias: permite comparar la degradación de top-1 (44/64) frente a top-5 (64/64) en tareas de clasificación médica.
+- Docencia y divulgación: como ejemplo de empaquetado planar SoA, centroides Lloyd-Max y padding seguro cuando K % 128 != 0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica declarada es el SQNR medio de 20,5911 dB sobre las 294 matrices cuantizadas, que mide fidelidad de reconstruccion de pesos, no calidad de tarea.
+| Metrica | Valor |
+|---|---|
+| Paridad KLD WHT128-HLUT4 vs BF16 (64 probes, vocab 262.144) | cos = 0.972172, mean D_KL = 0.208116, logit SQNR = 12.68 dB |
+| Top-1 / top-5 frente a BF16 | 44/64 top-1, 64/64 top-5 |
+| Paridad long-context split-K (pos=2055) | cos = 0.999999, SQNR = 56.90 dB, D_KL = 3.08e-08 |
+| SQNR medio en dominio de pesos (294 matrices) | 20.5911 dB |
+| Throughput 2× Tenstorrent Blackhole P150A (TT-Metalium --hifi4) | 442.58 tok/s prefill, 37.94 tok/s decode |
+| Throughput TPU Trillium v6e-1 | 109.57 tok/s |
+| Paridad MI50 vs TPU BF16 | cos = 0.999960, 64/64 top-1 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MedQA) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 9,5-11 GB en BF16 para las componentes no cuantizadas mas overhead de activaciones; el repo pesa 10,2 GB y la huella de shards declarada es 9,44034 GiB.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB), RTX 4080 (16 GB), A100 (40/80 GB), H100 (80 GB) para despliegues con mayor paralelismo o lotes grandes.
-- Cabe en GPU consumer: si, en tarjetas de 12 GB o mas (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090), siempre que el runtime soporte la cuantizacion propietaria.
-- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama y TGI no estan confirmados para este formato WHT128-HLUT4 y probablemente requieran soporte especifico del motor C++ del autor (bespokeontology/medgemma-mi50-p150a y bespokeontology/medgemma-tpu, Apache-2.0).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 9.4403 GiB para los pesos empaquetados en safetensors; el modelo base en BF16 requiere aproximadamente 9.0002 GiB según la medición en TPU.
+- GPU recomendadas: AMD MI50 (gfx906) mediante el motor C++ propio; Tenstorrent Blackhole P150A (2 tarjetas para las cifras reportadas); TPU Trillium v6e-1.
+- GPU consumer: no disponible en la información proporcionada; el formato WHT128-HLUT4 no es compatible con llama.cpp ni Ollama estándar, por lo que no se puede confirmar su ejecución en RTX 4090 o similares.
+- Opciones de despliegue: transformers (library_name declarado), motor C++17/C++20 bespokeontology/medgemma-mi50-p150a, motor bespokeontology/medgemma-tpu. No se mencionan vLLM, TGI ni llama.cpp.
+- Latencia y throughput: 442.58 tok/s prefill y 37.94 tok/s decode en 2× Blackhole P150A; 109.57 tok/s en TPU v6e-1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| MedGemma-2-E4B-IT-WHT128-HLUT4 (este) | 4.574.888.906 | no disponible | WHT128-HLUT4 4,125 bpw + BF16 selectivo | health-ai-developer-foundations | Hugging Face, 0 descargas |
-| google/medgemma-2-e4b-it (base) | ~4.570 M (heredado) | no disponible | BF16 | health-ai-developer-foundations | Hugging Face |
-| Modelos medicos multimodales comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MedGemma-2-E4B-IT-WHT128-HLUT4 (este) | 4.57B safetensors / 8B declarados | no disponible | health-ai-developer-foundations | safetensors (WHT128-HLUT4) | Cuantización comunitaria a 4.125 bpw, motores C++ propios |
+| google/medgemma-2-e4b-it (base) | no disponible | no disponible | health-ai-developer-foundations | safetensors BF16 | Modelo original de Google, sin cuantizar |
+| MedGemma 1 4B IT | no disponible | no disponible | health-ai-developer-foundations | safetensors | Generación anterior de la familia, referencia habitual en tareas médicas |
 
-No se dispone de datos de rendimiento del modelo base ni de alternativas en la informacion proporcionada, por lo que la comparativa se limita a parametros y licencia.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental: 0 descargas y 0 likes en el momento de la consulta; sin validacion externa conocida.
-- Sin benchmarks ni evaluacion clinica publicada; no debe usarse para decision clinica sin validacion prospectiva.
-- Riesgo de alucinacion inherente al modelo base, agravado potencialmente por la cuantizacion a 4,125 bpw (SQNR medio 20,59 dB, no se reporta el peor caso).
-- Idiomas y longitud de contexto no declarados; puede haber limitaciones no documentadas en castellano.
-- Licencia health-ai-developer-foundations: restricciones especificas para uso comercial y sanitario; revisar los terminos enlazados antes de cualquier despliegue.
-- El formato de cuantizacion propietario puede no ser compatible con runtimes estandar (vLLM, llama.cpp, Ollama); requiere verificar el soporte del motor del autor.
-- La model card atribuye co-autoria a herramientas de IA (Gemini) y a "bespoke ontology"; la trazabilidad del proceso de cuantizacion no es verificable de forma independiente.
-- No se detalla si la cuantizacion se calibro con datos medicos; el sesgo y la degradacion en subdominios clinicos concretos son desconocidos.
+- La licencia health-ai-developer-foundations impone restricciones de uso (términos de Google Health AI Developer Foundations); no es una licencia open source permisiva y requiere revisión legal antes de uso comercial.
+- La cuantización a 4.125 bpw degrada la fidelidad: cos=0.972172 y top-1 de 44/64 frente a BF16, lo que puede ser insuficiente para tareas clínicas de alta precisión.
+- El modelo está orientado a investigación y no debe usarse como dispositivo médico ni para diagnóstico sin validación clínica independiente.
+- Riesgo de alucinación inherente al modelo base, agravado por la cuantización en tareas de razonamiento médico.
+- Los metadatos del repo son sospechosos: fecha de creación 2026-12-04 (futura), pipeline any-to-any cuando el base es image-text-to-text, y recuento de parámetros inconsistente entre safetensors (4.57B) e index.json (7.99B).
+- El formato WHT128-HLUT4 no es estándar y requiere motores propios; no es directamente cargable en llama.cpp, Ollama, vLLM ni TGI sin conversión.
+- No se documentan sesgos conocidos ni composición del dataset de entrenamiento del modelo base.
+- Idiomas soportados no disponibles; se desconoce el comportamiento fuera del inglés.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kapitoshkina-ai/MedGemma-2-E4B-IT-WHT128-HLUT4
 - Modelo base: https://huggingface.co/google/medgemma-2-e4b-it
-- Licencia Health AI Developer Foundations: https://developers.google.com/health-ai-developer-foundations/terms
-- Motor C++ (referencia en model card): https://github.com/bespokeontology/medgemma-mi50-p150a
-- Motor TPU (referencia en model card): https://github.com/bespokeontology/medgemma-tpu
+- Licencia: https://developers.google.com/health-ai-developer-foundations/terms
+- Motor MI50/P150A: https://github.com/bespokeontology/medgemma-mi50-p150a
+- Motor TPU: https://github.com/bespokeontology/medgemma-tpu

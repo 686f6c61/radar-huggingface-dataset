@@ -2,114 +2,105 @@
 
 ## Resumen
 
-`semsimula-ladder-ts-d384-gpt2-matched` es un modelo de lenguaje de tipo GPT-2 desarrollado por Dimitar P. Gueorguiev (usuario `dimitarpg13`) como **referencia de control** dentro de su programa de investigación "Semantic Simulation", un marco que modela la inferencia semántica mediante mecánica lagrangiana y potenciales conservativos. No es un modelo pensado para producción ni para uso general, sino un baseline entrenado con la misma arquitectura, corpus y presupuesto de tokens que los modelos experimentales de la familia, de modo que sus perplejidades puedan compararse contra un transformer estándar.
+El modelo `semsimula-ladder-ts-d384-gpt2-matched` es un transformer GPT-2 de referencia entrenado por el autor independiente dimitarpg13 (bajo el paraguas del proyecto de investigación SemSimula) sobre el corpus TinyStories. No es un modelo pensado para producción, sino una línea base científica: reproduce la misma arquitectura GPT-2 que el autor empleó como referencia en OpenWebText, pero entrenada con los mismos tokens y el mismo calendario de aprendizaje que sus modelos experimentales de "simulación semántica" de tercera generación, de modo que las perplejidades de estos últimos puedan leerse contra un transformer estándar.
 
-El modelo tiene 33,7 millones de parámetros, dimensión oculta d = 384 y 8 capas, y se entrenó sobre el corpus TinyStories (aproximadamente 0,47 mil millones de tokens GPT-2 en el split de entrenamiento) durante exactamente 315.392.000 tokens. Su resultado de referencia es una perplejidad de validación de 4,47 (media de las evaluaciones en los pasos 18.000, 18.500 y 19.000, con bloque de 512 tokens).
+La arquitectura es un decoder-only transformer clásico con dimensión de modelo d = 384 y 8 capas, sumando 33,7 millones de parámetros. Se entrenó sobre 315.392.000 tokens de TinyStories (aproximadamente 0,67 pasadas sobre el split de entrenamiento completo) en una única sesión de Colab con una A100 durante 1,6 horas. La relevancia del modelo es metodológica: sirve como punto de anclaje para comparar variantes físicamente informadas (modelos conservativos con potencial escalar, mecánica lagrangiana, pozos de modo Poisson) frente a un transformer convencional con idéntico presupuesto de cómputo y datos.
 
-Es relevante ahora porque forma parte de la colección "Gen 3 first-vs-second-order" del autor y sirve como punto de anclaje metodológico: los modelos Semantic Simulation de segundo orden (SO-TS, 5,16) y de primer orden (FO-TS, 5,13) quedan un 15,4 % y un 14,8 % por detrás de este baseline en el mismo corpus y ventana de evaluación. La ficha debe leerse, por tanto, como documentación de un experimento reproducible y no como una ficha de modelo desplegable.
+El modelo se publica con licencia CC-BY-4.0, solo soporta inglés y está etiquetado como investigación. Su perplejidad de validación asentada es 4,47 sobre los primeros 2 millones de tokens del split de validación de TinyStories con bloque de 512 tokens.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer GPT-2 (decoder-only), d = 384, L = 8 capas |
-| Parámetros totales | 33,7 M |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (evaluado con bloque de 512 tokens) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer decoder-only estilo GPT-2 |
+| Parametros totales | 33,7 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (bloque de entrenamiento y evaluacion) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (`.pt`, `checkpoints/gpt2_baseline_best.pt`); no se distribuyen safetensors ni GGUF |
+| Formato de pesos | PyTorch (`checkpoints/gpt2_baseline_best.pt`, state dict con estado del optimizador eliminado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer GPT-2 estándar, sin modificaciones de mecanismo, con dimensión de modelo 384 y 8 capas. El modelo se define directamente en la celda 3 del cuaderno `colab_matched_gpt2_baseline_openwebtext.ipynb`, que se distribuye en el repositorio; no depende de una implementación externa de GPT-2. El checkpoint publicado corresponde al mejor eval (paso 19.000) y se distribuye sin el estado del optimizador.
+El modelo es un transformer decoder-only de 8 capas con dimension de modelo 384, siguiendo la familia GPT-2. Se entrenó sobre el corpus TinyStories con un presupuesto exacto de 315.392.000 tokens, calculado como 19.250 pasos × batch 32 × bloque 512. El calendario de aprendizaje es de tipo warmup-stable-decay (WSD): warmup lineal sobre el 5 % de 16.250 pasos (hasta el paso 812), tasa de aprendizaje maxima de 1,2e-03 mantenida hasta el 65 % (paso 10.562), decaimiento coseno hasta un suelo de 6e-05 en el paso 16.250 y 3.000 pasos adicionales al suelo. La ejecucion completa se realizó en una sola sesion ininterrumpida de Colab sobre una A100, con 0,30 s por paso y 38 evaluaciones intermedias sin picos de pérdida.
 
-El entrenamiento se realizó sobre el split de entrenamiento completo de TinyStories, cacheado por el propio "ladder" del proyecto, durante 19.250 pasos con batch de 32 × 512 tokens, lo que suma exactamente 315.392.000 tokens (aproximadamente 0,67 pasadas sobre el corpus). El schedule es WSD: warmup lineal sobre el 5 % de 16.250 pasos (hasta el paso 812), learning rate pico de 1,2e-03 mantenido hasta el 65 % (paso 10.562), decaimiento coseno hasta el suelo de 6e-05 en el paso 16.250 y 3.000 pasos adicionales en el suelo. La ejecución se completó en una única sesión de Colab sobre una A100 en 1,6 horas (0,30 s por paso), con 38 evaluaciones y sin picos de pérdida. No se documenta uso de RLHF, DPO ni instrucción tuning.
+El entrenamiento utilizó la cache de TinyStories del "ladder" del autor, que tokeniza el split de entrenamiento completo (unos 0,47 mil millones de tokens GPT-2) con la funcion propia del proyecto. La evaluacion se hace sobre los primeros 2 millones de tokens del split de validacion, con los mismos lotes que usan los modelos SemSimula comparados. No se menciona uso de RLHF, DPO ni ajuste por instrucciones; es un modelo de lenguaje base orientado a modelado de lenguaje puro. La innovacion metodologica no esta en el modelo en si, sino en su papel como control experimental: permite aislar el efecto de las modificaciones fisicas (potencial escalar, pozos de modo Poisson, primer vs segundo orden) respecto a un transformer estandar con identico presupuesto de datos y pasos.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, limitada al registro y vocabulario de TinyStories (narrativa infantil sencilla).
-- Modelado de lenguaje puro: la métrica objetivo es la perplejidad de validación, no el rendimiento en tareas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe: el modelo está entrenado y etiquetado únicamente en inglés.
-- No dispone de modo "thinking", visión, audio ni otras capacidades especiales.
-- Su función real es servir de baseline reproducible para comparaciones de perplejidad dentro del programa Semantic Simulation.
+- Generacion de texto autoregresiva en ingles, limitada a historias cortas y vocabulario sencillo propio de TinyStories.
+- Modelado de lenguaje y calculo de perplejidad como linea base cientifica.
+- Razonamiento y codigo: no disponible; no se ha entrenado ni evaluado para estas tareas.
+- Tool calling / function calling: no soportado.
+- Agentes y razonamiento multi-paso: no soportado.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: ninguna (sin modo thinking, sin vision, sin audio). Es un GPT-2 de referencia sin ajuste instructivo.
 
 ## Casos de uso
 
-- **Referencia de control en experimentos de arquitectura**: cualquier investigador que entrene un transformer sobre TinyStories con el mismo schedule puede comparar su perplejidad contra el 4,47 publicado, usando el mismo bloque de 512 tokens y los mismos 2 millones de tokens iniciales del split de validación.
-- **Reproducción de experimentos de mecánica lagrangiana aplicada a LM**: el modelo permite aislar el efecto del mecanismo (potenciales conservativos, memoria de primer y segundo orden) del efecto de la arquitectura, el corpus y el presupuesto de tokens, que quedan fijados por este baseline.
-- **Estudio de schedules de learning rate en corpus de baja entropía**: la curva de entrenamiento documentada paso a paso (de 20,81 en el paso 500 a 4,46 en el 19.000) sirve como traza de referencia para validar implementaciones de WSD sobre TinyStories.
-- **Generación de cuentos sintéticos simples**: el modelo puede producir narrativas cortas en inglés con vocabulario infantil, útil para generar datos de aumento en pipelines de investigación sobre TinyStories, siempre con revisión posterior.
-- **Validación de pipelines de evaluación de perplejidad**: al estar el cuaderno de evaluación incluido y fijar los batches de evaluación, se puede usar para comprobar que una implementación propia de la métrica de perplejidad reproduce los valores declarados.
-- **Docencia y divulgación sobre baselines en investigación de LM**: el repositorio incluye configuración legible por máquina, log completo de entrenamiento y resumen final, lo que lo convierte en un ejemplo didáctico de entrenamiento reproducible de un transformer pequeño en una sola GPU.
+- Linea base para investigación en arquitecturas alternativas: sirve para comparar perplejidad de modelos fisicamente informados (SemSimula) contra un transformer convencional entrenado con los mismos 315 M tokens y el mismo calendario, aislando el efecto de la modificacion arquitectonica.
+- Reproduccion de experimentos de modelado de lenguaje a pequeña escala: el notebook es autocontenido y se ejecuta en una sola A100 en 1,6 horas, lo que lo hace util para validar pipelines de entrenamiento y tokenizacion.
+- Estudio de calendarios de aprendizaje: la curva de entrenamiento documentada paso a paso (de PPL 20,81 en el paso 500 a 4,46 en el 19.000) permite analizar el efecto de warmup, fase constante, decaimiento coseno y suelo en modelos pequeños.
+- Docencia y formacion: ejemplo reproducible de un GPT-2 entrenado desde cero sobre un corpus controlado, con registro completo de entrenamiento y pesos publicados.
+- Evaluacion de tecnicas de evaluacion: al fijar los mismos lotes de validacion que los modelos comparados, sirve para estudiar la varianza de la estimacion de perplejidad.
+- Generacion de historias cortas muy simples en ingles: uso marginal, dado el tamaño y el dominio restringido, pero funcional para demos de generacion de texto a pequeña escala.
+- Auditoria de salud de entrenamiento: el log por paso y por evaluacion permite estudiar deteccion de picos de pérdida y estabilidad en runs largos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index del repositorio (no verificados de forma independiente):
+Datos declarados por el autor en la model card (no verificados de forma independiente):
 
-| Modelo (TinyStories, 315 M tokens) | Perplejidad de validación (bloque 512, settled) | Diferencia frente a este modelo |
+| Modelo (TinyStories, 315 M tokens) | Perplejidad asentada | Diferencia vs este modelo |
 |---|---:|---:|
-| **Este modelo** (GPT-2, d = 384, L = 8, 33,7 M) | **4,47** | — |
-| SO-TS (Semantic Simulation, segundo orden, sin wells, L = 2, 76,8 M) | 5,16 | +15,4 % |
+| Este modelo (GPT-2, d = 384, L = 8, 33,7 M) | 4,47 | — |
+| SO-TS (SemSimula, segundo orden, sin pozos, L = 2, 76,6 M) | 5,16 | +15,4 % |
 | FO-TS (el mismo, primer orden entre capas) | 5,13 | +14,8 % |
+| PM2-TS (segundo orden, 2 pozos de modo Poisson, L = 2, 76,6 M) | 4,99 | +11,6 % |
+| FO-b-PM2-TS (el mismo, como flujo de gradiente de primer orden) | 4,96 | +11,0 % |
 
-Traza de entrenamiento declarada (perplejidad de validación por paso):
-
-| Paso | PPL de validación | Fase |
-|---:|---:|---|
-| 500 | 20,81 | warmup |
-| 1.000 | 10,68 | constante |
-| 5.000 | 6,03 | constante |
-| 10.500 | 5,47 | fin de fase constante |
-| 13.000 | 5,07 | decaimiento |
-| 16.000 | 4,52 | fin del decaimiento |
-| 17.000 | 4,49 | suelo |
-| 18.000 | 4,47 | suelo |
-| 19.000 | 4,46 | suelo, último eval |
-
-El autor señala que la tendencia entre los pasos 16.000 y 19.000 sigue bajando 0,012 nats con una desviación estándar residual de 0,001, por lo que el valor settled de 4,47 es, en sus palabras, generoso con los modelos comparados. Como orientación adicional, el mismo setup GPT-2 sobre OpenWebText se estabiliza en 48,37 (W2) y el núcleo de segundo orden sin wells en 58,32 (+21 %); en TinyStories la brecha del núcleo es del 15 %.
+La perplejidad asentada se define como la media de las evaluaciones en los pasos 18.000, 18.500 y 19.000 (4,47, 4,47, 4,46), sobre bloque de 512 y los primeros 2 M tokens de validacion. El mejor valor y el final es 4,46 en el paso 19.000. Como orientacion, en OpenWebText el mismo setup GPT-2 se asienta en 48,37 y el nucleo de segundo orden sin pozos en 58,32 (+21 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 33,7 M de parámetros en fp32 el peso ocupa aproximadamente 135 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer con 4 GB o más, e incluso en CPU.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el entrenamiento documentado se realizó en una A100 en 1,6 horas.
-- Cabe en GPU consumer: sí, en cualquier modelo con 4 GB o más (RTX 3050, RTX 4060, RTX 4090, etc.).
-- Opciones de despliegue: al distribuirse únicamente como checkpoint PyTorch (`.pt`) con la definición del modelo en el cuaderno, no hay integración directa documentada con vLLM, llama.cpp, Ollama o TGI. El uso previsto es cargar el checkpoint en PyTorch y ejecutar la definición de la celda 3 del cuaderno.
-- Latencia y throughput: no disponibles de forma publicada para inferencia; el único dato de rendimiento es el entrenamiento (0,30 s por paso de 32 × 512 tokens en una A100).
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (33,7 M parametros ≈ 135 MB de pesos) y del orden de 200-300 MB en fp16; el repositorio completo ocupa 0,1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es mas que suficiente; tambien CPU.
+- Cabe en cualquier GPU consumer, incluida una GTX 1650 o una iGPU con suficiente memoria compartida.
+- Opciones de despliegue: el modelo se distribuye como state dict de PyTorch (`.pt`), no como safetensors ni GGUF. Para usarlo con vLLM, llama.cpp, Ollama o TGI habria que convertirlo previamente; el notebook del autor define el modelo en su Celda 3 y es la via de uso prevista.
+- Latencia y throughput: no disponibles de forma oficial; el autor reporta 0,30 s por paso de entrenamiento en una A100 con batch 32 × 512, lo que da una idea del orden de magnitud, no de la inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | PPL TinyStories (settled) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| **Este modelo** (GPT-2 d384 L8) | 33,7 M | no disponible (eval a 512) | 4,47 | CC-BY-4.0 | Pesos `.pt` en HF |
-| SO-TS (Semantic Simulation, 2.º orden) | 76,8 M | no disponible | 5,16 | no disponible en la información | Pesos en HF (`dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2`) |
-| FO-TS (Semantic Simulation, 1.er orden) | 76,8 M | no disponible | 5,13 | no disponible en la información | Pesos en HF (`...-fo`) |
-| GPT-2 reference OpenWebText (mismo autor) | 33,7 M | no disponible | no evaluado en TinyStories | CC-BY-4.0 (según repositorio del autor) | Pesos en HF (`semsimula-ladder-owt-d384-l2-gpt2-matched`) |
+| Modelo | Parametros | Contexto | Perplejidad (TinyStories) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Este modelo (GPT-2 matched) | 33,7 M | 512 | 4,47 | CC-BY-4.0 | Hugging Face |
+| SO-TS (SemSimula segundo orden) | 76,6 M | no disponible | 5,16 | no disponible | Hugging Face |
+| PM2-TS (SemSimula con 2 pozos) | 76,6 M | no disponible | 4,99 | no disponible | Hugging Face |
+| FO-b-PM2-TS (flujo de primer orden) | 76,6 M | no disponible | 4,96 | no disponible | Hugging Face |
 
-La comparación no es like-for-like en eficiencia: este baseline tiene 8 capas y 33,7 M de parámetros, mientras que los modelos Semantic Simulation tienen 2 capas y unos 77 M. El propio autor advierte que las ratios son orientativas y no una afirmación de eficiencia comparable.
+La comparacion natural es con los otros modelos de la coleccion SemSimula del mismo autor, que comparten corpus, tokenizador y ventana de evaluacion. Frente a GPT-2 estandar de OpenAI (124 M, 355 M, etc.) no hay comparacion directa publicada en la informacion disponible, ya que el presupuesto de tokens y el corpus difieren.
 
 ## Limitaciones y advertencias
 
-- **Un solo seed**: no hay replicaciones que permitan estimar la varianza entre ejecuciones.
-- **Es una referencia, no un transformer ajustado**: el learning rate pico se validó en OpenWebText, no se optimizó sobre TinyStories.
-- **Profundidad y parámetros no emparejados** con los modelos Semantic Simulation (L = 8 y 33,7 M frente a L = 2 y ~77 M), lo que impide lecturas de eficiencia directas.
-- **TinyStories es un corpus estrecho y de baja entropía**: perplejidades en torno a 5 son normales y no son comparables con las de OpenWebText.
-- **Riesgo de alucinación**: al ser un modelo de lenguaje puro sin instrucción tuning ni alineación, puede generar contenido incoherente o inventado, especialmente fuera del dominio de TinyStories.
-- **Sesgos**: no se documenta ninguna evaluación de sesgos; el corpus de cuentos infantiles sintéticos puede contener sesgos propios del generador original.
-- **Idioma**: solo inglés; no hay evidencia de competencia en castellano ni en otros idiomas.
-- **Licencia CC-BY-4.0**: permite uso comercial con atribución, pero al ser un artefacto de investigación sin garantías de calidad, no es adecuado para producción sin validación adicional.
-- **Formato de pesos**: solo PyTorch (`.pt`), sin safetensors ni GGUF, lo que dificulta su uso con herramientas de inferencia optimizadas.
-- **Benchmarks no verificados**: los resultados del model-index están marcados como `verified: false`.
+- Modelo de investigación, no ajustado por instrucciones: no sigue instrucciones ni mantiene conversaciones utiles.
+- Dominio muy restringido: TinyStories contiene cuentos infantiles con vocabulario y sintaxis simples; el modelo no generaliza a texto tecnico, codigo ni prosa compleja.
+- Solo ingles.
+- Contexto de 512 tokens, insuficiente para la mayoria de aplicaciones reales.
+- Entrenado con una sola semilla: el autor lo advierte explicitamente, por lo que no hay estimacion de varianza entre inicializaciones.
+- No es un transformer afinado: la tasa de aprendizaje pico es la validada en OpenWebText, no una busqueda especifica para TinyStories; el autor lo describe como referencia, no como modelo optimizado.
+- Riesgo de alucinacion alto en cualquier uso fuera del dominio de entrenamiento, dado el tamaño y el corpus.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero el modelo no es adecuado para producción por sus limitaciones de dominio y tamano.
+- El formato de pesos es un `.pt` de PyTorch sin estado del optimizador; no hay versiones GGUF, safetensors ni ONNX publicadas.
+- La perplejidad declarada (4,47) no esta verificada de forma independiente (`verified: false` en el model-index).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-ts-d384-gpt2-matched
-- Referencia GPT-2 sobre OpenWebText del mismo autor: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
-- Modelo SO-TS: https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2
-- Modelo FO-TS: https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2-fo
-- Colección "Semantic Simulation Gen 3 first-vs-second-order": https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
-- Nota complementaria `First_vs_Second_Order_Series.md` (§5.13): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/First_vs_Second_Order_Series.md
+- Referencia GPT-2 en OpenWebText del mismo autor: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- Coleccion Gen 3 first vs second order: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
+- SO-TS (SemSimula segundo orden, sin pozos): https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2
+- FO-TS (primer orden entre capas): https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2-fo
+- PM2-TS (dos pozos de modo Poisson): https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-pm2-pmx16-sr2
+- FO-b-PM2-TS (flujo de gradiente de primer orden): https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-pm2-pmx16-sr2-fob
+- Notas complementarias (First_vs_Second_Order_Series.md): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/First_vs_Second_Order_Series.md
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories

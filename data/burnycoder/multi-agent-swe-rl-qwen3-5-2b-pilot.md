@@ -2,89 +2,86 @@
 
 ## Resumen
 
-`BurnyCoder/multi-agent-swe-rl-qwen3.5-2b-pilot` es un adaptador LoRA de investigación publicado en Hugging Face sobre el modelo base `Qwen/Qwen3.5-2B`. Lo desarrolla el usuario BurnyCoder como artefacto de un experimento de autoaprendizaje multiagente (self-play) orientado a ingeniería de software, en el que varios agentes comparten un único adaptador para resolver tareas de reparación de código. El repositorio se distribuye bajo licencia Apache 2.0 y con la librería PEFT.
+El modelo `BurnyCoder/multi-agent-swe-rl-qwen3.5-2b-pilot` es un adaptador LoRA (PEFT) construido sobre la base `Qwen/Qwen3.5-2B`. Lo publica el usuario BurnyCoder como artefacto de un experimento de investigación sobre autoaprendizaje multiagente orientado a ingeniería de software. No es un modelo entrenado en sentido estricto: según la propia model card, el run de investigación registró cero pasos de optimizador y el adaptador seleccionado es idéntico al de inicialización, verificado por huellas SHA256 coincidentes.
 
-Es importante subrayar que, según la propia model card, el adaptador es un artefacto de investigación sin ningún paso de optimización completado: el piloto registró cero actualizaciones del optimizador y el estado del informe es `pilot_failed`. Por tanto, no debe considerarse un checkpoint entrenado ni un modelo listo para producción, sino una instantánea reproducible de un experimento fallido que documenta la infraestructura de recogida de datos y evaluación.
+El propósito del artefacto es servir de evidencia reproducible de un piloto fallido (`pilot_failed`) sobre un pipeline de self-play multiagente con subagentes asíncronos que comparten un único adaptador. La base Qwen3.5-2B permanece congelada, incluyendo el vision tower, los embeddings y la cabeza de salida. El repositorio incluye metadatos de checkpoint, estado de optimizador y RNG, configuración del experimento y un harness de reproducción enlazado.
 
-El interés técnico del artefacto reside en su valor como material de reproducibilidad: incluye metadatos de checkpoint, estado del optimizador y del RNG, configuración del experimento y registros de evaluación, junto con un arnés de investigación público que permite regenerar informes y tablas sin necesidad de invocar al modelo.
+Por tanto, su relevancia no es funcional como modelo de código, sino metodológica: documenta de forma transparente un resultado negativo, con trazabilidad de commits, hashes y registros de evaluación. Cualquier uso práctico debe partir de la base Qwen3.5-2B, no de este adaptador.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only `Qwen/Qwen3.5-2B`; pesos base congelados |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base es de 2B según su denominación) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, no especificada en la información) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); repositorio de 0,2 GB |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3.5-2B |
+| Parámetros totales | no disponible (adaptador LoRA; base de 2B) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3.5-2B) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo PEFT, 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA que se aplica sobre el modelo base `Qwen/Qwen3.5-2B`, fijado a la revisión exacta `15852e8c16360a2fea060d615a32b45270f8a8fc`. Según la model card, los pesos base, la torre de visión, los embeddings y la cabeza de salida permanecen congelados; solo el adaptador sería susceptible de entrenamiento. Todos los agentes primarios y subagentes asíncronos del experimento comparten exactamente el mismo adaptador, lo que constituye el eje del diseño multiagente.
+El artefacto es un adaptador LoRA sobre `Qwen/Qwen3.5-2B` con revisión base fijada en `15852e8c16360a2fea060d615a32b45270f8a8fc`. Los pesos base, el vision tower, los embeddings y la cabeza de salida están congelados y no se entrenaron. La huella del adaptador es `9312a507ea4ffa381a7dedfb8b880b1169761ac338a899ce4ed6732b0c503958`, idéntica a la del adaptador inicial, lo que confirma que no hubo actualización de pesos.
 
-El aspecto crítico es que el piloto no completó ninguna actualización del optimizador. La model card indica que el adaptador seleccionado (versión de política `0`, huella `9312a507ea4ffa381a7dedfb8b880b1169761ac338a899ce4ed6732b0c503958`) no tiene pasos de optimización y que los grupos de recogida con ventaja cero pueden dejarlo inalterado. Se registraron dos grupos de recogida completados y el estado del informe es `pilot_failed`. La etiqueta `trained` en el análisis guardado identifica la condición de evaluación final, no evidencia de una actualización del optimizador. No se documentan en la información disponible detalles sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO más allá del marco de reinforcement learning del experimento.
+El entrenamiento previsto era un esquema de self-play multiagente con un único adaptador compartido entre primarios y subagentes asíncronos, con recompensa centrada en longitud y ventaja por episodio. El run registró 0 pasos de optimizador, 2 grupos de recolección completados y 4 episodios del inyector, todos ellos agotando el presupuesto de herramientas sin objetivos de test declarados. El informe guardado tiene estado `pilot_failed`. La configuración de generación del harness une los EOS del modelo base con el EOS de chat del tokenizer y deduplica; la codificación del prompt desactiva el modo de pensamiento (etiquetas think).
 
 ## Capacidades
 
-- El adaptador no aporta capacidades propias verificadas: al no haber actualizaciones del optimizador, su comportamiento efectivo equivale al del modelo base `Qwen/Qwen3.5-2B` con el adaptador LoRA aplicado sin modificación aprendida.
-- El experimento está orientado a tareas de ingeniería de software: resolución de issues en repositorios (se citan tareas de `psf/requests` y `pylint-dev/pylint`).
-- Soporte de delegación multiagente: el arnés registra delegaciones a subagentes asíncronos (3 delegaciones por condición en la evaluación registrada).
-- Generación con configuración específica del arnés: la codificación de prompt desactiva el modo thinking y unifica los EOS del modelo base con el EOS de chat del tokenizador.
-- Registro de trazas: se conservan tokens exactos de prompt, tokens de acción generados, log-probabilidades de comportamiento, versiones de política e identidades padre.
-- Capacidades multilingües, tool calling, visión o audio: no disponibles en la información proporcionada.
+- No se ha demostrado ninguna capacidad adquirida por entrenamiento: el adaptador es equivalente a la inicialización.
+- Las capacidades efectivas son las heredadas de Qwen3.5-2B (generación de texto, código, razonamiento), no evaluadas en este artefacto.
+- Soporte de tool calling: no verificado en este adaptador.
+- Soporte de agentes multi-paso: el harness implementa un bucle multiagente, pero sin política entrenada.
+- Capacidades multilingües: no disponibles.
+- Modo de pensamiento: desactivado explícitamente en la codificación de prompt del harness.
 
 ## Casos de uso
 
-- Reproducción de experimentos de investigación: el bundle incluye checkpoint, estado del optimizador y RNG, configuración y registros, lo que permite reconstruir el pipeline de autoaprendizaje multiagente con el arnés público fijado al commit `a4a95e81d2d753539786a2a0671db4e99050b532`.
-- Auditoría de pipelines de RL para código: los registros conservan tokens de prompt y acción, log-probabilidades e identidades padre, útiles para depurar por qué un piloto no produjo ventaja ni actualizaciones.
-- Estudio de evaluación SWE: el resumen de evaluación incluye 32 tareas humanas y 16 sintéticas planificadas, con estados por tarea, lo que sirve como base para diseñar protocolos de evaluación de agentes de software.
-- Desarrollo de infraestructura multiagente: el diseño de adaptador compartido entre agentes primarios y subagentes puede reutilizarse como plantilla para experimentos de self-play con pesos congelados.
-- Regeneración de informes sin inferencia: el comando `selfplay report` permite regenerar tablas, figuras, paper y dashboard sin llamadas al modelo, adecuado para validar resultados en CI.
-- Formación y docencia: como ejemplo documentado de un piloto fallido con trazabilidad completa (hashes, inventario de bytes), resulta útil para enseñar prácticas de reproducibilidad en investigación de IA.
-- Verificación de integridad de artefactos: `bundle-inventory.json` con recuentos de bytes y SHA256 permite auditar la cadena de custodia de un checkpoint de investigación.
+- Reproducción de investigación: ejecutar el harness fijado en el commit `94aa99c07aec64b9205b1808451590d8ad9a9fd0` para regenerar tablas, figuras y el informe sin llamadas al modelo, útil para auditar resultados negativos.
+- Estudio de metodología de self-play: analizar los registros crudos (tokens de prompt, tokens de acción, log-probabilidades de comportamiento, versiones de política e identidades padre) para entender por qué el piloto no arrancó.
+- Verificación de integridad de artefactos: usar `bundle-inventory.json` y los hashes SHA256 para validar la cadena de custodia de un checkpoint de investigación.
+- Docencia sobre resultados negativos: ejemplo real de publicación transparente de un experimento fallido con trazabilidad completa.
+- Punto de partida para replicar el pipeline: reutilizar la configuración de generación y el contrato `ModelConfig`/`LocalPolicy` como esqueleto para un nuevo run con pasos de optimizador efectivos.
+- Auditoría de evaluaciones SWE: examinar las 208 entradas PASS_TO_PASS fallidas y los 50 parches vacíos para estudiar modos de fallo del grader, no del agente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente resultados de evaluación del piloto, no comparables con benchmarks estándar:
-
-| Condición | Tareas registradas | Completadas | Intentadas | Éxitos | Tasa | Tokens generados | Tiempo (s) | Delegaciones |
-|---|---|---|---|---|---|---|---|---|
-| human / base | 32 | 21 | 22 | 0 | 0.0 | 25 254 | 8 523,81 | 3 |
-| human / trained | 32 | 29 | 30 | 0 | 0.0 | 31 365 | 10 009,67 | 3 |
-| synthetic / base | 16 | 0 | 0 | 0 | null | 0 | 0 | 0 |
-| synthetic / trained | 16 | 0 | 0 | 0 | null | 0 | 0 | 0 |
-
-En la comparación pareada de la condición humana se registraron 21 tareas emparejadas, entre ellas `psf__requests-1142`, `psf__requests-1766`, `psf__requests-1921`, `psf__requests-2931`, `psf__requests-5414`, `pylint-dev__pylint-4551`, `pylint-dev__pylint-4661` y `pylint-dev__pylint-4970`.
+No se han publicado resultados de benchmarks en la información disponible. La model card reporta únicamente métricas del piloto: 208 entradas de fallo PASS_TO_PASS en 9 filas puntuadas, 50 de 50 parches humanos vacíos, 32 tareas seleccionadas de 38 filas elegibles sobre un dataset fijado de 500 filas, y un intervalo posible de cambio neto de -11 a +3 resoluciones sobre 32 (-34,38 a +9,38 puntos porcentuales). Estos datos describen el piloto, no el rendimiento del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Al tratarse de un adaptador sobre un modelo base de 2B parámetros, la inferencia requeriría cargar el modelo base completo más el adaptador; el repositorio del adaptador ocupa 0,2 GB.
-- GPU recomendadas: no disponibles en la información; la model card remite a un "documented GPU environment" del arnés de investigación sin especificarlo.
-- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada.
-- Opciones de despliegue: el arnés propio (`multi_agent_ssr.model.LocalPolicy`) con carga desde el bundle; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: la evaluación registrada reporta 8 523,81 s para 25 254 tokens generados en la condición base y 10 009,67 s para 31 365 tokens en la condición trained, pero sin especificar el hardware empleado, por lo que no permiten estimar throughput por GPU.
+- VRAM estimada: no disponible para el adaptador; la base de 2B en fp16 requiere aproximadamente 4-5 GB, cifra orientativa no confirmada en la información.
+- GPU recomendadas: no disponibles en la información; el harness documenta un entorno GPU específico en el repositorio de investigación.
+- GPU de consumo: previsiblemente viable con la base de 2B, sin datos confirmados.
+- Despliegue: el harness propio (`multi_agent_ssr.model.LocalPolicy`) es la vía documentada; vLLM, llama.cpp, Ollama o TGI no se mencionan.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni datos de rendimiento que permitan una comparación rigurosa.
+| Modelo | Parámetros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| multi-agent-swe-rl-qwen3.5-2b-pilot | LoRA sobre 2B | no disponible | apache-2.0 | Adaptador sin entrenar (0 pasos) |
+| Qwen/Qwen3.5-2B | 2B | no disponible | no disponible | Modelo base funcional |
+| Adaptadores SWE-RL públicos | variable | variable | variable | no disponible |
+
+La comparación relevante es con la propia base Qwen3.5-2B: este adaptador no aporta mejora medible sobre ella y no debe sustituirla en producción.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint entrenado: el piloto completó cero actualizaciones del optimizador y el estado del informe es `pilot_failed`. No debe presentarse como modelo afinado ni usarse como referencia de rendimiento.
-- Tasa de éxito nula en la evaluación registrada: 0 éxitos sobre 22 intentos (base) y 0 sobre 30 (trained) en la condición humana, con 11 y 3 tareas sin puntuar respectivamente.
-- Condición sintética sin ejecutar: las 16 tareas planificadas quedaron en estado `not_run_budget` en ambas condiciones, por lo que no hay datos de ese escenario.
-- Reproducibilidad parcial: la model card advierte de que volver a muestrear no garantiza reproducir las acciones bit a bit.
-- Configuración de generación específica: reutilizar solo los valores por defecto del modelo base puede continuar más allá de un turno de chat; es necesario conservar la configuración del arnés.
-- El bundle excluye snapshots de repositorios, cachés del scorer oficial y correcciones de referencia; las rutas almacenadas son metadatos de procedencia, no instrucciones para descargar archivos.
-- Sesgos, riesgo de alucinación y limitaciones idiomáticas: no documentados en la información disponible; al no haber entrenamiento efectivo, cualquier sesgo provendría del modelo base.
-- Licencia Apache 2.0: permite uso comercial del artefacto, pero su naturaleza de investigación fallida desaconseja cualquier uso en producción.
+- No es un checkpoint entrenado: cero pasos de optimizador y pesos idénticos a la inicialización.
+- El informe guardado declara `pilot_failed`; la hipótesis de aprendizaje no se probó.
+- Los 50 parches puntuados están vacíos y 208 fallos PASS_TO_PASS no implican regresiones causadas por el agente.
+- El solapamiento parcial, la memorización y la exposición en preentrenamiento de las referencias permanecen desconocidos.
+- Repetir el muestreo no garantiza reproducir las acciones bit a bit.
+- Sesgos y alucinaciones: no evaluados en este artefacto; heredables de la base.
+- Licencia apache-2.0 en el adaptador, pero la licencia de la base Qwen3.5-2B debe verificarse por separado antes de uso comercial.
+- No usar como modelo de código en producción sin un entrenamiento real y evaluación posterior.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BurnyCoder/multi-agent-swe-rl-qwen3.5-2b-pilot
-- Arnés de investigación (commit del informe/export): https://github.com/BurnyCoder/multi-agent-llm-self-play-reinforcement-learning-for-software-engineering/tree/a4a95e81d2d753539786a2a0671db4e99050b532
-- Configuración de generación del arnés: https://github.com/BurnyCoder/multi-agent-llm-self-play-reinforcement-learning-for-software-engineering/blob/a4a95e81d2d753539786a2a0671db4e99050b532/src/multi_agent_ssr/model.py
-- Código de PEFT referenciado (resolución del modelo base): https://github.com/huggingface/peft/blob/v0.21.2/src/peft/auto.py#L104
+- Hugging Face: https://huggingface.co/BurnyCoder/multi-agent-swe-rl-qwen3.5-2b-pilot
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Repositorio del harness: https://github.com/BurnyCoder/multi-agent-llm-self-play-reinforcement-learning-for-software-engineering/tree/94aa99c07aec64b9205b1808451590d8ad9a9fd0
+- Configuración de generación del harness: https://github.com/BurnyCoder/multi-agent-llm-self-play-reinforcement-learning-for-software-engineering/blob/94aa99c07aec64b9205b1808451590d8ad9a9fd0/src/multi_agent_ssr/model.py
+- PEFT auto (referencia de revisión): https://github.com/huggingface/peft/blob/v0.21.2/src/peft/auto.py#L104

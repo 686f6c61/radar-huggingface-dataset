@@ -2,59 +2,58 @@
 
 ## Resumen
 
-PAW-125B-FLASH-NEXT-X3 es una compilación cuantizada de tipo MoE derivada de `Qwen/Qwen3.8-27B`, publicada por el usuario lackonendes en Hugging Face. El artefacto codifica el banco de expertos con el códec trellis PAW X3 a 2,631 bits por peso (bpw) y sin poda, mantiene el decodificador en Q8_0 y añade una tabla de embeddings por capa (PLE) también en q8. El objetivo declarado es servir el modelo desde 2x RTX 3090 con una ventana de contexto de diseño de 256k.
+PAW-125B-FLASH-NEXT-X3 es una compilación cuantizada en formato GGUF del modelo denso Qwen/Qwen3.8-27B, publicada por el usuario lackonendes. El autor la presenta como una variante "Flash-Next MoE" en la que el banco de expertos se codifica con un códec trellis propietario (PAW X3) a 2.631 bits por peso, mientras que el decodificador se mantiene en Q8_0. El resultado son dos shards GGUF de 90,36 GiB en total, con un objetivo de contexto de 256k tokens.
 
-La relevancia del artefacto no está en superar rankings, sino en demostrar que a 2,631 bpw el modelo sigue siendo funcional: la model card publica tasas de acierto altas en código, matemáticas y conocimiento en lugar de salidas vacías o colapsadas. Los pesos se distribuyen en dos shards GGUF autocontenidos de 90,36 GiB totales (42,08 GiB y 48,28 GiB), y requieren el fork `llama-paw`, ya que llama.cpp estándar no puede leer el formato `paw`.
+La relevancia de esta ficha es doble. Por un lado, ilustra una técnica de cuantización agresiva (2.631 bpw) aplicada a un modelo base de 27B parámetros declarados, con el objetivo de reducir el espacio en disco y la VRAM necesaria para servir contexto largo. Por otro, el artefacto no es un GGUF estándar: requiere motores específicos (`llama-paw` o `TRUSS`) y no puede cargarse con llama.cpp de serie, lo que limita su portabilidad.
 
-Se trata de un artefacto de comunidad con 0 descargas y 0 likes en el momento de la consulta, sin receta de servido verificada para esta build concreta y sin la cabeza MTP (~1,1 GiB) incluida. Existe una discrepancia documental relevante: el nombre comercial indica "125B" y los metadatos de safetensors declaran 76.330.416.512 parámetros totales, mientras que el modelo base nominal es de 27B.
+El modelo se distribuye bajo licencia Apache 2.0 y declara 76.330.416.512 parámetros reales en safetensors, un dato que no coincide con el nombre comercial "125B" ni con el modelo base de 27B, por lo que conviene tratar las cifras de tamaño con cautela. La información disponible sobre arquitectura y entrenamiento es escasa y procede únicamente de la model card del autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (Flash-Next) con banco de expertos codificado en trellis PAW X3 y decodificador denso; formato `paw` sobre GGUF |
-| Parametros totales | 76.330.416.512 (76,33 mil millones) segun metadatos de safetensors; el nombre del repo indica "125B" (discrepancia no aclarada en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 256k objetivo de diseno; 81.920 tokens medidos con offload completo |
-| Tipos de cuantizacion | Banco de expertos a 2,631 bpw PAW X3 trellis (asignacion mixta K1-K4 por capa); decodificador Q8_0; tabla PLE q8 |
+| Arquitectura | Transformer denso (base Qwen/Qwen3.8-27B) con banco de expertos codificado en trellis (PAW X3); decodificador en Q8_0 |
+| Parámetros totales | 76.330.416.512 (dato real en safetensors); el nombre comercial indica "125B"; el modelo base declara 27B |
+| Parámetros activos | no disponible (la model card menciona "MoE" pero no detalla el reparto de expertos) |
+| Longitud de contexto | 256k tokens (objetivo de diseño); 81.920 tokens medidos con offload completo en 2x RTX 3090 |
+| Tipos de cuantización | Banco de expertos a 2.631 bpw (PAW X3 trellis, asignación mixta K1-K4 por capa); decodificador Q8_0; tabla PLE en q8 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (heredada de Qwen/Qwen3.8-27B) |
-| Formato de pesos | GGUF en 2 shards (`split.count=2`), nombres `qwen38-flash-next-paw-x3-q8_0-00001-of-00002.gguf` y `...-00002-of-00002.gguf` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (2 shards, `split.count=2`); no compatible con llama.cpp estándar |
 
 ## Arquitectura y entrenamiento
 
-No hay información sobre entrenamiento: el artefacto es una cuantización del modelo base `Qwen/Qwen3.8-27B`, no un modelo entrenado desde cero. La innovación es de compresión: el banco de expertos MoE se codifica con el códec trellis x3 portado del diseño de ExLlamaV3, a 2,631 bpw y sin poda de expertos, con una asignación mixta de presupuesto de bits K1-K4 por capa. El decodificador se mantiene a Q8_0 (5,07 GiB) para preservar la ruta densa, y el banco de expertos ocupa 37,00 GiB dentro del primer shard.
+La model card describe el artefacto como una compilación "Flash-Next MoE" del modelo denso Qwen/Qwen3.8-27B. El decodificador se conserva en Q8_0 (5,07 GiB) y el banco de expertos se codifica con un códec trellis propietario a 2.631 bits por peso (37,00 GiB), con una asignación mixta K1-K4 por capa. El segundo shard contiene una tabla de embeddings por capa (PLE, *per-layer embedding*) de 48,28 GiB en q8. No se documenta el proceso de entrenamiento, el número de tokens, la composición del dataset ni si hubo RLHF o DPO: todo indica que se trata de una recuantización del modelo base, no de un entrenamiento desde cero.
 
-La segunda pieza arquitectónica es la tabla PLE (PLE per-layer token embedding) en q8, de 48,28 GiB, alojada íntegramente en el segundo shard. Esta tabla se lee en la ruta crítica durante la decodificación, lo que obliga a mantener ambos shards en almacenamiento NVMe y no en disco mecánico. El shard 1 contiene decodificador más banco de expertos (42,08 GiB); el shard 2 contiene la tabla PLE (48,28 GiB). No se documentan fases de RLHF o DPO específicas de este artefacto ni el volumen o composición de datos del modelo base.
+La innovación técnica principal es el formato PAW X3 con codificación trellis, que permite comprimir el banco de expertos a una tasa de bits muy baja sin colapsar el modelo, según los resultados del arnés de evaluación del autor. El precio es la incompatibilidad con el ecosistema GGUF estándar: se requieren los motores `llama-paw` (offload completo en 2x RTX 3090) o `TRUSS` (híbrido 1x RTX 3090 + CPU), ambos del mismo autor. Además, el motor TRUSS usa una cabeza MTP (*multi-token prediction*) de ~1,1 GiB que no se incluye en el repositorio y debe generarse con las herramientas del propio repositorio TRUSS.
 
 ## Capacidades
 
-- Generación de texto conversacional, según el tag `conversational` del repositorio.
-- Generación de código en Python: 97,0% pass@1 en HumanEval y 96,3% en MBPP en el arnés fastgate sin modo thinking.
-- Razonamiento matemático: 97,0% en GSM8K (97/100) con decodificación greedy.
-- Conocimiento general y científico: 65,4% en MMLU-Pro (327/500) y 59,1% en GPQA (117/198).
-- Seguimiento de instrucciones: 23,4% estricto y 32,8% laxo en IFBench-64 (sentinela de 64 ítems, no el benchmark completo).
-- Modo thinking: la plantilla soporta supresión del razonamiento (`--reasoning off`); no se ha ejecutado ninguna pasada de rescate en modo thinking para este artefacto, por lo que se desconoce el techo real.
-- Tool calling / function calling: no disponible (no se documenta en la model card).
-- Capacidades de agente o razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Visión o audio: no disponible; el artefacto es solo texto.
+- Generación de texto conversacional y razonamiento general, evaluado en MMLU-Pro y GPQA.
+- Generación de código: HumanEval, HumanEval+, MBPP y MBPP+ con tasas de acierto altas en modo *no-think*.
+- Razonamiento matemático: GSM8K con 97,0% en el arnés del autor.
+- Generación de código gráfico y de simulación: los demos de la model card muestran escenas voxel-art en three.js/WebGL y simulación de cuerpo blando en WebGPU/WGSL generadas en un solo paso.
+- Modo *thinking* disponible en el modelo base, aunque el autor indica que no se ha ejecutado una pasada de rescate en modo *thinking* para este artefacto concreto.
+- Soporte de tool calling / function calling: no documentado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente; el contexto de 256k lo hace viable en principio, pero no hay evaluación específica.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluación de compresión extrema de MoE: usar el artefacto como banco de pruebas para medir si un banco de expertos a 2,631 bpw conserva coherencia frente al modelo base, comparando las puntuaciones fastgate publicadas con las del modelo sin cuantizar.
-- Generación de código asistida en local: con 97,0% pass@1 en HumanEval y 96,3% en MBPP, es apto para autocompletado y generación de funciones Python en un entorno con 2x RTX 3090, sin depender de APIs externas.
-- Procesamiento de repositorios largos: la ventana de 256k de diseño permite ingerir ficheros y documentación extensos en una sola pasada, útil para resúmenes de código o revisión de cambios en un monorepo.
-- Investigación sobre códecs trellis: el formato PAW x3 y la asignación K1-K4 por capa sirven como caso de estudio reproducible para quienes trabajan en cuantización de mezclas de expertos.
-- Inferencia en hardware de gama alta de consumo: al caber con offload completo en 2x RTX 3090 (48 GB), permite desplegar un modelo de gran tamaño en estaciones de trabajo sin GPU de datacenter.
-- Análisis de documentos técnicos largos con razonamiento desactivado: el arnés sin thinking a 4096 tokens de salida es adecuado para extracción de respuestas concretas sobre documentación extensa, priorizando latencia sobre profundidad de razonamiento.
-- Base para pipelines de evaluación propios: al ser autocontenido en dos shards y publicar hashes SHA-256, encaja en flujos de verificación de integridad y réplica de resultados.
+- Generación de código en producción con contexto largo: el modelo mantiene un 97,0% en HumanEval y un 93,9% en HumanEval+ en modo *no-think*, lo que permite integrarlo en pipelines de revisión o generación de parches donde se necesite arrastrar un repositorio grande en el prompt gracias a los 256k tokens de contexto.
+- Asistentes de programación gráfica: los demos de la model card (escena three.js y simulación WebGPU/WGSL) muestran que puede generar código de renderizado y física en un solo paso, útil para prototipado rápido de demos interactivas.
+- Análisis de documentos extensos: con 256k tokens de contexto y una tabla PLE que se lee en la ruta caliente durante el decode, el modelo puede procesar contratos, informes o bases de código completas en una sola pasada, siempre que se disponga de NVMe para los shards.
+- Evaluación de razonamiento científico: el 59,1% en GPQA (117/198) en modo *no-think* lo sitúa como una opción razonable para tareas de filtrado y primera pasada en dominios de ciencia, con revisión humana posterior.
+- Servicio de chat multi-turno con contexto largo: el motor TRUSS reporta 54-68 tok/s servidos con muestreo en 1x RTX 3090 + CPU, lo que permite mantener conversaciones con historial extenso en hardware de gama alta de consumo.
+- Investigación en cuantización: el artefacto es un caso de estudio útil para medir el impacto de 2.631 bpw en un banco de expertos, comparando los resultados del arnés *fastgate* con el modelo base sin cuantizar.
+- Despliegue en entornos con VRAM limitada: el modo híbrido 1x RTX 3090 + CPU de TRUSS permite servir el modelo completo con una sola GPU de 24 GB, a costa de latencia de prefill y de depender de almacenamiento NVMe.
 
 ## Benchmarks y rendimiento
 
-Todas las cifras proceden de la model card, del mismo arnés fastgate, decodificación greedy y `--reasoning off` (thinking suprimido en la plantilla). Son números de una sola pasada sobre este GGUF concreto.
+Resultados del arnés *fastgate* del autor, decodificación greedy, `--reasoning off` (pensamiento suprimido a nivel de plantilla), sobre este GGUF concreto:
 
-| Benchmark | Items | max_tokens | Resultado |
+| Benchmark | Ítems | max_tokens | Resultado |
 |---|---:|---:|---:|
 | MMLU-Pro | 500 | 128 | 327/500 (65,4%) |
 | GPQA | 198 | 4096 (2048 en la pasada inicial) | 117/198 (59,1%) |
@@ -65,55 +64,58 @@ Todas las cifras proceden de la model card, del mismo arnés fastgate, decodific
 | MBPP+ | 378 | 2048 | pass@1 80,7% |
 | GSM8K | 100 | 4096 (techo 8192) | 97/100 (97,0%) |
 
-No se han publicado resultados de benchmarks comparativos frente a otros modelos en la información disponible. La propia model card advierte de que la tabla es el suelo sin modo thinking, no el techo, y que no se ha ejecutado pasada de rescate en modo thinking para este artefacto.
+Rendimiento de servicio medido por el autor con el motor TRUSS en 1x RTX 3090 + CPU híbrido:
+
+| Métrica | Valor |
+|---|---|
+| Decode (256k, banco de 9 prompts) | 84,8 tok/s greedy; 54-68 tok/s servidos con muestreo |
+| Prefill (256k, prompt de 21,7k tokens) | 2.146 tok/s en bench; 1.964-2.163 tok/s servidos |
+| VRAM con offload completo en 2x RTX 3090 | 45,5 GiB a 81.920 tokens de contexto |
+
+No hay datos de benchmarks con modo *thinking* para este artefacto. El autor advierte que la tabla es el suelo en modo *no-think*, no el techo.
 
 ## Requisitos de hardware
 
-- VRAM medida: 45,5 GiB con offload completo a 81.920 tokens de contexto sobre 2x RTX 3090.
-- GPU recomendadas: 2x RTX 3090 (48 GB combinados) es la configuración validada por el autor. Para el objetivo de 256k no hay medición publicada.
-- GPU de consumo: no cabe en una única GPU de consumo de 24 GB. Requiere al menos dos aceleradores de 24 GB, o bien GPUs profesionales con 48 GB o más (A6000, A100 80 GB, H100).
-- Almacenamiento: imprescindible NVMe para ambos shards; la tabla PLE del shard 2 se lee en la ruta crítica de decodificación, por lo que el disco mecánico degrada gravemente el rendimiento.
-- Espacio en disco: 90,36 GiB declarados para los dos shards; el repositorio completo ocupa 148,9 GB.
-- Opciones de despliegue: exclusivamente el fork `llama-paw` (https://github.com/irawanw/llama-paw). llama.cpp estándar no puede leer el formato. No se documenta soporte para vLLM, Ollama, TGI ni otros servidores.
-- Latencia y throughput: no disponibles. La model card indica que no se ha derivado ni verificado una línea de comandos de `llama-server` (contexto, batch, cuantización de KV) para este artefacto concreto, y que las flags del recetario denso X3 (`GGML_PAW_X3_GEMV`, `-fa on`, `--reasoning off`) son un punto de partida razonable pero no confirmado.
-- Componente ausente: la cabeza MTP (~1,1 GiB) no está incluida en este build.
+- VRAM estimada: 45,5 GiB con offload completo en 2x RTX 3090 a 81.920 tokens de contexto (motor `llama-paw`). El modo híbrido de TRUSS usa 1x RTX 3090 (24 GB) más CPU y memoria del sistema.
+- GPU recomendadas: 2x RTX 3090 para offload completo; 1x RTX 3090 para el modo híbrido con TRUSS. No hay datos publicados para A100, H100 ni otras GPU de datacenter.
+- ¿Cabe en GPU de consumo? Sí, en 2x RTX 3090 con offload completo, o en 1x RTX 3090 con el motor TRUSS en modo híbrido.
+- Almacenamiento: los dos shards suman 90,36 GiB y deben residir en NVMe, no en disco mecánico, porque la tabla PLE del shard 2 se lee en la ruta caliente durante el decode.
+- Opciones de despliegue: `llama-paw` (https://github.com/irawanw/llama-paw) o `TRUSS` (https://github.com/irawanw/truss). llama.cpp estándar, Ollama, vLLM y TGI no pueden cargar este formato.
+- Cabeza MTP: ~1,1 GiB adicionales, no incluidas en el repositorio; deben generarse con las herramientas del repositorio TRUSS.
+- Latencia y throughput: ver la tabla de la sección anterior; el autor no publica cifras para `llama-paw` en este artefacto ("not yet verified for this artifact").
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmarks publicados | Licencia | Formato / runtime |
+| Modelo | Parámetros | Contexto | Licencia | Formato / motores | Notas |
 |---|---|---|---|---|---|
-| PAW-125B-FLASH-NEXT-X3 | 76,33B (metadatos safetensors) | 256k objetivo; 81.920 medidos | MMLU-Pro 65,4%, HumanEval 97,0%, GSM8K 97,0%, GPQA 59,1% | Apache-2.0 | GGUF PAW x3, requiere `llama-paw` |
-| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | no disponible | Apache-2.0 | no disponible |
-| PAW-27B-X3-GGUF (artefacto hermano, denso X3) | no disponible | receta de 256k referenciada | no disponible en esta ficha | no disponible | GGUF PAW X3 |
-| Modelo denso B3.5-X3 (hermano, mencionado en la model card) | no disponible | pasada en modo thinking a 32k | se indica que una pasada en thinking sube MMLU-Pro e IFBench de forma sustancial | no disponible | GGUF PAW X3 |
+| PAW-125B-FLASH-NEXT-X3 | 76.330.416.512 reales (nombre comercial 125B; base 27B) | 256k objetivo; 81.920 medidos con offload | Apache 2.0 | GGUF PAW X3; solo `llama-paw` y `TRUSS` | Cuantización trellis a 2.631 bpw del banco de expertos |
+| Qwen/Qwen3.8-27B (modelo base) | 27B declarados | no disponible en la información proporcionada | no disponible en la información proporcionada | safetensors estándar | Referencia sin cuantizar; sin datos de benchmarks en esta ficha |
+| Cuantizaciones GGUF estándar de Qwen (Q4_K_M, Q8_0, etc.) | según variante | según variante | según variante | GGUF estándar; llama.cpp, Ollama, etc. | Compatibilidad amplia, pero sin la compresión trellis del banco de expertos |
 
-No hay datos suficientes para comparar especificaciones frente a alternativas de la misma categoría. La model card no publica cifras del modelo base sin cuantizar ni de otros artefactos de la familia, por lo que no es posible cuantificar la pérdida de calidad derivada de la cuantización a 2,631 bpw.
+No se dispone de datos de benchmarks del modelo base ni de otras cuantizaciones en la información proporcionada, por lo que no es posible establecer una comparación numérica directa.
 
 ## Limitaciones y advertencias
 
-- No es un GGUF estándar: requiere el fork `llama-paw`; llama.cpp original no puede leerlo. Esto limita drásticamente las opciones de despliegue y el soporte de la comunidad.
-- No existe una receta de `llama-server` verificada para este artefacto. Las flags de contexto, batch y cuantización de KV están sin validar.
-- La cabeza MTP (~1,1 GiB), usada en los despliegues propios del autor, no está incluida.
-- La calidad en contexto largo (256k) no se ha medido. Los 45,5 GiB de VRAM corresponden a 81.920 tokens, no al objetivo completo de 256k.
-- IFBench-64 es un centinela de 64 ítems, no el benchmark completo; sus resultados no son extrapolables.
-- No se ha ejecutado ninguna pasada de rescate en modo thinking, por lo que los números publicados son un suelo y no reflejan el rendimiento máximo del modelo.
-- Riesgo de alucinación: no cuantificado en la información disponible; se trata de un modelo de lenguaje generativo sin mecanismos de verificación documentados.
-- Sesgos conocidos: no documentados. Al ser una cuantización del modelo base, hereda los sesgos de `Qwen/Qwen3.8-27B`, no caracterizados en esta ficha.
-- Idiomas soportados: no disponibles. No hay evaluación multilingüe publicada.
-- Uso comercial: la licencia Apache-2.0 lo permite en principio, pero conviene verificar la licencia del modelo base y las condiciones del fork `llama-paw`.
-- Madurez: 0 descargas y 0 likes; artefacto recién publicado (creado el 19 de septiembre de 2026, actualizado el mismo día) y sin validación independiente.
-- Discrepancia de nomenclatura: el nombre indica 125B, los metadatos declaran 76,33B de parámetros y el modelo base se denomina 27B. No hay aclaración en la model card.
-- Discrepancia de tamaño: la model card declara 90,36 GiB en dos shards, mientras que el tamaño del repositorio en Hugging Face figura como 148,9 GB.
-- Todos los benchmarks son de una sola pasada, sin repetición ni intervalos de confianza, y parcialmente re-ejecutados con un tope de tokens mayor (`_p0`), lo que introduce heterogeneidad metodológica entre filas.
+- Incompatibilidad con llama.cpp estándar: el formato PAW X3 requiere motores específicos del autor (`llama-paw` o `TRUSS`), lo que reduce la portabilidad y aumenta el riesgo de dependencia de un proyecto pequeño.
+- Discrepancia de cifras: el nombre comercial indica "125B", el modelo base declara 27B y los safetensors reportan 76.330.416.512 parámetros. Conviene verificar el tamaño real antes de planificar el despliegue.
+- Dependencia de la cabeza MTP: el motor TRUSS necesita una cabeza MTP de ~1,1 GiB que no está en el repositorio y debe generarse con herramientas externas.
+- Almacenamiento en NVMe obligatorio: la tabla PLE del shard 2 se lee en la ruta caliente del decode; usar disco mecánico degradará gravemente el rendimiento.
+- Riesgo de alucinación: no evaluado en la información disponible; como todo modelo generativo, requiere validación en producción.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento multilingüe.
+- Resultados de benchmarks limitados: el arnés *fastgate* usa muestras pequeñas (100 ítems en GSM8K, 64 en IFBench, 198 en GPQA) y modo *no-think*; no debe interpretarse como una evaluación completa.
+- IFBench bajo: 23,4% estricto y 32,8% laxo, lo que sugiere dificultades para seguir instrucciones verificables con precisión.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el artefacto ni sobre los motores de inferencia asociados.
+- Soporte de tool calling y agentes no documentado: no hay evidencia de que el artefacto conserve estas capacidades del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lackonendes/PAW-125B-FLASH-NEXT-X3
-- Fork `llama-paw` requerido: https://github.com/irawanw/llama-paw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- ExLlamaV3 (origen del códec trellis x3): https://github.com/turboderp-org/exllamav3
-- PrismML Bonsai (demo): https://github.com/PrismML-Eng/Bonsai-demo
-- Fork de llama.cpp de PrismML (arnés de evaluación fastgate): https://github.com/PrismML-Eng/llama.cpp
-- Hashes de integridad declarados:
-  - `e0d01657af0bd88bed2c6d8127f9425bb9e36adfb5df03b80bcdf5e34157c8d9` para `qwen38-flash-next-paw-x3-q8_0-00001-of-00002.gguf`
-  - `1296edd1881163cf0b26962dc59c416efdfc29987dbc2cd8a7fbc79f69a2149d` para `qwen38-flash-next-paw-x3-q8_0-00002-of-00002.gguf`
+- Motor `llama-paw`: https://github.com/irawanw/llama-paw
+- Motor `TRUSS`: https://github.com/irawanw/truss
+- Instrucciones de servicio (SERVING.md): https://huggingface.co/lackonendes/PAW-125B-FLASH-NEXT-X3/blob/main/SERVING.md
+- Demo escena Eiffel Tower: https://huggingface.co/lackonendes/PAW-125B-FLASH-NEXT-X3/resolve/main/assets/eiffel_tower_flashnext.mp4
+- Demo Watermelon Jelly: https://huggingface.co/lackonendes/PAW-125B-FLASH-NEXT-X3/resolve/main/assets/watermelon-jelly.mp4
+- Perfil del autor en X: https://x.com/nawariokra
+- Ko-fi del autor: https://ko-fi.com/lackonendes

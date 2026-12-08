@@ -62,32 +62,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "GitHub - eulogik/pico-type: Tiny (1.5M params) byte-level multi-head ...",
-      "url": "https://github.com/eulogik/pico-type",
-      "snippet": "pico-type 🔍 A tiny byte-level multi-head content classifier — ~1.5M params, ~209KB ONNX, <6ms inference. Classifies any content into 7 categories from raw bytes in a single forward pass. Built by eulogik — AI infrastructure for developers."
+      "task": "Risk flagging, 14 labels",
+      "dataset": "ARTH external audit (held-out, n=211, never trained or fit on)",
+      "metric": "positive-class recall",
+      "value": 0.536
     },
     {
-      "title": "Eulogik — AI Infrastructure & Edge Intelligence",
-      "url": "https://eulogik.com/",
-      "snippet": "EDGE AI & TINYML pico-type & NanoForecast: Edge AI Foundation Models We designed, trained, and open-sourced pico-type (a 1.5M param byte-level text classifier running under 6ms on CPU) and NanoForecast (a zero-shot time-series forecasting model from 200K params compatible with Raspberry Pi). Deployed inside air-gapped systems for absolute data privacy."
+      "task": "Risk flagging, 14 labels",
+      "dataset": "ARTH external audit (held-out, n=211, never trained or fit on)",
+      "metric": "specificity",
+      "value": 0.944
     },
     {
-      "title": "eulogik/pico-type · Hugging Face",
-      "url": "https://huggingface.co/eulogik/pico-type",
-      "snippet": "eulogik / pico-type like 1 Follow Eulogik 1 Text Classification ONNX multilingual pico-type content-classification byte-level matryoshka lightweight classifier License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new pico-type Architecture Classification Heads Performance Usage CLI Python MCP Server Model Tiers ..."
+      "task": "Risk flagging, 14 labels",
+      "dataset": "ARTH external audit (held-out, n=211, never trained or fit on)",
+      "metric": "balanced error",
+      "value": 0.26
     },
     {
-      "title": "Pico-Type — Tiny Byte-Level Content Classifier",
-      "url": "https://eulogik.github.io/pico-type/",
-      "snippet": "Pico‑Type — Bytes In, Answers Out A 1.5-million-parameter, byte-level, multi-head classifier that identifies code language, content type, modality, text language, and risk from raw bytes — no parsing, no dependencies."
+      "task": "ToxicChat jailbreak gate (held-out test split)",
+      "dataset": "ToxicChat test (toxicchat0124)",
+      "metric": "recall@threshold",
+      "value": 0.824
     },
     {
-      "title": "eulogik/pico-type-v02 · Hugging Face",
-      "url": "https://huggingface.co/eulogik/pico-type-v02",
-      "snippet": "eulogik / pico-type-v02 like 0 Follow Eulogik 1 Text Classification ONNX PyTorch AISE-TUDelft/the-heap wikimedia/wikipedia nick007x/github-code-2025 English multilingual pico-type byte-level content-classification multi-head classifier edge-ai mobile ios android webassembly wasm browser code-detection language-detection programming-language natural-language clipboard mcp model-context-protocol ..."
+      "task": "ToxicChat jailbreak gate (held-out test split)",
+      "dataset": "ToxicChat test (toxicchat0124)",
+      "metric": "selective accuracy at 50% coverage",
+      "value": 0.973
     }
-  ]
+  ],
+  "sources": []
 }

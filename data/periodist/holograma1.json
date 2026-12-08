@@ -15,8 +15,8 @@
   ],
   "tags": [
     "es",
-    "base_model:Aleph-Alpha/Kolibri-1",
-    "base_model:finetune:Aleph-Alpha/Kolibri-1",
+    "base_model:Aleph-Alpha/Bienenelfe-1",
+    "base_model:finetune:Aleph-Alpha/Bienenelfe-1",
     "license:mit",
     "region:us"
   ],

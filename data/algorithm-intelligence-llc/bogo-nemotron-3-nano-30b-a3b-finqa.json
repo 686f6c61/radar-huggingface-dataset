@@ -5,7 +5,7 @@
   "author": "algorithm-intelligence-llc",
   "url": "https://huggingface.co/algorithm-intelligence-llc/BOGO-Nemotron-3-Nano-30B-A3B-FinQA",
   "created_at": "2026-12-07T03:33:19.000Z",
-  "updated_at": "2026-12-07T03:59:28.000Z",
+  "updated_at": "2026-12-07T16:41:06.000Z",
   "license": "nvidia-nemotron-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,75 +2,82 @@
 
 ## Resumen
 
-El modelo `pyaging/twelvecelldeconvolutebloodepicnk` es un modelo de deconvolución celular basado en metilación de ADN, desarrollado por el autor `pyaging` dentro de la librería homónima. Su función es estimar la proporción de células natural killer (NK) en muestras de sangre periférica a partir de datos de metilación de ADN obtenidos con arrays EPIC. Este tipo de modelos es relevante en el campo de los relojes de envejecimiento y la inmunología computacional, ya que permite descomponer la composición celular de una muestra sin necesidad de citometría de flujo, usando únicamente datos epigenéticos.
+`twelvecelldeconvolutebloodepicnk` es un modelo de deconvolucion celular basado en referencias que estima la proporcion de celulas natural killer (NK) en sangre periferica a partir de datos de metilacion de ADN obtenidos con arrays EPIC. Lo desarrolla el equipo de Salas, Zhang y Koestler (publicado en Nature Communications en 2022) y se distribuye empaquetado para la libreria `pyaging`, un catalogo de relojes biologicos y predictores de biologia computacional.
 
-El modelo emplea una estrategia de deconvolución restringida basada en referencias (reference-based constrained deconvolution). Según la model card, utiliza un conjunto de 240 CpGs que no coincide con los 1.200 CpGs del método EPIC IDOL-Ext publicado por Salas et al. (2022), sino que hereda una selección alternativa de la librería Biolearn, con 10 contrastes positivos y 10 negativos por subtipo celular. No se especifican parámetros totales ni detalles de arquitectura interna, pero al tratarse de un método estadístico de regresión lineal restringida sobre un conjunto reducido de marcadores, su coste computacional es mínimo.
+No es un modelo de lenguaje ni una red neuronal generativa: es un estimador estadistico de deconvolucion restringida que, dada una matriz de betas de metilacion, devuelve una proporcion celular. Su relevancia radica en que permite descomponer mezclas de leucocitos en sangre completa sin necesidad de citometria de flujo, algo util en estudios epidemiologicos y de envejecimiento a gran escala.
 
-El modelo está pensado para integrarse en flujos de análisis de metilación con la librería `pyaging`, que permite predecir múltiples relojes y descomposiciones celulares de forma unificada. Aunque no es un modelo de lenguaje ni de visión, su inclusión en un catálogo de fichas técnicas responde a la necesidad de documentar herramientas de IA aplicadas a la biología computacional.
+La implementacion de `pyaging` no usa la libreria publicada original de 1.200 CpGs del EPIC IDOL-Ext, sino una sustitucion no documentada heredada de Biolearn de 240 CpGs (10 contrastes positivos y 10 negativos por subtipo). Este detalle es importante para la reproducibilidad: los resultados no son identicos a los del paper original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Reference-based constrained deconvolution (regresión restringida) |
-| Parametros totales | no disponible (método basado en 240 CpGs) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no procesa texto) |
-| Tipos de cuantizacion | no disponible (no es un modelo de pesos) |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (el modelo se distribuye como parte de la librería pyaging, no como pesos independientes) |
+| Arquitectura | Deconvolucion restringida basada en referencias (regresion lineal restringida sobre betas de metilacion) |
+| Parametros totales | no disponible (no es una red neuronal; el modelo se define por coeficientes y una matriz de referencia) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica |
+| Tipos de cuantizacion | no aplica |
+| Idiomas soportados | no aplica (entrada numerica: matriz de metilacion) |
+| Licencia | MIT para el codigo de pyaging; los pesos retienen los terminos de los autores originales |
+| Formato de pesos | no disponible (repo de 0.0 GB; se carga via `pyaging`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa una deconvolución celular restringida basada en referencias. En este enfoque, se parte de una matriz de referencia que contiene los perfiles de metilación esperados para distintos tipos celulares (en este caso, leucocitos de sangre periférica). La proporción de cada tipo celular en una muestra desconocida se estima resolviendo un problema de optimización con restricciones de no negatividad y suma a uno, típicamente mediante mínimos cuadrados restringidos o programación cuadrática.
+El metodo es una deconvolucion celular restringida (constrained deconvolution) basada en referencias. Se apoya en una matriz de referencia de perfiles de metilacion especificos de cada tipo celular y resuelve, para cada muestra, un problema de regresion con restricciones de no negatividad y suma a uno sobre las betas de un conjunto reducido de CpGs discriminativos. El objetivo es recuperar proporciones celulares conocidas en mezclas artificiales.
 
-La model card indica que el conjunto de CpGs utilizado es de 240 sondas, seleccionadas para maximizar los contrastes de metilación entre cada subtipo celular y el resto. Esta selección no coincide con la publicada por Salas et al. (2022), que usaba 1.200 CpGs, sino que proviene de una implementación interna de Biolearn. No se proporcionan detalles sobre el procedimiento exacto de entrenamiento (número de muestras, validación cruzada, etc.), pero el artículo original de referencia (doi:10.1038/s41467-021-27864-7) describe la metodología general para la deconvolución de sangre periférica con arrays EPIC.
-
-El modelo fue creado en 2022 y se distribuye exclusivamente a través de la librería `pyaging`, que actúa como contenedor y API de predicción.
+La libreria publicada original (EPIC IDOL-Ext) selecciono 1.200 CpGs optimizados para recuperar proporciones de mezclas artificiales conocidas. La version empaquetada en `pyaging` hereda de Biolearn una sustitucion de 240 CpGs, cuyas filas comprenden 10 contrastes positivos y 10 negativos de metilacion maxima celula-frente-a-resto por subtipo, y que no es un subconjunto de los 1.200 probes publicados. No se documenta en la informacion disponible el proceso de ajuste, regularizacion ni validacion de esta variante de 240 CpGs.
 
 ## Capacidades
 
-- Predicción de la proporción de células natural killer (NK) en muestras de sangre periférica a partir de datos de metilación de ADN (arrays EPIC).
-- Integración con el ecosistema `pyaging` para el cálculo simultáneo de múltiples relojes epigenéticos y descomposiciones celulares.
-- Funciona sobre datos de metilación de Homo sapiens, específicamente de leucocitos purificados.
-- Método ligero y rápido: al operar sobre 240 CpGs, no requiere GPU ni infraestructura especializada.
-- No requiere etiquetas celulares externas durante la inferencia; la referencia está incorporada en el modelo.
+- Estimacion de la proporcion de celulas natural killer en muestras de sangre periferica.
+- Entrada: matriz de betas de metilacion de arrays EPIC (Homo sapiens, leucocitos de sangre purificados).
+- Salida: valor escalar o vector de proporciones por muestra.
+- Integracion con el ecosistema `pyaging` mediante `pya.pred.predict_age(adata, ["twelvecelldeconvolutebloodepicnk"])`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No es un modelo generativo: no produce texto ni codigo.
 
 ## Casos de uso
 
-- Investigación en envejecimiento: estimar la proporción de células NK en cohortes de edad avanzada para correlacionar cambios inmunológicos con relojes epigenéticos.
-- Estudios de inmunosenescencia: cuantificar la variación de células NK en sangre periférica sin necesidad de citometría de flujo, usando datos de metilación ya disponibles.
-- Validación de biomarcadores: incorporar la proporción de células NK como covariable en modelos de riesgo de enfermedades infecciosas o autoinmunes.
-- Análisis de datos epigenéticos públicos: reutilizar conjuntos de datos de metilación (GEO, TCGA) para extraer la composición celular sin nuevos experimentos.
-- Control de calidad en estudios de metilación: detectar variaciones en la composición celular que puedan confundir asociaciones con fenotipos.
-- Integración en pipelines de biología computacional: usar `pyaging` para ejecutar la deconvolución junto con otros relojes, facilitando análisis reproducibles.
+- Estudios de inmunofenotipado en cohortes grandes: estimar la fraccion NK en miles de muestras de metilacion sin citometria de flujo, reduciendo coste y tiempo de laboratorio.
+- Analisis de envejecimiento inmunologico: correlacionar la proporcion de NK con relojes epigeneticos de edad en estudios longitudinales.
+- Control de calidad en biobancos: detectar heterogeneidad en la composicion leucocitaria de muestras de sangre antes de analisis posteriores.
+- Ajuste de covariables en estudios epigenome-wide: incluir la proporcion NK estimada como covariable para corregir la mezcla celular.
+- Reanalisis de datos publicos: aplicar el estimador a matrices EPIC depositadas en GEO para comparar perfiles inmunes entre condiciones.
+- Validacion cruzada de pipelines: usar la salida como referencia frente a otros metodos de deconvolucion (p. ej. CIBERSORT, EpiDISH) en el mismo conjunto de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de métricas cuantitativas de precisión (p. ej., correlación con citometría de flujo) ni comparaciones con otros métodos de deconvolución en este contexto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de correlacion, error absoluto medio ni comparaciones con la libreria original de 1.200 CpGs.
 
 ## Requisitos de hardware
 
-- Al ser un modelo estadístico sobre 240 CpGs, no requiere GPU. Se ejecuta en CPU con memoria RAM estándar (menos de 1 GB).
-- No hay requisitos específicos de GPU; cualquier máquina con Python y las dependencias de `pyaging` puede ejecutarlo.
-- Despliegue típico: integración en scripts de análisis con `pyaging` (Python), sin necesidad de servidores de inferencia.
-- Latencia: del orden de milisegundos por muestra, dependiendo del tamaño del dataset.
+- VRAM: no aplica; la inferencia es CPU-bound y de huella minima (matriz de coeficientes de 240 CpGs).
+- GPU: no necesaria.
+- Cabe en cualquier maquina consumer; el cuello de botella es la memoria RAM para cargar la matriz de metilacion completa (Anndata).
+- Despliegue: paquete Python `pyaging` sobre `anndata`; no requiere vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; dependen del numero de muestras y del backend de algebra lineal (NumPy/SciPy).
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables específicos para deconvolución de células NK mediante metilación de ADN. Existen métodos generales como CIBERSORTx o EPIC, pero no se han incluido datos de comparación en la documentación proporcionada.
+| Modelo | Tipo | CpGs | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| twelvecelldeconvolutebloodepicnk (pyaging) | Deconvolucion restringida, sustituto Biolearn | 240 | MIT (codigo) / terminos de autores (pesos) | Hugging Face, via pyaging |
+| EPIC IDOL-Ext (Salas et al. 2022) | Deconvolucion restringida, libreria publicada | 1.200 | Terminos de los autores | Libreria original del paper |
+| EpiDISH | Deconvolucion robusta basada en referencias | Variable | GPL | Bioconductor |
+| CIBERSORT | Deconvolucion con support vector regression | Variable | Uso restringido | Web/script |
 
 ## Limitaciones y advertencias
 
-- El conjunto de 240 CpGs no está documentado públicamente en detalle; su selección se hereda de Biolearn y no es un subconjunto de los 1.200 CpGs publicados en el artículo de referencia, lo que puede afectar a la reproducibilidad.
-- No se han publicado métricas de validación externa en la model card; se recomienda validar el modelo en la población y tejido de interés antes de su uso en producción.
-- El modelo está diseñado exclusivamente para sangre periférica de Homo sapiens; su aplicación a otros tejidos o especies no está soportada.
-- La licencia BSD-3-Clause permite uso comercial, pero el usuario debe verificar que los datos de metilación utilizados cumplan con las normativas de privacidad y consentimiento.
-- Al ser una herramienta de estimación, las proporciones predichas pueden tener errores, especialmente en muestras con composiciones celulares atípicas o baja calidad de datos.
+- La variante de 240 CpGs no es la libreria publicada de 1.200 CpGs; los resultados pueden diferir de los del paper original y la sustitucion no esta documentada por Biolearn.
+- Solo estima un tipo celular (NK); no devuelve el resto de proporciones leucocitarias en esta entrada.
+- Entrenado para Homo sapiens y leucocitos de sangre purificados; no validado para otros tejidos ni especies.
+- Sensible al tipo de array: asume datos EPIC; su uso con arrays 450K no esta documentado en la informacion disponible.
+- Riesgo de sesgo si la matriz de referencia no representa la poblacion de estudio (edad, etnia, condiciones clinicas).
+- La licencia MIT cubre el software de pyaging, no relicencia los pesos; el uso comercial requiere revisar los terminos de los autores originales.
+- No hay benchmarks publicados que permitan estimar el error de la variante de 240 CpGs.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pyaging/twelvecelldeconvolutebloodepicnk
-- Artículo original: Salas, L.A., Zhang, Z., Koestler, D.C. et al. Enhanced cell deconvolution of peripheral blood using DNA methylation for high-resolution immune profiling. Nature Communications 13, 761 (2022). DOI: https://doi.org/10.1038/s41467-021-27864-7
-- Documentación de pyaging: https://pyaging.readthedocs.io
+- Hugging Face: https://huggingface.co/pyaging/twelvecelldeconvolutebloodepicnk
+- Paper: https://doi.org/10.1038/s41467-021-27864-7
+- Catalogo de relojes pyaging: https://pyaging.readthedocs.io

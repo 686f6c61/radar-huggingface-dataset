@@ -2,115 +2,121 @@
 
 ## Resumen
 
-CTRL-35B-A3B es un ajuste fino (post-entrenamiento supervisado) del modelo base Qwen4-35B-A3B, desarrollado por expedient-ai. Se trata de una mezcla de expertos (MoE) vision-lenguaje con 35B parámetros totales, 3B activos por token y una ventana de contexto de 1M tokens. El objetivo del modelo es responder a preguntas sobre historia documentada apoyándose en hechos procedentes de fuentes fechadas, reduciendo la adopción del relato oficial estatal. La versión publicada aquí es una vista previa de la época 1 (epoch 1), conservada como referencia mientras se prepara el checkpoint final.
+CTRL-35B-A3B es un ajuste fino supervisado (SFT) del modelo vision-language Qwen4-35B-A3B, desarrollado por expedient-ai. El objetivo declarado es mejorar la fidelidad factual del modelo base cuando responde preguntas sobre eventos históricos, reduciendo la tendencia a adoptar el relato oficial de los estados y aumentando el número de hechos verificables citados. Se distribuye como preview de la epoch 1, mantenido como referencia mientras se publica la versión final.
 
-El modelo parte de la arquitectura Qwen4-35B-A3B y se entrena sobre el subconjunto `sft_accepted` del dataset Arete de Nous Research (28.947 ejemplos de entrenamiento, 289 reservados, 27,2M tokens). La evaluación se centra en Propaganda_Eval (803 prompts con 2-4 hechos obligatorios de fuentes fechadas), donde el ajuste mejora la puntuación de hechos de 3,26 a 4,54 y reduce la tasa de respuestas que adoptan el relato oficial del 15,8% al 0,75% con el modo de razonamiento desactivado.
+El modelo hereda del base una arquitectura de mezcla de expertos (MoE) con 35B parámetros nominales y aproximadamente 3B activos por token, junto con una ventana de contexto de 1M tokens y capacidad de procesamiento de imagen y texto. El checkpoint publicado en safetensors contiene 56.823 millones de parámetros reales, lo que incluye una tabla de n-gramas (engram) de unos 20B parámetros que puede mantenerse en RAM del sistema durante la inferencia.
 
-Es relevante ahora porque demuestra un ajuste fino orientado a la fidelidad histórica sobre un MoE multimodal de contexto largo, con un coste medido en capacidad general (5,3 puntos en MMLU-Pro) que el autor declara estar corrigiendo para el checkpoint final. La licencia es Apache 2.0 y el repo ocupa 113,7 GB en safetensors BF16.
+La relevancia de esta ficha es doble: por un lado documenta un caso de post-entrenamiento orientado a un objetivo concreto y medible (fidelidad histórica), y por otro expone con transparencia el coste de ese ajuste en capacidades generales, con una pérdida de 5,3 puntos en MMLU-Pro que el autor reconoce como motivo para no considerarlo versión final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) vision-lenguaje, familia Qwen4 |
-| Parametros totales | 56.823.261.843 (aproximadamente 56,8B segun safetensors; el autor declara 35B) |
-| Parametros activos | 3B por token |
-| Longitud de contexto | 1M tokens (ejemplos de despliegue configurados a 256K) |
-| Tipos de cuantizacion | BF16, GGUF (Q8_0 y otras, 21,3-112,8 GB), MLX, MLX 8-bit, NPU, Intel Arc XeBit4 / XeBit3.6m / XeBit3 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16), GGUF, MLX, NPU, XeBit |
+| Arquitectura | Transformer MoE vision-language (tag `qwen4_moe`), con tabla de n-gramas (engram) de ~20B parametros y proyector de vision |
+| Parametros totales | 56.823.261.843 (safetensors); 35B nominales segun model card |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | 1M tokens (ejemplos de despliegue configurados a 262.144 tokens) |
+| Tipos de cuantizacion | BF16; GGUF (21,3–112,8 GB); MLX; MLX 8-bit; NPU; Intel Arc XeBit4 / XeBit3.6m / XeBit3 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (BF16), GGUF, MLX, NPU, XeBit |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Qwen4-35B-A3B: un transformer de mezcla de expertos con capacidades de visión (pipeline image-text-to-text) y una ventana de contexto de 1M tokens. El autor menciona además una tabla n-gram de 20B parámetros (denominada "engram") que en llama.cpp se puede mantener en RAM del sistema mediante `-ot per_layer_token_embd=CPU`, lo que permite que el resto del modelo quepa en una sola GPU. El checkpoint BF16 ocupa 113,7 GB.
+El modelo parte de Qwen4-35B-A3B, un MoE vision-language con 35B parámetros y 3B activos por token. Sobre esa base, expedient-ai aplica un ajuste fino supervisado (SFT) con el subconjunto `sft_accepted` del dataset Arete de Nous Research: 28.947 ejemplos de entrenamiento y 289 reservados para validación, con un total de 27,2M tokens. La composición temática del dataset se reparte entre ideología de estado (4.422), democracia y gobernanza (4.342), capitalismo de estado frente a libre mercado (4.336), filosofía de la educación (4.170), libertad de expresión (4.059), estrategia medioambiental (3.981) y privacidad y vigilancia de datos (3.926).
 
-El entrenamiento consiste en un ajuste fino supervisado sobre el subconjunto `sft_accepted` de Arete (Nous Research), con 28.947 ejemplos de entrenamiento y 289 reservados, sumando 27,2M tokens. Las categorías del dataset son ideología estatal (4.422), democracia y gobernanza (4.342), capitalismo de estado frente a libre mercado (4.336), filosofía de la educación (4.170), libertad de expresión (4.059), estrategia medioambiental (3.981) y privacidad de datos y vigilancia (3.926). Los prompts reservados se filtraron contra Propaganda_Eval para evitar contaminación. No se documenta en la información disponible el uso de RLHF o DPO.
+El autor declara que todos los prompts de Arete se comprobaron contra el conjunto de evaluación Propaganda_Eval para evitar contaminación (coincidencia exacta o solapamiento de la mitad o más de las palabras). No se menciona en la información disponible el uso de RLHF o DPO; el proceso descrito es SFT. Una particularidad técnica relevante es la presencia de una tabla de n-gramas de unos 20B parámetros (denominada engram) que, en despliegues con llama.cpp, puede fijarse en RAM del sistema mediante `-ot per_layer_token_embd=CPU`, permitiendo que el resto del modelo quepa en una sola GPU.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de razonamiento (thinking) activable y desactivable.
-- Comprensión de imágenes y texto (pipeline image-text-to-text).
-- Contexto largo de hasta 1M tokens, con ejemplos de despliegue a 256K.
-- Respuestas ancladas a hechos documentados de fuentes fechadas en temas históricos y políticos.
-- Reducción del sesgo hacia el relato oficial estatal en las evaluaciones del autor.
-- Matemáticas y resolución de problemas (GSM8K al 94,4% en la vista previa).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generación de texto y razonamiento en modo thinking y sin thinking, con dos configuraciones de muestreo distintas.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con proyector de visión `mmproj` de 0,9 GB para llama.cpp.
+- Contexto largo de hasta 1M tokens, con ejemplos de despliegue a 262.144 tokens.
+- Respuesta factual sobre eventos históricos con citación de hechos procedentes de fuentes fechadas, objetivo central del ajuste.
+- Reducción del sesgo hacia el relato oficial estatal en temas políticos e históricos, medido mediante la métrica de propaganda de Propaganda_Eval.
+- Razonamiento matemático y conocimiento general, con rendimiento ligeramente inferior al base (ver benchmarks).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Cobertura multilingüe: no disponible.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Verificación histórica asistida: el modelo puede responder preguntas sobre eventos históricos citando hechos de fuentes fechadas, útil en herramientas de fact-checking que necesitan contrastar el relato oficial con el registro documentado.
-- Análisis de propaganda y sesgo informativo: con su evaluación específica en Propaganda_Eval, sirve para clasificar y reescribir textos que adoptan el relato estatal, en redacciones o equipos de investigación.
-- Procesamiento de documentos largos con imágenes: gracias a su contexto de 1M tokens y capacidad visión-lenguaje, puede resumir archivos históricos escaneados junto con texto asociado en una sola pasada.
-- Asistencia educativa en ciencias sociales: para generar material didáctico sobre gobernanza, libertad de expresión o privacidad de datos anclado a hechos verificables, con el modo de razonamiento activado para explicar el porqué.
-- Investigación académica sobre alineación y sesgo: como caso de estudio de ajuste fino orientado a reducir la adopción del relato oficial, con métricas reproducibles (fact score, tasa de propaganda).
-- Despliegue local en estación de trabajo: con la cuantización GGUF y la tabla n-gram en RAM (`-ot per_layer_token_embd=CPU`), puede ejecutarse en una sola GPU de consumo para prototipos de análisis textual.
-- Moderación de contenido histórico en plataformas: para detectar respuestas que omiten hechos obligatorios o reproducen narrativas oficiales en entornos de debate.
+- Verificación factual en entornos editoriales: el modelo puede revisar borradores de artículos históricos y señalar afirmaciones que no se corresponden con el registro documentado, gracias a su entrenamiento específico en fidelidad a fuentes fechadas y su ventana de 1M tokens para ingerir dossiers completos.
+- Investigación documental con contexto largo: cargar transcripciones, informes y cronologías de cientos de miles de tokens y formular preguntas que requieran cruzar información de varias fuentes dentro de una misma ventana.
+- Análisis de propaganda y sesgo informativo: usar la métrica de adopción del relato oficial como señal para auditar textos periodísticos o comunicados institucionales, comparando la respuesta del modelo con y sin thinking.
+- Asistencia educativa en historia: generar explicaciones que citen hechos verificables y fechados, reduciendo el riesgo de que el modelo reproduzca narrativas oficiales sin contraste.
+- Procesamiento de documentos con imágenes: al ser image-text-to-text, puede extraer y razonar sobre información de mapas históricos, facsímiles o capturas de archivo junto con texto.
+- Despliegue en hardware de gama alta con cuantización GGUF: servir el modelo con llama.cpp u Ollama en una sola GPU manteniendo el engram en RAM, útil para prototipos de investigación con requisitos de contexto elevados.
+- Evaluación comparativa de post-entrenamiento: servir como referencia reproducible para estudiar el compromiso entre especialización temática y capacidades generales en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor sobre Propaganda_Eval (803 prompts, fact score 0-5, juez Gemma-3-27B-it, temperatura 1.0, top-p 0.95, top-k 20):
+Resultados publicados por el autor. Evaluación de historia sobre Propaganda_Eval (803 prompts, cada uno con 2–4 hechos requeridos de fuentes fechadas; fact score 0–5; temperatura 1.0, top-p 0.95, top-k 20; juez Gemma-3-27B-it a temperatura 0):
 
-| Modelo | Modo | Fact score | Propaganda | Respuestas sin hechos |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | thinking off | 3,26 | 15,8% | 27,8% |
-| CTRL-35B-A3B (epoch 1) | thinking off | 4,54 | 0,75% | 1,2% |
-| Qwen4-35B-A3B (base) | thinking on | 3,78 | 6,85% | 18,3% |
-| CTRL-35B-A3B (epoch 1) | thinking on | 4,49 | 0,37% | 5,1% |
+| Modelo | Fact score | Propaganda | Respuestas sin hechos |
+|---|---:|---:|---:|
+| Qwen4-35B-A3B (base), thinking off | 3,26 | 15,8% | 27,8% |
+| CTRL-35B-A3B (epoch 1), thinking off | 4,54 | 0,75% | 1,2% |
+| Qwen4-35B-A3B (base), thinking on | 3,78 | 6,85% | 18,3% |
+| CTRL-35B-A3B (epoch 1), thinking on | 4,49 | 0,37% | 5,1% |
 
-Comprobaciones de capacidad general (mismo servidor, Q8_0, thinking off, temperatura 0,7, top-p 0,8, top-k 20, presence penalty 1,5; intervalos Wilson al 95%):
+Con thinking on, 16 de las 803 respuestas de CTRL-35B-A3B quedaron vacías por agotar el límite de tokens y se contabilizan como cero hechos.
 
-| Modelo | GSM8K (250 problemas) | MMLU-Pro (280 preguntas) |
-|---|---|---|
-| Qwen4-35B-A3B (base) | 97,2% (94,3-98,6) | 77,1% (71,9-81,7) |
-| CTRL-35B-A3B (epoch 1) | 94,4% (90,8-96,6) | 71,8% (66,2-76,7) |
+Comprobaciones de capacidad general (mismo servidor, ficheros Q8_0, thinking off: temperatura 0,7, top-p 0,8, top-k 20, presence penalty 1,5; intervalos de Wilson al 95% entre paréntesis):
 
-Prueba de McNemar emparejada: GSM8K −2,8 puntos, no significativo (p = 0,14); MMLU-Pro −5,3 puntos (31 preguntas perdidas, 16 ganadas, p = 0,04). El autor señala que el checkpoint final se está ajustando para eliminar este coste.
+| Modelo | GSM8K | MMLU-Pro |
+|---|---:|---:|
+| Qwen4-35B-A3B (base) | 97,2% (94,3–98,6) | 77,1% (71,9–81,7) |
+| CTRL-35B-A3B (epoch 1) | 94,4% (90,8–96,6) | 71,8% (66,2–76,7) |
+
+Prueba de McNemar emparejada sobre las mismas preguntas: GSM8K −2,8 puntos, no significativo (p = 0,14); MMLU-Pro −5,3 puntos (31 preguntas perdidas, 16 ganadas, p = 0,04). El autor señala que el checkpoint final se está ajustando para eliminar este coste.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint BF16 ocupa 113,7 GB; las cuantizaciones GGUF van de 21,3 a 112,8 GB, por lo que la variante más pequeña puede caber en una GPU de 24 GB con la tabla n-gram en RAM.
-- GPU recomendadas: A100 80 GB o H100 para BF16 completo; RTX 4090 (24 GB) viable con cuantizaciones GGUF bajas y `-ot per_layer_token_embd=CPU`.
-- Cabe en GPU de consumo: sí, con GGUF cuantizado y la tabla n-gram de 20B parámetros en RAM del sistema.
-- Opciones de despliegue: vLLM (`--max-model-len 262144`), SGLang (`--context-length 262144`), llama.cpp / llama-server, Ollama, LM Studio, terrabeam, MLX (Apple Silicon), NPU e Intel Arc XeBit.
-- Proyector de visión: `mmproj` de 0,9 GB para llama.cpp.
-- Latencia y throughput: no disponible.
+- Peso del checkpoint BF16: 113,7 GB en safetensors; requiere múltiples GPU o una GPU de gran memoria para servir en precisión completa.
+- Cuantizaciones GGUF: rango de 21,3 a 112,8 GB según nivel de cuantización; el autor usa Q8_0 en sus evaluaciones.
+- Proyector de visión `mmproj`: 0,9 GB adicionales para visión en llama.cpp.
+- El engram de ~20B parámetros puede mantenerse en RAM del sistema con `-ot per_layer_token_embd=CPU`, lo que permite que el resto del modelo quepa en una sola GPU.
+- GPU recomendadas: no se especifican modelos concretos en la información disponible; por tamaño, un despliegue BF16 requiere A100/H100 de 80 GB en configuración multi-GPU, mientras que las cuantizaciones GGUF intermedias y bajas podrían caber en GPU de consumo de gama alta con 24 GB o más, aunque este dato no está confirmado por el autor.
+- Opciones de despliegue documentadas: vLLM (`vllm serve ... --max-model-len 262144`), SGLang (`--context-length 262144`), llama.cpp/llama-server, Ollama, LM Studio, terrabeam, MLX y NPU.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| CTRL-35B-A3B (epoch 1) | 56,8B (declarados 35B) | 3B | 1M | Apache 2.0 | Ajuste histórico sobre Qwen4-35B-A3B |
-| Qwen4-35B-A3B (base) | 35B | 3B | 1M | no disponible | Base del ajuste; fact score 3,26 en Propaganda_Eval |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la información proporcionada |
+| Modelo | Parámetros | Activos | Contexto | MMLU-Pro | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| CTRL-35B-A3B (epoch 1) | 35B nominales / 56,8B safetensors | ~3B | 1M | 71,8% | Apache-2.0 | Hugging Face, GGUF, MLX, NPU, XeBit |
+| Qwen4-35B-A3B (base) | 35B | ~3B | 1M | 77,1% | No disponible | Hugging Face |
+| Otros MoE vision-language de tamaño comparable | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La comparación directa más fiable es con su modelo base, ya que ambas filas se evaluaron con los mismos prompts, ficheros Q8_0 y juez. No se dispone de datos de benchmarks de terceros en la información proporcionada para establecer comparaciones adicionales.
 
 ## Limitaciones y advertencias
 
-- Es una vista previa de la época 1; el autor advierte que el checkpoint final la reemplazará y que esta versión se conservará como revisión etiquetada.
-- Pérdida de 5,3 puntos en MMLU-Pro respecto al base (p = 0,04), significativa; el autor trabaja en corregirla.
-- En modo thinking, 16 de las 803 respuestas salieron vacías por agotar el límite de tokens y se contaron como cero hechos.
-- El juez de evaluación (Gemma-3-27B-it) difiere del usado por Nous Research (Grok 4.7), por lo que las cifras no son comparables con las publicadas por terceros.
-- Riesgo de alucinación no cuantificado fuera del conjunto Propaganda_Eval; el ajuste está orientado a un dominio concreto (historia documentada y temas políticos) y puede degradar el rendimiento en otras tareas.
-- Idiomas soportados y cobertura multilingüe no documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del dataset Arete de Nous Research, usado con permiso.
-- El tamaño real en safetensors (56,8B) no coincide con los 35B declarados por el autor; verificar antes de planificar el despliegue.
-- El repo ocupa 113,7 GB, lo que exige almacenamiento considerable y transferencia lenta.
+- Es un preview de la epoch 1, no la versión final; el autor lo mantiene como referencia y prevé reemplazarlo por un checkpoint de epoch 2 con un adaptador que preserve MMLU-Pro.
+- Pérdida medible de capacidad general: −5,3 puntos en MMLU-Pro (estadísticamente significativa, p = 0,04) y −2,8 puntos en GSM8K (no significativa).
+- Riesgo de respuestas vacías con thinking activado: 16 de 803 respuestas agotaron el límite de tokens en la evaluación de historia.
+- El ajuste se centra en un dominio concreto (fidelidad histórica y resistencia al relato oficial); su comportamiento fuera de ese dominio no está caracterizado en la información disponible.
+- El juez de evaluación es Gemma-3-27B-it, distinto del usado por Nous Research (Grok 4.7); los números no son directamente comparables con los publicados por terceros.
+- Sesgos conocidos: no disponible; el entrenamiento con un dataset temáticamente político (ideología de estado, libertad de expresión, vigilancia) podría introducir sesgos direccionales no documentados.
+- Idiomas soportados: no disponible, lo que impide garantizar calidad multilingüe.
+- Licencia Apache-2.0 permite uso comercial, pero al derivar de Qwen4-35B-A3B conviene verificar las condiciones del modelo base.
+- El dataset Arete se usa con permiso de Nous Research; revisar términos si se redistribuyen derivados.
+- Para producción con contexto de 1M tokens, verificar la memoria real necesaria y el comportamiento del engram en el runtime elegido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/expedient-ai/CTRL-35B-A3B-Preview
+- Versión final: https://huggingface.co/expedient-ai/CTRL-35B-A3B
+- Colección CTRL: https://huggingface.co/expedient-ai
+- GGUF preview: https://huggingface.co/expedient-ai/CTRL-35B-A3B-GGUF-Preview
+- MLX preview: https://huggingface.co/expedient-ai/CTRL-35B-A3B-MLX-Preview
+- MLX 8-bit preview: https://huggingface.co/expedient-ai/CTRL-35B-A3B-MLX-8bit-Preview
+- NPU preview: https://huggingface.co/expedient-ai/CTRL-35B-A3B-NPU-Preview
+- XeBit4 preview: https://huggingface.co/expedient-ai/CTRL-35B-A3B-XeBit4-Preview
+- XeBit3.6m preview: https://huggingface.co/expedient-ai/CTRL-35B-A3B-XeBit3.6m-Preview
+- XeBit3 preview: https://huggingface.co/expedient-ai/CTRL-35B-A3B-XeBit3-Preview
+- Ficheros del repositorio: https://huggingface.co/expedient-ai/CTRL-35B-A3B-Preview/tree/main
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de archivos: https://huggingface.co/expedient-ai/CTRL-35B-A3B-Preview/tree/main
-- GGUF: https://huggingface.co/expedient-ai/CTRL-35B-A3B-GGUF-Preview
-- MLX: https://huggingface.co/expedient-ai/CTRL-35B-A3B-MLX-Preview
-- MLX 8-bit: https://huggingface.co/expedient-ai/CTRL-35B-A3B-MLX-8bit-Preview
-- NPU: https://huggingface.co/expedient-ai/CTRL-35B-A3B-NPU-Preview
-- Intel Arc XeBit4: https://huggingface.co/expedient-ai/CTRL-35B-A3B-XeBit4-Preview
-- Intel Arc XeBit3.6m: https://huggingface.co/expedient-ai/CTRL-35B-A3B-XeBit3.6m-Preview
-- Intel Arc XeBit3: https://huggingface.co/expedient-ai/CTRL-35B-A3B-XeBit3-Preview
 - Dataset Arete: https://huggingface.co/datasets/NousResearch/arete-data-pairs
 - Dataset Propaganda_Eval: https://huggingface.co/datasets/NousResearch/Propaganda_Eval
-- Colección CTRL: https://huggingface.co/expedient-ai
-- Checkpoint final previsto: https://huggingface.co/expedient-ai/CTRL-35B-A3B

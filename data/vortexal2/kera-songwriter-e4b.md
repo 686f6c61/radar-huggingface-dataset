@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Kera Songwriter es un ajuste fino (fine-tune) del modelo multimodal Gemma 4 E4B it de Google DeepMind, desarrollado por Vortexal2 y publicado bajo el identificador `Vortexal2/kera-songwriter-e4b`. Su proposito es convertir una peticion breve en lenguaje natural (por ejemplo, "synth-pop sonador sobre conducir a casa a las 3 de la manana, voz femenina, build lento") en un paquete completo de planificacion musical: etiquetas de estilo, tipo de voz, tempo, tonalidad, compas, duracion, un plan seccion a seccion con niveles de energia y letras originales. Esta pensado como capa de preproduccion para generadores de musica por IA.
+Kera Songwriter E4B es un modelo de lenguaje especializado en la composición de canciones, desarrollado por Vortexal2 como un ajuste fino (fine-tune) del modelo Google Gemma 4 E4B it. Su función es transformar una petición breve en lenguaje natural (por ejemplo, "synth-pop onírico sobre conducir a casa a las 3 de la madrugada") en un paquete completo de planificación musical: etiquetas de estilo, tipo de voz, tempo, tonalidad, compás, duración, un plan sección por sección con niveles de energía y una letra original. Está pensado como capa de preproducción para generadores de música por IA.
 
-El modelo parte de la arquitectura Gemma 4 E4B it, con aproximadamente 8.000 millones de parametros totales segun los pesos safetensors del repositorio (7.996.156.490). El ajuste se realizo mediante LoRA (rango 16, alpha 32) durante 7.000 pasos sobre una DGX Spark, y los pesos resultantes se fusionaron en el modelo publicado. El repositorio ocupa 44,7 GB e incluye pesos en safetensors (unos 16 GB), cuantizaciones GGUF en BF16, Q8_0 y Q4_K_M, y el adaptador LoRA aislado de 77 MB.
+El modelo parte de una arquitectura transformer de Gemma 4 con aproximadamente 8.000 millones de parámetros totales (7.996.156.490 según los pesos en safetensors), y se distribuye tanto en formato transformers (safetensors) como en GGUF cuantizado para inferencia local con llama.cpp. El ajuste se realizó mediante LoRA (rank 16, alpha 32) durante 7.000 pasos y posteriormente se fusionó en los pesos finales.
 
-La relevancia actual reside en su especializacion: no es un modelo generalista, sino una herramienta de dominio acotado que estandariza la salida en bloques (`TAGS`, `VOCAL`, `BPM · KEY · TIME · LENGTH`, `PLAN`, `BRIEF`, `LYRICS`) facilmente parseables por un pipeline de generacion musical. Su licencia Apache 2.0 y la disponibilidad de GGUF lo hacen desplegable en hardware de consumo, aunque su soporte linguistico se limita al ingles.
+Su relevancia actual radica en que resuelve un problema concreto de los flujos de generación musical: la traducción de una idea vaga del usuario en parámetros técnicos estructurados y letras originales, evitando el uso de letras reales o nombres de artistas. La licencia Apache 2.0 y la disponibilidad de cuantizaciones ligeras (5,3 GB en Q4_K_M) lo hacen desplegable en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivado de Gemma 4 E4B it (image-text-to-text); fine-tune LoRA fusionado |
-| Parametros totales | 7.996.156.490 (aprox. 8B) |
+| Arquitectura | Transformer (derivado de Gemma 4 E4B it) |
+| Parametros totales | 7.996.156.490 (~8B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 16.384 tokens (valor recomendado en los ejemplos de despliegue con `-c 16384`) |
-| Tipos de cuantizacion | BF16 (GGUF, 15 GB), Q8_0 (GGUF, 8,0 GB), Q4_K_M (GGUF, 5,3 GB), safetensors en bfloat16 (16 GB) |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | 16.384 tokens (configuracion recomendada en llama.cpp con `-c 16384`) |
+| Tipos de cuantizacion | Q4_K_M, Q8_0, BF16 (GGUF); bfloat16 en safetensors |
+| Idiomas soportados | Ingles unicamente |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF, adaptador LoRA (PEFT) |
+| Formato de pesos | safetensors, GGUF, LoRA (adaptador de 77 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Gemma 4 E4B it, un transformer multimodal capaz de procesar imagen y texto (tag `image-text-to-text`), con aproximadamente 8.000 millones de parametros. Sobre esa base se aplico un ajuste fino supervisado mediante LoRA de rango 16 y alpha 32, ejecutado durante 7.000 pasos en una unica NVIDIA DGX Spark. Los pesos del adaptador se fusionaron en el modelo final, de modo que el repositorio publica el modelo completo y no solo el delta.
+El modelo es un fine-tune del Gemma 4 E4B it de Google DeepMind, un transformer de aproximadamente 8.000 millones de parámetros. El ajuste se realizó con LoRA de rango 16 y alpha 32 durante 7.000 pasos sobre una única NVIDIA DGX Spark, y posteriormente el adaptador se fusionó en los pesos publicados. El repositorio incluye además el adaptador LoRA por separado (77 MB), lo que permite reutilizarlo sobre el modelo base.
 
-Los datos de entrenamiento se construyeron a partir de hechos musicales extraidos de Wikipedia (CC BY-SA 4.0) y de MusicBrainz/AcousticBrainz (CC0). Con esos hechos, Claude Sonnet 5.5 genero 7.134 "lecciones", cada una consistente en planificar una cancion nueva en el estilo descrito. Segun la model card, no se emplearon letras reales de canciones, lo que reduce el riesgo de reproduccion literal de material con derechos de autor. No se documentan fases de RLHF ni DPO adicionales, ni el volumen total de tokens de entrenamiento.
+Los datos de entrenamiento se construyeron a partir de hechos musicales extraídos de Wikipedia (CC BY-SA 4.0) y de MusicBrainz/AcousticBrainz (CC0). Claude Sonnet 5.5 transformó esos hechos en 7.134 lecciones, cada una de las cuales planifica una canción nueva en el estilo correspondiente. No se utilizaron letras reales en el entrenamiento, lo que reduce el riesgo de reproducción literal de material con derechos de autor. No se detalla en la información disponible si hubo fases adicionales de RLHF o DPO más allá del ajuste supervisado sobre las lecciones generadas.
 
 ## Capacidades
 
-- Generacion de letras originales en ingles a partir de una descripcion breve de estilo, tematica, tipo de voz y duracion.
-- Planificacion estructurada de canciones: produce etiquetas de estilo (`TAGS`), tipo de voz (`VOCAL`), parametros tecnicos (`BPM · KEY · TIME · LENGTH`), un plan seccion a seccion con energia de 1 a 10 (`PLAN`) y un resumen (`BRIEF`).
-- Salida en formato delimitado por bloques, disenada para ser consumida directamente por un generador de musica por IA.
-- Conversacion multi-turno mediante plantilla de chat (compatible con `apply_chat_template` y con el endpoint `/v1/chat/completions` de llama.cpp).
-- Modo thinking configurable (`enable_thinking`), que la model card recomienda desactivar para esta tarea.
-- Capacidad multimodal heredada de Gemma 4 E4B it (entrada de imagen y texto), aunque la model card no documenta casos de uso de vision para songwriting.
-- Restriccion explicita en el prompt de sistema: evitar letras de canciones reales y nombres de artistas.
-- No se documenta soporte de tool calling ni de razonamiento agente multi-paso en la informacion disponible.
+- Generación de planes de canción estructurados con los campos `TAGS`, `VOCAL`, `BPM · KEY · TIME · LENGTH`, `PLAN`, `BRIEF` y `LYRICS`.
+- Producción de letras originales en inglés ajustadas al estilo, tempo y estructura solicitados.
+- Planificación sección por sección con niveles de energía de 1 a 10.
+- Conversión de una petición en lenguaje natural en parámetros técnicos utilizables por un generador de música.
+- Generación de texto conversacional y seguimiento de instrucciones de sistema (system prompt).
+- Modo thinking configurable mediante etiquetas think, desactivable con `enable_thinking: false` (recomendado por el autor para esta tarea).
+- Capacidad de procesamiento de imagen y texto heredada del modelo base (tag `image-text-to-text`), aunque no se documenta su uso para la tarea de songwriting.
+- Escritura exclusivamente en inglés.
 
 ## Casos de uso
 
-- Preproduccion para generadores de musica por IA: el modelo actua como capa intermedia que traduce una idea vaga del usuario en etiquetas de estilo, tempo, tonalidad y letra, listas para alimentar un modelo text-to-music. La salida estructurada por bloques simplifica el parseo en el pipeline.
-- Prototipado rapido de canciones en estudios pequenos: con unos 15 segundos por letra (segun la model card) y 5,3 GB en Q4_K_M, un compositor puede iterar decenas de variaciones de estilo y estructura en una sola sesion sobre una GPU de consumo.
-- Herramientas de escritura asistida para letristas: el bloque `PLAN` con energia por seccion sirve como guion de composicion (intro, verso, estribillo, puente) que el autor humano puede editar antes de escribir la version final.
-- Generacion de briefs musicales para bibliotecas de sincronizacion o produccion publicitaria: a partir de una descripcion de marca o escena, el modelo entrega un brief coherente con duracion, tempo y tono vocal ajustables, agilizando la revision con el cliente.
-- Integracion en API de servicio: al exponerse mediante `llama-server` con el endpoint compatible con OpenAI, puede conectarse a una interfaz web o a un bot que reciba peticiones de usuarios y devuelva el paquete completo de cancion.
-- Educacion musical y analisis de estilos: usando el conocimiento factual de Wikipedia y MusicBrainz incorporado en el entrenamiento, puede explicar y aplicar convenciones de genero (instrumentacion tipica, rangos de BPM, compases habituales) al planificar una pieza nueva.
-- Generacion de variaciones tematicas controladas: modificando la peticion (cambio de voz, de tonalidad o de duracion) se obtienen versiones alternativas de una misma idea manteniendo coherencia estilistica, util para entregar varias opciones a un cliente.
+- Preproducción musical automatizada: el modelo recibe una idea breve del usuario y devuelve un brief completo (tags, tempo, tonalidad, estructura) que alimenta directamente un generador de música por IA como Suno o Udio.
+- Generación de letras originales para maquetas: útil para compositores que necesitan borradores de letra en inglés ajustados a un estilo y una estructura definidos, sin riesgo de plagio de letras existentes.
+- Herramientas de creación musical para no músicos: una interfaz puede enviar la descripción del usuario al modelo y presentar el plan y la letra como resultado editable antes de la síntesis.
+- Prototipado rápido de catálogos musicales: permite generar decenas de briefs de canciones en distintos estilos y tempos para evaluar direcciones creativas antes de producir audio.
+- Integración en pipelines de generación musical por API: el endpoint compatible con OpenAI (`/v1/chat/completions`) facilita su incorporación en servicios backend que orquestan generación de letra y audio.
+- Asistencia a productores en bloqueos creativos: dado un estilo y una emoción, el modelo propone estructura, energía por sección y letra, sirviendo como punto de partida para el trabajo humano.
+- Despliegue local en estaciones de trabajo: con la cuantización Q4_K_M (5,3 GB) puede ejecutarse en un portátil o equipo de escritorio con GPU de consumo para generar canciones en unos 18 segundos por petición.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta un dato de rendimiento práctico: aproximadamente 18 segundos por canción con la cuantización Q4_K_M en una NVIDIA DGX Spark usando llama.cpp.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,5-6 GB con Q4_K_M (5,3 GB de pesos mas overhead de contexto), unos 8,5-9 GB con Q8_0 y 16-18 GB con BF16 en safetensors o GGUF.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para Q4_K_M (RTX 3060 Ti, RTX 4060 Ti, RTX 4070); 12-16 GB para Q8_0 (RTX 4070 Ti, RTX 4080); 24 GB o mas para BF16 (RTX 4090, A100 40 GB, H100). El ajuste se entreno en una NVIDIA DGX Spark, lo que confirma viabilidad en hardware compacto.
-- Cabe en GPU de consumo: si, en configuraciones desde 8 GB de VRAM con la cuantizacion Q4_K_M y `-ngl 99` para descargar todas las capas en GPU.
-- Opciones de despliegue: llama.cpp (`llama-server`, con `--jinja` para la plantilla de chat y soporte de descarga directa desde Hugging Face con `-hf`), el CLI `kera serve` del propio autor, y transformers con `AutoModelForCausalLM` en bfloat16. No se documenta soporte explicito de vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: la model card indica aproximadamente 15 segundos por letra, sin especificar el hardware exacto de la medicion. No se publican cifras de tokens por segundo.
+- VRAM estimada para inferencia: unos 5,3 GB con Q4_K_M, unos 8 GB con Q8_0 y unos 15-16 GB con BF16.
+- GPU recomendadas: NVIDIA DGX Spark (referencia del autor), A100 o H100 para despliegues de alta concurrencia en BF16; RTX 4090 o RTX 3090 para Q8_0 y BF16.
+- Cabe en GPU de consumo: sí, la cuantización Q4_K_M funciona en tarjetas con 6-8 GB de VRAM; Q8_0 requiere alrededor de 8-10 GB.
+- Opciones de despliegue: llama.cpp (`llama-server`), transformers con `AutoModelForCausalLM`, y cualquier runtime compatible con GGUF u OpenAI-compatible endpoints.
+- Latencia y throughput: aproximadamente 18 segundos por canción en Q4_K_M sobre DGX Spark con llama.cpp; no se dispone de datos de throughput para otros hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kera Songwriter (este) | ~8B | 16.384 | Songwriting y planificacion musical, solo ingles | Apache 2.0 | Hugging Face, GGUF y safetensors |
-| Gemma 4 E4B it (base) | ~8B | no disponible | Modelo generalista multimodal | Terminos de Gemma (Google DeepMind) | Hugging Face |
-| Modelos generalistas de ~7-8B (p. ej. familia Llama o Qwen) | 7-8B | variable | Proposito general, requieren prompting elaborado para songwriting | variable | Hugging Face |
+| Kera Songwriter E4B | ~8B | 16.384 | Songwriting y planificacion musical | Apache 2.0 | Hugging Face (safetensors, GGUF, LoRA) |
+| Google Gemma 4 E4B it (base) | ~8B | no disponible | Proposito general, multimodal | Gemma license | Hugging Face |
+| Modelos genericos de ~7-8B (p. ej. familias Llama o Mistral) | 7-8B | variable | Proposito general | variable | Hugging Face |
 
-La comparativa directa con alternativas especializadas en songwriting no esta disponible en la informacion proporcionada. Frente a su modelo base, Kera Songwriter anade la estructura de salida fija y el sesgo hacia planificacion musical, a costa de perder generalidad y de limitarse al ingles.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de este modelo con alternativas especializadas en songwriting, ya que no se han publicado resultados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Solo escribe en ingles; no se documenta soporte de castellano ni de otros idiomas.
-- La model card advierte explicitamente de que se revisen las letras antes de publicar una cancion; el modelo puede producir contenido inapropiado o de calidad desigual.
-- Riesgo de alucinacion en datos factuales musicales (BPM, tonalidades, atribuciones de estilo), ya que el conocimiento procede de un corpus derivado de Wikipedia y MusicBrainz y no de una verificacion en tiempo real.
-- Los datos de entrenamiento se generaron con Claude Sonnet 5.5 a partir de hechos de terceros; la calidad del ajuste depende de esa sintesis y no se documenta una evaluacion cuantitativa.
-- Aunque el prompt de sistema prohibe usar letras reales y nombres de artistas, no hay garantia tecnica de que el modelo no genere fragmentos reminiscentes de obras existentes; conviene aplicar filtros de similitud en produccion.
-- El contexto recomendado es de 16.384 tokens; peticiones muy largas o conversaciones multi-turno extensas pueden degradar la calidad.
-- La licencia Apache 2.0 del ajuste no exime de verificar las condiciones del modelo base Gemma 4 de Google DeepMind si se redistribuye o se usa comercialmente a gran escala.
-- No se documentan evaluaciones de sesgo; al estar entrenado principalmente con datos musicales occidentales (Wikipedia y MusicBrainz), es probable un sesgo hacia generos y convenciones anglosajonas.
-- El repositorio tiene un volumen de descargas bajo (685) y un unico like, por lo que la validacion comunitaria es escasa.
+- El modelo escribe exclusivamente en inglés; no soporta otros idiomas.
+- Riesgo de alucinación en hechos musicales o referencias a estilos; el autor recomienda revisar las letras antes de publicar una canción.
+- Aunque el entrenamiento evitó letras reales, no se garantiza que las salidas no puedan reproducir fragmentos de material existente; conviene una revisión manual.
+- El modelo está diseñado para planificación y letra, no para síntesis de audio; requiere un generador de música externo para producir sonido.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 tiene su propia licencia de Google DeepMind que debe respetarse en la distribución y el uso.
+- El modo thinking debe desactivarse para la tarea recomendada; dejarlo activado puede degradar la calidad o el formato de la salida.
+- No se han publicado evaluaciones formales de calidad musical ni de fidelidad estilística, por lo que el rendimiento en producción debe validarse empíricamente.
+- El repositorio tiene pocas descargas (821) y un único like en el momento de la consulta, lo que indica una validación comunitaria limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Vortexal2/kera-songwriter-e4b
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Repositorio de llama.cpp (despliegue GGUF): https://github.com/ggerganov/llama.cpp
 - Wikipedia (fuente de datos, CC BY-SA 4.0): https://www.wikipedia.org
-- MusicBrainz: https://musicbrainz.org
-- AcousticBrainz: https://acousticbrainz.org
+- MusicBrainz (fuente de datos, CC0): https://musicbrainz.org
+- AcousticBrainz (fuente de datos, CC0): https://acousticbrainz.org
+- llama.cpp (runtime GGUF): https://github.com/ggerganov/llama.cpp

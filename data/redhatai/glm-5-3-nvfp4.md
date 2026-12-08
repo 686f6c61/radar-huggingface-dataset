@@ -2,101 +2,102 @@
 
 ## Resumen
 
-GLM-5.3-NVFP4 es un checkpoint cuantizado en NVFP4 del modelo zai-org/GLM-5.3, publicado por Red Hat AI (RedHatAI). Se trata de una compresion a 4 bits (formato FP4 E2M1) tanto de pesos como de activaciones, disenada especificamente para inferencia sobre hardware Blackwell (B200). El modelo base es un transformer de tipo MoE con atencion dispersa (arquitectura GlmMoeDsaForCausalLM) de aproximadamente 435.000 millones de parametros totales, orientado a generacion de texto, razonamiento y codigo.
+GLM-5.3-NVFP4 es un checkpoint cuantizado en NVFP4 (FP4 E2M1) del modelo zai-org/GLM-5.3, publicado por RedHatAI con el objetivo de reducir el coste de memoria y aumentar el rendimiento de inferencia en hardware Blackwell sin sacrificar de forma apreciable la calidad del modelo original. Se trata de un modelo de lenguaje de gran escala con arquitectura GlmMoeDsaForCausalLM (mezcla de expertos con atención dispersa), 435.002.791.154 parámetros totales y pesos en formato compressed-tensors, pensado para servirse con vLLM.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de escala frontier con un consumo de memoria drasticamente reducido frente al checkpoint original en FP8, manteniendo una recuperacion de calidad superior al 95% en la mayoria de benchmarks de razonamiento e instrucciones. El checkpoint esta empaquetado en formato compressed-tensors y se sirve con vLLM, con soporte para decodificacion especulativa mediante un draft model DSpark.
+La relevancia de esta ficha radica en que demuestra una ruta práctica para desplegar un modelo de más de 400.000 millones de parámetros en FP4 con decodificación especulativa (método mtp o DSpark), manteniendo una recuperación de precisión respecto a la línea base FP8 superior al 98% en la mayoría de benchmarks evaluados. El modelo base está entrenado principalmente en inglés y chino, y la licencia es propia (glm-5.3), lo que condiciona su uso comercial.
 
-El modelo esta disponible bajo la licencia glm-5.3 (etiquetada como "other"), soporta ingles y chino, y su repo ocupa 1353,1 GB en Hugging Face. Es una opcion practica para despliegues en produccion que necesiten razonamiento matemático y agéntico de alto nivel con hardware de ultima generacion.
+El checkpoint está optimizado para GPUs Blackwell (B200) y se distribuye con instrucciones de despliegue concretas para vLLM, incluyendo tensor-parallel-size 4, caché KV en fp8_e4m3 y un parser de razonamiento específico (glm45).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | GlmMoeDsaForCausalLM (transformer MoE con atencion dispersa) |
-| Parametros totales | 435.002.791.154 (~435B) |
-| Parametros activos | no disponible |
+| Arquitectura | GlmMoeDsaForCausalLM (MoE con atención dispersa) |
+| Parámetros totales | 435.002.791.154 |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (FP4 E2M1) en pesos y activaciones; capas no-MoE re-cuantizadas a su precision original; escalado de dos niveles |
-| Idiomas soportados | en, zh |
+| Tipos de cuantización | NVFP4 (FP4 E2M1) en pesos y activaciones; capas no-MoE recuantizadas a su precisión original; caché KV fp8_e4m3 en despliegue |
+| Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | glm-5.3 (other) |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Formato de pesos | safetensors, compressed-tensors NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3 emplea una arquitectura MoE con atencion dispersa (DSA), implementada en la clase GlmMoeDsaForCausalLM. El checkpoint NVFP4 no modifica la topologia del modelo: aplica cuantizacion de pesos y activaciones a FP4 (E2M1) con escalado de dos niveles, manteniendo las capas no-MoE en su precision original para preservar calidad. La calibracion se realizo con muestras `perfectblend` y observadores de tipo imatrix expandido, usando LLM Compressor con descompresion/compresion por capas experimental.
+El modelo sigue la arquitectura GlmMoeDsaForCausalLM, una variante de mezcla de expertos (MoE) con atención dispersa (DSA) del linaje GLM. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base; estos datos corresponden a zai-org/GLM-5.3 y no se reproducen en la model card del checkpoint cuantizado.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. La innovacion tecnica destacable es la propia cuantizacion NVFP4 optimizada para Blackwell, junto con el soporte de decodificacion especulativa mediante el draft model DSpark y el parser de razonamiento `glm45`.
+La innovación técnica de este checkpoint es el proceso de cuantización: se emplea LLM Compressor con compresión/descompresión por capas experimental, un esquema NVFP4 con calibración `perfectblend` y observadores imatrix expandidos. Las capas no-MoE se recuantizan a su precisión original para preservar calidad. El resultado es un checkpoint en formato compressed-tensors compatible con vLLM, con soporte de decodificación especulativa mediante el método mtp (5 tokens) o el draft model DSpark (8 tokens).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento matematico de alto nivel (MATH-500, AIME 2025, GSM8K Platinum).
-- Razonamiento cientifico y de dominio (GPQA Diamond).
-- Generacion y resolucion de codigo en tareas de ingenieria de software (SWE-bench Verified).
-- Seguimiento estricto de instrucciones a nivel de prompt (IFEval).
-- Modo de razonamiento con parser dedicado (`glm45`), que separa el razonamiento interno de la respuesta final.
-- Decodificacion especulativa con draft model DSpark y MTP (multi-token prediction).
-- Compatible con endpoints (tag `endpoints_compatible`).
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento matemático de varios pasos (GSM8K Platinum, MATH-500, AIME 2025).
+- Razonamiento científico y de conocimiento experto (GPQA Diamond, MMLU-Pro).
+- Seguimiento estricto de instrucciones (IFEval prompt-level strict).
+- Modo de razonamiento explícito, gestionado en despliegue mediante el parser `glm45`.
+- Decodificación especulativa integrada para acelerar la generación.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y multi-step reasoning: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo resuelve problemas de competicion (AIME 2025, MATH-500) con precision superior al 89%, adecuado para tutores automaticos o verificacion de soluciones paso a paso.
-- Ingenieria de software automatizada: con un 76,2% en SWE-bench Verified, puede integrarse en pipelines de resolucion de issues y generacion de parches sobre repositorios reales.
-- Agentes de codigo en produccion: el soporte de decodificacion especulativa y el parser de razonamiento permiten desplegar agentes multi-paso con latencia controlada en vLLM.
-- Evaluacion cientifica automatizada: su rendimiento en GPQA Diamond (90,4%) lo hace util para responder preguntas de nivel experto en dominios cientificos.
-- Asistentes conversacionales bilingues en y zh: cobertura nativa de ambos idiomas para atencion al cliente o soporte tecnico en mercados angloparlantes y chinos.
-- Generacion de contenido estructurado con instrucciones estrictas: el 85,7% en IFEval sugiere robustez en tareas de formato controlado, como generacion de JSON o plantillas.
-- Despliegue de alto rendimiento en clusters Blackwell: la cuantizacion NVFP4 reduce el footprint de memoria, permitiendo servir el modelo con tensor-parallel-size 4 en 4xB200.
+- Razonamiento matemático asistido: el modelo obtiene 96,60% en MATH-500 y 92,50% en AIME 2025, por lo que resulta adecuado para tutores o verificadores de problemas matemáticos donde se requiere precisión de varios pasos y se puede aprovechar el modo de razonamiento con parser glm45.
+- Generación de código y resolución de problemas técnicos: aunque no se publican resultados en HumanEval, el perfil de razonamiento y el contexto conversacional permiten integrarlo en asistentes de programación servidos con vLLM y decodificación especulativa para reducir latencia.
+- Evaluación automatizada de conocimiento experto: con 90,40% en GPQA Diamond y 87,66% en MMLU-Pro, sirve para pipelines de QA científico y auditoría de respuestas técnicas en inglés.
+- Atención al cliente bilingüe inglés-chino: el modelo soporta ambos idiomas de forma nativa y mantiene conversaciones multi-turno; el despliegue con caché KV fp8_e4m3 y tensor-parallel 4 permite servir varias sesiones concurrentes.
+- Despliegue en infraestructura Blackwell con FP4: al estar optimizado para B200 y vLLM, encaja en clústeres que buscan maximizar throughput por GPU reduciendo el peso en memoria frente a FP8.
+- Generación aumentada por recuperación (RAG) en entornos con presupuesto de memoria ajustado: la cuantización NVFP4 reduce el footprint del checkpoint de 435.000 millones de parámetros, facilitando su integración en servicios con requisitos estrictos de VRAM.
+- Aceleración de inferencia con decodificación especulativa: el uso del draft model DSpark o del método mtp permite aumentar la tasa de tokens por petición en cargas de razonamiento matemático, según la evaluación de rendimiento publicada.
 
 ## Benchmarks y rendimiento
 
-Evaluacion realizada con lighteval sobre vLLM en 4xB200, temperatura 1.0, parser `glm45` y KV cache FP8 E4M3. La recuperacion es relativa al modelo base ejecutado en el mismo harness.
+Resultados publicados en la model card, evaluados con lighteval sobre un servidor vLLM en 4xB200, temperatura 1.0, parser glm45 y caché KV FP8 E4M3. La recuperación es relativa al modelo base zai-org/GLM-5.3 en FP8.
 
-| Categoria | Benchmark | GLM-5.3-NVFP4 | GLM-5.3 (FP8) | Recuperacion |
+| Categoría | Benchmark | GLM-5.3-NVFP4 | GLM-5.3 (FP8) | Recuperación |
 |---|---|---|---|---|
-| Seguimiento de instrucciones | IFEval (prompt-level strict) | 85,70% | 89,77% | 95,5% |
-| Razonamiento | GSM8K Platinum (strict-match) | 96,69% | 97,52% | 99,1% |
-| Razonamiento | MATH-500 (pass@1) | 96,27% | 95,07% | 101,3% |
-| Razonamiento | AIME 2025 (pass@1) | 89,58% | 92,50% | 96,8% |
-| Razonamiento | GPQA Diamond (pass@1) | 90,40% | 92,42% | 97,8% |
-| Codigo | SWE-bench Verified | 76,2% | 77,2% | 98,7% |
+| Seguimiento de instrucciones | IFEval (prompt-level strict) | 89,83% | 90,76% | 99,0% |
+| Razonamiento | GSM8K Platinum (strict-match) | 97,13% | 97,27% | 99,9% |
+| Razonamiento | MATH-500 (pass@1) | 96,60% | 95,53% | 101,1% |
+| Razonamiento | AIME 2025 (pass@1) | 92,50% | 92,92% | 99,6% |
+| Razonamiento | GPQA Diamond (pass@1) | 90,40% | 92,26% | 98,0% |
+| Conocimiento | MMLU-Pro (accuracy) | 87,66% | 87,69% | 100,0% |
 
-La model card incluye ademas una grafica de rendimiento (interactividad, throughput agregado y tasa de peticiones completadas) sobre el dataset `math_reasoning` con decodificacion especulativa, aunque no se proporcionan cifras numericas en texto.
+La model card incluye además una gráfica de rendimiento (interactividad y throughput agregado) sobre el dataset `math_reasoning` con decodificación especulativa, pero no se proporcionan cifras numéricas en el texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo pesa 1353,1 GB, lo que da una referencia del espacio en disco necesario. La inferencia requiere multiples GPUs de alta gama.
-- GPU recomendadas: NVIDIA B200 (hardware objetivo de NVFP4), configuracion de referencia 4xB200 con tensor-parallel-size 4.
-- GPU de consumo: no cabe en GPUs consumer (RTX 4090, etc.) dado el tamano del modelo (~435B parametros).
-- Despliegue: vLLM con `--trust-remote-code`, `--kv-cache-dtype fp8_e4m3`, `--reasoning-parser glm45` y `--tensor-parallel-size 4`. Soporte de decodificacion especulativa via MTP o DSpark.
-- Latencia y throughput: no se proporcionan cifras numericas; la model card remite a una grafica sobre `math_reasoning`.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 1.353,1 GB, lo que da una referencia del tamaño de los pesos distribuidos.
+- GPU recomendadas: NVIDIA Blackwell (B200), según la evaluación publicada en 4xB200 y la optimización declarada para inferencia Blackwell.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño del modelo y el requisito de NVFP4 apuntan a hardware de centro de datos.
+- Opciones de despliegue: vLLM con `--tensor-parallel-size 4`, `--kv-cache-dtype fp8_e4m3`, `--reasoning-parser glm45`, `--chat-template-content-format string` y `--trust-remote-code`; decodificación especulativa con `mtp` (5 tokens) o DSpark (8 tokens).
+- Latencia y throughput: la model card publica una gráfica de interactividad y throughput agregado sobre `math_reasoning`, sin cifras numéricas en el texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros totales | Cuantización | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RedHatAI/GLM-5.3-NVFP4 | ~435B | NVFP4 (FP4 E2M1) | no disponible | glm-5.3 (other) | Hugging Face |
-| zai-org/GLM-5.3 | ~435B | FP8 (baseline) | no disponible | glm-5.3 (other) | Hugging Face |
-| RedHatAI/GLM-5.3-speculator.dspark | no disponible | no disponible | no disponible | no disponible | Hugging Face (draft model) |
+| RedHatAI/GLM-5.3-NVFP4 | 435.002.791.154 | NVFP4 (pesos y activaciones) | no disponible | glm-5.3 | Hugging Face |
+| zai-org/GLM-5.3 | no disponible | FP8 (línea base de evaluación) | no disponible | glm-5.3 | Hugging Face |
+| RedHatAI/GLM-5.3-speculator.dspark | no disponible (modelo draft) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos de benchmarks de modelos alternativos de la misma categoría en la información proporcionada, por lo que la comparación de rendimiento se limita a la recuperación frente a la línea base FP8.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad respecto al baseline FP8: entre 0,9% y 4,5% segun el benchmark; el mayor deterioro se observa en IFEval (95,5% de recuperacion) y AIME 2025 (96,8%).
-- Idiomas limitados a ingles y chino; no hay soporte declarado de castellano.
-- Riesgo de alucinacion inherente a modelos de gran escala, no cuantificado en la model card.
-- La cuantizacion NVFP4 esta optimizada para hardware Blackwell; el rendimiento en otras arquitecturas no esta documentado.
-- Licencia "other" (glm-5.3): es necesario revisar los terminos concretos antes de uso comercial.
-- Requiere `--trust-remote-code` en vLLM, lo que implica ejecutar codigo del repositorio.
-- El checkpoint depende de la pila de vLLM y compressed-tensors; no se documenta soporte en llama.cpp u otros motores.
-- No se dispone de informacion sobre sesgos especificos ni sobre la longitud de contexto maxima.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está evaluado y no se garantiza.
+- Riesgo de alucinación inherente a los modelos de lenguaje de gran escala; los benchmarks de conocimiento no eliminan este riesgo en producción.
+- La licencia es propia (glm-5.3, etiquetada como "other"), por lo que es necesario revisar sus términos antes de cualquier uso comercial.
+- La cuantización NVFP4 introduce una pérdida de precisión medible: la recuperación cae al 98,0% en GPQA Diamond y al 99,0% en IFEval respecto a FP8.
+- El despliegue requiere `--trust-remote-code`, lo que implica ejecutar código del repositorio y debe evaluarse en entornos de seguridad estrictos.
+- El checkpoint está optimizado para hardware Blackwell; su rendimiento en otras generaciones de GPU no está documentado.
+- No se detallan en la información disponible los sesgos conocidos del modelo base ni las limitaciones de longitud de contexto.
+- El tamaño del repositorio (1.353,1 GB) exige planificación de almacenamiento y transferencia considerables.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RedHatAI/GLM-5.3-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/RedHatAI/GLM-5.3-NVFP4
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3
-- Draft model DSpark: https://huggingface.co/RedHatAI/GLM-5.3-speculator.dspark
+- Modelo draft para decodificación especulativa: https://huggingface.co/RedHatAI/GLM-5.3-speculator.dspark
 - LLM Compressor: https://github.com/vllm-project/llm-compressor
-- Documentacion de observadores imatrix: https://docs.vllm.ai/projects/llm-compressor/en/latest/guides/observers/#imatrix-observer
-- lighteval: https://github.com/huggingface/lighteval
+- Documentación de observadores imatrix: https://docs.vllm.ai/projects/llm-compressor/en/latest/guides/observers/#imatrix-observer
+- Lighteval: https://github.com/huggingface/lighteval

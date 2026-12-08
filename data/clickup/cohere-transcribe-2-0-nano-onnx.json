@@ -1,0 +1,102 @@
+{
+  "schema": 2,
+  "id": "clickup/cohere-transcribe-2.0-nano-onnx",
+  "slug": "clickup-cohere-transcribe-2-0-nano-onnx",
+  "author": "clickup",
+  "url": "https://huggingface.co/clickup/cohere-transcribe-2.0-nano-onnx",
+  "created_at": "2026-12-08T10:33:04.000Z",
+  "updated_at": "2026-12-08T10:33:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnx",
+  "languages": [
+    "ar",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "vi",
+    "zh"
+  ],
+  "tags": [
+    "onnx",
+    "cohere",
+    "speech-recognition",
+    "word-timestamps",
+    "automatic-speech-recognition",
+    "ar",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "vi",
+    "zh",
+    "base_model:CohereLabs/cohere-transcribe-2.0-nano",
+    "base_model:quantized:CohereLabs/cohere-transcribe-2.0-nano",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 494981003,
+  "storage_human": "495 MB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-2.0-nano",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ClickUp™ | Maximize productivity • Software, AI, and humans converge",
+      "url": "https://clickup.com/",
+      "snippet": "One Workspace built to think and work ClickUp connects your work, knowledge, and conversations to AI that can find answers, take …Read more"
+    },
+    {
+      "title": "ClickUp™ | L’appli de tout votre travail",
+      "url": "https://clickup.com/fr-FR",
+      "snippet": "Les organisations ont économisé 92 400 heures avec ClickUp, réduisant le travail manuel et regagnant en productivité à grande …Read more"
+    },
+    {
+      "title": "ClickUp",
+      "url": "https://clickup.app.link/v4vtkbtqHib",
+      "snippet": "Built for teams of all sizes and industries, ClickUp is a powerful productivity platform that helps teams manage tasks, workflows, …Read more"
+    },
+    {
+      "title": "ClickUp",
+      "url": "https://msteams.clickup.com/production/",
+      "snippet": "For more info or for help integrating Microsoft Teams with your ClickUp Account click here . If you don't already have an account, …Read more"
+    },
+    {
+      "title": "ClickUp - Télécharger et installer sur Windows | Microsoft Store",
+      "url": "https://apps.microsoft.com/detail/xpfmmjnl4wbkmp?hl=fr-FR&gl=FR",
+      "snippet": "ClickUp is the world’s first Converged AI Workspace, bringing together all work apps, data, and workflows. ClickUp eliminates all …Read more"
+    }
+  ]
+}

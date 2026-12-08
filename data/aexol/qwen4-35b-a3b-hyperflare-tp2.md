@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-HYPERFLARE-TP2 es un núcleo de inferencia preparado (prepared core) del modelo Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según la nomenclatura del checkpoint original. Lo publica el usuario aexol dentro del ecosistema Hyperflare, un motor de serving que empaqueta los pesos en un formato firmado y reproducible como grafos CUDA capturados, en lugar de un checkpoint convencional de Hugging Face.
+Qwen4-35B-A3B-HYPERFLARE-TP2 es un "core" de ejecución preparado por el usuario aexol para servir el modelo Qwen4-35B-A3B en formato NVFP4 sobre dos GPUs RTX PRO 6000 Blackwell con paralelismo tensorial 2. No se trata de un checkpoint de pesos al uso, sino de un paquete de runtime que contiene los pesos objetivo particionados para TP2, una tabla de "engram" compartida de 20,48 GB, y grafos CUDA, kernels y estado inicial capturados para ambos rangos. Está pensado para cargarse directamente con la herramienta `flare run` de la librería Flare.
 
-El repositorio no contiene pesos cargables por Transformers, vLLM o llama.cpp: es un artefacto de despliegue específico para dos GPUs NVIDIA Blackwell de clase SM120 (gb202), con paralelismo tensorial de tamaño 2, cuantización NVFP4 heredada del checkpoint base y una tabla PLE (n-gram embedding) de 20,5 GB en FP8 almacenada en RAM del host. El modelo base es local-inference-lab/Qwen4-35B-A3B-NVFP4, del que se declara una ventana de contexto de 1.048.576 tokens, vocabulario de 248.320 entradas y modo thinking habilitado por defecto.
+El modelo subyacente es Qwen4-35B-A3B, una arquitectura Mixture of Experts que, según los tags, emplea decodificación especulativa mediante MTP (multi-token prediction). El core habilita esta especulación con anchos de borrador de 1 a 6 y capacidad de borrador de 128, y está firmado criptográficamente por la identidad de producción `aexol` (4 firmas verificadas, `development: false`).
 
-Su relevancia es acotada pero concreta: documenta un caso real de empaquetado y cualificación de un MoE grande en un motor de inferencia alternativo, con mediciones de throughput (233 tok/s con concurrencia 1 y 1.253 tok/s con concurrencia 8 en dos RTX PRO 6000 Blackwell) y una lista explícita de lo que no está validado (decodificación especulativa desactivada, contexto largo no ejercitado, torre de visión sin preparar). Es, por tanto, más útil como referencia de ingeniería de despliegue que como modelo listo para producción.
+Es relevante porque demuestra un flujo de despliegue altamente optimizado para hardware Blackwell, con contexto de 1.048.576 tokens, 8 peticiones concurrentes y métricas de rendimiento medidas sobre el propio core. La licencia es "other" y el idioma declarado es inglés. El repositorio tiene 50 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), según tag `qwen4_moe`; núcleo empaquetado como grafos CUDA capturados por Hyperflare |
-| Parámetros totales | 35B declarados en el nombre; el payload de pesos por rango verificado es de 13.380.515.229 B (≈13,4 GB) y el metadato del core 15.171.178 B |
-| Parámetros activos | ≈3B (nomenclatura A3B del checkpoint base) |
-| Longitud de contexto | 1.048.576 tokens (declarada, no ejercitada) |
-| Tipos de cuantización | NVFP4 en los pesos del checkpoint base; tabla PLE compartida en FP8 con una escala por tabla; tag adicional `8-bit` |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` empaquetado como core Hyperflare firmado (no cargable por Transformers, vLLM ni llama.cpp); biblioteca `flare` |
-
-Otros datos técnicos declarados: vocabulario de 248.320 tokens, concurrencia preparada de 8, chunk de prefill de 4.096 tokens, despliegue `gb202-tp2` (2 rangos, SM120), tabla PLE de 20.480.458.752 B con 160.003.584 filas, firma con clave de desarrollo local `f44ed29c…d9c0aeb` en el namespace `local-development`.
+| Arquitectura | MoE (qwen4_moe) con decodificación especulativa MTP |
+| Parametros totales | 35B (según nombre); 18.173.546 en safetensors de metadatos; no disponible el desglose real del checkpoint base |
+| Parametros activos | 3B (según nombre A3B) |
+| Longitud de contexto | 1.048.576 tokens (`max_sequence_tokens`) |
+| Tipos de cuantizacion | NVFP4 (8-bit según tags), formato base NVFP4 |
+| Idiomas soportados | en (inglés) |
+| Licencia | other |
+| Formato de pesos | safetensors + payload propietario Flare (`weights/tp2/rank-0`, `rank-1`, `deployments/`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint base es un MoE de la familia Qwen4 con 35B parámetros totales y 3B activos, cuantizado a NVFP4 por local-inference-lab. Sobre ese material, aexol construye un «prepared core» mediante Ignition: los pesos se reorganizan en un layout específico para el motor Flare, se firman y se replican como grafos CUDA capturados que el runtime reproduce en dos GPUs Blackwell con paralelismo tensorial de mundo 2. El core incluye un metadato de 15,1 MB y un payload de pesos por rango de 13,4 GB, más una tabla PLE compartida de 20,5 GB en FP8 con una única escala externa al payload (parche local FP8-PLE de 12 ficheros, +778/−115 líneas).
+El modelo base es Qwen4-35B-A3B, una arquitectura Mixture of Experts con 35B parámetros totales y 3B activos por token, según la nomenclatura del nombre. El checkpoint de referencia es `local-inference-lab/Qwen4-35B-A3B-NVFP4@42496ec4a707b56858943534cf3cd5b5aab93f15`, cuantizado en NVFP4. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
 
-No se documentan en la información disponible los datos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO). Sí se indica que el checkpoint incorpora una cabeza MTP (multi-token prediction) para decodificación especulativa, pero en este core está desactivada porque los expertos de esa cabeza se almacenan fusionados y sin cuantizar, un layout que la receta de preparación no describe; el core lleva `speculation=None`. También se señala que el `hidden_size` de Qwen4 es 2048, mientras que las implementaciones de combine+norm de HyperConnection en b12x están fijadas a 2560 (valor de Qwen3.8), por lo que esos puntos ejecutan matemática genérica de PyTorch fusionada por Inductor en lugar de un tile optimizado.
+La innovación principal de este repositorio no reside en el entrenamiento sino en el empaquetado de inferencia: captura 117 grafos CUDA por rango, una tabla de engram compartida de 20,48 GB, y geometría de caché con páginas de 64 tokens (811.008 B por página KV, 69.394.432 B por fila de estado, máximo 251.709 páginas). La decodificación especulativa MTP está preparada con anchos de borrador 1–6 y capacidad 128, con chunk de prefill de 4.096 tokens y vocabulario de 248.320 entradas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo thinking: el muestreo por defecto emite `reasoning_content` con etiquetas think, según la benchmark de serving del autor.
-- Generación de código: la suite de evaluación incluye un prompt de código Python y el modelo responde correctamente en streaming.
-- Resumen de documentos: se probó con un prompt de aproximadamente 2.300 tokens de summarization.
-- Listas estructuradas: se validó con un prompt de diez elementos.
-- Conversación multi-turno: el endpoint es compatible con OpenAI y soporta streaming.
-- Capacidades multilingües: no disponible (el campo de idiomas no está declarado).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible; el modo thinking está habilitado, pero no se documentan flujos de agente.
-- Visión: el checkpoint base parece incluir torre de visión, pero en este core está «unprepared for requests» y las entradas de imagen no se probaron.
-- Contexto largo: ventana declarada de 1.048.576 tokens, aunque ninguna petición de contexto largo fue servida durante la cualificación.
+- Generación de texto y razonamiento en inglés.
+- Procesamiento de imágenes: se ejercitaron peticiones con PNG de hasta 2048×2048 px (límite medido de 4.096 tokens de imagen = 16.384 parches, parche de 16 px, 4 parches por token de imagen).
+- Decodificación especulativa MTP con anchos de borrador 1–6, que acelera la generación.
+- Servicio HTTP compatible con OpenAI a través de `flare run` en el puerto configurado.
+- Concurrencia de hasta 8 peticiones simultáneas (cola de 32).
+- Contexto largo de hasta 1.048.576 tokens.
+- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Capacidades multilingües limitadas al inglés declarado.
 
 ## Casos de uso
 
-- Serving de chat con razonamiento en dos GPUs Blackwell: el core está preparado para concurrencia 8 y prefill de 4.096 tokens, con TTFT p50 de 9,6 ms a concurrencia 1 y 12,2 ms a concurrencia 8, lo que lo hace adecuado para asistentes interactivos con latencia baja en hardware gb202.
-- Generación de código en pipelines internos: la suite de cualificación incluye un prompt de código Python y el modelo responde en streaming a través de un endpoint compatible con OpenAI, lo que permite integrarlo en herramientas de revisión o autocompletado.
-- Resumen de documentos de tamaño medio: con prompts de ~2.300 tokens y una ventana declarada de más de un millón de tokens, encaja en flujos de resumen de informes, actas o documentación técnica, siempre que se validen primero las peticiones largas.
-- Evaluación de motores de inferencia alternativos: el repositorio documenta el procedimiento completo (runbook, comandos, fallos encontrados) y sirve como referencia para equipos que quieran replicar el empaquetado de un MoE en Hyperflare.
-- Pruebas de cuantización NVFP4 en producción: al partir de un checkpoint NVFP4 y añadir una tabla PLE en FP8, permite medir el impacto de estas precisiones en calidad y throughput sobre hardware Blackwell.
-- Despliegue en infraestructura alquilada (vast.ai u similar): las mediciones se tomaron en una VM con contenedor y dos RTX PRO 6000, un escenario reproducible para equipos sin clúster propio.
-- Investigación sobre decodificación especulativa: el core desactiva la cabeza MTP, por lo que sirve como caso base para comparar con versiones que sí la habiliten una vez resuelto el layout de expertos fusionados.
+- **Resumen de documentos extensos**: con 1.048.576 tokens de contexto, el modelo puede ingerir libros técnicos, expedientes o bases de código completas en una sola pasada y generar resúmenes estructurados, aprovechando el chunk de prefill de 4.096 tokens para procesar entradas largas de forma eficiente.
+- **Atención al cliente en inglés**: el frontend compatible con OpenAI y la concurrencia de 8 peticiones permiten desplegar un chatbot multi-turno con TTFT medido de 12,3 ms (c=1) y 18,8 ms (c=8) en modo especulativo, adecuado para interacciones en tiempo real.
+- **Análisis de imágenes en pipelines de inspección**: el soporte de entrada de imagen hasta 2048×2048 px permite clasificar o describir capturas en flujos automatizados, aunque la corrección por encima de 256² no se validó.
+- **Generación de código asistida**: el conjunto de pruebas medidas incluye prompts de código, y el throughput agregado de hasta 1.830,8 tok/s (cap-matched, c=8) lo hace viable para autocompletado y generación en IDE con backend centralizado.
+- **Servicio de inferencia de alto rendimiento en dos GPUs**: el core está particionado para TP2 y captura grafos para 8 slots, lo que permite montar un endpoint interno con latencia baja y throughput agregado superior a 1.500 tok/s sin necesidad de recompilar kernels.
+- **Prototipado de investigación con contexto masivo**: investigadores que necesiten evaluar modelos MoE con ventanas de un millón de tokens pueden desplegar este core en hardware Blackwell validado y comparar el efecto de la especulación MTP frente al baseline no especulativo (1,69× en c=1, 1,46× en c=8).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo proporciona mediciones de serving sobre un endpoint compatible con OpenAI, con streaming, muestreo por defecto y una suite de cuatro prompts (chat corto, código Python, resumen de ~2,3k tokens y lista de diez elementos), en un host con 2× NVIDIA RTX PRO 6000 Blackwell Workstation Edition (97.887 MiB cada una, compute capability 12.0), driver 615.71.09, en una VM de vast.ai dentro de un contenedor:
+Rendimiento medido sobre este core en 2× RTX PRO 6000 Blackwell, suite de 4 prompts (chat, código, resumen de ~2,3k tokens, lista), 2 repeticiones. `c=1` = 8 peticiones, `c=8` = 64 peticiones.
 
-| Concurrencia | Peticiones | Errores | Tokens de salida | Tiempo total | tok/s agregados | TTFT p50 | tok/s por petición (mediana) |
-|---|---|---|---|---|---|---|---|
-| 1 | 8 | 0 | 822 | 3,52 s | 233,3 | 9,6 ms | 235,0 |
-| 8 | 64 | 0 | 6.530 | 5,21 s | 1.252,8 | 12,2 ms | 160,8 |
+| Nivel | Baseline agregado | MTP agregado (cap-matched) | Mejora vs baseline | TTFT p50 (MTP) |
+|---|---|---|---|---|
+| c=1 | 233,3 tok/s | 395,2 tok/s | 1,69× | 12,3 ms |
+| c=8 | 1.252,8 tok/s | 1.830,8 tok/s | 1,46× | 18,8 ms |
 
-Fases de arranque medidas: verificación del core OK (4 firmas, 0,1 s), preparación del modelo OK (2 rangos, 0,6 s), asignación de memoria 27,7 GiB de GPU, carga de pesos 24,9 GiB en 4,3 s, arranque del servidor 0,7 s. El autor advierte que son mediciones de una sola ejecución en un host alquilado, tomadas mientras la subida del repositorio saturaba el enlace, y que constituyen una cualificación, no un benchmark ajustado.
+Contadores de aceptación de borradores: ancho 1 ofreció 0 y aceptó 0; ancho 2 ofreció 52 y aceptó 37; 7.899 borradores aceptados en 5.131 rondas (1,539 aceptados por ronda; 2,539 tokens medios aceptados por ronda). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 27,7 GiB de GPU asignados al modelo en la configuración cualificada (2 rangos), más 20,5 GB de tabla PLE en RAM del host con `--embedding-table-storage ram`.
-- GPU recomendadas: 2× NVIDIA RTX PRO 6000 Blackwell Workstation Edition (97.887 MiB cada una, SM120, compute capability 12.0), que es el hardware exacto de la cualificación. Se requiere arquitectura Blackwell de clase gb202 con paralelismo tensorial de mundo 2.
-- ¿Cabe en GPU de consumo? No hay datos para RTX 4090 u otras consumer; el core está preparado para SM120 y TP2, y el motor no soporta otras configuraciones según la información disponible.
-- Opciones de despliegue: exclusivamente el motor Flare (`library_name: flare`), con el comando `flare run aexol/Qwen4-35B-A3B-HYPERFLARE-TP2 --gpus 0,1 --max-concurrency 8 --embedding-table-storage ram --bypass-performance-check`. No es cargable por vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- Notas de despliegue: `--embedding-table-storage ram` evita la ruta en disco que requiere `io_uring`, habitualmente denegado por las políticas seccomp de los contenedores; `--bypass-performance-check` omite las comprobaciones de PCIe/IOMMU para TP>1 (existe `flare doctor` para ejecutarlas). La carga desde la caché local del host de exportación sí se cualificó; descargar los mismos ficheros desde este repositorio no se ha ejercitado todavía.
-- Latencia y throughput: TTFT p50 de 9,6 ms (concurrencia 1) y 12,2 ms (concurrencia 8); 233,3 tok/s agregados a concurrencia 1 y 1.252,8 tok/s a concurrencia 8 en el hardware indicado.
+- **GPUs**: 2× RTX PRO 6000 Blackwell (`gb202`), imprescindible para TP2; una sola GPU no puede cargar el core.
+- **VRAM**: el payload de pesos es de 47.543.280.328 B (~47,5 GB) repartido entre dos GPUs, más 662.829.406 B de deployments; la tabla de engram de 20,48 GB puede residir en RAM host con `--embedding-table-storage ram`, liberando presupuesto de dispositivo para pesos y caché KV.
+- **Memoria host**: recomendable al menos 20,48 GB de RAM para la tabla de engram si se usa almacenamiento en RAM.
+- **Cabe en GPU consumer**: no; requiere GPUs Blackwell profesionales y el particionado TP2.
+- **Despliegue**: exclusivamente mediante `flare run` (librería Flare); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- **Latencia y throughput**: TTFT p50 de 9,6 ms (baseline c=1) y 12,3 ms (MTP c=1); throughput agregado de hasta 1.830,8 tok/s (MTP c=8 cap-matched).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (MoE de ~35B con ~3B activos) ni resultados de calidad que permitan una comparación rigurosa. Como referencia estructural, el propio autor menciona Qwen3.8 (hidden_size 2560) en el contexto del kernel de HyperConnection, pero no aporta métricas comparativas.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-HYPERFLARE-TP2 | 35B totales / 3B activos | 1.048.576 | other | Hugging Face (50 descargas) |
+| Qwen4-35B-A3B-NVFP4 (base) | 35B totales / 3B activos | no disponible | no disponible | Hugging Face (referenciado) |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información sobre modelos comparables adicionales en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint de Hugging Face: los pesos están empaquetados como core firmado y solo los reproduce el motor Flare; Transformers, vLLM y llama.cpp no pueden cargarlo.
-- La decodificación especulativa está desactivada (`speculation=None`) porque la cabeza MTP del checkpoint almacena sus expertos fusionados y sin cuantizar, un layout que la receta no describe.
-- Un kernel fusionado es una ruta de referencia: el `hidden_size` 2048 de Qwen4 no coincide con el 2560 al que están fijadas las implementaciones de HyperConnection en b12x, por lo que esos puntos usan matemática genérica de PyTorch fusionada por Inductor; no se ejecutó comparación numérica contra un kernel de GPU.
-- El contexto de 1.048.576 tokens está declarado pero no ejercitado: no se sirvió ninguna petición de contexto largo.
-- La torre de visión no está preparada para peticiones y las entradas de imagen no se probaron.
-- `io_uring` está parcheado fuera en el host de cualificación; tanto el cargador de pesos b12x como el escritor de exportación de Heliopause caen a `pread`/`pwrite` posicionados cuando el contenedor rechaza `io_uring_setup`.
-- La firma usa una clave de desarrollo local: Flare reporta «Local development signer» / «Verified by no publisher». El autor indica que el repositorio es privado, aunque la licencia declarada es Apache 2.0; conviene verificar las condiciones reales de uso comercial antes de desplegar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la ruta de descarga desde Hugging Face no se ha probado; el propio autor la marca como no cualificada.
-- Riesgo de alucinación y sesgos: no disponible; no se aportan evaluaciones de calidad, sesgo ni seguridad.
-- Idiomas soportados: no disponible, lo que impide garantizar cobertura multilingüe en producción.
-- Las cifras de rendimiento proceden de una única ejecución en un host alquilado con el enlace de subida saturado; no deben tomarse como un benchmark ajustado ni extrapolarse a otros entornos.
+- **Licencia "other"**: no se especifican los términos exactos; es imprescindible revisar las condiciones antes de cualquier uso comercial.
+- **Idioma**: solo se declara inglés; el rendimiento en castellano u otros idiomas no está validado.
+- **Hardware cerrado**: el core está capturado para 2× RTX PRO 6000 Blackwell con TP2; no es portable a otras configuraciones sin regenerar los grafos.
+- **Concurrencia limitada**: los grafos se capturaron para 8 slots (`max_active`); superar esa concurrencia no está preparado.
+- **Verificación de firmas**: requiere aprobar explícitamente la clave `d2caf039…ec17c` y el namespace `aexol` con flags `--dangerously-*`; conviene ejecutar `flare inspect` antes de confiar en el core.
+- **Rendimiento no validado en thermals/clocks**: `--bypass-performance-check` salta la comprobación de rendimiento del host, lo que puede dar lugar a métricas distintas a las publicadas.
+- **Corrección de imagen**: solo se verificó la descripción correcta a 256²; por encima de esa resolución no se comprobó la exactitud.
+- **Riesgo de alucinación**: no se documentan evaluaciones de fiabilidad ni sesgos; al ser un modelo de 35B con 3B activos, cabe esperar limitaciones de conocimiento factual.
+- **Madurez**: 50 descargas y 0 likes, creado el 2026-12-04; ecosistema muy reciente y sin validación comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/aexol/Qwen4-35B-A3B-HYPERFLARE-TP2
-- Modelo base: https://huggingface.co/local-inference-lab/Qwen4-35B-A3B-NVFP4 (commit `42496ec4a707b56858943534cf3cd5b5aab93f15`)
-- Fork del motor: `aexol/hyperflare-inference`, commit upstream `cb191a9` (PR #709, «Unblock lossless KV compression across Ignition, selene-manager, and Helios Green Contexts»)
-- Recetas: `hyperflare-recipes` en `d248db6`
-- Runbook de procedimiento: `runbook-qwen4-35b-tp2.md` en el repositorio Hyperflare (no se proporciona URL directa)
-- Papers, blogs y demos adicionales: no disponible
+- [Hugging Face: aexol/Qwen4-35B-A3B-HYPERFLARE-TP2](https://huggingface.co/aexol/Qwen4-35B-A3B-HYPERFLARE-TP2)
+- [Checkpoint base: local-inference-lab/Qwen4-35B-A3B-NVFP4](https://huggingface.co/local-inference-lab/Qwen4-35B-A3B-NVFP4)
+- [publisher.json (clave pública de firma)](https://huggingface.co/aexol/Qwen4-35B-A3B-HYPERFLARE-TP2/blob/main/publisher.json)

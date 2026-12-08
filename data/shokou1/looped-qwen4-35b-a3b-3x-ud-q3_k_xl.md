@@ -2,101 +2,109 @@
 
 ## Resumen
 
-LOOPED Qwen4-35B-A3B 3X UD-Q3_K_XL es una distribución experimental del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Shokou1, que aplica una modificación de tipo *looped transformer* sobre la arquitectura original. La idea central es reutilizar el bloque de capas 20 a 23 (indexadas desde cero) ejecutándolo tres veces en lugar de una, compartiendo los pesos originales pero manteniendo cachés de atención y estados recurrentes independientes por pasada. El grafo resultante ejecuta 48 pasos de capa sobre los 40 niveles de parámetros originales.
+LOOPED-Qwen4-35B-A3B-3X-UD-Q3_K_XL es una distribución GGUF experimental del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Shokou1. No se trata de un modelo nuevo entrenado desde cero, sino de un parche de runtime para llama.cpp que hace ejecutar tres veces el bloque de capas intermedias 20–23 (indexadas desde cero) sobre los pesos originales congelados. El objetivo es medir si repetir ese bloque mejora la eficiencia de tokens en tareas de razonamiento y reparación de código sin reentrenar.
 
-El paquete se distribuye como GGUF cuantizado en formato UD-Q3_K_XL (unsoth dynamic), junto con un parche de runtime para llama.cpp, scripts de lanzamiento y trazas de verificación. Está pensado para inferencia local en GPU de consumo, concretamente en tarjetas con 24 GB de VRAM como la RTX 5090 Laptop empleada en las pruebas del autor. El modelo base es un MoE con 56.376.690.560 parámetros totales y arquitectura híbrida que combina atención QSA con capas Gated DeltaNet.
+El paquete incluye los pesos de texto cuantizados en UD-Q3_K_XL (una cuantización de tipo K-quant con mezcla de precisión por tensor generada con imatrix), el parche de runtime, los scripts de arranque y las trazas de prueba. El grafo resultante ejecuta 48 pasos de capa aunque solo almacena los 40 conjuntos de parámetros originales; las pasadas adicionales mantienen cachés de atención QSA e indexador separadas, así que el coste de memoria crece aunque los pesos no.
 
-La relevancia de esta ficha es acotada: se trata de un experimento de investigación sobre eficiencia de tokens, no de un modelo listo para producción. El propio autor reconoce que las pruebas realizadas solo cubren corrección de ejecución y reutilización de caché, sin evaluaciones pareadas de calidad ni de rendimiento en contexto largo. La licencia Apache 2.0 del modelo base se mantiene.
+Es relevante porque ejemplifica una línea de investigación poco explorada en modelos abiertos: el "looping" de capas como alternativa barata al escalado de parámetros. El autor reporta una mejora del 3,7 % en tokens de salida (8.557 frente a 8.888, incluyendo razonamiento) en un caso de reparación de código con los seis tests superados, aunque reconoce que no hay evaluación pareada de capacidad que demuestre una mejora de calidad significativa. La licencia Apache 2.0 y el soporte multimodal heredado del modelo base lo hacen atractivo para experimentación local en GPUs de 24 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con bloque looped (QSA + Gated DeltaNet), parche de runtime sobre llama.cpp |
-| Parámetros totales | 56.376.690.560 |
-| Parámetros activos | No disponible (el modelo base es A3B, pero el dato exacto de activos no se especifica) |
-| Longitud de contexto | No disponible (las pruebas usan 1.024 tokens) |
-| Tipos de cuantización | UD-Q3_K_XL (unsoth dynamic Q3_K_XL) |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer híbrido con mezcla de expertos (MoE), atención QSA y capas Gated DeltaNet; runtime con bucle 3x sobre capas 20–23 |
+| Parametros totales | 56.376.690.560 (56,4 B) según safetensors del modelo base |
+| Parametros activos | No disponible (el modelo base se denomina 35B-A3B, lo que sugiere ~3 B activos, pero no se confirma en la información) |
+| Longitud de contexto | No disponible de forma oficial; las pruebas del autor usan 1.024 y 2.048 tokens |
+| Tipos de cuantizacion | UD-Q3_K_XL (K-quant de 3 bits con mezcla de precisión e imatrix); existen variantes 2x-q4, 3x-q4 y 2x-q3 |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos fragmentos), con bloque MTP auxiliar incluido pero omitido en carga |
+| Formato de pesos | GGUF (llama.cpp); el proyector de visión se distribuye aparte en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un MoE con atención QSA (Qwen Sparse Attention) e indexador, más capas Gated DeltaNet con estado recurrente y convolucional. Sobre esta base, el parche looped hace que el bloque de cuatro capas en los índices 20 a 23 se ejecute tres veces en total. Cada pasada adicional dispone de su propia caché de clave/valor e índice QSA, así como de su propio estado recurrente y de convolución de Gated DeltaNet. El grafo ejecuta 48 pasos de capa pero solo almacena los 40 niveles de parámetros originales, por lo que el coste en memoria de pesos no crece con las pasadas.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos que combina atención QSA (con caché de claves/valores e indexador propios) y capas Gated DeltaNet con estado recurrente y convolucional. Sobre esa arquitectura, el parche de Shokou1 no entrena nada: congela los pesos y modifica el grafo de ejecución para que el bloque de cuatro capas en los índices 20–23 se recorra tres veces, dando 48 pasos de capa en total frente a los 40 originales. Cada pasada adicional mantiene su propia caché de atención y su propio estado recurrente, de modo que la memoria de estado crece de forma lineal con el número de pasadas.
 
-No hay entrenamiento adicional: los pesos están congelados y el experimento es puramente de inferencia. Se desactiva la decodificación especulativa MTP y se opera solo con texto. El autor reporta una prueba de reparación de código en la que la variante 3× Q4 y el modelo de una pasada pasan 6/6 tests, con una reducción del 3,7 % en tokens generados (8.557 frente a 8.888, incluyendo razonamiento). No se documentan datos de preentrenamiento, composición del dataset ni fases de RLHF/DPO para esta distribución, ya que hereda los del modelo base sin modificarlos.
+No hay información sobre el dataset de entrenamiento del modelo base en la documentación proporcionada, ni sobre si se aplicó RLHF o DPO. El autor indica que el experimento se realizó con pesos congelados, inferencia solo de texto y decodificación especulativa MTP desactivada; el bloque MTP auxiliar incluido en el archivo Q3 se omite al cargar. La innovación técnica principal es precisamente el bucle de capas como mecanismo de aumento de cómputo en inferencia sin aumentar el número de parámetros almacenados.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés y chino.
-- Razonamiento con modo de pensamiento (etiquetas think) heredado del modelo base, aunque el autor indica que la versión Q3 no ha sido evaluada con pares de capacidades con y sin thinking.
-- Reparación y generación de código, con una prueba empírica de 6/6 tests superados en un caso de reparación.
-- Soporte arquitectónico de entrada imagen-texto, pero sin proyector visual incluido ni pruebas de inferencia con imágenes en este paquete.
-- Reutilización de caché de prompt verificada en las pruebas de humo.
-- No se documenta soporte de tool calling ni de flujos de agente multi-paso en la información disponible.
-- Capacidades multilingües limitadas a en y zh según la model card.
+- Razonamiento multi-paso con modo de pensamiento (etiquetas think) en el modelo base; el autor señala que esta versión Q3 aún no tiene evaluación pareada del conmutador de modo pensamiento.
+- Reparación y generación de código; el caso de prueba reportado es una reparación de código MSW con seis tests.
+- Entrada de imagen junto a texto (image-text-to-text): el runtime conserva la ruta multimodal del modelo base cargando el proyector de visión oficial de Qwen4.
+- Reutilización de caché de prompt; las pruebas muestran coincidencia token a token en la reutilización de caché y tras una petición intermedia en chino.
+- Compatibilidad con endpoints (tag endpoints_compatible) y con llama.cpp.
+- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre eficiencia de tokens: el modelo sirve para reproducir el experimento de reparación de código y medir la reducción de tokens de salida con el bloque looped, comparando contra el modelo de una pasada en el mismo hardware.
-- Evaluación de arquitecturas looped en local: permite a un investigador probar el parche de llama.cpp en una GPU de 24 GB y analizar el comportamiento de las cachés QSA y Gated DeltaNet con distintas configuraciones de pasadas.
-- Reparación de código asistida en entornos con VRAM limitada: el paquete cabe en 24 GB y puede ejecutar tareas de corrección de tests unitarios, como demuestra la prueba de 6/6, aunque sin garantías de calidad general.
-- Experimentos de reutilización de caché: útil para estudiar cómo se comporta la caché de prompt al alternar peticiones en inglés y chino, un escenario ya validado en las pruebas de humo.
-- Docencia y divulgación técnica: sirve como ejemplo práctico de transformer looped con pesos compartidos y estados separados por pasada, con scripts de verificación incluidos.
-- Pruebas de compatibilidad de runtime: útil para validar el parche sobre revisiones concretas de llama.cpp y comprobar la carga del bloque MTP auxiliar omitido.
-- No es adecuado para atención al cliente, agentes autónomos ni producción multilingüe amplia, dado que no hay evaluaciones de calidad ni soporte documentado de tool calling.
+- Investigación sobre eficiencia de cómputo en inferencia: comparar el modelo con bucle 3x frente al de una pasada sobre el mismo caso de reparación de código para medir el ahorro de tokens de salida (3,7 % reportado) y el coste extra de estado.
+- Reparación de código asistida en local: el modelo puede resolver tareas tipo SWE con tests automatizados, adecuado para entornos con GPU de 24 GB donde no cabe un modelo mayor en precisión superior.
+- Experimentación con decodificación y caché: validar la reutilización de caché de prompt y el comportamiento del estado recurrente Gated DeltaNet con múltiples pasadas en pipelines de investigación.
+- Procesamiento de documentos con imagen y texto: gracias al proyector de visión heredado, se puede preguntar sobre capturas o diagramas renderizados, aunque la precisión OCR en dígitos de baja resolución es limitada.
+- Asistente conversacional bilingüe inglés-chino en despliegue local: útil para equipos que trabajan en ambos idiomas y quieren inferencia sin conexión.
+- Prototipado de agentes con contexto corto: con ventanas de 1.024–2.048 tokens verificadas, sirve para flujos de razonamiento acotados y pruebas de integración con llama.cpp.
+- Estudio de arquitecturas híbridas MoE + SSM: el modelo permite analizar cómo interactúan atención QSA y Gated DeltaNet bajo repetición de capas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta una prueba de humo y una prueba de reparación de código:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta métricas internas de su experimento:
 
-| Prueba | Resultado |
-|---|---|
-| Reparación de código (3× Q4 frente a 1×) | 6/6 tests en ambos; 8.557 frente a 8.888 tokens generados (−3,7 %) |
-| Prueba de humo, batch 1, contexto 1.024, RTX 5090 Laptop 24 GB | Respuestas correctas de capitales (Tokio, Pekín) en tres ejecuciones; salidas inglesas idénticas token a token tras reutilizar caché |
-| Pasos de capa | 40 (1×), 44 (2×), 48 (3×) |
-| Caché QSA KV + indexer | 25,00 MiB (1×), 27,50 MiB (2×), 30,00 MiB (3×) |
-| Estado GDN | 63,09 MiB (1×), 69,38 MiB (2×), 75,66 MiB (3×) |
+| Metrica | 1 pasada (referencia) | 3 pasadas (3x-q3) |
+|---|---|---|
+| Pasos de capa ejecutados | 40 | 48 |
+| Caché QSA KV + indexador (MiB) | 25,00 | 30,00 |
+| Estado GDN (MiB) | 63,09 | 75,66 |
+| Tokens de prompt en caché | 43 / 47 | 43 / 47 |
+| Tokens de salida en reparación de código (variante Q4) | 8.888 | 8.557 (-3,7 %) |
+| Tests superados (variante Q4) | 6/6 | 6/6 |
+
+Las pruebas de humo se ejecutaron en una RTX 5090 Laptop de 24 GB con CUDA 12.8, lote 1 y contexto 1.024. El autor advierte que estos datos solo verifican corrección de ejecución y reutilización de caché, no calidad ni rendimiento a contexto largo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor apunta a 24 GB de VRAM para la variante Q3; los pesos ocupan 28,8 GiB en disco y el runtime coloca los búferes principales del modelo en GPU con lecturas bajo demanda para los embeddings por capa.
-- GPU recomendadas: RTX 5090 Laptop (24 GB) validada en las pruebas; se asume compatibilidad con otras GPU de 24 GB o más, aunque no se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo de 24 GB; no hay datos para tarjetas de 16 GB o menos.
-- Opciones de despliegue: llama.cpp con el parche incluido (`llama-qwen4-loop.patch`), scripts `serve.py` y `verify.py`, y Docker con acceso a GPU NVIDIA. Se requiere Python 3.11+, Git y Docker; el recipe apunta por defecto a SM 120.
-- Latencia y throughput: no disponibles. Las pruebas se limitan a batch 1 y contexto 1.024, sin mediciones de velocidad publicadas.
+- VRAM estimada: el repositorio ocupa 30,9 GB, pero el autor etiqueta el modelo como apto para 24 GB de VRAM en su cuantización UD-Q3_K_XL; el estado adicional del bucle añade unos 17 MiB en caché QSA y 12,6 MiB en estado GDN respecto a una pasada.
+- GPU probada: RTX 5090 Laptop (24 GB) con CUDA 12.8.
+- GPU recomendadas: cualquier GPU consumer con 24 GB o más (RTX 3090, 4090, 5090); para mayor margen de contexto, A100 o H100.
+- Cabe en GPU consumer de 24 GB según el autor; por debajo de 24 GB no hay datos.
+- Despliegue: llama.cpp con el parche incluido y el script serve.py; opción --mmproj para el proyector de visión y --mmproj-cpu para mantenerlo en CPU si la GPU está llena.
+- Latencia y throughput: no disponibles; solo se documenta una prueba de humo con lote 1 y contexto 1.024.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LOOPED Qwen4-35B-A3B 3X UD-Q3_K_XL | 56.376.690.560 | No disponible | UD-Q3_K_XL | Apache 2.0 | GGUF + parche de runtime |
-| Qwen4-35B-A3B (base) | 56.376.690.560 | No disponible | Múltiples (incl. UD-Q3_K_XL) | Apache 2.0 | GGUF en unsoth |
-| Variantes looped 2× Q4, 3× Q4, 2× Q3 | Mismo base | No disponible | Q4 / Q3 | Apache 2.0 | Repos del mismo autor |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| LOOPED-Qwen4-35B-A3B-3X-UD-Q3_K_XL | 56,4 B totales (activos no disponibles) | No disponible (probado a 1.024–2.048) | Apache 2.0 | Runtime con bucle 3x, GGUF Q3, multimodal |
+| Qwen4-35B-A3B (base) | 56,4 B totales | No disponible | Apache 2.0 | Modelo original sin bucle; referencia del experimento |
+| Variantes Looped 2x-q4, 3x-q4, 2x-q3 | Mismo base | No disponible | Apache 2.0 | Mismo parche con distinto número de pasadas y cuantización |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes más allá de la prueba de reparación de código citada.
+No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas de la misma categoría; la comparación disponible es únicamente estructural y de licencia.
 
 ## Limitaciones y advertencias
 
-- No hay evaluaciones pareadas de calidad que demuestren mejora frente al modelo de una pasada; el autor lo indica explícitamente.
-- La reducción de tokens del 3,7 % procede de un único ejemplo de reparación de código y no es generalizable.
-- El paquete no incluye el proyector visual (`mmproj`); la inferencia con imágenes no está probada aunque la etiqueta indique image-text-to-text.
-- Solo se soportan inglés y chino; no hay cobertura multilingüe adicional.
-- El bloque MTP auxiliar se incluye en el GGUF pero se omite en carga, y la decodificación especulativa está desactivada.
-- Requiere aplicar un parche a una revisión concreta de llama.cpp (commit 59b7165), lo que limita la portabilidad y el mantenimiento.
-- Riesgo de alucinación y sesgos heredados del modelo base, no evaluados en esta distribución.
-- Uso comercial permitido por Apache 2.0, pero sin garantías de calidad para producción; conviene tratar el paquete como material de investigación.
-- El contexto probado es de solo 1.024 tokens; el comportamiento en contexto largo no está evaluado.
+- No hay evaluación pareada de capacidad que demuestre que el bucle mejora la calidad; el autor lo reconoce explícitamente.
+- La mejora de eficiencia reportada (3,7 % menos tokens) procede de un único caso de reparación de código con la variante Q4, no de esta Q3.
+- El modo de pensamiento (etiquetas think) no está evaluado en esta versión Q3.
+- La decodificación especulativa MTP está desactivada y el bloque MTP incluido en el archivo se ignora al cargar, por lo que no se aprovecha esa aceleración.
+- Solo se soportan inglés y chino; no hay cobertura documentada de otros idiomas.
+- La precisión OCR es limitada: dígitos de siete segmentos en baja resolución se leyeron incorrectamente (por ejemplo, "31" en lugar del valor real) en todas las variantes probadas.
+- El contexto verificado es corto (1.024–2.048 tokens); el comportamiento a contexto largo requiere evaluación separada.
+- Requiere el parche de llama.cpp incluido; no funciona con una build estándar sin modificaciones.
+- Riesgo de alucinación y sesgos del modelo base no documentados en la información disponible.
+- Aunque la licencia es Apache 2.0, el uso comercial del parche y del runtime debería validarse contra los términos del proyecto y del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Shokou1/LOOPED-Qwen4-35B-A3B-3X-UD-Q3_K_XL
-- Variante 2× Q4: https://huggingface.co/Shokou1/looped-qwen4-35b
-- Variante 3× Q4: https://huggingface.co/Shokou1/looped-qwen4-35b-3x-q4
-- Variante 2× Q3: https://huggingface.co/Shokou1/looped-qwen4-35b-2x-q3
-- Variante 3× Q3: https://huggingface.co/Shokou1/looped-qwen4-35b-3x-q3
-- GGUF original UD-Q3_K_XL (unsoth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3ef64303abd0e81681d257437fc35d1ab0d49519
-- Proyector visual Qwen4: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF-old/blob/139730111990ae9f6dee8c4660d15a3b7a127c95/mmproj-Qwen4-35B-A3B-BF16.gguf
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Modelo en Hugging Face: https://huggingface.co/Shokou1/LOOPED-Qwen4-35B-A3B-3X-UD-Q3_K_XL
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF original UD-Q3_K_XL (unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3ef64303abd0e81681d257437fc35d1ab0d49519
+- Informe técnico: https://huggingface.co/Shokou1/looped-qwen4-report
+- PDF del informe: https://huggingface.co/Shokou1/looped-qwen4-report/blob/main/paper.pdf
+- Repositorio GitHub: https://github.com/ShokouP/looped-qwen4
+- Colección Looped Qwen4-35B-A3B: https://huggingface.co/collections/Shokou1/looped-qwen4-35b-a3b-6b14dcff7612721c640595b9
+- Página del proyecto (Space): https://huggingface.co/spaces/Shokou1/Looped-Qwen4
+- Variante 2x-q4: https://huggingface.co/Shokou1/Looped-Qwen4-35B-A3B-2x-q4
+- Variante 3x-q4: https://huggingface.co/Shokou1/Looped-Qwen4-35B-A3B-3x-q4
+- Variante 2x-q3: https://huggingface.co/Shokou1/Looped-Qwen4-35B-A3B-2x-q3
+- Proyector de visión Qwen4 (BF16): https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF-old/blob/139730111990ae9f6dee8c4660d15a3b7a127c95/mmproj-Qwen4-35B-A3B-BF16.gguf

@@ -2,109 +2,86 @@
 
 ## Resumen
 
-El repositorio `mradermacher/Qwen3.8-27B-Fable-5-Coding-Distilled-i1-GGUF` es una recopilación de cuantizaciones en formato GGUF generadas por el usuario mradermacher a partir del modelo `khazarai/Qwen3.8-27B-Fable-5-Coding-Distilled`. No se trata, por tanto, de un modelo entrenado desde cero, sino de una redistribución optimizada para inferencia en CPU y GPU de consumo mediante llama.cpp y herramientas compatibles. El modelo subyacente cuenta con 27.320.697.856 parámetros (unos 27,3 mil millones), según los datos reales de safetensors.
+Qwen3.8-27B-Fable-5-Coding-Distilled-i1-GGUF es una cuantizacion en formato GGUF del modelo khazarai/Qwen3.8-27B-Fable-5-Coding-Distilled, un modelo de 27.320.697.856 parametros (aproximadamente 27,3 mil millones) especializado en generacion de codigo, depuracion y flujos de trabajo agenticos. El autor de esta version cuantizada es mradermacher, un conocido publicador de cuantizaciones GGUF para la comunidad de inferencia local, y el modelo base fue entrenado a partir de trazas de codigo y depuracion del dataset DSFFGFG456/fable-5-coding-and-debugging-traces.
 
-El interés principal de esta publicación es práctico: ofrece tanto cuantizaciones estándar (Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, Q4_0, Q4_1) como cuantizaciones de tipo I-quant (IQ1_S, IQ2_XXS, IQ4_XS, entre otras) generadas con matriz de importancia (imatrix), lo que permite reducir el peso del modelo hasta aproximadamente el 20-25 % del tamaño en FP16 con pérdidas de calidad progresivamente mayores. El tamaño total del repositorio es de 39,5 GB, lo que refleja la suma de todas las variantes incluidas.
+El modelo se presenta como un modelo destilado con capacidades de razonamiento y codigo agentico, orientado a tareas de programacion multi-paso. La model card indica que se trata de un modelo de vision, con ficheros mmproj disponibles en el repositorio estatico del mismo autor. La licencia es Apache 2.0, lo que facilita su uso comercial y su integracion en productos derivados. Esta cuantizacion concreta emplea cuantizaciones ponderadas con imatrix, lo que suele mejorar la calidad respecto a cuantizaciones estaticas equivalentes en tamano.
 
-La relevancia de esta ficha es limitada por la falta de información publicada: la model card del repositorio no incluye licencia, idiomas, benchmarks ni detalles de entrenamiento, y el propio autor solo documenta los parámetros de cuantización y el modelo de origen. El repositorio registra cero descargas y cero valoraciones en el momento de la consulta, y fue creado y actualizado el 16 de septiembre de 2026. Cualquier evaluación en producción debería partir de la model card del modelo original, no de esta.
+La relevancia de esta ficha radica en que permite desplegar un modelo de 27B en hardware de consumo mediante cuantizaciones de 4 bits (entorno a 16-17 GB), manteniendo un enfoque especifico en codigo y razonamiento. El repositorio ocupa 311,6 GB e incluye un amplio abanico de cuantizaciones desde IQ1_S hasta Q6_K, lo que cubre desde escenarios de memoria muy limitada hasta despliegues de mayor fidelidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no confirmada; el identificador del modelo sugiere linaje Qwen3, sin verificar) |
-| Parametros totales | 27.320.697.856 (27,3 B) |
-| Parametros activos | no aplica / no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base transformer, segun tags de transformers) |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q4_0, Q4_1, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de pesos en formato Hugging Face, `convert_type: hf`) |
-| Metodo de cuantizacion | weighted / imatrix (`quantize_version: 2`, `output_tensor_quantised: 1`) |
-| Modelo de origen | khazarai/Qwen3.8-27B-Fable-5-Coding-Distilled |
-| Tamano del repositorio | 39,5 GB (suma de todas las variantes) |
-| Fecha de creacion / actualizacion | 2026-09-16 / 2026-09-16 |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, Q3_K_S, IQ3_S, IQ3_XS, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K, imatrix |
+| Idiomas soportados | en (segun model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones ponderadas con imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base en los materiales proporcionados. El identificador `Qwen3.8-27B-Fable-5-Coding-Distilled` apunta a un modelo de la familia Qwen3 (probablemente un transformer decoder-only) sometido a un proceso de destilación orientado a código y posiblemente a un merge o fine-tuning identificado como "Fable-5", pero ninguno de estos extremos está confirmado en la información disponible. Tampoco se documenta el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF, DPO o destilación supervisada.
+No se dispone de informacion detallada sobre la arquitectura interna en la informacion proporcionada. El modelo base se distribuye a traves de la libreria transformers y la model card lo etiqueta como modelo de vision, lo que sugiere la presencia de un componente multimodal (proyector mmproj en la version GGUF estatica). Los tags indican que es un modelo destilado ("distilled") y que se ha entrenado con el dataset DSFFGFG456/fable-5-coding-and-debugging-traces, orientado a trazas de codigo y depuracion. Tambien aparece el tag "unsloth", lo que sugiere que el entrenamiento o el ajuste fino pudo realizarse con las herramientas de Unsloth.
 
-La innovación técnica que sí está documentada es la del propio repositorio: las cuantizaciones se han generado con ponderación por matriz de importancia (imatrix), un método que estima la relevancia de cada tensor a partir de activaciones observadas en un corpus de calibración y asigna más bits a los pesos más sensibles. Esto mejora la relación calidad/tamaño respecto a la cuantización uniforme, especialmente en los niveles agresivos (IQ2, IQ3). Para el resto de detalles de arquitectura y entrenamiento, consúltese la model card del repositorio original.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La cuantizacion i1 de mradermacher utiliza ficheros imatrix para ponderar la cuantizacion, lo que constituye una mejora tecnica relevante respecto a las cuantizaciones estaticas del mismo autor.
 
 ## Capacidades
 
-La información disponible solo permite afirmar lo siguiente, sin extrapolaciones:
-
-- Generación de texto de tipo conversacional: el repositorio está etiquetado como `conversational`.
-- Especialización en código: el nombre del modelo de origen incluye "Coding-Distilled", lo que indica un ajuste orientado a tareas de programación, aunque no se detallan las capacidades concretas.
-- Compatibilidad con endpoints: el repositorio incluye la etiqueta `endpoints_compatible`, orientada a su uso en infraestructura de despliegue de Hugging Face.
-- Inferencia local eficiente: al estar en GGUF, soporta ejecución en CPU, GPU y configuraciones híbridas mediante llama.cpp y derivados.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Razonamiento matemático: no disponible.
+- Generacion de codigo y depuracion: el modelo esta especializado en tareas de programacion y correccion de errores, segun los tags coding y agentic-coding.
+- Razonamiento: incorpora capacidades de razonamiento segun el tag reasoning.
+- Codificacion agentica: disenado para flujos de trabajo multi-paso donde el modelo actua como agente que planifica y ejecuta acciones.
+- Vision: la model card indica que es un modelo de vision, con ficheros mmproj en el repositorio estatico.
+- Destilacion: el tag distilled indica que las capacidades se han transferido desde un modelo mayor o desde trazas de un profesor.
+- Conversacional: el tag conversational sugiere soporte para dialogos multi-turno.
+- Compatibilidad con endpoints: el tag endpoints_compatible indica que puede desplegarse detras de APIs compatibles.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Asistencia de código en local sin conexión: el modelo puede desplegarse con llama.cpp u Ollama en una estación de trabajo y ofrecer autocompletado y generación de funciones sin enviar el código fuente a servicios externos, algo crítico en entornos con requisitos de confidencialidad.
-- Revisión de código en pull requests: integrado en un pipeline de CI, el modelo puede analizar diffs y generar comentarios sobre posibles errores, malas prácticas o ausencia de manejo de errores antes de la revisión humana.
-- Generación de pruebas unitarias: a partir de una función o módulo, el modelo puede producir esqueletos de tests que el equipo complete después, reduciendo el trabajo repetitivo en proyectos con cobertura baja.
-- Migración de código entre lenguajes o versiones de framework: traducción de fragmentos de, por ejemplo, Python 2 a Python 3 o de una librería obsoleta a su sucesora, en lotes procesados localmente.
-- Asistente conversacional técnico interno: con la etiqueta `conversational` y un despliegue en servidor propio, puede actuar como chatbot de soporte para dudas de documentación interna, siempre que se validen sus respuestas.
-- Prototipado en hardware de consumo: las variantes IQ2/IQ3 permiten ejecutar un modelo de 27,3 B en equipos con 12-16 GB de VRAM o incluso en CPU con RAM suficiente, lo que facilita experimentación sin acceso a clústeres.
-- Investigación sobre cuantización: el repositorio es útil como material de estudio para comparar la degradación de calidad entre cuantizaciones uniformes y cuantizaciones ponderadas por imatrix en un mismo modelo.
-- Base para fine-tuning posterior: al proceder de pesos en formato Hugging Face, la línea de trabajo puede continuar con el modelo original en FP16/BF16 para ajustes específicos de dominio.
+- Asistente de programacion en IDE: el modelo puede integrarse en extensiones de editor para autocompletar codigo, explicar funciones y sugerir correcciones, aprovechando su especializacion en codigo y depuracion.
+- Depuracion automatica de errores: dado un mensaje de error y el contexto del codigo, el modelo puede proponer causas raiz y parches, gracias a su entrenamiento sobre trazas de depuracion.
+- Agente de refactorizacion multi-paso: en pipelines agenticos, el modelo puede planificar una refactorizacion, aplicar cambios por pasos y verificar el resultado, apoyandose en sus capacidades de razonamiento y codigo agentico.
+- Generacion de tests unitarios: el modelo puede producir casos de prueba a partir de la firma de funciones y de la documentacion, reduciendo el trabajo manual en proyectos con cobertura baja.
+- Revision de codigo automatizada: integrado en un flujo de CI/CD, el modelo puede analizar diffs y senalar posibles bugs, malas practicas o problemas de seguridad antes del merge.
+- Documentacion tecnica: el modelo puede generar docstrings, README y guias de API a partir del codigo fuente, manteniendo coherencia con el estilo del proyecto.
+- Analisis de capturas de pantalla o diagramas: al ser un modelo de vision, puede interpretar imagenes de interfaces o diagramas de arquitectura para generar codigo o explicaciones asociadas, siempre que se use la version con mmproj.
+- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones Q4_K_M (16,9 GB) e IQ4_XS (15,4 GB), puede ejecutarse en GPUs de consumo con 24 GB de VRAM para tareas de asistencia de codigo sin enviar datos a la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Ni la model card del repositorio de cuantizaciones ni los resultados de búsqueda consultados aportan cifras de MMLU, HumanEval, GSM8K, MBPP o similares, ni para el modelo original ni para las variantes cuantizadas. Tampoco se documentan mediciones de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las estimaciones siguientes se derivan exclusivamente del número de parámetros (27,3 B) y del tamaño de archivo esperable para cada cuantización; no proceden de mediciones publicadas por el autor.
-
-- VRAM estimada solo para pesos (sin caché KV ni overhead de runtime):
-  - IQ1_S / IQ1_M: aproximadamente 6-7 GB.
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M / Q2_K / Q2_K_S: aproximadamente 8-9,5 GB.
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M / Q3_K_S / Q3_K_M / Q3_K_L: aproximadamente 10,5-13,5 GB.
-  - IQ4_XS / small-IQ4_NL / Q4_K_S / Q4_0 / Q4_1: aproximadamente 14-15,5 GB.
-  - Q4_K_M: aproximadamente 16-17 GB.
-  - Q5_K_S / Q5_K_M: aproximadamente 18-20 GB.
-  - Q6_K: aproximadamente 22-23 GB.
-- La caché KV crece de forma lineal con la longitud de contexto y el número de capas; dado que la ventana de contexto no está documentada, debe reservarse margen adicional.
-- GPU de consumo: las variantes Q4_K_M y Q5_K_M caben en tarjetas de 24 GB (RTX 3090, RTX 4090, RX 7900 XTX) con contexto moderado. Las variantes IQ3 y Q3_K encajan en tarjetas de 16 GB (RTX 4080, RTX 4060 Ti 16 GB, RTX 3080 Ti) con offload parcial. Las variantes IQ2 pueden ejecutarse en tarjetas de 12 GB con offload parcial a RAM.
-- GPU profesionales: A100 40/80 GB, H100, L40S y similares permiten ejecutar Q6_K o incluso pesos de mayor precisión con contexto amplio, aunque el formato GGUF no es el óptimo para estos aceleradores.
-- CPU: con 32-64 GB de RAM es viable ejecutar las variantes IQ2-IQ4 en CPU, con velocidad de generación muy inferior a GPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, KoboldCpp, text-generation-webui y llama-cpp-python. vLLM y TGI soportan GGUF solo de forma parcial o experimental, por lo que no son la vía recomendada para este repositorio.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 8-9 GB con IQ1_S/IQ1_M, 10-11 GB con IQ2_M/Q2_K, 12-13 GB con IQ3_S/IQ3_M, 15-17 GB con IQ4_XS/Q4_K_S/Q4_K_M, 19-20 GB con Q5_K_S/Q5_K_M y en torno a 22-25 GB con Q6_K (estimaciones a partir del tamano de fichero, sin contar overhead de contexto KV cache).
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para cuantizaciones Q4_K_M y Q5_K_S; A100 40/80 GB o H100 para cuantizaciones altas y contextos largos; GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16 GB) para IQ3_M o IQ4_XS con contexto moderado.
+- Cabe en GPU de consumo: si, en GPUs de 16 GB con cuantizaciones IQ3/IQ4_XS y en GPUs de 24 GB con Q4_K_M o Q5_K_S; las cuantizaciones IQ1/IQ2 permiten incluso GPUs de 12 GB con contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el tag endpoints_compatible sugiere despliegue detras de APIs. Para el modelo base en safetensors, vLLM o TGI si el soporte de la arquitectura esta disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mradermacher/Qwen3.8-27B-Fable-5-Coding-Distilled-i1-GGUF | 27,3 B | no disponible | GGUF (24 cuantizaciones, imatrix) | no disponible | Publicado, 0 descargas |
-| khazarai/Qwen3.8-27B-Fable-5-Coding-Distilled | 27,3 B (según el derivado) | no disponible | safetensors / Hugging Face | no disponible | Publicado |
-| Otras alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento, contexto ni licencia que permitan una comparación sustantiva con modelos alternativos de la misma categoría.
+No disponible. La informacion proporcionada no incluye datos de benchmarks ni comparaciones con otros modelos de la misma categoria, por lo que no es posible establecer una comparativa fiable.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de información de licencia: no puede asumirse que el uso comercial esté permitido. Debe consultarse la licencia del modelo original `khazarai/Qwen3.8-27B-Fable-5-Coding-Distilled` antes de cualquier despliegue en producción.
-- Idiomas no documentados: se desconoce si el modelo tiene un soporte multilingüe suficiente para aplicaciones en castellano.
-- Ventana de contexto desconocida: imposible planificar tareas de contexto largo o de análisis de repositorios completos sin verificarla experimentalmente.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad; en tareas de código, una alucinación puede traducirse en APIs inexistentes o dependencias inventadas.
-- Degradación por cuantización: las variantes IQ1, IQ2 y Q2_K implican pérdidas de calidad notables, especialmente en razonamiento y seguimiento de instrucciones. Para uso serio se recomienda Q4_K_M o superior.
-- Modelo derivado no verificado: se trata de una redistribución de un tercero, con 0 descargas y 0 valoraciones; no hay validación independiente de que las cuantizaciones se hayan generado correctamente ni de la calidad del modelo base.
-- Sesgos: no disponible. No hay ninguna evaluación de sesgos publicada para este modelo o su origen.
-- Trazabilidad limitada del proceso de destilación: al no documentarse el dataset ni el método, no puede auditarse qué datos de código se usaron, con las implicaciones de licencia que ello conlleva.
-- Fecha de publicación futura respecto al conocimiento habitual: el repositorio está fechado en septiembre de 2026, lo que dificulta contrastar su contenido con fuentes externas.
-- Formato GGUF exclusivamente: no puede cargarse directamente con `transformers` ni con la mayoría de frameworks de entrenamiento; requiere llama.cpp o conversión previa.
+- Sesgos conocidos: no se documentan en la informacion disponible; al entrenarse sobre trazas de codigo, puede heredar sesgos de estilo, lenguaje y practicas presentes en dichos datos.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir APIs, funciones o fragmentos de codigo inexistentes; es necesario validar el codigo generado antes de usarlo en produccion.
+- Limitaciones de idioma: la model card declara unicamente ingles; el rendimiento en castellano no esta garantizado.
+- Limitaciones de contexto: la longitud de contexto no esta documentada en la informacion disponible, lo que dificulta planificar tareas con repositorios grandes.
+- Cuantizaciones agresivas: las variantes IQ1_S, IQ1_M, IQ2_XXS y Q2_K_S degradan notablemente la calidad; la propia model card las describe como "for the desperate" o "very low quality". Para uso en produccion se recomienda Q4_K_M o superior.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del dataset de entrenamiento antes de redistribuir derivados.
+- Dependencia de vision: las capacidades multimodales requieren los ficheros mmproj del repositorio estatico; no estan incluidas en esta cuantizacion i1.
+- Fecha de creacion futura: el repositorio figura creado el 2026-09-16, lo que debe tenerse en cuenta al evaluar su madurez y soporte de la comunidad (690 descargas y 3 likes en el momento de la consulta).
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/Qwen3.8-27B-Fable-5-Coding-Distilled-i1-GGUF
-- Modelo de origen: https://huggingface.co/khazarai/Qwen3.8-27B-Fable-5-Coding-Distilled
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en los resultados de búsqueda proporcionados.
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/mradermacher/Qwen3.8-27B-Fable-5-Coding-Distilled-i1-GGUF
+- Modelo base: https://huggingface.co/khazarai/Qwen3.8-27B-Fable-5-Coding-Distilled
+- Cuantizaciones estaticas del mismo autor: https://huggingface.co/mradermacher/Qwen3.8-27B-Fable-5-Coding-Distilled-GGUF
+- Pagina de descargas del autor para este modelo: https://hf.tst.eu/model#Qwen3.8-27B-Fable-5-Coding-Distilled-i1-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/DSFFGFG456/fable-5-coding-and-debugging-traces
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

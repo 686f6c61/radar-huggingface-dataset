@@ -2,100 +2,103 @@
 
 ## Resumen
 
-OpenFrogNano-4B-Round1 es un checkpoint intermedio de un modelo de lenguaje de 4.539 millones de parametros (4,54 mil millones) especializado en tareas de agente de codigo (coding agent), desarrollado por Tiiny AI. Se inicializa a partir de Qwen/Qwen3.5-4B y se entrena mediante aprendizaje por refuerzo agéntico multironda para resolver tareas de ingenieria de software ejecutables, evaluadas sobre SWE-bench. Este checkpoint concreto corresponde al paso 200 de la primera ronda de entrenamiento y sirve como base para la version final (Round 2).
+OpenFrogNano-4B-Round1 es un checkpoint intermedio de la familia OpenFrogNano, desarrollada por Tiiny AI como reproduccion independiente y de codigo abierto del modelo FrogNano-4B. Se inicializa a partir de Qwen/Qwen3.5-4B y se entrena mediante aprendizaje por refuerzo para tareas de agente de codigo (coding agent), en concreto para resolver issues de software de extremo a extremo siguiendo el formato de tool calling nativo de Qwen3.5. Este repositorio aloja el estado correspondiente al `global_step200` de la primera ronda de RL, no la version final de despliegue.
 
-El modelo resuelve el problema de dotar a un modelo pequeno de 4B de capacidades competitivas en resolucion autonoma de issues de software mediante tool calling nativo, alcanzando un 57,33% en SWE-bench Verified (500 tareas, avg@3), lo que supone una mejora de +16,88 puntos porcentuales respecto al modelo base Qwen3.5-4B (40,73%). Es relevante porque demuestra que el RL agéntico con sintesis de tareas ejecutables puede cerrar buena parte de la brecha entre modelos pequenos y grandes en tareas de agente.
+El modelo resuelve el problema de dotar a un modelo pequeno (4B parametros) de capacidades de agente autonomo sobre repositorios reales, mediante sintesis cerrada de tareas ejecutables y RL asincrono. Segun la model card, mejora el rendimiento del modelo base en SWE-bench Verified (500 tareas, `avg@3`) desde un 40,73% hasta un 57,61% en su variante nativa, un incremento de 16,88 puntos porcentuales respecto al base y de 6,2 pp respecto al checkpoint Round 0.
 
-La arquitectura es la de Qwen3.5-4B (transformer multimodal image-text-to-text), con el codificador de vision congelado y el backbone de texto actualizado durante el RL. Soporta una ventana de contexto de 131.072 tokens y esta publicado bajo licencia Apache-2.0. Es un checkpoint de investigacion, no la version recomendada para despliegue.
+Arquitectura basada en transformer multimodal (image-text-to-text, familia `qwen3_5`) con 4.539.265.536 parametros totales, contexto nativo de 131.072 tokens y licencia Apache-2.0. Es relevante ahora porque demuestra que el RL agéntico multi-ronda sobre tareas sinteticas puede llevar a un modelo de 4B a competir en tareas de ingenieria de software, y porque publica la progresion completa entre rondas para investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), base Qwen3.5-4B |
-| Parametros totales | 4.539.265.536 (4,54 B) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Longitud de contexto | 131.072 tokens (contexto nativo de Qwen3.5); entrenamiento con 64K y 75 turnos |
-| Tipos de cuantizacion | no disponible (pesos en safetensors BF16; sin GGUF publicado) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia `qwen3_5`; sin cabeza MTP (`mtp_num_hidden_layers = 0`) |
+| Parametros totales | 4.539.265.536 (~4,54B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 131.072 tokens (nativo Qwen3.5); entrenamiento RL con `max_len = 65.536` y 75 turnos |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en BF16/safetensors) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache-2.0 (heredada de Qwen/Qwen3.5-4B) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B, un transformer multimodal con capacidad image-text-to-text. Durante el RL se congela el codificador de vision (identico al del modelo base) y se actualiza el backbone de texto. No se exporto la cabeza de Multi-Token Prediction (mtp.*), con text_config.mtp_num_hidden_layers = 0, por lo que no dispone de decodificacion especulativa MTP.
+El modelo es un transformer multimodal derivado de Qwen3.5-4B. Conserva el codificador de vision congelado e identico al del modelo base (no evaluado en tareas multimodales) y actualiza el backbone de texto durante el RL. No se exportaron los pesos de la cabeza de Multi-Token Prediction, por lo que `text_config.mtp_num_hidden_layers = 0`.
 
-El entrenamiento de esta ronda (Round 1) se inicializa desde el checkpoint Round 0 (global_step100) y utiliza 300 tareas SWE ejecutables recien sintetizadas (split round1 del dataset Tiiny/OpenFrogNano-Tasks; 494 tareas acumuladas entre Round 0 y Round 1). El algoritmo combina DPPO asincrono de rollout parcial (delta = 0.2, C = 3.0) con ventaja GRPO (epsilon = 1e-6, beta_KL = 0, max_epochs = 1). El rollout usa 32 prompts x 8 rollouts = 256 trayectorias por paso, max_len = 65.536, max_new_tokens = 8.192, max_turns = 75, temperatura 1.0, top_p 1.0, presencia 0.0 y recompensa binaria de resultado (0.0 en truncamiento). Optimizador Adam con lr = 1e-6, betas (0.9, 0.98), weight_decay 0.1, schedule constante, grad_clip 1.0, computo BF16 y pesos maestros FP32. Se completaron 200/200 pasos (unas 21 pasadas sobre el pool de 300 tareas).
+El entrenamiento de esta ronda parte del checkpoint Round 0 (`global_step100`) y usa 300 tareas SWE ejecutables sintetizadas nuevas (split `round1` del dataset Tiiny/OpenFrogNano-Tasks; 494 tareas acumuladas entre Rounds 0 y 1). El algoritmo combina DPPO asincrono con rollout parcial (`delta = 0.2`, `C = 3.0`) y ventaja GRPO (`epsilon = 1e-6`, `beta_KL = 0`, `max_epochs = 1`). El rollout genera 32 prompts x 8 rollouts = 256 trayectorias por paso, con `max_len = 65.536`, `max_new_tokens = 8.192`, `max_turns = 75`, `temperature = 1.0`, `top_p = 1.0` y recompensa binaria por resultado (0,0 en truncamiento). Optimizador Adam (`lr = 1e-6`, `betas = (0.9, 0.98)`, `weight_decay = 0.1`, schedule constante, `grad_clip = 1.0`, computo BF16 con pesos maestros FP32). Se completaron 200 de 200 pasos, equivalentes a unas 21 pasadas sobre el pool de 300 tareas.
 
 ## Capacidades
 
 - Generacion de texto y razonamiento general en ingles.
-- Resolucion autonoma de tareas de ingenieria de software (SWE agent): lectura de repositorios, edicion de codigo y ejecucion de comandos.
-- Tool calling / function calling nativo en el formato de Qwen3.5.
-- Razonamiento agéntico multi-paso (hasta 75 turnos en entrenamiento; 150 turnos en la version final).
-- Capacidad multimodal heredada del modelo base (image-text-to-text), aunque el codificador de vision esta congelado y no fue evaluado en tareas multimodales.
-- Capacidades multilingues limitadas: solo se declara ingles.
-- No dispone de cabeza MTP (sin decodificacion especulativa multi-token).
+- Resolucion de issues de software (SWE-agent): localizacion de fallos, edicion de codigo y validacion mediante ejecucion de tests.
+- Tool calling / function calling en el formato nativo de Qwen3.5.
+- Razonamiento agéntico multi-paso con hasta 75 turnos por trayectoria en entrenamiento.
+- Capacidad multimodal heredada (image-text-to-text) con codificador de vision congelado, aunque no evaluada en esta version.
+- Entrada multimodal via `AutoModelForImageTextToText`.
+- No se documentan capacidades de audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
 
 ## Casos de uso
 
-- Resolucion automatizada de issues en repositorios: dado un problema descrito en lenguaje natural, el modelo navega el codigo, aplica parches y verifica con tests, aprovechando el contexto de 131K tokens para repositorios medianos.
-- Agente de codigo en pipelines de CI/CD: integrado via tool calling para proponer y aplicar correcciones de build o tests fallidos de forma autonoma.
-- Asistente de refactorizacion en IDE: conversaciones multi-turno con contexto largo para editar multiples ficheros manteniendo coherencia.
-- Generacion y ejecucion de scripts de automatizacion: el modelo puede invocar herramientas de shell y validar resultados en bucle.
-- Investigacion en RL agéntico: al ser un checkpoint intermedio con configuracion de entrenamiento documentada, sirve para estudiar la progresion multironda de DPPO/GRPO sobre tareas ejecutables.
-- Base para fine-tuning especializado: al estar bajo Apache-2.0 y en formato transformers, puede adaptarse a dominios concretos de software.
-- Evaluacion comparativa de agentes pequenos: util como referencia de un modelo 4B con rendimiento cercano a modelos mayores en SWE-bench.
+- Resolucion automatica de issues en repositorios: el modelo puede recibir un issue y un arbol de codigo, navegar el repositorio con herramientas y proponer un parche validado por tests, gracias a su entrenamiento especifico en SWE-agent.
+- Integracion en pipelines de CI/CD: uso como agente que intenta arreglar builds rotos o tests fallidos de forma autonoma antes de escalar a un humano, aprovechando el tool calling nativo.
+- Asistente de refactorizacion guiada por tests: dado un conjunto de tests ejecutables, el modelo itera ediciones hasta que pasan, un escenario alineado con la recompensa binaria con la que fue entrenado.
+- Automatizacion de tareas de mantenimiento de dependencias: actualizacion de APIs y ajuste de llamadas rotas en codigo legacy con verificacion por ejecucion.
+- Investigacion en RL agéntico: este checkpoint intermedio sirve como punto de comparacion para estudiar la progresion multi-ronda del RL sobre tareas sinteticas.
+- Generacion de codigo asistida en IDE: con contexto de 131.072 tokens puede ingerir archivos grandes y multiples ficheros relacionados en una sola sesion.
+- Evaluacion de agentes de codigo: banco de pruebas para medir mejoras incrementales entre rondas de entrenamiento sobre SWE-bench Verified.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre SWE-bench Verified (500 tareas, avg@3), contexto 131.072, 8.192 tokens maximos por turno, 150 turnos maximos, temperatura 0.6, seed 42, rollouts truncados puntuados como 0:
+Evaluacion en SWE-bench Verified (500 tareas, `avg@3`) con formato de tool calling nativo de Qwen3.5 (contexto 131.072, 8.192 tokens maximos por turno, 150 turnos maximos, `temperature = 0.6`, `seed = 42`, rollouts truncados puntuados como 0):
 
-| Modelo / etapa | Checkpoint | SWE-bench Verified 500 (avg@3) | Ganancia vs. base |
-|---|---|---|---|
-| Qwen/Qwen3.5-4B (base) | — | 40,73% | — |
-| OpenFrogNano-4B-Round0 | step100 | 51,41% nativo (51,20% full-500) | +10,68 pp |
-| OpenFrogNano-4B-Round1 (este modelo) | step200 | 57,61% nativo (57,33% full-500) | +16,88 pp |
-| OpenFrogNano-4B (Round 2, final) | step70 | 61,33% | +20,60 pp |
+| Etapa | Checkpoint | Inicializado desde | Tareas de entrenamiento | Contexto / turnos | SWE-bench Verified 500 (`avg@3`) | Ganancia vs. base |
+|---|---|---|---|---|---|---|
+| Base | Qwen/Qwen3.5-4B | — | — | — | 40,73% (500/500) | — |
+| Round 0 | OpenFrogNano-4B-Round0 (`step100`) | Qwen3.5-4B | 194 | 64K / 75t | 51,41% nativo (51,20% full-500) | +10,68 pp |
+| Round 1 (este modelo) | OpenFrogNano-4B-Round1 (`step200`) | Round 0 | 300 | 64K / 75t | 57,61% nativo (57,33% full-500) | +16,88 pp |
+| Round 2 (final) | OpenFrogNano-4B (`step70`) | Round 1 | 300 | 96K / 150t | 61,33% (500/500) | +20,60 pp |
 
-Ademas, la version final reporta 51,61% en SWE-bench Pro V2 (avg@3). No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La model card indica ademas que la version final Round 2 alcanza un 51,61% en SWE-bench Pro V2 (`avg@3`). No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 9-10 GB solo para pesos (repo de 9,1 GB), mas overhead de KV cache; con contexto completo de 131K el consumo de KV cache es elevado.
-- En cuantizacion de 8 bits cabria en torno a 5-6 GB de pesos; en 4 bits en torno a 3 GB (no se publican GGUF oficiales, requeriria conversion).
-- GPU recomendadas: A100 40/80 GB o H100 para contexto completo y serving de alta concurrencia; RTX 4090 (24 GB) suficiente para BF16 con contexto moderado.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 (24 GB) en BF16 con contexto reducido; en GPUs de 16 GB probablemente solo con cuantizacion.
-- Opciones de despliegue: vLLM (comando documentado con --max-model-len 131072), transformers (AutoModelForImageTextToText). No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 9,1 GB de pesos, mas overhead de KV cache; se recomienda un minimo de 16-24 GB de VRAM para contexto corto y bastante mas para contexto largo (131.072 tokens).
+- GPU recomendadas: A100 (40/80 GB) o H100 para despliegue con contexto completo y multiples peticiones concurrentes; RTX 4090 (24 GB) viable en BF16 con contexto moderado.
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas (RTX 4090, RTX 3090) para contexto reducido; con cuantizacion a 4-8 bits cabria en GPUs de 12-16 GB, aunque no se documentan pesos cuantizados oficiales.
+- Opciones de despliegue: vLLM (comando documentado con `--dtype bfloat16 --max-model-len 131072`) y transformers (`AutoModelForImageTextToText`). No se documentan integraciones con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SWE-bench Verified | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | SWE-bench Verified (`avg@3`) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenFrogNano-4B-Round1 | 4,54 B | 131.072 | 57,33% (avg@3) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B (base) | ~4 B | 131.072 | 40,73% | Apache-2.0 | Hugging Face |
-| OpenFrogNano-4B (Round 2) | 4,54 B | 131.072 (96K/150t en entrenamiento) | 61,33% (avg@3) | Apache-2.0 | Hugging Face |
+| OpenFrogNano-4B-Round1 (este) | ~4,54B | 131.072 | 57,61% nativo | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B (base) | ~4,54B | 131.072 | 40,73% | Apache-2.0 | Hugging Face |
+| OpenFrogNano-4B (Round 2, final) | ~4,54B | 131.072 (96K / 150t en RL) | 61,33% | Apache-2.0 | Hugging Face |
+| OpenFrogNano-4B-Round0 | ~4,54B | 131.072 (64K / 75t en RL) | 51,41% nativo | Apache-2.0 | Hugging Face |
 
-No se dispone en la informacion proporcionada de datos de otros modelos comparables de la misma categoria (por ejemplo, otros agentes de codigo de ~4B) para ampliar la comparativa.
+Comparativa con modelos de otros desarrolladores: no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio de investigacion (Round 1, step200); el autor recomienda la version final Round 2 para despliegue.
-- Solo declara soporte de ingles; el rendimiento en otros idiomas no esta garantizado.
-- El codificador de vision esta congelado y no fue evaluado en tareas multimodales: no debe asumirse buen rendimiento en vision.
-- Riesgo de alucinacion inherente a modelos de 4B, especialmente en razonamiento complejo o fuera del dominio de codigo.
-- Entrenado con recompensa binaria de resultado; los rollouts truncados puntuan 0, lo que puede sesgar hacia soluciones que terminan antes.
-- Sin cabeza MTP, por lo que no se beneficia de decodificacion especulativa multi-token.
-- Licencia Apache-2.0 permite uso comercial, pero hereda las condiciones de Qwen3.5-4B; conviene revisar la licencia del modelo base.
-- No es afiliado ni respaldado por Microsoft ni por el equipo oficial de FrogNano; es una reproduccion independiente.
-- No hay resultados publicados de benchmarks generales (MMLU, HumanEval, GSM8K) que permitan evaluar capacidades fuera de SWE-bench.
+- Es un checkpoint intermedio de investigacion: la propia model card recomienda usar la version final Round 2 para despliegue.
+- Solo soporta ingles de forma declarada; el rendimiento en castellano u otros idiomas no esta documentado.
+- Riesgo de alucinacion en la generacion de parches y en la interpretacion de codigo no validado por tests.
+- Sesgos: no se documentan evaluaciones de sesgo; al derivar de Qwen3.5-4B hereda los sesgos del modelo base.
+- Capacidad multimodal no evaluada: el codificador de vision esta congelado y no se midio en tareas de imagen.
+- Sin cabeza MTP: no dispone de decodificacion especulativa por Multi-Token Prediction, lo que puede reducir el throughput frente a otros modelos de la familia.
+- Entrenado con recompensa binaria por resultado y truncamiento puntuado como 0; puede mostrar comportamiento fragil en tareas muy largas que excedan los 75 turnos usados en entrenamiento.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base Qwen3.5-4B.
+- Proyecto no afiliado a Microsoft ni al equipo oficial de FrogNano.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tiiny/OpenFrogNano-4B-Round1
-- Checkpoint Round 0: https://huggingface.co/Tiiny/OpenFrogNano-4B-Round0
-- Version final Round 2: https://huggingface.co/Tiiny/OpenFrogNano-4B
-- Dataset de tareas: https://huggingface.co/datasets/Tiiny/OpenFrogNano-Tasks
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Round 0: https://huggingface.co/Tiiny/OpenFrogNano-4B-Round0
+- Round 2 (version final): https://huggingface.co/Tiiny/OpenFrogNano-4B
+- Dataset de tareas: https://huggingface.co/datasets/Tiiny/OpenFrogNano-Tasks
+- SDK de entrenamiento: https://github.com/Tiiny-AI/OpenFrogNano-SDK
+- Codigo de RL: https://github.com/Tiiny-AI/OpenFrogNano-RL
+- TaskPilot: https://github.com/Tiiny-AI/OpenFrogNano-TaskPilot
 - Perfil del autor: https://huggingface.co/Tiiny

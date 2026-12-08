@@ -2,96 +2,104 @@
 
 ## Resumen
 
-`connectailab-rl-solo-build-h-v3-lunarlander` es un agente de aprendizaje por refuerzo profundo entrenado con DQN y sus variantes (Double DQN, 3-Step Return, Soft Target Update) para resolver el entorno `LunarLander-v3` de Gymnasium. Lo publica el autor `appssy3` bajo el paraguas de CONNECT AI LAB × AI CITY BUILDERS, dentro de una serie didáctica de "Solo Build" en la que cada versión (v1, v2, v3) incorpora mejoras algorítmicas incrementales sin cambiar la arquitectura de la red.
+connectailab-rl-solo-build-h-v3-lunarlander es un agente de refuerzo profundo desarrollado por el usuario appssy3 en el marco del programa CONNECT AI LAB x AI CITY BUILDERS. No es un modelo de lenguaje: es una red Q profunda (DQN) entrenada para resolver el entorno LunarLander-v3 de Gymnasium, en el que un módulo de aterrizaje debe posarse de forma estable sobre una plataforma entre dos banderas. La política se representa mediante un perceptrón de tres capas (8 -> 128 -> 128 -> 4) con activación ReLU y 18.180 pesos, que mapea el vector de estado de 8 dimensiones a los valores Q de cuatro acciones discretas.
 
-No se trata de un modelo de lenguaje: es una política de control (Q-network) que mapea un vector de estado de 8 dimensiones (posición, velocidad, ángulo, velocidad angular, contacto con el suelo y estado de las patas) a 4 acciones discretas (no hacer nada, encender motor izquierdo, encender motor principal, encender motor derecho). La red es un perceptrón multicapa de 8 → 128 → 128 → 4 con activaciones ReLU, un total de 18.180 parámetros.
+La relevancia de esta ficha es acotada y muy específica: el autor documenta de forma exhaustiva la evolución de tres versiones (v1, v2, v3) y cómo la incorporación de Double DQN, retornos de 3 pasos, actualización suave del objetivo (tau = 0,005) y decaimiento del learning rate con coseno elevan la puntuación media de 10 episodios de 233,6 a 274,4 (el umbral de éxito en LunarLander-v3 es 200). Es, por tanto, un caso didáctico de ingeniería de algoritmos de RL más que un componente reutilizable para producción general.
 
-Su relevancia es fundamentalmente pedagógica y de referencia: demuestra cómo técnicas estándar de estabilización del aprendizaje por refuerzo (eliminación del sesgo de sobreestimación de Q, retornos multi-paso, actualización suave del target y decaimiento coseno del learning rate) elevan la puntuación media de 233,6 a 274,4 en el conjunto de evaluación principal, superando el umbral de éxito de 200 puntos que fija el propio entorno.
+El modelo se publica como un único archivo `model.pt` de PyTorch, sin licencia declarada ni idiomas aplicables, y con 28 descargas en el momento de la consulta. Su interés práctico se limita a la experimentación con DQN en entornos de control continuo-discreto y a la reproducción de la receta de entrenamiento descrita.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Perceptrón multicapa (MLP) fully-connected: 8 → 128 → 128 → 4 con ReLU; agente DQN (Double DQN con 3-Step Return y Soft Target Update) |
-| Parámetros totales | 18.180 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; el estado de entrada es un vector de 8 dimensiones por paso) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible (no procesa lenguaje natural) |
-| Licencia | No disponible |
-| Formato de pesos | `model.pt` (PyTorch, `state_dict` cargable con `torch.load`) |
+| Arquitectura | Red Q profunda (MLP) 8 -> 128 -> 128 -> 4 con activación ReLU; agente DQN con Double DQN, retornos de 3 pasos y soft target update |
+| Parametros totales | 18.180 pesos |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de estado de 8 dimensiones por paso |
+| Tipos de cuantizacion | no disponible (pesos PyTorch en coma flotante) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | no disponible |
+| Formato de pesos | PyTorch (`model.pt`) |
+| Entorno | Gymnasium LunarLander-v3 |
+| Espacio de acciones | 4 acciones discretas (no hacer nada, motor izquierdo, motor principal, motor derecho) |
+| Pasos de entrenamiento | 400.000 (mejor snapshot en 382.500) |
+| Libreria | pytorch |
 
 ## Arquitectura y entrenamiento
 
-La red es un MLP de tres capas lineales con ReLU entre ellas: entrada de 8 dimensiones, dos capas ocultas de 128 neuronas y salida de 4 valores Q, uno por acción discreta del entorno `LunarLander-v3`. El entrenamiento se realizó durante 400.000 pasos de entorno, tomando como snapshot final el paso 382.500, seleccionado por ser el de mejor media agregada de las tres métricas de evaluación. La huella SHA-256 del checkpoint es `c8a06a2066`.
+La arquitectura es un perceptrón multicapa totalmente conectado que aproxima la función de valor-acción Q(s, a) para el vector de observación de 8 dimensiones de LunarLander-v3. No hay capas convolucionales, atención ni recurrencia: la política se deriva tomando el argmax sobre las cuatro salidas Q. El entrenamiento sigue el esquema de aprendizaje por refuerzo off-policy con replay buffer propio de DQN, con 400.000 pasos de interacción con el entorno.
 
-Las innovaciones respecto a las versiones anteriores son cuatro. Primero, Double DQN: la selección de la acción siguiente la hace la red online mientras que la evaluación del valor la hace la red target, lo que elimina la sobreestimación de Q. Segundo, retornos de 3 pasos combinados con un factor de descuento γ = 0,995, que acelera el aprendizaje de la relación causal entre la propulsión y la estabilidad del aterrizaje. Tercero, Soft Target Update con τ = 0,005 aplicado en cada paso, en lugar de copia dura cada 500 pasos, lo que evita el colapso de la puntuación en la fase final del entrenamiento. Cuarto, decaimiento coseno del learning rate de 5e-4 a 5e-5 y reducción del peso del reward shaping de 5,0 a 3,0 para alinear mejor la señal de entrenamiento con la recompensa original de Gymnasium. La pérdida es Smooth L1 y se aplica recorte de norma de gradiente a 10,0.
+Sobre esa base, la versión v3 incorpora cuatro modificaciones respecto a v1 y v2: Double DQN, donde la selección de la acción siguiente la hace la red online y su evaluación la red objetivo, lo que reduce la sobreestimación de Q; retornos de 3 pasos combinados con un factor de descuento gamma de 0,995 para propagar antes la señal de recompensa; actualización suave del objetivo con tau = 0,005 en cada paso en lugar de copia dura cada 500 pasos; y decaimiento del learning rate con coseno de 5e-4 a 5e-5. Además, la recompensa se moldea con un término de potencial basado en el cambio de estado con peso 3,0, reducido respecto al 5,0 de v2 para alinearse mejor con la recompensa original del entorno. El recorte de norma de gradiente se fija en 10,0.
 
 ## Capacidades
 
-- Control discreto de un lander en el entorno `LunarLander-v3`: selecciona una de 4 acciones (inacción, propulsor izquierdo, propulsor principal, propulsor derecho) a partir de un estado de 8 dimensiones.
-- Aterrizaje estable y suave entre las dos banderas del terreno, con actitud controlada y bajo consumo de combustible.
-- Generalización a semillas no vistas: mantiene medias de 268-274 puntos en conjuntos de evaluación con seeds 2000-2009 y 7000-7009.
-- Inferencia determinista por `argmax` sobre los valores Q, sin muestreo estocástico.
-- No soporta tool calling, function calling, agentes multi-paso, razonamiento simbólico, matemáticas, visión, audio ni capacidades multilingües.
-- No dispone de modo "thinking" ni de ningún mecanismo de cadena de pensamiento.
+- Control de política en LunarLander-v3: selecciona una de cuatro acciones discretas a partir de la observación de 8 valores (posición, velocidad, ángulo, velocidad angular, contacto con el suelo en cada pierna).
+- Aterrizaje estable: la política entrenada logra puntuaciones medias por encima del umbral de éxito de 200 en todos los conjuntos de semillas evaluados.
+- Generalización entre semillas: mantiene puntuaciones de 268,9 a 274,4 en tres conjuntos de evaluación distintos (semillas 2000-2009, 7000-7009 y 7000-7004).
+- No soporta tool calling ni function calling: no es un modelo de lenguaje.
+- No soporta agentes multi-paso en el sentido de razonamiento simbólico; su "razonamiento" es la propagación de valores Q en el bucle de control del entorno.
+- No tiene capacidades multilingües, de visión, audio ni modo de pensamiento.
+- Inferencia determinista: la acción se obtiene con argmax sobre las salidas Q, sin muestreo estocástico.
 
 ## Casos de uso
 
-- Docencia de aprendizaje por refuerzo: sirve como referencia ejecutable de cómo pasar de un DQN básico a Double DQN con retornos multi-paso y soft target, permitiendo al alumnado comparar checkpoints v1, v2 y v3 sobre el mismo entorno.
-- Baseline de comparación en experimentos académicos: al tener una arquitectura mínima de 18.180 parámetros, es un punto de partida barato para medir el impacto de cambios en reward shaping o en el algoritmo de actualización.
-- Test de pipelines de evaluación RL: útil para validar infraestructura de evaluación con seeds fijos (2000-2009, 7000-7009) y comprobar que el entorno Gymnasium está correctamente configurado.
-- Demostración de control continuo discretizado: ejemplo de cómo un MLP pequeño puede resolver una tarea física con dinámica no trivial, útil en cursos de robótica introductoria o control.
-- Integración en notebooks educativos: el checkpoint se carga en pocas líneas con `hf_hub_download` y `torch.load`, lo que facilita su uso en entornos como Google Colab sin GPU.
-- Referencia para ablaciones de hiperparámetros: la model card documenta explícitamente γ, τ, learning rate y retornos multi-paso, lo que permite reproducir y modificar cada componente de forma aislada.
-- Verificación de reproducibilidad: el hash SHA-256 del checkpoint y las seeds de evaluación permiten comprobar que una ejecución local reproduce las puntuaciones declaradas.
+- Reproducción didáctica de DQN: sirve como referencia completa de una receta DQN con Double DQN, retornos de n pasos y soft target update, útil para cursos y talleres de aprendizaje por refuerzo.
+- Comparación de variantes algorítmicas: el autor publica v1, v2 y v3 con las mismas semillas de evaluación, lo que permite aislar el efecto de cada técnica sobre la puntuación media.
+- Línea base en experimentos de RL: al ser un agente pequeño (18.180 pesos) y rápido de ejecutar en CPU, funciona como baseline contra el que medir algoritmos más complejos en LunarLander-v3.
+- Pruebas de infraestructura de evaluación: su naturaleza determinista y su reducido tamaño lo hacen adecuado para validar pipelines de evaluación con semillas fijas y métricas de recompensa media.
+- Docencia sobre moldeado de recompensas: la comparación entre v1 (sin moldeado), v2 (moldeado agresivo con peso 5,0) y v3 (peso 3,0) ilustra el impacto del potential shaping en el comportamiento aprendido.
+- Integración en demos interactivas: el archivo `replay.mp4` y la inferencia ligera permiten montar visualizaciones del agente aterrizando sin requerir GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente; `verified: false` en el model-index). La recompensa se mide sobre la recompensa original de Gymnasium `LunarLander-v3`, con umbral de éxito en 200 puntos.
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Métrica | Seeds | v1 (baseline) | v2 (reward shaping) | v3 (esta versión) |
-|---|---|---|---|---|
-| Media 10 episodios (principal) | 2000-2009 | 233,6 | 253,0 | 274,4 |
-| Media holdout 10 episodios | 7000-7009 | No disponible | 251,8 | 270,2 (máx. 272,9) |
-| Media reto de aterrizaje 5 episodios | 7000-7004 | 247,6 (borrador) | 274,2 | 268,9 (máx. 273,6) |
-| Media agregada de las 3 métricas | — | No disponible | 259,7 | 271,2 |
+| Metrica | Semillas | Valor |
+|---|---|---|
+| Puntuación media en 10 episodios nuevos (umbral de éxito: 200) | 2000-2009 | 274,4 |
+| Puntuación media en 10 semillas holdout | 7000-7009 | 270,2 (máximo 272,9) |
+| Puntuación media en 5 semillas de reto de aterrizaje | 7000-7004 | 268,9 (máximo 273,6) |
+| Media agregada de las tres métricas | — | 271,2 |
+
+Comparación entre versiones según la model card:
+
+| Version | Media 10 episodios (2000-2009) | Holdout 10 (7000-7009) | Reto 5 (7000-7004) |
+|---|---|---|---|
+| v1 | 233,6 | no disponible | 247,6 (borrador) |
+| v2 | 253,0 | 251,8 | 274,2 |
+| v3 | 274,4 | 270,2 | 268,9 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB; el modelo tiene 18.180 parámetros en float32 (unos 73 KB de pesos), por lo que cabe holgadamente en cualquier GPU, CPU o incluso en memoria de un microcontrolador de gama alta.
-- GPU recomendadas: ninguna en particular; cualquier GPU con soporte CUDA sirve, aunque la inferencia es igual de rápida en CPU.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, GTX 1650, etc.) y también en CPU sin penalización perceptible por episodio.
-- Opciones de despliegue: PyTorch nativo (`torch.load` + `forward`), exportación a TorchScript u ONNX si se requiere, y ejecución dentro del bucle de Gymnasium. No aplica vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles de forma oficial; por el tamaño de la red, la latencia por paso es del orden de microsegundos en CPU moderna, pero no se han publicado mediciones.
+- VRAM: prácticamente nula; el modelo ocupa unos pocos kilobytes (18.180 pesos en coma flotante de 32 bits, menos de 100 KB).
+- GPU recomendadas: no requiere GPU; funciona en CPU sin problema. Cualquier GPU (RTX 4090, A100, H100) es sobredimensionada para este modelo.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos embebidos.
+- Opciones de despliegue: PyTorch nativo con `torch.load` y `hf_hub_download`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles de forma oficial; por el tamaño de la red, la inferencia por paso es del orden de microsegundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Entorno | Arquitectura | Parámetros | Media declarada | Licencia |
+| Modelo | Parametros | Entorno | Puntuacion media | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| connectailab-rl-solo-build-h-v3-lunarlander (este) | LunarLander-v3 | MLP 8-128-128-4, Double DQN + 3-Step + Soft Target | 18.180 | 274,4 (seeds 2000-2009) | No disponible |
-| connectailab-rl-solo-build-h-v2-lunarlander (mismo autor) | LunarLander-v3 | MLP 8-128-128-4, DQN con reward shaping | 18.180 | 253,0 (seeds 2000-2009) | No disponible |
-| connectailab-rl-solo-build-h-v1-lunarlander (mismo autor) | LunarLander-v3 | MLP 8-128-128-4, DQN vanilla | 18.180 | 233,6 (seeds 2000-2009) | No disponible |
-| Alternativas de terceros para LunarLander-v3 | LunarLander-v3 | Varía (PPO, A2C, SAC, DQN) | Varía | No disponible en la información proporcionada | Varía |
+| connectailab-rl-solo-build-h-v3-lunarlander | 18.180 | LunarLander-v3 | 274,4 (semillas 2000-2009) | no disponible | Hugging Face |
+| connectailab-rl-solo-build-h-v2-lunarlander | 18.180 | LunarLander-v3 | 253,0 (semillas 2000-2009) | no disponible | Hugging Face |
+| connectailab-rl-solo-build-h-v1-lunarlander | 18.180 | LunarLander-v3 | 233,6 (semillas 2000-2009) | no disponible | Hugging Face |
 
-No se dispone de datos verificados de modelos comparables de otros autores en la información proporcionada; la comparativa se limita a las versiones del mismo autor.
+No se dispone de información sobre otros agentes DQN comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no aplica en el sentido habitual de sesgos sociales o lingüísticos, pero la política está sobreajustada a la dinámica exacta de `LunarLander-v3`; no se transferirá a otros entornos sin reentrenamiento.
-- Riesgo de alucinación: no aplica; el modelo no genera texto. Sí existe riesgo de sobreestimación residual de Q, mitigado pero no eliminado por Double DQN.
-- Limitaciones de contexto o idioma: no procesa lenguaje; la entrada está restringida a un vector de 8 dimensiones con la semántica concreta del entorno.
-- Restricciones de licencia: la licencia no está declarada en la model card ni en los metadatos de Hugging Face, por lo que no se puede asumir uso comercial libre; hay que contactar con el autor antes de cualquier uso en producción.
-- Caveat de producción: las métricas están declaradas por el autor con `verified: false`; conviene reproducirlas con las seeds indicadas antes de tomar decisiones basadas en ellas.
-- El entrenamiento se detuvo en el paso 382.500 de 400.000; no se documenta una evaluación posterior al snapshot ni análisis de varianza entre ejecuciones completas.
-- El repositorio ocupa 0,0 GB según Hugging Face, lo que sugiere que el checkpoint puede ser muy pequeño o que el tamaño no se ha indexado correctamente; verificar la descarga antes de integrarlo en un pipeline.
-- La model card está redactada en coreano y contiene fragmentos de código con identificadores en ese idioma; hay que adaptarlos si se reutiliza el snippet.
+- Ámbito muy restringido: el modelo solo es válido para LunarLander-v3; no generaliza a otros entornos ni tareas.
+- Licencia no declarada: no se especifican condiciones de uso comercial, por lo que su reutilización en producción queda sujeta a la ausencia de garantías legales.
+- Resultados no verificados: las métricas del model-index tienen `verified: false` y proceden únicamente del autor.
+- Sin idiomas ni texto: no es un modelo de lenguaje, por lo que no aplican evaluaciones de sesgo lingüístico ni de alucinación en el sentido habitual.
+- Dependencia de semillas: aunque la varianza es baja, las puntuaciones oscilan entre 268,9 y 274,4 según el conjunto de semillas; no hay garantía fuera de los rangos evaluados.
+- Sin documentación de robustez: no se reportan pruebas ante perturbaciones del entorno, cambios de dinámica o distribuciones de estado fuera de las semillas de evaluación.
+- Repositorio de tamaño 0,0 GB: conviene verificar la integridad de los archivos descargados antes de usarlos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/appssy3/connectailab-rl-solo-build-h-v3-lunarlander
-- Entorno Gymnasium `LunarLander-v3`: no disponible en la información proporcionada
-- Paper de DQN original: no disponible en la información proporcionada
-- Paper de Double DQN: no disponible en la información proporcionada
-- Repositorio del autor o del curso CONNECT AI LAB: no disponible en la información proporcionada
-- Vídeo de demostración (`replay.mp4`): referenciado en la model card dentro del propio repositorio de Hugging Face
+- Versión v1: https://huggingface.co/appssy3/connectailab-rl-solo-build-h-v1-lunarlander
+- Versión v2: https://huggingface.co/appssy3/connectailab-rl-solo-build-h-v2-lunarlander
+- Entorno Gymnasium LunarLander-v3: https://gymnasium.farama.org/environments/box2d/lunar_lander/

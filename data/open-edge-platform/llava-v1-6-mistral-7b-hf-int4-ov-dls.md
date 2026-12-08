@@ -2,52 +2,50 @@
 
 ## Resumen
 
-LLaVA-v1.6-Mistral-7B INT4 (OpenVINO) es una distribución pre-cuantizada del modelo vision-language LLaVA-NeXT basado en Mistral-7B, publicada por el equipo open-edge-platform de Intel. El paquete empaqueta los pesos en formato OpenVINO IR con compresión INT4 mediante NNCF, de modo que puede descargarse y ejecutarse directamente con OpenVINO GenAI sin pasos adicionales de exportación o cuantización local. Está orientado a la descripción de vídeo en entornos de ciudad inteligente sobre hardware Intel de borde (CPU y GPU).
+LLaVA-v1.6-Mistral-7B INT4 (OpenVINO) es una distribucion pre-cuantizada del modelo vision-lenguaje LLaVA-NeXT basado en Mistral-7B, publicada por open-edge-platform (Intel) para su uso con OpenVINO GenAI y DLStreamer. El modelo original combina un codificador visual con un LLM Mistral-7B para tareas de comprension imagen-texto, y esta version lo empaqueta en formato OpenVINO IR con pesos comprimidos a INT4 mediante NNCF, de modo que puede descargarse y ejecutarse directamente sin pasos adicionales de exportacion o cuantizacion.
 
-El modelo subyacente, llava-v1.6-mistral-7b-hf, es un VLM de referencia en la familia LLaVA-NeXT que combina un codificador visual con el decoder Mistral-7B y ofrece razonamiento zero-shot sobre imágenes y vídeo. Esta variante concreta está pensada para generar subtítulos en lenguaje natural de flujos de cámara de tráfico: vehículos, peatones y patrones de circulación, con integración tanto en la API de OpenVINO GenAI como en el pipeline de Intel DLStreamer.
+El caso de uso destacado en la model card es la descripcion automatica de video en entornos de ciudad inteligente: dada una secuencia de una camara de trafico y un prompt en lenguaje natural, el modelo genera subtitulos de texto continuos describiendo vehiculos, peatones y flujo de trafico. El paquete incluye scripts de ejemplo tanto para OpenVINO GenAI como para Intel DLStreamer, que procesan el mismo video de prueba y superponen los subtitulos sobre los fotogramas.
 
-La relevancia actual reside en su enfoque de despliegue: un VLM de 7B en INT4 de aproximadamente 3,93 GB, ejecutable en CPU y GPU Intel sin NPU, lo que lo hace apto para nodos de borde en vigilancia urbana, triaje de incidentes y asistencia a operadores. La licencia es MIT y el único idioma declarado es el inglés.
+La relevancia de esta ficha radica en que ofrece una via de despliegue lista para produccion en CPU y GPU (sin soporte de NPU) con un modelo multimodal de 7B en apenas 3,93 GB de pesos INT4, lo que lo hace viable en hardware de borde y estaciones de trabajo sin GPU de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model (LLaVA-NeXT: codificador visual + decoder Mistral-7B transformer) |
-| Parametros totales | 7B (modelo base Mistral-7B) |
+| Arquitectura | Vision-language model (LLaVA-NeXT: codificador visual + LLM Mistral-7B) |
+| Parametros totales | 7B (LLM base Mistral-7B; parametros del codificador visual no disponibles) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 (compresión de pesos con NNCF); solo se distribuye la variante INT4 |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | INT4 (compresion de pesos con NNCF) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | OpenVINO IR (INT4, weight-compressed) |
+| Formato de pesos | OpenVINO IR (INT4), distribuido via OpenVINO GenAI |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a LLaVA-NeXT sobre Mistral-7B: un codificador visual que proyecta características de imagen al espacio del modelo de lenguaje, acoplado a un decoder transformer Mistral-7B de 7.000 millones de parámetros. Esta distribución no reentrena el modelo: parte de los pesos de llava-hf/llava-v1.6-mistral-7b-hf y aplica una compresión de pesos INT4 con NNCF para producir un Intermediate Representation de OpenVINO listo para inferencia. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base.
+El modelo base es LLaVA-v1.6-Mistral-7B (LLaVA-NeXT), un vision-language model que acopla un codificador visual a un LLM Mistral-7B para tareas de comprension imagen-texto. Esta distribucion concreta no reentrena el modelo: parte del build pre-cuantizado `OpenVINO/llava-v1.6-mistral-7b-hf-int4-ov`, en el que los pesos se comprimen a INT4 mediante NNCF (Neural Network Compression Framework) y se serializan como OpenVINO Intermediate Representation. El resultado se carga directamente con `openvino_genai.VLMPipeline` sin exportacion ni cuantizacion local.
 
-La innovación técnica relevante de este paquete es el pipeline de despliegue: conversión a IR de OpenVINO con cuantización INT4 y ejecución mediante OpenVINO GenAI (VLMPipeline) o DLStreamer, con soporte de caché en GPU y procesamiento de fotogramas de vídeo mediante muestreo por stride. El sample incluido procesa un vídeo de 10 segundos de una rotonda urbana y superpone subtítulos generados sobre los fotogramas.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en la informacion proporcionada. La model card tampoco detalla innovaciones de decodificacion especulativa ni mecanismos de atencion alternativos; se limita a describir el pipeline de inferencia multimodal (imagen + prompt de texto) y el soporte de dispositivos CPU y GPU.
 
 ## Capacidades
 
-- Generación de descripciones en lenguaje natural de imágenes y fotogramas de vídeo (vehículos, peatones, flujo de tráfico).
-- Comprensión visual zero-shot sobre escenas urbanas e intersecciones.
-- Respuesta a prompts en lenguaje natural sobre contenido visual (visual question answering).
-- Descripción continua de vídeo mediante inferencia periódica sobre fotogramas muestreados.
-- Integración con OpenVINO GenAI y con el pipeline de Intel DLStreamer para superposición de subtítulos.
-- Ejecución en CPU y GPU Intel; NPU no soportado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generacion de descripciones en lenguaje natural de contenido visual (imagenes y fotogramas de video).
+- Respuesta a prompts libres en lenguaje natural sobre la escena, incluyendo preguntas sobre vehiculos, peatones y actividad.
+- Descripcion de video mediante muestreo de fotogramas (el ejemplo usa un stride de 15 fotogramas) y generacion periodica de subtitulos.
+- Vision-lenguaje zero-shot: la model card lo describe como modelo multimodal con razonamiento zero-shot fuerte.
+- Integracion con OpenVINO GenAI (`VLMPipeline`) y con Intel DLStreamer para pipelines de video.
+- Soporte de prompt en ingles; no se declaran capacidades multilingues adicionales.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, modo thinking, audio ni matematicas/codigo especializados.
 
 ## Casos de uso
 
-- Vigilancia de ciudad inteligente: el modelo recibe fotogramas de cámaras de tráfico y genera descripciones en tiempo real de vehículos, peatones y actividad en intersecciones, aprovechando su ejecución en CPU/GPU Intel de borde sin necesidad de GPU de datacenter.
-- Triaje y monitorización de incidentes: descripción automática de escenas anómalas en la vía pública, con salida textual que puede enrutarse a operadores o sistemas de alerta.
-- Análisis de tráfico: registro multimodal de densidad de vehículos, flujo de peatones y actividad en pasos de cebra, generando texto estructurado a partir del vídeo.
-- Asistencia a operadores: preguntas y respuestas conversacionales sobre feeds de cámara en directo, usando el modelo como capa de comprensión visual bajo demanda.
-- Procesamiento de vídeo con DLStreamer: integración en pipelines GStreamer de Intel para superponer subtítulos generados por el VLM sobre el flujo de vídeo en aplicaciones de videovigilancia.
-- Prototipado en borde: despliegue de un VLM de 7B en INT4 (unos 3,93 GB) en equipos Intel sin NPU, útil para validar casos de uso de visión-lenguaje antes de escalar a infraestructura mayor.
-- Enriquecimiento de metadatos de vídeo: generación automática de descripciones textuales para indexación y búsqueda de grabaciones de cámaras urbanas.
+- Vigilancia de ciudad inteligente: el modelo procesa fotogramas de camaras de trafico y genera descripciones continuas de la escena, adecuado porque combina vision y lenguaje en un unico paso de inferencia sobre CPU/GPU.
+- Triaje y monitorizacion de incidentes: ante escenas de calle anomalas, el modelo produce descripciones textuales que pueden registrarse o alertar a operadores, gracias a su capacidad de responder a prompts libres sobre el contenido visual.
+- Analisis de trafico: genera registros multimodales de densidad de vehiculos, flujo de peatones y actividad en pasos de cebra, integrable en pipelines de video con DLStreamer.
+- Asistencia a operadores: permite pregunta-respuesta visual conversacional sobre feeds de camara en directo, usando el mismo pipeline de generacion con imagen y prompt.
+- Anotacion automatica de video: los subtitulos generados pueden superponerse sobre los fotogramas (como hace el ejemplo) para revision humana o archivado.
+- Prototipado en hardware de borde: al estar cuantizado a INT4 (3,93 GB) y soportar CPU y GPU, permite desplegar un VLM de 7B en estaciones sin aceleradores de datacenter.
+- Integracion en pipelines de vision existentes: el paquete incluye scripts de descarga y ejemplos para OpenVINO GenAI y DLStreamer, lo que facilita incorporarlo a flujos de procesamiento de video ya establecidos.
 
 ## Benchmarks y rendimiento
 
@@ -55,40 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del artefacto: aproximadamente 3,93 GB (IR INT4 descargado por el script de exportación).
-- Dispositivos soportados: CPU y GPU Intel; NPU no soportado.
-- VRAM estimada para inferencia: no disponible de forma explícita; el peso INT4 ronda los 3,93 GB, por lo que se requiere memoria suficiente para pesos más activaciones y caché KV.
-- GPU recomendadas: no se especifican modelos concretos en la información disponible; la model card solo indica GPU y CPU como dispositivos válidos.
-- ¿Cabe en GPU de consumo? No confirmado en la información disponible; el tamaño INT4 (~3,93 GB) es compatible con GPUs de consumo con suficiente VRAM, pero no se documenta validación.
-- Opciones de despliegue: OpenVINO GenAI (VLMPipeline) y Intel DLStreamer; el sample usa OpenCV para lectura/escritura de vídeo y FFmpeg para transcodificación.
-- Latencia y throughput: no disponibles; el sample usa max_new_tokens=40 y un stride de 15 fotogramas entre inferencias, pero no se publican métricas.
+- Dispositivos soportados: CPU y GPU. NPU no soportado.
+- Pesos INT4: 3,93 GB para el IR de OpenVINO, lo que reduce el espacio en disco y la huella de memoria frente al modelo en precision completa.
+- VRAM estimada para inferencia: no disponible de forma explicita; el tamano de pesos (3,93 GB) da una referencia de partida, pero la memoria total depende del contexto, del codificador visual y del runtime.
+- GPU recomendadas: no especificadas en la informacion disponible; el ejemplo usa `DEVICE = "GPU"` con OpenVINO y cache de compilacion (`CACHE_DIR`), sin detallar modelos concretos.
+- Cabe en GPU consumer: no confirmado en la informacion disponible, aunque el tamano INT4 lo hace plausible; verificar con el device support matrix del repositorio.
+- Opciones de despliegue: OpenVINO GenAI (`VLMPipeline`) e Intel DLStreamer; requiere Python 3.11+ y FFmpeg para transcodificar el video de ejemplo.
+- Latencia y throughput: no disponibles. El ejemplo limita `max_new_tokens` a 40 y procesa un fotograma cada 15 (`FRAME_STRIDE = 15`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| open-edge-platform/llava-v1.6-mistral-7b-hf-int4-ov-dls | 7B | no disponible | OpenVINO IR INT4 | MIT | VLM para borde Intel (CPU/GPU) |
-| OpenVINO/llava-v1.6-mistral-7b-hf-int4-ov | 7B | no disponible | OpenVINO IR INT4 | no disponible en la informacion | Mismo modelo base, build INT4 de referencia |
-| llava-hf/llava-v1.6-mistral-7b-hf | 7B | no disponible | PyTorch (Transformers) | no disponible en la informacion | Modelo base LLaVA-NeXT Mistral-7B |
+| LLaVA-v1.6-Mistral-7B INT4 (OpenVINO) | 7B (LLM) | no disponible | OpenVINO IR INT4 | MIT | Pre-cuantizado, CPU/GPU, sin NPU |
+| llava-v1.6-mistral-7b-hf (original) | 7B (LLM) | no disponible | PyTorch/safetensors | no disponible en la informacion | Modelo base en precision original |
+| OpenVINO/llava-v1.6-mistral-7b-hf-int4-ov | 7B (LLM) | no disponible | OpenVINO IR INT4 | no disponible en la informacion | Build INT4 del que deriva esta distribucion |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se declaran capacidades multilingües.
-- No soporta NPU; el despliegue queda restringido a CPU y GPU Intel.
-- Es una distribución INT4: la cuantización de pesos puede degradar la calidad de las descripciones frente al modelo en precisión completa.
-- Riesgo de alucinación inherente a los VLM: puede describir objetos o eventos no presentes en el fotograma.
-- Sesgos del modelo base LLaVA/Mistral no documentados en la información disponible.
-- No se documentan la longitud de contexto ni los datos de entrenamiento, lo que dificulta evaluar límites en escenas complejas o vídeos largos.
-- La licencia MIT permite uso comercial, pero debe verificarse la licencia del modelo base y de los pesos de origen antes de producción.
-- El sample procesa fotogramas con stride (cada 15 fotogramas) y limita la generación a 40 tokens nuevos, lo que puede perder eventos breves entre muestras.
-- El repositorio figura con 0 descargas y 0 likes, y el tamaño reportado es 0.0 GB; conviene verificar la integridad de los artefactos antes de desplegar.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- No soporta NPU; el despliegue queda restringido a CPU y GPU.
+- Modelo de 7B con riesgo inherente de alucinacion en descripciones visuales; las descripciones generadas deben validarse en contextos de vigilancia o seguridad.
+- No se documentan sesgos conocidos en la informacion disponible; al ser un VLM entrenado sobre datos web, es esperable un sesgo no cuantificado.
+- La licencia es MIT, lo que permite uso comercial, pero conviene verificar las condiciones del modelo base y del build INT4 de origen.
+- El ejemplo limita la generacion a 40 tokens nuevos, lo que produce descripciones breves; para descripciones mas ricas habria que ajustar la configuracion.
+- El procesamiento se hace por fotogramas muestreados (stride), no sobre el video completo, por lo que puede perderse informacion entre muestras.
+- Requiere Python 3.11+ y FFmpeg; el stack validado es el RC1 de desarrollo, segun la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/open-edge-platform/llava-v1.6-mistral-7b-hf-int4-ov-dls
 - Modelo base: https://huggingface.co/llava-hf/llava-v1.6-mistral-7b-hf
-- Build INT4 de referencia en OpenVINO: https://huggingface.co/OpenVINO/llava-v1.6-mistral-7b-hf-int4-ov
-- Documentación de OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
+- Build INT4 de OpenVINO: https://huggingface.co/OpenVINO/llava-v1.6-mistral-7b-hf-int4-ov
+- Documentacion de OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
 - FFmpeg: https://ffmpeg.org/

@@ -2,103 +2,88 @@
 
 ## Resumen
 
-El modelo `ponoma16/sql-qwen3.5-9b-v9-blackbox` es un checkpoint publicado en Hugging Face por el usuario ponoma16 bajo la librería transformers. Se trata de un modelo de aproximadamente 9.409.813.744 parámetros (9,4 mil millones) almacenado en safetensors, con un tamano de repositorio de 18,8 GB, lo que es coherente con pesos en precision de 16 bits. La etiqueta de arquitectura declarada es `qwen3_5` y la etiqueta de pipeline es `image-text-to-text`, lo que sugiere una variante multimodal con entrada de imagen y texto, aunque no se aporta documentacion que lo confirme.
+sql-qwen3.5-9b-v9-blackbox es un adaptador LoRA de ajuste supervisado (SFT) construido sobre el modelo base Qwen/Qwen3.5-9B, publicado por el usuario ponoma16 en Hugging Face. El nombre del repositorio sugiere una especializacion en generacion de SQL, aunque la model card no documenta explicitamente el dataset de entrenamiento ni el objetivo concreto del ajuste. Se distribuye como pesos PEFT en formato safetensors con un tamano de repositorio de 0,2 GB, lo que corresponde unicamente a los pesos del adaptador y no al modelo completo.
 
-El nombre del repositorio incluye el termino "sql", lo que apunta a un ajuste fino orientado a tareas de generacion o razonamiento sobre SQL, y el sufijo "v9-blackbox" sugiere una novena iteracion de una serie experimental. No obstante, esta interpretacion procede unicamente de la nomenclatura del repositorio y no esta respaldada por la model card, que es una plantilla autogenerada por Hugging Face sin ningun campo cumplimentado.
+El modelo base Qwen3.5-9B aporta la arquitectura y el conocimiento general; el adaptador anade una capa de especializacion entrenada con TRL y PEFT. Con 9.409.813.744 parametros totales en el modelo base, se situa en la gama media-alta de modelos densos, lo que permite despliegues en una sola GPU de 24 GB con cuantizacion o en GPUs profesionales para precision completa.
 
-El modelo no tiene descargas ni "likes" en el momento de la consulta y su licencia no esta declarada, lo que limita seriamente su evaluacion. La relevancia de esta ficha es, por tanto, la de documentar de forma rigurosa lo poco que se sabe y senalar explicitamente las lagunas de informacion, dado que no hay benchmarks, ni datos de entrenamiento, ni especificaciones de contexto publicadas por el autor.
+La relevancia de esta ficha es limitada pero ilustrativa: se trata de un ejemplo tipico de adaptador comunitario con documentacion minima, cero likes y 30 descargas en el momento de la consulta. Resulta util como referencia de como evaluar criticamente artefactos de este tipo antes de integrarlos en produccion, dado que la ausencia de benchmarks, licencia explicita y descripcion del dataset obliga a validar el comportamiento por cuenta propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Etiquetada como `qwen3_5`; tipo concreto (transformer denso, MoE, hibrido) no disponible |
-| Parametros totales | 9.409.813.744 (dato real de safetensors) |
-| Parametros activos | No disponible (no se confirma que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; el repositorio solo contiene safetensors (sin GGUF ni cuantizaciones publicadas) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 18,8 GB |
-| Pipeline declarado | image-text-to-text |
-| Libreria | transformers |
-| Fecha de creacion | 2026-10-11 |
-| Ultima actualizacion | 2026-10-11 |
+| Arquitectura | Transformer decoder-only (modelo base Qwen3.5-9B) con adaptador LoRA |
+| Parametros totales | 9.409.813.744 (modelo base); adaptador LoRA de tamano no disponible |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-9B) |
+| Tipos de cuantizacion | no disponible para el adaptador; el modelo base admite las cuantizaciones habituales (no confirmado en la informacion) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (la model card indica "licence: license" sin concretar) |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. La unica referencia tecnica es la etiqueta `qwen3_5` asociada al checkpoint, que indica la familia de arquitectura declarada por el autor, pero no se especifica si se trata de un transformer denso, una arquitectura de mezcla de expertos (MoE), un modelo de espacio de estados o un diseno hibrido. Tampoco se documenta el numero de capas, la dimension oculta, el numero de cabezas de atencion ni el tipo de atencion empleado.
+El artefacto es un adaptador LoRA entrenado mediante SFT con la libreria TRL (version 1.17.1) sobre PEFT 0.21.2, Transformers 5.20.2, PyTorch 2.14.0, Datasets 5.1.0 y Tokenizers 0.23.3. No se especifica el rango del adaptador, los modulos objetivo ni el numero de tokens de entrenamiento. La model card no incluye descripcion del dataset, composicion, proceso de filtrado ni si hubo etapas posteriores de alineacion como DPO o RLHF.
 
-En cuanto al entrenamiento, la model card no incluye ningun dato: no hay numero de tokens, composicion del dataset, metodo de alineacion (RLHF, DPO, ORPO u otros), hiperparametros ni regimen de precision. Tampoco se documenta si el modelo parte de un preentrenamiento previo de la familia Qwen y ha sido ajustado posteriormente, ni si ha recibido entrenamiento especifico sobre datos de SQL pese a la nomenclatura del repositorio. No se declara ninguna innovacion tecnica como decodificacion especulativa, atencion lineal o destilacion.
+La arquitectura subyacente corresponde al modelo Qwen3.5-9B, un transformer decoder-only denso de aproximadamente 9.400 millones de parametros. Al tratarse de un adaptador, no se reentrena el modelo completo: se congelan los pesos base y se optimizan matrices de baja dimension insertadas en determinadas capas. Esto explica el reducido tamano del repositorio (0,2 GB) frente a los aproximadamente 18-19 GB que ocuparian los pesos completos en precision de 16 bits. No se documenta ninguna innovacion tecnica adicional en el adaptador.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta `conversational` en el repositorio indica que el modelo esta preparado para dialogos multi-turno, aunque no se detallan sus caracteristicas.
-- Procesamiento de imagen y texto: el pipeline declarado es `image-text-to-text`, lo que apunta a capacidad multimodal de entrada (imagen mas texto) con salida de texto. No se especifica si genera imagenes ni que codificador visual utiliza.
-- Posible especializacion en SQL: el prefijo "sql" del nombre del repositorio sugiere un ajuste orientado a consultas o razonamiento sobre bases de datos, pero no hay confirmacion documental.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declara ningun idioma).
-- Modo de razonamiento explicito ("thinking mode"): no disponible.
-- Capacidades de audio o video: no disponibles.
+- Generacion de texto conversacional, heredada del modelo base Qwen3.5-9B.
+- Especializacion probable en generacion de consultas SQL, inferida del nombre del repositorio; no confirmada en la model card.
+- Soporte de conversaciones multi-turno mediante plantilla de chat (el ejemplo de la model card usa formato de roles).
+- Capacidades de razonamiento, codigo y matematicas del modelo base: no verificadas tras el ajuste.
+- Tool calling y function calling: no documentado para el adaptador.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingues: no documentadas.
+- Modo thinking, vision o audio: no documentado.
 
 ## Casos de uso
 
-Dado que no hay documentacion funcional, los casos de uso que se enumeran a continuacion son hipotesis derivadas del nombre del repositorio, del pipeline declarado y del tamano del modelo. Deben validarse empiricamente antes de cualquier uso en produccion.
-
-- Generacion asistida de consultas SQL: si la especializacion que sugiere el nombre del repositorio se confirma, el modelo podria traducir preguntas en lenguaje natural a sentencias SQL sobre un esquema dado, integrándose en herramientas de analitica para usuarios no tecnicos.
-- Revision y optimizacion de SQL existente: el modelo podria emplearse para detectar consultas ineficientes, proponer indices o reescribir sentencias, siempre que se valide su comportamiento real sobre el dialecto objetivo (PostgreSQL, MySQL, etc.).
-- Asistente conversacional con entrada de imagen: gracias al pipeline `image-text-to-text`, podria utilizarse para responder preguntas sobre capturas de pantalla de interfaces, diagramas de esquemas de bases de datos o documentacion escaneada.
-- Extraccion de informacion de imagenes a texto estructurado: por ejemplo, convertir capturas de tablas o informes en texto procesable, si la capacidad multimodal funciona segun lo declarado.
-- Prototipado e investigacion en ajuste fino: al ser un checkpoint de 9,4 B en safetensors y con licencia no declarada, puede servir como base para experimentos academicos de ajuste supervisado, asumiendo que se aclare la licencia.
-- Evaluacion comparativa de modelos de 9 B: puede emplearse como punto de comparacion en estudios de escalado o de especializacion en dominios tecnicos, aunque la ausencia de benchmarks publicados reduce su utilidad como referencia.
+- Generacion asistida de consultas SQL en herramientas internas de analitica: el adaptador podria convertir preguntas en lenguaje natural a SQL sobre un esquema dado, aunque requiere validacion manual por la falta de benchmarks publicados.
+- Autocompletado de SQL en editores e IDE: integrado como modelo de sugerencia con contexto del esquema, aprovechando el ajuste especifico sobre el modelo base.
+- Traduccion de SQL entre dialectos (por ejemplo, PostgreSQL a BigQuery): plausible si el dataset de entrenamiento lo cubre, pero no verificable con la informacion disponible.
+- Generacion de migraciones y DDL en pipelines de CI/CD: uso con revision humana obligatoria antes de aplicar cambios en produccion.
+- Educacion y formacion en bases de datos: generacion de ejemplos de consultas comentadas para materiales docentes, con supervision del instructor.
+- Prototipado rapido de agentes de datos: combinacion del adaptador con un orquestador que ejecute las consultas generadas en un entorno aislado y valide resultados.
+- Base para un ajuste posterior mas especializado: al ser un adaptador LoRA, puede combinarse o continuar entrenandose con datasets propios sin tocar los pesos base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor es una plantilla autogenerada por Hugging Face sin ningun campo de evaluacion cumplimentado, y no se ha encontrado ningun dato de MMLU, HumanEval, GSM8K, Spider, BIRD ni de cualquier otro conjunto de evaluacion en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM que se indican a continuacion son estimaciones derivadas del recuento real de parametros (9,41 mil millones) y no proceden de mediciones publicadas por el autor:
-
-- Precision completa FP32: aproximadamente 37,6 GB solo para los pesos, mas memoria para activaciones y cache KV. Requiere GPUs de 40-80 GB.
-- Precision media BF16/FP16: aproximadamente 18,8 GB para los pesos, coherente con el tamano del repositorio. Necesita del orden de 20-24 GB de VRAM en funcion de la longitud de contexto, por lo que es viable en A100 40 GB, H100, L40S y, al limite, en una RTX 4090 de 24 GB con contextos cortos.
-- Cuantizacion INT8: alrededor de 9,4 GB para los pesos, por lo que cabria en GPUs consumer de gama alta como RTX 4080, RTX 4090 o RTX 3090.
-- Cuantizacion INT4: aproximadamente 5 GB para los pesos, lo que permitiria ejecucion en GPUs consumer con 8-12 GB de VRAM, siempre que se genere previamente la cuantizacion.
-- No se publican datos de latencia ni throughput.
-- El repositorio solo distribuye safetensors, por lo que no hay ficheros GGUF listos para llama.cpp u Ollama. Para usarlos habria que convertir y cuantizar el modelo.
-- Opciones de despliegue plausibles: transformers (soporte nativo declarado), vLLM o TGI para servido en produccion con GPUs, y llama.cpp u Ollama previa conversion a GGUF. No se confirma compatibilidad verificada con ninguna de ellas.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 18-19 GB solo para los pesos del modelo base, mas overhead de activaciones y cache KV; en la practica, 24 GB o mas.
+- Cuantizacion a 8 bits: en torno a 9-10 GB de pesos, viable en GPUs de 16 GB.
+- Cuantizacion a 4 bits: en torno a 5-6 GB de pesos, viable en GPUs consumer de 8-12 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070).
+- GPUs recomendadas: A100 40/80 GB o H100 para precision completa y lotes grandes; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090 como alternativa economica.
+- Despliegue: el adaptador puede cargarse con PEFT sobre Transformers; para servir en produccion, vLLM y TGI admiten adaptadores LoRA, aunque la compatibilidad concreta con esta version no esta documentada. llama.cpp y Ollama requeririan fusionar el adaptador con el modelo base y convertir a GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados de benchmarks del modelo evaluado, por lo que la comparacion se limita a parametros estructurales frente a modelos abiertos de tamano comparable. La licencia del modelo evaluado no esta declarada, lo que impide confirmar su uso comercial.
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sql-qwen3.5-9b-v9-blackbox | 9,4 B (base) + LoRA | no disponible | SQL (inferida) | no disponible | Hugging Face, 30 descargas |
+| Qwen/Qwen3.5-9B (base) | 9,4 B | no disponible en esta ficha | Generalista | no disponible en esta ficha | Hugging Face, ampliamente usado |
+| Adaptadores SQL comunitarios sobre modelos de ~7-9 B | variable | variable | SQL | variable | Hugging Face, ecosistema disperso |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ponoma16/sql-qwen3.5-9b-v9-blackbox | 9,41 B | No disponible | No disponible | Hugging Face, solo safetensors |
-| Qwen2.5-7B-Instruct | 7,6 B | 128 K tokens | Apache 2.0 | Hugging Face, safetensors y GGUF |
-| Llama 3.1 8B Instruct | 8,0 B | 128 K tokens | Llama 3.1 Community License | Hugging Face, safetensors y GGUF |
-| Mistral-7B-Instruct-v0.3 | 7,2 B | 32 K tokens | Apache 2.0 | Hugging Face, safetensors y GGUF |
-
-Nota: los datos de los modelos de comparacion proceden de sus fichas publicas habituales y se incluyen solo como referencia de categoria. No se ha verificado ningun rendimiento relativo frente al modelo evaluado.
+La comparacion con alternativas concretas no puede completarse con rigor porque la informacion proporcionada no incluye benchmarks ni datos del modelo base mas alla de su identificador. Cualquier comparacion de rendimiento seria especulativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es una plantilla autogenerada sin informacion sobre entrenamiento, datos, evaluacion o uso previsto.
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido. En ausencia de licencia explicita, debe asumirse que no hay autorizacion clara y conviene contactar con el autor.
-- Riesgo de alucinacion: no evaluado. Al no existir benchmarks ni evaluaciones publicadas, se desconoce la tasa de errores factuales, especialmente critica en un modelo orientado a SQL, donde una consulta incorrecta puede provocar perdida o corrupcion de datos.
-- Idiomas no especificados: no se puede garantizar un rendimiento adecuado en castellano ni en ningun otro idioma.
-- Contexto desconocido: sin longitud de contexto declarada no es posible planificar despliegues con documentos largos ni conversaciones multi-turno prolongadas.
-- Capacidad multimodal sin verificar: la etiqueta `image-text-to-text` no viene acompanada de ninguna especificacion sobre el codificador visual ni sobre el formato de imagen esperado.
-- Sin cuantizaciones publicadas: no hay GGUF ni AWQ/GPTQ en el repositorio, lo que anade trabajo de conversion antes de un despliegue en hardware limitado.
-- Madurez y trazabilidad: cero descargas y cero "likes" en el momento de la consulta, sin historial de versiones documentado ni resultados reproducibles.
-- Fecha de publicacion futura en los metadatos (2026-10-11): conviene verificar la coherencia de los metadatos antes de confiar en ellos.
-- Uso en produccion no recomendado sin una evaluacion previa exhaustiva sobre el dominio objetivo.
+- Ausencia total de benchmarks: no hay evidencia publicada de calidad en generacion SQL ni en tareas generales tras el ajuste.
+- Licencia no especificada: la model card indica "licence: license" sin texto legal, lo que impide determinar si el uso comercial esta permitido. Verificar la licencia del modelo base Qwen3.5-9B antes de cualquier despliegue.
+- Dataset de entrenamiento no documentado: se desconoce la procedencia de los datos, con el riesgo asociado de sesgos, contaminacion o sobreajuste a un esquema concreto.
+- Riesgo de alucinacion en SQL: las consultas generadas pueden referenciar tablas o columnas inexistentes, usar funciones no disponibles en el dialecto objetivo o producir resultados incorrectos sin error de sintaxis.
+- Idiomas no declarados: el comportamiento en castellano no esta garantizado.
+- Longitud de contexto no confirmada para el adaptador: aunque el modelo base soporte ventanas amplias, el ajuste puede degradar el rendimiento en contextos largos.
+- Repositorio con muy poca traccion (30 descargas, 0 likes): sin senales de validacion por parte de la comunidad.
+- Recomendacion: no usar en produccion sin una evaluacion propia sobre un conjunto de validacion representativo y sin sandboxing de las consultas generadas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ponoma16/sql-qwen3.5-9b-v9-blackbox
-- Paper de referencia sobre impacto ambiental citado en la etiqueta del repositorio (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de machine learning mencionada en la plantilla: https://mlco2.github.io/impact
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/ponoma16/sql-qwen3.5-9b-v9-blackbox
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio TRL: https://github.com/huggingface/trl

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "yuan12121/KAF-Qwen4-35B-A3B-v4-GGUF",
+  "slug": "yuan12121-kaf-qwen4-35b-a3b-v4-gguf",
+  "author": "yuan12121",
+  "url": "https://huggingface.co/yuan12121/KAF-Qwen4-35B-A3B-v4-GGUF",
+  "created_at": "2026-12-08T03:29:14.000Z",
+  "updated_at": "2026-12-08T06:07:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "llama.cpp",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "unsloth",
+    "moe",
+    "japanese",
+    "conversational",
+    "text-generation",
+    "ja",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56376690560,
+  "parameters_human": "56.38B",
+  "storage_bytes": 36078191712,
+  "storage_human": "36.1 GB",
+  "context_length": 1048576,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

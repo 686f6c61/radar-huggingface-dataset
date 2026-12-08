@@ -5,7 +5,7 @@
   "author": "ds-hub-sochi",
   "url": "https://huggingface.co/ds-hub-sochi/barbell-endpoints-rfdetr-v6",
   "created_at": "2026-12-03T10:16:29.000Z",
-  "updated_at": "2026-12-03T10:17:44.000Z",
+  "updated_at": "2026-12-07T11:33:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "keypoint-detection",
@@ -17,6 +17,7 @@
     "keypoint-detection",
     "weightlifting",
     "barbell",
+    "pytorch",
     "tensorrt",
     "license:apache-2.0",
     "region:us"
@@ -26,8 +27,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 145106052,
-  "storage_human": "145 MB",
+  "storage_bytes": 308204097,
+  "storage_human": "308 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

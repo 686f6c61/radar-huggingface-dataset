@@ -2,101 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen, con 35.000 millones de parametros nominales y aproximadamente 3.000 millones activos por token. Este repositorio concreto, publicado por omko-ai, contiene una cuantizacion GGUF en 2 bits (esquema IQ2_XS) optimizada para ejecutarse en llama.cpp estandar, lo que permite desplegar el modelo en hardware de consumo con un unico fichero de 24,5 GB.
+Qwen4-35B-A3B es un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros con aproximadamente 3.000 millones activos por token, desarrollado por el equipo Qwen (Alibaba). Este repositorio, publicado por omko-ai, no contiene el modelo original sino una coleccion de cuantizaciones GGUF optimizadas para llama.cpp, con el objetivo de hacer viable su ejecucion en hardware de consumo. El modelo base acepta entrada de texto e imagen, lo que lo situa en la categoria de modelos multimodales conversacionales.
 
-La relevancia de esta build radica en su eficiencia de cuantizacion: segun la model card, mantiene un 86,4 % de coincidencia con el token mas probable del modelo original y una divergencia KL media de 0,200, cifras que superan a otras builds de 2 bits comparables (Unsloth, bartowski). El modelo base soporta una ventana de contexto de 1.048.576 tokens, segun se indica en las instrucciones de ejecucion.
+La relevancia de esta publicacion radica en su trabajo de cuantizacion: frente a otras builds publicas (bartowski, Unsloth, ISTA), las builds de Omko presentan una divergencia menor respecto al modelo BF16 original, medida en KLD y en coincidencia de siguiente token sobre 854.335 tokens de evaluacion. La build IQ2_S, de 14,02 GB, alcanza un 87,8% de coincidencia de token superior con un KLD medio de 0,171, y segun el autor cabe en una GPU de 16 GB junto con una ventana de contexto de 131.072 tokens y la cabeza MTP de decodificacion especulativa.
 
-El repositorio no incluye informacion sobre datos de entrenamiento, composicion del dataset ni resultados de benchmarks del modelo original. La licencia aplicada a esta build es la Omko Open Model License (OOML) v1.0, mientras que el modelo base se distribuye bajo Apache 2.0.
+El modelo soporta hasta 1.048.576 tokens de contexto segun la documentacion de llama.cpp incluida, e incorpora una cabeza MTP (multi-token prediction) que acelera la generacion mediante decodificacion especulativa. La licencia es OOML (Omko Open Model License), distinta de la del modelo base, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer |
-| Parametros totales | 56.376.690.560 (dato de safetensors del modelo base); 35B nominales segun denominacion |
-| Parametros activos | Aproximadamente 3.000 millones por token |
-| Longitud de contexto | 1.048.576 tokens (maximo del modelo base) |
-| Tipos de cuantizacion | IQ2_XS (2 bits) en esta build; existen otras builds del mismo modelo en el ecosistema (UD-IQ2_XXS, IQ2_S, UD-IQ2_S) |
+| Arquitectura | Mezcla de expertos (MoE) transformer, multimodal texto-imagen |
+| Parametros totales | 56.376.690.560 (dato de safetensors del modelo base); 35B nominales segun nomenclatura |
+| Parametros activos | 3B por token (aproximado, segun nomenclatura A3B) |
+| Longitud de contexto | Hasta 1.048.576 tokens; el autor indica 131.072 tokens viables en GPU de 16 GB con IQ2_XS/IQ2_S |
+| Tipos de cuantizacion | IQ2_XS, IQ2_S, IQ4_XS, Q4_K_M; encoder de vision en F16 |
 | Idiomas soportados | no disponible |
-| Licencia | Omko Open Model License (OOML) v1.0 para esta build; Apache 2.0 para el modelo base |
-| Formato de pesos | GGUF (fichero `Qwen4-35B-A3B-llama_cpp-IQ2_XS-24.5GB.gguf`) |
+| Licencia | OOML (Omko Open Model License); modelo base con licencia propia |
+| Formato de pesos | GGUF (llama.cpp), mas mmproj GGUF para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 35.000 millones de parametros nominales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. La model card de esta build no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es un transformer de mezcla de expertos con 35.000 millones de parametros nominales y unos 3.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. Incorpora un encoder de vision separado (empaquetado como `mmproj-...-F16-0.9GB.gguf`) que habilita la entrada de imagenes, y una cabeza MTP (multi-token prediction) que permite decodificacion especulativa mediante el flag `--spec-type draft-mtp` de llama.cpp.
 
-La innovacion tecnica destacable de esta build es el proceso de cuantizacion a 2 bits con el esquema IQ2_XS, que segun las mediciones del autor logra un 86,4 % de coincidencia de token superior y un KLD medio de 0,200, mejorando las builds de Unsloth (UD-IQ2_XS: 85,8 % / 0,211) y bartowski (IQ2_XS: 80,6 % / 0,401) con un tamano comparable. El fichero incluye una tabla de embeddings n-gram de 11,5 GB que todos los builds del modelo incorporan. El modelo requiere llama.cpp build b12969 o superior.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La model card de esta publicacion se centra exclusivamente en el proceso de cuantizacion: las builds se evaluaron sobre 854.335 tokens generados a partir de 600 prompts publicos de chat, codigo, uso de herramientas, matematicas y multilingue, sin que esos prompts se emplearan en la creacion de las cuantizaciones. Cada build se compara con el modelo BF16 original midiendo coincidencia de siguiente token y KLD sobre los 1.024 tokens mas probables.
 
 ## Capacidades
 
-- Generacion de texto conversacional, con ajustes de muestreo recomendados (temperatura 1.0, top-p 0.95, top-k 20, min-p 0).
-- Razonamiento y generacion de codigo: capacidades inferidas de la categoria del modelo base, aunque no documentadas en esta build.
-- Soporte de contexto largo: hasta 1.048.576 tokens, segun la model card.
-- Compatibilidad con API compatible con OpenAI mediante `llama-server`.
-- Ejecucion en GPU (Vulkan, CUDA, etc.) y CPU a traves de llama.cpp.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling y function calling: no documentado en esta build.
-- Capacidades de agente y razonamiento multi-paso: no documentadas en esta build.
-- Modo thinking, vision o audio: no documentados en esta build.
+- Generacion de texto conversacional multi-turno con contexto muy largo (hasta 1.048.576 tokens teoricos).
+- Comprension de imagenes junto con texto (pipeline image-text-to-text) mediante el encoder de vision F16.
+- Razonamiento, codigo y matematicas, segun la composicion de prompts usada en la evaluacion (chat, coding, tool-use, math).
+- Capacidades multilingues presentes en el conjunto de evaluacion, aunque no se detallan los idiomas concretos.
+- Decodificacion especulativa mediante cabeza MTP integrada, soportada por llama.cpp.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y uso conversacional.
+- No se documenta explicitamente soporte de tool calling ni de agentes multi-paso en la informacion disponible, aunque el conjunto de evaluacion incluye prompts de tool-use.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: con 24,5 GB en 2 bits, el modelo puede ejecutarse en GPUs con 24 GB de VRAM o en configuraciones con offloading parcial a CPU, gracias a llama.cpp. Adecuado para prototipado local sin infraestructura de servidor.
-- Asistente conversacional local: mediante `llama-server` se obtiene una interfaz web y una API compatible con OpenAI, util para integrar el modelo en aplicaciones de chat privadas sin dependencia de la nube.
-- Procesamiento de documentos largos: la ventana de 1.048.576 tokens permite analizar libros completos, expedientes o bases de codigo en una sola pasada, aunque el coste de memoria crece con el contexto y conviene ajustar `-c` al caso de uso.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye metricas de fidelidad (same top token y KLD) que permiten comparar esta build con otras alternativas de 2 bits antes de elegir una para produccion.
-- Generacion de codigo en entornos con recursos limitados: al ser un MoE con 3B activos, el coste por token es bajo, lo que lo hace viable para autocompletado y generacion de codigo en estaciones de trabajo sin GPU de datacenter.
-- Investigacion y experimentacion: util para estudiar el impacto de la cuantizacion agresiva (2 bits) en la calidad de un MoE de 35B, con metricas de divergencia publicadas y reproducibles mediante `llama-bench`.
+- Asistente conversacional local con contexto largo: la build IQ2_S (14,02 GB) permite mantener conversaciones de hasta 131.072 tokens en una GPU de 16 GB, adecuada para analisis de documentos extensos o historiales largos sin enviar datos a la nube.
+- Analisis de documentos con imagenes: el encoder de vision F16 (0,9 GB) permite procesar capturas, diagramas o paginas escaneadas junto con instrucciones de texto, util en flujos de digitalizacion y extraccion de informacion.
+- Generacion de codigo en estaciones de trabajo: con la build Q4_K_M (35,2 GB) en una GPU de 24-48 GB se obtiene una fidelidad del 93,5% respecto al BF16, suficiente para autocompletado y refactorizacion en entornos de desarrollo locales.
+- Despliegue en hardware de consumo: las builds IQ2_XS e IQ2_S estan pensadas para GPUs de 16 GB, lo que permite ejecutar un MoE de 35B en equipos de gama alta para prototipado e investigacion.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye datos de KLD y coincidencia de token frente a 13 builds publicas, lo que lo convierte en referencia para estudiar el impacto de la cuantizacion en modelos MoE multimodales.
+- Procesamiento por lotes en servidores con llama.cpp: el soporte de contexto cache en q8_0 (`-ctk q8_0 -ctv q8_0`) reduce el consumo de memoria y facilita el servicio concurrente de peticiones largas.
+- Experimentacion con decodificacion especulativa: la cabeza MTP integrada permite medir ganancias de throughput en llama.cpp sin necesidad de un modelo borrador separado.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) del modelo original ni de esta build. Si se publican metricas de fidelidad de cuantizacion:
+La model card no incluye benchmarks de tareas (MMLU, HumanEval, GSM8K). Proporciona metricas de fidelidad de cuantizacion frente al modelo BF16 original, medidas sobre 854.335 tokens:
 
-| Build | Tamano (GB) | Same top token | Mean KLD |
+| Build | Tamano (GB) | Coincidencia token superior | KLD medio |
 |---|---|---|---|
-| Unsloth UD-IQ2_XXS | 11,88 | 84,2 % | 0,255 |
-| bartowski IQ2_XS | 12,07 | 80,6 % | 0,401 |
-| Omko IQ2_XS (esta build) | 12,95 | 86,4 % | 0,200 |
-| Unsloth UD-IQ2_XS | 12,95 | 85,8 % | 0,211 |
-| bartowski IQ2_S | 13,03 | 82,0 % | 0,361 |
-| Unsloth UD-IQ2_S | 14,02 | 87,1 % | 0,175 |
+| bartowski IQ2_XS | 12,05 | 80,3% | 0,421 |
+| Omko IQ2_XS | 12,95 | 86,2% | 0,211 |
+| Unsloth UD-IQ2_XS | 12,95 | 85,5% | 0,223 |
+| bartowski IQ2_S | 13,02 | 81,6% | 0,381 |
+| ISTA IQ2_S | 13,38 | 84,8% | 0,274 |
+| bartowski IQ2_M | 14,00 | 83,6% | 0,310 |
+| Omko IQ2_S | 14,02 | 87,8% | 0,171 |
+| Unsloth UD-IQ2_S | 14,02 | 86,8% | 0,185 |
+| ISTA Q2_K_XL | 14,45 | 86,8% | 0,212 |
+| ISTA IQ3_XXS | 15,53 | 88,5% | 0,164 |
+| ISTA IQ3_S | 16,60 | 89,8% | 0,132 |
+| Omko IQ4_XS | 20,52 | 92,6% | 0,065 |
+| Unsloth UD-IQ4_XS | 20,52 | 92,1% | 0,077 |
+| bartowski IQ4_XS | 20,70 | 92,1% | 0,079 |
+| bartowski Q4_K_M | 23,23 | 92,6% | 0,069 |
+| Omko Q4_K_M | 23,66 | 93,5% | 0,052 |
+| Unsloth UD-Q4_K_M | 23,66 | 93,3% | 0,057 |
 
-Los tamanos excluyen la tabla de embeddings n-gram de 11,5 GB que incluye cada build.
-
-No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+Los tamanos excluyen la tabla de embeddings n-gram de 11,5 GB que lleva cada build. Los ficheros publicados son de 24,5 GB (IQ2_XS), 25,5 GB (IQ2_S), 32,0 GB (IQ4_XS) y 35,2 GB (Q4_K_M), cifras que incluyen esa tabla. No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 24,5 GB para el fichero GGUF completo en 2 bits; con contexto largo la memoria adicional para la cache KV puede ser considerable.
-- GPUs recomendadas: RTX 4090 (24 GB) al limite, A100 (40/80 GB), H100 (80 GB), o GPUs AMD/Intel con soporte Vulkan.
-- Cabe en GPU de consumo: si, en GPUs con 24 GB o mas, o con offloading parcial a CPU en GPUs con menos VRAM.
-- Opciones de despliegue: llama.cpp build b12969 o superior (`llama-cli`, `llama-server`, `llama-bench`). No se mencionan vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles; el autor sugiere medirlos con `llama-bench` (`tg256` para velocidad de generacion).
+- VRAM estimada: IQ2_XS e IQ2_S caben en una GPU de 16 GB con contexto de 131.072 tokens y cabeza MTP; IQ4_XS requiere unos 32 GB; Q4_K_M unos 35 GB.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 5090 para IQ4_XS; A100 40/80 GB o H100 para Q4_K_M con contexto largo; GPUs de 16 GB (RTX 4060 Ti 16 GB, RTX 4070 Ti Super, A4000) para las builds IQ2.
+- Cabe en GPU de consumo: si, con las builds IQ2_XS e IQ2_S en tarjetas de 16 GB, e IQ4_XS en tarjetas de 24 GB.
+- Opciones de despliegue: llama.cpp build b12969 o superior; el autor recomienda binarios Vulkan (`ubuntu-vulkan-x64`, `win-vulkan-x64`) para GPUs Intel y AMD. Compatible con endpoints.
+- Parametros de ejecucion sugeridos: `-ngl 99 -c 131072 -fa on -ctk q8_0 -ctv q8_0 --spec-type draft-mtp --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0`.
+- Latencia y throughput: no disponibles. La cabeza MTP y el cache de contexto en q8_0 estan orientados a mejorar el throughput y reducir memoria, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (esta build, Omko IQ2_XS) | 35B nominales | ~3B | 1.048.576 | OOML v1.0 (build); Apache 2.0 (base) | GGUF |
-| Qwen4-35B-A3B (build Unsloth UD-IQ2_S) | 35B nominales | ~3B | 1.048.576 | Apache 2.0 (base) | GGUF |
-| Qwen4-35B-A3B (build bartowski IQ2_S) | 35B nominales | ~3B | 1.048.576 | Apache 2.0 (base) | GGUF |
+| Qwen4-35B-A3B (Omko GGUF) | 35B MoE, 3B activos | hasta 1.048.576 | OOML | GGUF en HF | Multimodal; builds IQ2 a Q4_K_M |
+| Qwen4-35B-A3B (base) | 35B MoE, 3B activos | hasta 1.048.576 | licencia del modelo base | safetensors en HF | Referencia BF16 |
+| Builds bartowski (Qwen4-35B-A3B) | 35B MoE | idem | segun base | GGUF en HF | Menor fidelidad en IQ2 (80,3% top token) |
+| Builds Unsloth UD (Qwen4-35B-A3B) | 35B MoE | idem | segun base | GGUF en HF | Fidelidad intermedia en IQ2 e IQ4 |
 
-No se dispone de datos de benchmarks de calidad para comparar el rendimiento funcional con modelos de otras familias.
+La comparativa se limita a variantes de cuantizacion del mismo modelo base, ya que la informacion disponible no incluye modelos de otras familias con los que contrastar. No disponible para alternativas de distinto origen.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2 bits introduce perdida de fidelidad: incluso la mejor build mantiene un 86,4 % de coincidencia con el token superior del original, lo que implica divergencias en generaciones largas.
-- La licencia OOML v1.0 de esta build es distinta de la Apache 2.0 del modelo base; es necesario revisar los terminos de uso comercial en el fichero LICENSE y NOTICE antes de desplegarla en produccion.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones idiomaticas en la informacion proporcionada.
-- El contexto maximo de 1.048.576 tokens requiere memoria adicional para la cache KV; en la practica conviene limitar `-c` al tamano necesario.
-- Requiere llama.cpp build b12969 o superior; versiones anteriores pueden no ser compatibles con el formato IQ2_XS de esta build.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad sobre su calidad en uso real.
-- No se documentan capacidades de tool calling, agentes o modo thinking para esta build.
+- La licencia OOML es distinta de la del modelo base Qwen4-35B-A3B; es imprescindible revisar el fichero LICENSE antes de cualquier uso comercial.
+- Las builds de 2 bits (IQ2_XS, IQ2_S) degradan la fidelidad: incluso la mejor alcanza un 87,8% de coincidencia de token superior y un KLD de 0,171, lo que puede afectar a tareas de razonamiento o codigo sensible.
+- No se documentan los idiomas soportados; el rendimiento fuera del ingles y el chino puede ser inferior.
+- La ventana de 1.048.576 tokens es teorica; en la practica el autor limita a 131.072 tokens en GPU de 16 GB, y contextos muy largos incrementan el consumo de memoria del cache KV.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo base.
+- El modelo requiere llama.cpp b12969 o superior; versiones anteriores pueden no soportar la cabeza MTP o el formato de cuantizacion.
+- El repositorio ocupa 118,1 GB, por lo que la descarga completa es costosa; conviene descargar solo la build necesaria.
+- No se confirma soporte verificado de tool calling ni de agentes multi-paso en la documentacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/omko-ai/Qwen4-35B-A3B-llama_cpp-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Equipo Qwen: https://huggingface.co/Qwen
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Release de llama.cpp b12969: https://github.com/ggml-org/llama.cpp/releases/tag/b12969
+- llama.cpp (repositorio): https://github.com/ggml-org/llama.cpp
+- llama.cpp (releases): https://github.com/ggml-org/llama.cpp/releases

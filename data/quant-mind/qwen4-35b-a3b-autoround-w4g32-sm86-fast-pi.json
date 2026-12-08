@@ -5,7 +5,7 @@
   "author": "quant-mind",
   "url": "https://huggingface.co/quant-mind/Qwen4-35B-A3B-AutoRound-W4G32-SM86-Fast-Pi",
   "created_at": "2026-12-07T22:58:17.000Z",
-  "updated_at": "2026-12-07T23:02:07.000Z",
+  "updated_at": "2026-12-08T00:11:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

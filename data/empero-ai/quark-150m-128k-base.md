@@ -2,53 +2,52 @@
 
 ## Resumen
 
-Quark-150M-128K-Base es un modelo de lenguaje base de aproximadamente 165,3 millones de parametros (140,0 millones sin contar los embeddings) desarrollado por empero-ai, un laboratorio que publica la familia Quark como artefacto de investigacion sobre modelos de lenguaje pequenos. Su rasgo diferencial es la ventana de contexto: 131.072 tokens, conseguida extendiendo un checkpoint intermedio del modelo Quark-150M de 32K mediante 10.000 millones de tokens adicionales entrenados directamente a secuencias de 128K. Esto lo situa en una categoria poco habitual: modelos de menos de 200 millones de parametros con contexto largo real, no simulado.
+Quark-150M-128K-Base es un modelo de lenguaje base de tipo decoder-only desarrollado por empero-ai, con 165,3 millones de parametros totales (140,0 millones sin contar los embeddings) y una ventana de contexto de 131.072 tokens. Forma parte de la familia Quark-150M, una linea de modelos pequenos orientada a la investigacion sobre arquitecturas eficientes, dinamica de entrenamiento, contexto largo y aprendizaje por refuerzo. Esta version concreta extiende el checkpoint Quark-150M-32K-Base mediante 10.000 millones de tokens adicionales entrenados con secuencias de 131.072 tokens.
 
-La arquitectura es un transformer decoder-only hibrido de 16 capas y anchura 768, con 12 capas de atencion local (ventana deslizante de 256 tokens) y 4 capas globales con atencion causal completa y grouped-query attention. Este diseno mantiene un estado de inferencia pequeno, ya que solo las 4 capas globales conservan cache key/value completo. Los pesos se distribuyen en safetensors en float32, con licencia Apache 2.0.
+La relevancia del modelo reside en su diseno arquitectonico: un transformer hibrido de 16 capas que combina 12 capas locales con atencion de ventana deslizante de 256 tokens y 4 capas globales con atencion causal completa y grouped-query attention. Este esquema mantiene una cache de clave/valor reducida (solo las 4 capas globales guardan cache completa), lo que permite manejar contextos de 128K con un coste de memoria de inferencia muy inferior al de un transformer denso equivalente. Ademas, incorpora innovaciones como convoluciones causales de corto alcance con doble compuerta, residuales de valor con compuerta y un flujo residual en float32.
 
-Es relevante ahora porque permite investigar dinamicas de contexto largo, extension de RoPE y aprendizaje por refuerzo sobre modelos base en hardware muy modesto. No es un producto: el autor lo declara explicitamente como artefacto de investigacion sin entrenamiento de seguridad ni evaluacion para produccion. El checkpoint incorpora ademas cuatro tokens especiales de tool calling y datos con formato de chat en su mezcla de contexto largo, aunque no ha pasado por instruction tuning.
+Se distribuye bajo licencia Apache 2.0, con pesos en safetensors float32 y un repositorio de 0,7 GB. No es un producto: el autor lo describe explicitamente como un artefacto de investigacion sin entrenamiento de seguridad ni evaluacion para produccion. Su interes es principalmente academico y experimental, no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only hibrido: 12 capas de atencion local con sliding window (256 tokens) + 4 capas globales con GQA; convolucion causal corta con doble puerta en paralelo a la atencion local |
-| Parametros totales | 165.254.528 (140,0M sin embeddings) |
+| Arquitectura | Transformer decoder-only hibrido (12 capas locales con sliding-window attention + 4 capas globales con GQA) |
+| Parametros totales | 165.254.528 (140,0 M sin embeddings) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | No disponible (pesos publicados en float32 safetensors; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | Ingles (declarado); la mezcla de entrenamiento incluye documentos PDF en otros idiomas |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | No disponible (pesos publicados en float32; compatible con bfloat16) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (float32) |
 
-Datos adicionales de la model card: 16 capas (12 locales, 4 globales), anchura 768, 12 cabezas de atencion de tamano 64, embeddings de entrada y salida atados, vocabulario de 32.772 tokens (tabla de embeddings rellenada a 32.896), MLP con puerta squared-ReLU de tamano oculto 2048, y aproximadamente 506.000 millones de tokens de entrenamiento acumulados.
-
 ## Arquitectura y entrenamiento
 
-El modelo combina dos tipos de capa. Las 12 capas locales aplican sliding-window attention sobre los ultimos 256 tokens, con RoPE, QK-norm y un attention sink aprendido por cabeza; en paralelo corre una convolucion causal corta de kernel 4 con doble puerta, y ambas senales se mezclan por canal. Las 4 capas globales, intercaladas cada cuatro capas, usan atencion causal completa con grouped-query attention (12 cabezas de consulta, 4 de clave/valor) con RoPE y QK-norm. Ademas, cada atencion posterior a la primera mezcla sus values con los de la primera capa mediante una puerta por token y por cabeza (gated value residuals), y el residual stream usa actualizaciones escaladas por profundidad con RMSNorm antes y despues de cada subcapa (sandwich norm), manteniendose en float32 incluso con pesos en bfloat16.
+El modelo es un transformer decoder-only hibrido de 16 capas con anchura 768, 12 cabezas de atencion (tamano de cabeza 64) y embeddings de entrada/salida atados. Doce capas son locales y aplican atencion de ventana deslizante sobre los ultimos 256 tokens, con RoPE, QK-norm y un attention sink aprendido por cabeza; en paralelo corre una convolucion causal corta de kernel 4 con doble compuerta, y ambas se mezclan por canal. Las cuatro capas globales (una cada cuatro) usan atencion causal completa con grouped-query attention (12 cabezas de consulta, 4 de clave/valor) con RoPE y QK-norm. Cada atencion posterior a la primera mezcla sus valores con los de la primera capa mediante una compuerta por token y por cabeza (gated value residuals). El flujo residual usa actualizaciones escaladas por profundidad con RMSNorm antes y despues de cada subcapa (sandwich norm) y se mantiene en float32 aunque los pesos esten en bfloat16. El MLP es de tipo gated con compuerta squared-ReLU y tamano oculto 2048. El estado de inferencia es pequeno: solo las 4 capas globales mantienen cache KV completa; las locales guardan 255 tokens de claves/valores y un estado de convolucion de 3 tokens.
 
-El entrenamiento parte de un checkpoint tardio de la fase de anneal a 32K de Quark-150M (unos 496.000 millones de tokens) y continua con 10.000 millones de tokens a secuencias de 131.072 tokens. La mezcla de extension incluye libros (PG-19, DOAB), libros de texto, documentos PDF largos (FinePDFs, con otros idiomas), papers de arXiv, instrucciones de seguimiento de contexto largo, sesiones sinteticas de contexto largo y tool use, y replay de los datos de la etapa de 32K. Se uso una tasa de aprendizaje maxima de 3e-4 con decaimiento a cero y lotes de 1 millon de tokens. Para soportar la longitud extendida, la base RoPE de las capas globales se elevo de 500K a 4M, y se anadieron al vocabulario los tokens `[TOOL_CALL]`, `[/TOOL_CALL]`, `[TOOL_RESULT]` y `[/TOOL_RESULT]`. El tokenizador es un BPE a nivel de byte de 32.768 tokens en el que cada etiqueta de chat es un unico token.
+El entrenamiento parte de un checkpoint tardio de la fase de anneal a 32K de Quark-150M (unos 496.000 millones de tokens) y continua con 10.000 millones de tokens a secuencias de 131.072 tokens. La mezcla de datos de extension de contexto incluye libros (PG-19, DOAB), libros de texto, documentos PDF largos (FinePDFs, con otros idiomas), articulos de arXiv, instrucciones de contexto largo, sesiones sinteticas de contexto largo y uso de herramientas, y replay de los datos de la etapa de 32K. Se uso una tasa de aprendizaje maxima de 3e-4 decaida a cero y lotes de 1 millon de tokens. La base RoPE de las capas globales se elevo de 500K a 4M para soportar el contexto largo, y se anadieron cuatro tokens de tool-call al vocabulario. El tokenizador es byte-level BPE de 32.768 tokens (tabla de embeddings ampliada a 32.896 filas), con cada etiqueta de chat como token unico.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, con modo base (sin instruction tuning): completa texto, responde a continuaciones de prompt y sigue formatos de chat si se le presenta la plantilla adecuada.
-- Razonamiento de contexto largo: ventana efectiva de 131.072 tokens, pensada para documentos extensos, libros y papers.
-- Tool calling mediante tokens especiales: emite `[TOOL_CALL] {"name": ..., "arguments": {...}} [/TOOL_CALL]` y consume resultados en turnos `[TOOL_RESULT] ... [/TOOL_RESULT]`.
-- Formato de chat estructurado con etiquetas `[SYSTEM]`, `[USER]`, `[MONOLOGUE]` (pensamiento privado opcional) y `[ASSISTANT]`, cada una tokenizada como token unico.
-- Capacidad de "monologo": puede generar un bloque de razonamiento interno antes de la respuesta final si se le pide mediante la etiqueta correspondiente.
-- Multilingue limitado: el autor solo declara ingles; la mezcla de entrenamiento incluye PDFs en otros idiomas, pero no se garantiza calidad fuera del ingles.
-- No dispone de vision, audio ni otras modalidades.
-- No es un modelo instruct: no sigue instrucciones de forma fiable sin ejemplos o ajuste previo.
+- Generacion de texto en ingles con contexto de hasta 131.072 tokens.
+- Razonamiento de contexto largo: la mezcla de entrenamiento incluye instrucciones de contexto largo y sesiones sinteticas de largo alcance.
+- Uso de herramientas (tool calling): dispone de los tokens especiales `[TOOL_CALL]`, `[/TOOL_CALL]`, `[TOOL_RESULT]` y `[/TOOL_RESULT]`; las herramientas se ofrecen en el turno de sistema y el modelo emite llamadas en formato JSON.
+- Formato de chat con etiquetas especiales de token unico: `[SYSTEM]`, `[USER]`, `[MONOLOGUE]` (pensamiento privado opcional) y `[ASSISTANT]`.
+- Capacidad de "thinking" privado mediante el bloque `[MONOLOGUE]`, aunque al ser un modelo base no esta afinado para instrucciones.
+- Generacion por muestreo recomendada (temperatura 0,7, top-p 0,9, repetition penalty 1,1); en decodificacion greedy los modelos base pequenos tienden a repetirse.
+- Soporte de generacion por lotes con padding izquierdo del tokenizador.
+- No dispone de capacidades de vision, audio ni multimodalidad.
+- Multilingue limitado: el entrenamiento incluye algunos PDF en otros idiomas, pero el modelo esta etiquetado solo para ingles.
 
 ## Casos de uso
 
-- Investigacion sobre contexto largo en modelos pequenos: permite estudiar como un modelo de 165M parametros maneja secuencias de 128K y comparar con variantes de 4K y 32K de la misma familia, con coste de computo muy bajo.
-- Analisis de documentos largos en laboratorio: ingerir libros, tesis o papers de arXiv completos y evaluar recuperacion de informacion y coherencia a lo largo de decenas de miles de tokens, sin necesidad de GPUs de gama alta.
-- Experimentos de extension de contexto y RoPE: el checkpoint documenta el cambio de base RoPE de 500K a 4M, lo que lo convierte en una referencia practica para reproducir tecnicas de escalado de contexto.
-- Investigacion en RL sobre modelos base: la familia incluye una variante Zero entrenada con GRPO directamente desde este checkpoint, de modo que este modelo sirve como punto de partida controlado para estudiar aprendizaje por refuerzo sin SFT.
-- Pruebas de formato de tool calling: validar pipelines de agentes que parsean las etiquetas `[TOOL_CALL]` y `[TOOL_RESULT]` en un entorno de bajo coste antes de migrar a modelos mayores.
-- Prototipado de asistentes conversacionales con plantilla de chat: usar el formato `[SYSTEM]`/`[USER]`/`[ASSISTANT]` con `[MONOLOGUE]` para experimentar con razonamiento explicito en un modelo minimo.
-- Evaluacion de tecnicas de inferencia eficiente: su estado de cache reducido (solo 4 capas globales con KV completo, 255 tokens de KV en las locales y estado de convolucion de 3 tokens) lo hace idoneo para medir throughput y memoria en decodificacion de secuencias muy largas.
+- Investigacion sobre atencion hibrida y contexto largo: el modelo permite estudiar como se comportan las capas locales con ventana de 256 tokens frente a las globales en tareas de recuperacion de informacion a distancia, con un coste de cache KV muy reducido.
+- Experimentos de extension de contexto: al ser un checkpoint intermedio de una familia que llega hasta 1M de tokens, sirve como base para reproducir tecnicas de escalado de RoPE y anneal de contexto largo.
+- Prototipado de pipelines de tool calling: sus tokens especiales de llamada a herramienta permiten construir y depurar agentes ligeros que emiten llamadas JSON y consumen resultados, util para validar plantillas de prompt antes de pasar a modelos mayores.
+- Analisis de dinamica de entrenamiento en modelos pequenos: con 165M de parametros y 506.000 millones de tokens de entrenamiento, es un caso de estudio de relaciones parametros/tokens muy por encima de las recetas clasicas (Chinchilla).
+- Evaluacion de tecnicas de RL desde modelo base: la familia incluye variantes con GRPO sin SFT (Quark-150M-128K-Zero), por lo que este checkpoint sirve como punto de partida controlado para experimentos de aprendizaje por refuerzo.
+- Docencia y divulgacion: su tamano reducido (0,7 GB en float32) permite ejecutarlo en entornos educativos y explicar mecanismos como sliding-window attention, GQA, QK-norm o attention sinks con un modelo real.
+- Generacion de texto de relleno o sintetico en ingles para pruebas de infraestructura: su bajo coste de memoria y su contexto largo lo hacen util para generar documentos de prueba extensos en pipelines de datos.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en float32, los 165,3M de parametros ocupan aproximadamente 0,66 GB de pesos; en bfloat16, unos 0,33 GB. A ello hay que sumar el estado de inferencia (cache KV de las 4 capas globales y estado local reducido) y el residual stream, que se mantiene en float32.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre es suficiente para inferencia en bfloat16; una RTX 3060, RTX 4060 o superior es mas que suficiente. Para entrenamiento o fine-tuning completo se recomienda A100 o H100 por memoria y ancho de banda.
-- Cabe holgadamente en GPU de consumo: si, en practicamente cualquier GPU consumer moderna, e incluso en CPU para secuencias cortas.
-- Opciones de despliegue: la model card solo documenta `transformers>=5.23` con `trust_remote_code=True` (el codigo de modelado se distribuye con los pesos). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, y al tratarse de una arquitectura hibrida con codigo personalizado es probable que requieran adaptaciones no documentadas.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El diseno de cache reducido sugiere ventajas en decodificacion de secuencias largas, pero no se aportan cifras.
+- VRAM estimada para inferencia: aproximadamente 0,66 GB en float32 (165,3 M de parametros x 4 bytes); unos 0,33 GB en bfloat16 para los pesos, mas el flujo residual que se mantiene en float32.
+- La cache KV es reducida gracias al diseno hibrido: solo las 4 capas globales guardan cache completa; las 12 locales guardan 255 tokens de claves/valores y un estado de convolucion de 3 tokens. Esto hace que el coste de memoria por token de contexto sea mucho menor que en un transformer denso de contexto equivalente.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente, incluidas RTX 3060, RTX 4060, RTX 4090; tambien cabe en CPU para inferencia lenta.
+- Cabe holgadamente en GPU consumer: el modelo completo en bfloat16 ocupa menos de 0,5 GB, por lo que incluso GPUs con 4-6 GB de VRAM pueden ejecutarlo con contextos largos.
+- Opciones de despliegue: transformers >= 5.23 con `trust_remote_code=True` (el codigo de modelado se distribuye con los pesos). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible; la arquitectura hibrida con codigo personalizado probablemente requiera soporte especifico en cada runtime.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Quark-150M-128K-Base | 165,3M | 131.072 | Apache 2.0 | Hibrido local/global, tool tokens, solo ingles, artefacto de investigacion |
-| Quark-150M-32K-Base | ~165M (misma familia) | 32.768 | Apache 2.0 | Mismo modelo tras el anneal a 32K, sin extension de contexto |
-| Quark-150M-32K-Raw | ~165M (misma familia) | 4.096 (hasta 4K en entrenamiento) | Apache 2.0 | Checkpoint pre-anneal, fase de learning rate constante |
-| Quark-150M-128K-Zero | ~165M (misma familia) | 131.072 | Apache 2.0 | RL con GRPO desde el base 128K, sin SFT |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Quark-150M-128K-Base | 165,3 M | 131.072 | Apache 2.0 | Hugging Face | Hibrido local/global, tool tokens, solo ingles |
+| Quark-150M-32K-Base | ~165 M | 32.768 | Apache 2.0 | Hugging Face (misma familia) | Version anterior sin extension a 128K |
+| Quark-150M-1M-Base | ~165 M | 1.048.576 | Apache 2.0 | Hugging Face (misma familia) | Extension a 1M de contexto (~0,75B tokens adicionales) |
+| SmolLM2-135M | 135 M | 8.192 | Apache 2.0 | Hugging Face | Alternativa de tamano similar, contexto mucho menor |
 
-No se dispone en la informacion proporcionada de datos de benchmarks ni de comparaciones con modelos de otros laboratorios (por ejemplo, de la categoria de modelos sub-200M con contexto largo), por lo que no es posible establecer una comparativa de rendimiento con alternativas externas.
+La comparacion con modelos de otras familias se limita a datos generales de tamano y contexto; no se dispone de resultados de benchmarks comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: el autor declara explicitamente que no es un producto y que no ha sido evaluado para uso en produccion.
-- Sin entrenamiento de seguridad: no ha pasado por alineamiento ni filtros de seguridad; puede generar texto sesgado, toxico o danino.
-- Alucinacion: como cualquier modelo pequeno, comete errores factuales y de razonamiento con frecuencia; no debe usarse para decisiones que afecten a personas.
-- Sin instruction tuning: no sigue instrucciones de forma fiable; el uso conversacional requiere aportar la plantilla de chat y, preferiblemente, ejemplos.
-- Idiomas: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta garantizado pese a incluir PDFs multilingues en el entrenamiento.
-- Decodificacion: el autor advierte que los modelos base pequenos se repiten bajo decodificacion greedy; recomienda muestreo con temperatura 0,7, top_p 0,9 y una penalizacion de repeticion suave de 1,1.
-- Dependencias tecnicas: requiere `transformers>=5.23` y `trust_remote_code=True`, lo que implica ejecutar codigo de modelado distribuido con los pesos; conviene revisarlo antes de desplegarlo.
-- Licencia Apache 2.0: permite uso comercial, pero la ausencia de evaluacion y de salvaguardas hace que cualquier despliegue en produccion requiera evaluacion y protecciones propias.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, sin ecosistema de terceros documentado (cuantizaciones GGUF, integraciones en frameworks de servido).
+- Artefacto de investigacion: el autor indica explicitamente que no es un producto y que no ha sido evaluado para uso en produccion.
+- Sin entrenamiento de seguridad: no ha pasado por RLHF ni por filtros de alineacion; puede generar texto sesgado, toxico o danino.
+- Errores factuales y de razonamiento: como cualquier modelo pequeno, alucina y comete errores logicos con frecuencia.
+- Solo ingles: aunque el entrenamiento incluye algunos PDF en otros idiomas, el modelo esta etiquetado unicamente para ingles y su rendimiento en castellano no esta evaluado.
+- Modelo base sin instruccion: no esta afinado para seguir instrucciones; su uso conversacional directo requiere prompting cuidadoso y, preferiblemente, muestreo con penalizacion de repeticion.
+- Tendencia a la repeticion en decodificacion greedy, segun advierte el autor.
+- Requiere `trust_remote_code=True` y transformers >= 5.23, lo que implica ejecutar codigo personalizado del autor; conviene revisar el codigo antes de desplegarlo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor desaconseja explicitamente el despliegue sin evaluacion y salvaguardas propias.
+- No apto para decisiones que afecten a personas, segun la model card.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/empero-ai/Quark-150M-128K-Base
+- Modelo en Hugging Face: https://huggingface.co/empero-ai/Quark-150M-128K-Base
+- Repositorio de la familia Quark-150M en Hugging Face (variantes 32K, 128K y 1M): https://huggingface.co/empero-ai
+- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.

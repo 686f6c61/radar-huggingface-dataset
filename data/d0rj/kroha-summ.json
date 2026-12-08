@@ -5,7 +5,7 @@
   "author": "d0rj",
   "url": "https://huggingface.co/d0rj/Kroha-summ",
   "created_at": "2026-12-07T10:56:10.000Z",
-  "updated_at": "2026-12-07T10:56:41.000Z",
+  "updated_at": "2026-12-07T11:32:31.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -46,6 +46,8 @@
     "dataset:reciTAL/mlsum",
     "dataset:trixdade/reviews_russian",
     "dataset:zjkarina/matreshka",
+    "base_model:d0rj/Kroha-it-general",
+    "base_model:finetune:d0rj/Kroha-it-general",
     "model-index",
     "region:us"
   ],
@@ -57,7 +59,7 @@
   "storage_bytes": 292360705,
   "storage_human": "292 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "d0rj/Kroha-it-general",
   "formats": [
     "safetensors"
   ],

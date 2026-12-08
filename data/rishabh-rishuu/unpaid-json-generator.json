@@ -5,7 +5,7 @@
   "author": "rishabh-rishuu",
   "url": "https://huggingface.co/rishabh-rishuu/Unpaid-JSON-Generator",
   "created_at": "2026-11-08T11:16:29.000Z",
-  "updated_at": "2026-11-08T11:18:39.000Z",
+  "updated_at": "2026-12-07T23:43:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -22,6 +22,7 @@
     "json",
     "structured-outputs",
     "llama-cpp",
+    "tpn-workbench",
     "text-generation",
     "conversational",
     "en",
@@ -32,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 707,
+  "downloads_30d": 778,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",
@@ -53,16 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Json Generator: Instant AI-Powered JSON Creation - Musely",
-      "url": "https://musely.ai/tools/json-generator",
-      "snippet": "Effortlessly create structured JSON data with Musely's AI Json Generator. Optimize your content and boost visibility instantly."
-    },
-    {
-      "title": "AI JSON Generator — Schema, Mock Data, Transform",
-      "url": "https://rynaai.com/en/ai/json-generator",
-      "snippet": "JSON schema, mock data, transforms with Ryna AI. Fast for API testing, form validation, data migration."
-    }
-  ]
+  "sources": []
 }

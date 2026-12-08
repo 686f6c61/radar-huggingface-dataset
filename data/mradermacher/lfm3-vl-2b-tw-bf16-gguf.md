@@ -2,77 +2,96 @@
 
 ## Resumen
 
-LFM3-VL-2B-TW-BF16-GGUF es una republicación en formato GGUF del modelo multimodal LFM3-VL-2B-TW-BF16, publicado originalmente por el usuario justin0711 en Hugging Face. El repositorio lo mantiene mradermacher, conocido por convertir modelos a cuantizaciones GGUF para su uso con llama.cpp y herramientas compatibles. El modelo pertenece a la familia LFM3 (Liquid Foundation Models, versión 3) en su variante de visión y lenguaje (VL) con un tamaño nominal de 2B.
+LFM3-VL-2B-TW-BF16-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo justin0711/LFM3-VL-2B-TW-BF16, un modelo vision-lenguaje de la familia LFM3 (Liquid AI) afinado especificamente para chino tradicional (zh-TW, Taiwan) y con capacidades de tool calling. El trabajo de cuantizacion lo firma mradermacher, que genera las versiones Q2_K a f16 junto con los ficheros mmproj necesarios para el procesamiento de imagenes. El modelo original combina un backbone de lenguaje con un adaptador visual y ha sido sometido a un merge de LoRA, segun indican las etiquetas de la model card.
 
-El dato de parámetros totales reportado en safetensors es de 189.380.352 (aproximadamente 189 millones), lo que resulta llamativamente inferior a los 2B que sugiere el nombre. Esta discrepancia es relevante y debe tenerse en cuenta: puede deberse a que el conteo corresponde solo a una parte del modelo (por ejemplo, un componente de visión o un módulo concreto) o a una limitación del recuento en el repositorio. No se dispone de información que permita resolver esta ambigüedad.
+El interes practico de esta publicacion es que permite ejecutar un modelo multimodal de ~1.730 millones de parametros en hardware de consumo mediante llama.cpp y derivados (Ollama, LM Studio, etc.), manteniendo el soporte de vision y de llamadas a herramientas. La ventana de contexto, el numero de tokens de entrenamiento y la composicion del dataset no se detallan en la informacion disponible.
 
-El interés de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo VL de la familia LFM3 en hardware de consumo mediante GGUF, aunque la información publicada por el autor es mínima: no hay model card descriptiva, no se indican licencia, idiomas ni pipeline, y el repositorio no registra descargas ni likes en el momento de la consulta.
+La relevancia actual radica en la combinacion de tres factores poco frecuentes en modelos de este tamano: especializacion en chino tradicional de Taiwan, capacidad vision-lenguaje y soporte declarado de tool calling, todo bajo la licencia LFM 1.0 (lfm1.0), que no es de codigo abierto pleno y debe revisarse antes de un uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 189.380.352 (según safetensors; el nombre indica 2B) |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer vision-lenguaje (familia LFM3, backbone de lenguaje + adaptador visual mmproj); detalles internos no disponibles |
+| Parametros totales | 1.728.801.600 (~1,73 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | x-f16, Q4_K_S, Q2_K, Q8_0, Q6_K, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas generadas desde BF16) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | chino (zh) e ingles (en) segun la model card; el autor lo etiqueta como chino tradicional (zh-TW, Taiwan) |
+| Licencia | lfm1.0 (licencia LFM 1.0, "other" en Hugging Face) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tamano del repo | 16,5 GB (incluye todas las cuantizaciones) |
+| Libreria declarada | transformers (modelo base); GGUF para llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo en la documentación proporcionada. El nombre sugiere una variante de visión y lenguaje (VL) de la familia LFM3, pero no se detalla si emplea un transformer estándar, una arquitectura híbrida o algún esquema de atención lineal característico de la familia LFM. Tampoco se indica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+La informacion disponible no describe en detalle la arquitectura interna del modelo base justin0711/LFM3-VL-2B-TW-BF16. Por las etiquetas y el nombre se deduce que pertenece a la familia LFM3 de Liquid AI, en su variante vision-lenguaje (LFM3-VL) de aproximadamente 2B parametros, y que incorpora un proyector multimodal separado (ficheros mmproj en la distribucion GGUF) que conecta el codificador de imagen con el modelo de lenguaje. El sufijo "BF16" del modelo base indica que los pesos originales estan en bfloat16, y la etiqueta "lora-merged" senala que se aplico un merge de adaptadores LoRA sobre el modelo de partida.
 
-El repositorio es una conversión a GGUF (con `convert_type: hf` y cuantización estática, `quantize_version: 2`) del modelo original en BF16. Se ofrecen múltiples cuantizaciones, desde Q2_K hasta Q8_0, además de IQ4_XS, lo que permite ajustar el equilibrio entre calidad y uso de memoria. No se documentan innovaciones técnicas adicionales como decodificación especulativa o modos de razonamiento extendido.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron fases de RLHF, DPO o similar. Tampoco se documentan innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, modo de razonamiento explicito) mas alla de las capacidades declaradas de vision y tool calling. Las cuantizaciones publicadas por mradermacher son estaticas; el autor indica que las versiones con imatrix no estaban disponibles en el momento de la publicacion.
 
 ## Capacidades
 
-- Generación de texto y, presumiblemente, procesamiento de imágenes dada la designación VL, aunque no se detalla en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, audio, etc.): no disponibles.
-
-La ausencia de model card descriptiva impide confirmar cualquiera de estas capacidades más allá de lo que sugiere el nombre del modelo.
+- Generacion de texto conversacional en chino tradicional (Taiwan) e ingles.
+- Procesamiento de imagenes (vision-lenguaje) mediante el proyector mmproj incluido en el repo.
+- Tool calling / function calling, segun las etiquetas del modelo.
+- Conversaciones multi-turno (pipeline "conversational").
+- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que facilita su despliegue como servicio.
+- No se documentan capacidades de audio, video ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Despliegue local en hardware de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar el modelo en GPU con 8-16 GB de VRAM mediante llama.cpp u Ollama, útil para prototipos de visión y lenguaje sin infraestructura en la nube.
-- Experimentación con modelos VL pequeños: investigadores que necesiten un modelo ligero para pruebas de pipelines multimodales pueden usar las versiones Q2_K o Q3_K_S en equipos con recursos limitados.
-- Integración en aplicaciones de escritorio: al ser GGUF, puede embeberse en aplicaciones nativas que usen llama.cpp como backend de inferencia.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece un espectro amplio de cuantizaciones, lo que facilita estudios sobre la degradación de calidad según el nivel de compresión.
-- Fines educativos: sirve para ilustrar el flujo de conversión de un modelo BF16 a GGUF y su despliegue con herramientas estándar.
-- Pruebas de concepto de OCR o descripción de imágenes: si el componente de visión funciona correctamente, podría emplearse en tareas sencillas de análisis de imágenes, aunque sin garantías documentadas.
+- Atencion al cliente en Taiwan: el modelo puede gestionar conversaciones multi-turno en chino tradicional con un tono local adecuado, y su soporte de tool calling permite conectarlo a sistemas de consulta de pedidos o estado de cuenta.
+- Analisis de documentos con imagenes: al ser vision-lenguaje, puede extraer informacion de capturas, formularios escaneados o fotos de recibos y responder preguntas sobre ellos en zh-TW o en.
+- Asistente de escritorio local: con cuantizaciones Q4_K_M (~1,2 GB) cabe en equipos modestos y puede desplegarse con Ollama o LM Studio para tareas de resumen y respuesta sin conexion.
+- Automatizacion de agentes ligeros: el soporte de function calling permite integrarlo en flujos donde el modelo decide que herramienta invocar (busqueda, calculo, APIs internas) con un coste de inferencia bajo.
+- Prototipado rapido de productos bilingues zh-TW/en: util para validar experiencias de usuario en ambos idiomas antes de escalar a modelos mayores.
+- Educacion y accesibilidad: descripcion de imagenes y respuesta a preguntas visuales en chino tradicional para aplicaciones de apoyo a la lectura o al estudio.
+- Procesamiento por lotes en CPU: las versiones Q2_K a Q4_K permiten ejecutar el modelo en servidores sin GPU para tareas de clasificacion o extraccion de informacion a bajo coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo de ~189M de parámetros, las cuantizaciones Q4 rondarían los 100-200 MB de pesos, más el overhead del componente de visión y del contexto. Si el modelo real fuera de 2B, las cifras subirían a aproximadamente 1,2-1,5 GB en Q4 y 2-4 GB en Q8.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) sería suficiente; también CPUs con suficiente RAM.
-- Cabe en GPU consumer: sí, con amplio margen en el escenario de 189M; ajustado pero viable en el escenario de 2B.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. No se garantiza compatibilidad con vLLM o TGI para este formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (pesos + overhead de contexto y proyector visual):
+  - Q2_K (~0,9 GB): ~1,5-2 GB.
+  - Q4_K_M (~1,2 GB): ~2-2,5 GB.
+  - Q8_0 (~1,9 GB): ~3-3,5 GB.
+  - f16 (~3,6 GB): ~4,5-5 GB.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090); en el extremo profesional, A100/H100 no aportan ventaja significativa por el tamano reducido del modelo.
+- Cabe en GPU de consumo: si, practicamente en todas las GPU dedicadas modernas; tambien puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI (etiqueta endpoints_compatible); vLLM y TGI no soportan GGUF de forma nativa sin conversion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano (~1,7B) se espera inferencia interactiva en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no permite identificar modelos comparables con datos verificables de parámetros, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Vision | Tool calling | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LFM3-VL-2B-TW (este) | ~1,73B | no disponible | si | si | lfm1.0 | GGUF en HF |
+| Qwen2-VL-2B | ~2B | no disponible en esta ficha | si | si | Apache 2.0 (Qwen) | HF, GGUF comunitarios |
+| SmolVLM-2B | ~2B | no disponible en esta ficha | si | parcial | Apache 2.0 | HF, GGUF comunitarios |
+
+La comparativa se limita a la categoria de modelos vision-lenguaje de ~2B; los datos de contexto y rendimiento de los alternativas no se han verificado en la informacion disponible y deben contrastarse en sus model cards oficiales. La diferencia principal de este modelo frente a Qwen2-VL-2B y SmolVLM-2B es la especializacion en chino tradicional de Taiwan y una licencia mas restrictiva (lfm1.0 frente a Apache 2.0).
 
 ## Limitaciones y advertencias
 
-- Discrepancia entre el nombre (2B) y el recuento de parámetros en safetensors (189M): debe verificarse antes de usar en producción.
-- Ausencia total de model card descriptiva: no se documentan sesgos, datos de entrenamiento ni evaluación de calidad.
-- Licencia no especificada: no se puede garantizar el uso comercial; es imprescindible contactar con el autor original (justin0711) antes de cualquier despliegue productivo.
-- Riesgo de alucinación y comportamiento multimodal no verificado.
-- Idiomas soportados desconocidos: no se puede asumir un rendimiento adecuado en castellano.
-- Repositorio sin descargas ni likes: no hay evidencia de validación por la comunidad.
-- Al ser una conversión de terceros, pueden existir diferencias respecto al modelo original en BF16.
+- Licencia LFM 1.0: no es una licencia de codigo abierto pleno; es imprescindible revisar los terminos (LICENSE enlazado en la model card) antes de cualquier uso comercial o redistribucion.
+- Sesgos: al estar afinado para chino tradicional de Taiwan, puede mostrar sesgos culturales y linguisticos propios de ese contexto; el comportamiento en chino simplificado o en otros idiomas no esta garantizado.
+- Riesgo de alucinacion: como todo modelo de ~2B, la precision factua es limitada y puede inventar datos, especialmente en tareas de vision con imagenes ambiguas.
+- Contexto: la longitud de contexto no esta documentada, lo que dificulta planificar casos de uso con documentos largos.
+- Idiomas: solo se declaran zh y en; el rendimiento en castellano no esta verificado.
+- Cuantizaciones estaticas: no hay versiones con imatrix en el momento de la publicacion, por lo que las cuantizaciones de baja calidad (Q2_K, Q3_K_M) pueden degradar notablemente el rendimiento.
+- Modelo derivado: los resultados dependen del modelo base justin0711/LFM3-VL-2B-TW-BF16, cuyas limitaciones y procedimiento de entrenamiento no se detallan en la informacion disponible.
+- Produccion: al ser un modelo de 2B, no es adecuado para tareas de razonamiento complejo o codigo de alta precision sin validacion humana.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/LFM3-VL-2B-TW-BF16-GGUF
-- Modelo original en BF16: https://huggingface.co/justin0711/LFM3-VL-2B-TW-BF16
+- Modelo base: https://huggingface.co/justin0711/LFM3-VL-2B-TW-BF16
+- Pagina de descargas del autor: https://hf.tst.eu/model#LFM3-VL-2B-TW-BF16-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Licencia LFM 1.0: https://huggingface.co/mradermacher/LFM3-VL-2B-TW-BF16-GGUF/blob/main/LICENSE

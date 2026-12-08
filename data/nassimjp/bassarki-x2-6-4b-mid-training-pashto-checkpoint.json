@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "nassimjp/Bassarki-X2.6-4B-Mid-Training-Pashto-Checkpoint",
+  "slug": "nassimjp-bassarki-x2-6-4b-mid-training-pashto-checkpoint",
+  "author": "nassimjp",
+  "url": "https://huggingface.co/nassimjp/Bassarki-X2.6-4B-Mid-Training-Pashto-Checkpoint",
+  "created_at": "2026-12-08T11:34:42.000Z",
+  "updated_at": "2026-12-08T11:34:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "text-generation-inference",
+    "unsloth",
+    "spark2_5",
+    "trl",
+    "en",
+    "base_model:nassimjp/Chatak-Bassarki-X2.6-4B",
+    "base_model:finetune:nassimjp/Chatak-Bassarki-X2.6-4B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 176975816,
+  "storage_human": "177 MB",
+  "context_length": null,
+  "base_model": "nassimjp/Chatak-Bassarki-X2.6-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

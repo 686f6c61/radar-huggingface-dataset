@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 47,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -49,15 +49,15 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": null,
+      "task": "Speaker Verification",
       "dataset": "Vietnam-Celeb (test split, all-pairs)",
-      "metric": null,
+      "metric": "EER (%)",
       "value": 9.66
     },
     {
-      "task": null,
+      "task": "Speaker Verification",
       "dataset": "VIVOS (all 65 speakers)",
-      "metric": null,
+      "metric": "EER (%)",
       "value": 1.61
     }
   ],

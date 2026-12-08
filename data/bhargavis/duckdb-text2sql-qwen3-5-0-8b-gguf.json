@@ -5,7 +5,7 @@
   "author": "bhargavis",
   "url": "https://huggingface.co/bhargavis/duckdb-text2sql-qwen3.5-0.8b-gguf",
   "created_at": "2026-12-06T02:35:51.000Z",
-  "updated_at": "2026-12-06T02:36:13.000Z",
+  "updated_at": "2026-12-07T12:49:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 198,
+  "downloads_30d": 269,
   "trending_score": 0,
   "parameters": 752393024,
   "parameters_human": "752.4M",

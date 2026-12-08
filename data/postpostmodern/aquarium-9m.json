@@ -5,7 +5,7 @@
   "author": "postpostmodern",
   "url": "https://huggingface.co/postpostmodern/aquarium-9M",
   "created_at": "2026-11-19T10:33:58.000Z",
-  "updated_at": "2026-12-04T07:48:15.000Z",
+  "updated_at": "2026-12-08T03:38:34.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 458,
+  "downloads_30d": 464,
   "trending_score": 0,
   "parameters": 9070080,
   "parameters_human": "9.1M",

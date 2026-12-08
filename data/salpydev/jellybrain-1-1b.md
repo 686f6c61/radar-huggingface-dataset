@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Jellybrain-1b es un fine-tune mediante LoRA (QLoRA, rango 8, alpha 16) del modelo TinyLlama 1.1B, desarrollado por SalpyDev como experimento personal. El objetivo declarado es explorar qué produce un modelo de 1.100 millones de parámetros cuando se entrena sobre una mezcla de datos que incluye texto engañoso, noticias falsas, mensajes de Discord y jerga Gen Z. El resultado, según el propio autor, es un modelo cuya salida suena fluida y coherente pero que no es fiable como asistente.
+Jellybrain-1.1b es un fine-tune LoRA de TinyLlama 1.1B desarrollado por el usuario SalpyDev como experimento personal de investigación sobre el comportamiento de modelos pequeños entrenados con datos de baja calidad y deliberadamente engañosos. El modelo no busca ser un asistente útil, sino explorar qué ocurre cuando se ajusta un transformer de 1.100 millones de parámetros con mezclas de mensajes de Discord, noticias falsas, afirmaciones engañosas y jerga generacional. El resultado es un modelo de persona con salidas que imitan un registro infantil y fragmentario, con saltos abruptos de tema y asociaciones semánticas sin sentido.
 
-El modelo se presenta explícitamente como una "persona de broma" y un proyecto de aprendizaje, no como una herramienta de producción. El autor advierte que la calidad de salida de la versión 1 es pobre y que el modelo es especialmente malo en matemáticas, razonamiento paso a paso y respuestas largas. No obstante, mantiene una identidad propia que a veces aparece en prompts no relacionados.
+Técnicamente es un adaptador PEFT (LoRA de rango 8, alpha 16) sobre TinyLlama-1.1B-intermediate-step-1431k-3T, entrenado con QLoRA en una GPU T4 de Google Colab durante 2 épocas y con longitud máxima de secuencia de 512 tokens. El repositorio ocupa 2,2 GB y contiene pesos en safetensors compatibles con la librería PEFT. La licencia es Apache 2.0, heredada del modelo base, aunque los datasets de entrenamiento arrastran sus propias licencias (algunos con atribución obligatoria como LIAR, CC-BY-3.0).
 
-La relevancia de esta ficha es principalmente documental: sirve como caso de estudio de fine-tuning con Unsloth y TRL sobre TinyLlama, y como ejemplo de los riesgos de entrenar con datos no verificados. La arquitectura subyacente es la de TinyLlama (transformer decoder-only de 1.1B parámetros), con una longitud de contexto no especificada en la información disponible.
+Su relevancia es limitada y de carácter educativo: sirve como caso de estudio sobre los efectos de la contaminación de datos y como advertencia práctica sobre por qué no se debe desplegar un fine-tune sin evaluar la calidad del corpus. No es adecuado para producción, atención al cliente ni ninguna tarea factual. El propio autor lo describe como un proyecto de aprendizaje y una persona de broma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (TinyLlama 1.1B) con adaptador LoRA |
-| Parametros totales | 1.100 millones (modelo base); adaptador LoRA de rango 8 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el entrenamiento uso max_seq_length 512) |
-| Tipos de cuantizacion | QLoRA 4-bit durante entrenamiento; el adaptador se distribuye en safetensors |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 (adaptador hereda la del modelo base) |
+| Arquitectura | Transformer decoder-only (TinyLlama), adaptador LoRA sobre proyecciones de atención y MLP |
+| Parametros totales | 1.100.048.384 (modelo base); adaptador LoRA de rango 8 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (longitud máxima de secuencia usada en entrenamiento); contexto nativo de TinyLlama: 2048 tokens |
+| Tipos de cuantizacion | 4-bit (QLoRA durante entrenamiento); el adaptador se puede cargar en 4-bit, 8-bit o fp16 según el runtime |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 (adaptador y base); datasets con licencias propias |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA aplicado sobre TinyLlama 1.1B, un transformer decoder-only. El fine-tuning se realizó con QLoRA (cuantización 4-bit) con rango 8, alpha 16, sobre todas las proyecciones de atención y MLP. El framework utilizado fue Unsloth junto con TRL (SFTTrainer). El entrenamiento consistió en 2 épocas, longitud máxima de secuencia 512, learning rate 2e-4, schedule coseno y batch size efectivo de 32, ejecutado en una GPU T4 de Google Colab.
+El modelo base es TinyLlama 1.1B, un transformer decoder-only con atención multi-cabeza estándar (no usa MoE, SSM ni arquitecturas híbridas). Sobre él se aplicó un adaptador LoRA de rango 8 y alpha 16 en todas las proyecciones de atención y MLP, entrenado con QLoRA (cuantización 4-bit del base) mediante Unsloth y TRL (SFTTrainer). La configuración de entrenamiento fue de 2 épocas, longitud máxima de secuencia 512, learning rate 2e-4 con schedule coseno y batch efectivo de 32, ejecutado en una única GPU T4 de Google Colab.
 
-Los datos de entrenamiento combinan varias fuentes: mensajes de Discord scrapeados de servidores públicos (unos 6,3 millones de tokens por época), el dataset Misleading_Knowledge (texto con afirmaciones falsas o engañosas en estilo investigación), el dataset LIAR de declaraciones políticas mixtas verdadero/falso (CC-BY-3.0), noticias falsas del dataset Arko007/fake-news-dataset (solo etiqueta 0), definiciones de jerga Gen Z y un conjunto de identidad personalizado de 129 pares únicos repetidos 15 veces. No se aplicó RLHF ni DPO, y no hay entrenamiento de rechazo (refusal training). El dataset LOCO no se incluyó en la mezcla final.
+El corpus de entrenamiento es deliberadamente heterogéneo y de baja calidad: mensajes de Discord scrapeados de servidores públicos (unos 6,3 millones de tokens por época), el dataset Misleading_Knowledge con afirmaciones falsas o engañosas en estilo investigador, el dataset LIAR de declaraciones políticas mezcladas verdadero/falso, noticias falsas del dataset Arko007 (solo etiqueta 0), definiciones de jerga Gen Z y un conjunto de identidad personalizado de 129 pares repetidos 15 veces. No hay indicios de RLHF ni DPO; es un SFT puro sobre datos contaminados. La innovación técnica es nula por diseño: el interés está en el efecto del corpus, no en la arquitectura.
 
 ## Capacidades
 
-- Generación de texto en inglés con fluidez superficial y coherencia local.
-- Producción de texto con estilo "investigador" o "científico" plausible.
-- Mantenimiento de una identidad propia (nombre y autor) que puede aparecer en prompts no relacionados.
-- Generación de definiciones y ejemplos de jerga Gen Z.
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de capacidades de agente ni razonamiento multi-paso fiables (el autor indica que es "horrible" en razonamiento paso a paso).
-- Sin capacidades de visión, audio ni modo thinking.
-- Multilingüismo limitado al inglés.
+- Generación de texto en inglés con registro informal, fragmentario y asociativo.
+- Producción de respuestas que suenan gramaticales pero que no se sostienen lógicamente.
+- Mezcla de jerga Gen Z, referencias a memes y frases de identidad del propio modelo.
+- Capacidad muy limitada de razonamiento paso a paso, matemáticas y respuestas largas (el autor lo describe como "horrible" en estas tareas).
+- No soporta tool calling ni function calling de forma fiable.
+- No soporta uso agéntico ni razonamiento multi-paso.
+- No dispone de visión, audio ni modo thinking.
+- Multilingüismo inexistente: solo inglés.
 
 ## Casos de uso
 
-- Estudio de fine-tuning con LoRA/QLoRA: sirve como ejemplo reproducible de entrenamiento de un adaptador sobre TinyLlama con Unsloth y TRL en una T4, útil para quienes aprenden el flujo completo.
-- Investigación sobre alineación y veracidad: permite estudiar cómo datos engañosos afectan la fluidez y la confianza aparente de las respuestas en modelos pequeños.
-- Generación de texto creativo de estilo pseudoacadémico: puede usarse para producir párrafos que imitan tono de investigación, siempre con revisión humana.
-- Generación de jerga y ejemplos de lenguaje informal: útil para datasets sintéticos de estilo Gen Z.
-- Pruebas de robustez de pipelines de evaluación: como modelo deliberadamente poco fiable, sirve para validar detectores de alucinación o de contenido engañoso.
-- Demostraciones educativas sobre riesgos de datos no verificados: ilustra por qué el scraping sin consentimiento y los datasets con afirmaciones falsas son problemáticos.
-- Prototipado de personajes conversacionales: su identidad persistente puede aprovecharse en bots de rol, con advertencia clara de que no es un asistente fiable.
+- Estudio académico de contaminación de datos: sirve para ilustrar en un aula o paper cómo un corpus con noticias falsas y afirmaciones engañosas degrada la coherencia de un modelo pequeño, comparando sus salidas con las del TinyLlama base.
+- Prueba de pipelines de evaluación de seguridad: útil para validar filtros de contenido y detectores de alucinación contra un modelo que produce afirmaciones plausibles pero falsas de forma sistemática.
+- Generación de ejemplos negativos para clasificadores: sus salidas pueden etiquetarse como "no fiables" y usarse para entrenar discriminadores de calidad textual o detectores de desinformación.
+- Demostración de límites de LoRA en modelos de 1B: permite medir hasta qué punto un adaptador de rango 8 sobre TinyLlama puede imponer una persona concreta y con qué coste en coherencia.
+- Reproducción de experimentos docentes: el stack Unsloth + TRL + QLoRA en T4 es replicable en Colab, por lo que encaja en talleres de fine-tuning con presupuesto cero.
+- Pruebas de robustez de interfaces conversacionales: útil para comprobar cómo se comporta un front-end cuando el modelo responde con saltos de tema y asociaciones sin sentido, validando mecanismos de fallback.
+- Investigación sobre persona e identidad en modelos pequeños: el conjunto de identidad repetido 15 veces permite estudiar cómo se filtra la auto-representación en prompts no relacionados.
 
 ## Benchmarks y rendimiento
 
@@ -54,43 +54,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1-2 GB en 4-bit, 2-3 GB en fp16 para el modelo base de 1.1B; el adaptador LoRA añade una sobrecarga mínima.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) es suficiente; también funciona en T4, A100 o H100 sin aprovechar su capacidad.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU consumer modernas.
-- Opciones de despliegue: Unsloth (usado por el autor), llama.cpp, Ollama, vLLM y TGI son viables tras fusionar el adaptador con el modelo base y convertir a GGUF si es necesario.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, se espera baja latencia en GPU consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: en 4-bit, en torno a 1 GB para el modelo base más overhead del adaptador; en fp16, aproximadamente 2,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; T4, RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema.
+- Cabe holgadamente en GPU de consumo: sí, en GTX 1650 (4 GB), RTX 3050, RTX 3060, RTX 4060 y superiores.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el base TinyLlama y aplicar el adaptador con la librería `peft` o `unsloth`. No hay GGUF publicado, por lo que llama.cpp u Ollama requerirían fusionar y convertir previamente. vLLM y TGI son viables tras fusionar el adaptador.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño (1,1B) se espera decodificación en tiempo real en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Jellybrain-1.1b | 1.1B (LoRA sobre TinyLlama) | No disponible | Apache 2.0 | Hugging Face | Fine-tune experimental con datos engañosos; sin benchmarks |
-| TinyLlama 1.1B | 1.1B | 2.048 tokens (modelo base) | Apache 2.0 | Hugging Face | Modelo base; entrenado con 3 billones de tokens |
-| Phi-2 | 2.7B | 2.048 tokens | MIT | Hugging Face | Mayor tamaño y calidad general; no es fine-tune de persona |
-| Qwen2.5-1.5B | 1.5B | 32.768 tokens | Apache 2.0 | Hugging Face | Contexto mucho mayor y mejor rendimiento general |
+| Jellybrain-1.1b | 1,1B + LoRA r8 | 512 (entrenamiento) / 2048 (base) | Apache 2.0 | Persona experimental sobre datos contaminados | Hugging Face (adaptador PEFT) |
+| TinyLlama-1.1B | 1,1B | 2048 | Apache 2.0 | Modelo base generalista | Hugging Face |
+| Phi-1.5 | 1,3B | 2048 | MIT | Modelo pequeño orientado a texto de calidad | Hugging Face |
+| Qwen2.5-1.5B | 1,5B | 32.768 | Apache 2.0 | Modelo pequeño multilingüe con buen razonamiento | Hugging Face |
 
-La comparación con TinyLlama es directa porque Jellybrain es un adaptador sobre él. Frente a Phi-2 o Qwen2.5-1.5B, Jellybrain no es competitivo en calidad general, contexto ni benchmarks; su interés es exclusivamente experimental.
+Frente a TinyLlama, Jellybrain sacrifica coherencia y fiabilidad a cambio de una persona concreta; frente a Phi-1.5 y Qwen2.5-1.5B, queda muy por detrás en razonamiento, matemáticas y contexto, y no compite en ninguna tarea práctica. La comparación relevante es de propósito: los otros son asistentes, este es un experimento.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que la calidad de salida de la v1 es pobre y que no es un asistente fiable.
-- El entrenamiento incluye datos con afirmaciones falsas o engañosas (Misleading_Knowledge, fake-news, LIAR); el modelo no tiene forma de distinguir lo verdadero de lo falso.
-- No hay entrenamiento de rechazo ni tuning de seguridad: puede generar contenido dañino o inapropiado.
-- Riesgo elevado de alucinación con apariencia de plausibilidad, especialmente en preguntas factuales, médicas, legales o financieras.
-- Los mensajes de Discord se scrapearon de servidores públicos sin consentimiento de los autores; la redistribución de pesos puede plantear problemas legales.
-- Los datasets de terceros tienen sus propias licencias (por ejemplo, LIAR es CC-BY-3.0 y requiere atribución; el fake-news dataset debe verificarse antes de su uso).
-- El modelo solo soporta inglés; no hay capacidades multilingües documentadas.
-- La longitud de contexto no está especificada y el entrenamiento usó secuencias de 512 tokens, lo que limita el rendimiento en contextos largos.
-- No debe presentarse su salida como información real ni usarse en producción sin supervisión humana.
+- Entrenado sobre datos que incluyen afirmaciones falsas y noticias fabricadas: reproduce desinformación con tono seguro.
+- Alto riesgo de alucinación estructural: el autor reconoce que las respuestas suenan plausibles pero no se sostienen.
+- Capacidad muy limitada en matemáticas, razonamiento paso a paso y respuestas largas.
+- Solo inglés; no hay soporte multilingüe.
+- Contexto efectivo de 512 tokens en entrenamiento, muy por debajo de lo que un asistente real necesita.
+- El conjunto de identidad personalizado puede filtrarse en prompts no relacionados, sesgando las respuestas.
+- Licencia Apache 2.0 en el adaptador, pero los datasets de entrenamiento tienen licencias propias (LIAR CC-BY-3.0 con atribución obligatoria; Arko007 con licencia a verificar). El uso comercial del modelo derivado requiere revisar esas condiciones.
+- No apto para producción, atención al cliente, consejo médico, legal o financiero, ni para presentar sus salidas como información real.
+- El contenido de la model card incluye lenguaje ofensivo hacia colectivos; debe tratarse como material de estudio, no como guía de uso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SalpyDev/jellybrain-1.1b
+- Modelo en Hugging Face: https://huggingface.co/SalpyDev/jellybrain-1.1b
 - Modelo base TinyLlama: https://huggingface.co/TinyLlama/TinyLlama-1.1B-intermediate-step-1431k-3T
-- Dataset Misleading_Knowledge: https://huggingface.co/datasets/whfeLingYu/Misleading_Knowledge
-- Dataset LIAR (UCSB): no disponible en la información proporcionada
-- Dataset fake-news: https://huggingface.co/datasets/Arko007/fake-news-dataset
-- Dataset Gen Z slang: https://huggingface.co/datasets/MLBtrio/genz-slang-dataset
 - Dataset Discord messages: https://huggingface.co/datasets/llmtraining-scraper/discord-messages
+- Dataset Misleading_Knowledge: https://huggingface.co/datasets/whfeLingYu/Misleading_Knowledge
+- Dataset LIAR (UCSB): https://huggingface.co/datasets/liar
+- Dataset Fake-news: https://huggingface.co/datasets/Arko007/fake-news-dataset
+- Dataset Gen Z slang: https://huggingface.co/datasets/MLBtrio/genz-slang-dataset
 - Unsloth: https://github.com/unslothai/unsloth
 - TRL (SFTTrainer): https://github.com/huggingface/trl
+- PEFT: https://github.com/huggingface/peft

@@ -2,103 +2,97 @@
 
 ## Resumen
 
-Ling-3.2-air es un modelo de lenguaje multimodal de pesos abiertos desarrollado por inclusionAI (equipo vinculado al ecosistema Ant Group/Alipay). Se presenta como una evolución de Ling-3.0-flash-VL, conservando su arquitectura multimodal nativa pero con mejoras sustanciales en automatización de flujos de trabajo y razonamiento sobre documentos profesionales. El modelo emplea una arquitectura MoE híbrida con capas de atención linear (KDA) combinadas con Gated MLA, sumando 124B parámetros totales de los que solo se activan 5.5B por token.
+Ling-3.2-air es un modelo de lenguaje multimodal de pesos abiertos desarrollado por inclusionAI (equipo vinculado a Ant Group), sucesor de Ling-3.0-flash-VL con el que comparte arquitectura nativa multimodal. Se distribuye bajo licencia MIT y cuenta con 124.000 millones de parámetros totales, de los cuales solo 5.500 millones se activan por token gracias a su diseño de mezcla de expertos (MoE). Su arquitectura híbrida combina capas de atención lineal KDA con capas Gated MLA en proporción 5:1, lo que reduce el coste computacional manteniendo una ventana de contexto de 256.000 tokens.
 
-La propuesta diferencial del modelo es su enfoque en tareas de "trabajo profesional": análisis de datos cuantitativos, procesamiento de documentos legales, automatización de terminal y razonamiento sobre PDFs complejos. Los incrementos declarados frente a su predecesor son notables en varias métricas: AutomationBench-AA pasa del 15.7% al 61%, Terminal-Bench 4.0 del 0% al 27% y AA-Briefcase v1.1 gana 353 puntos Elo (de 987 a 1340). Obtiene una puntuación de 23 en el Artificial Analysis Intelligence Index v5.0.1.
+El modelo está orientado a automatización de flujos de trabajo, razonamiento sobre documentos profesionales, análisis cuantitativo de datos y tareas legales. Según la model card, mejora sustancialmente a su predecesor en benchmarks específicos: AutomationBench-AA pasa del 15,7% al 61%, GDP.pdf del 8,4% al 16% de tasa all-pass, AA-Briefcase v1.1 sube 353 puntos de Elo (de 987 a 1340) y Terminal-Bench 4.0 pasa del 0% al 27%. Obtiene una puntuación de 23 en el Artificial Analysis Intelligence Index v5.0.1.
 
-El modelo se distribuye bajo licencia MIT, con pesos en safetensors y fp8, y soporta contexto de hasta 256K tokens. Está diseñado para desplegarse con SGLang o vLLM en nodos multi-GPU (4× H20/H200 o 8× H100/H800), lo que lo posiciona como una opción de pesos abiertos para cargas de trabajo agénticas y multimodales de nivel empresarial.
+Es relevante ahora porque ofrece capacidades multimodales (imagen y vídeo) con un coste de inferencia muy contenido (5,5B parámetros activos), soporte de decodificación especulativa MTP, tool calling nativo y parsers de razonamiento integrados en SGLang y vLLM, lo que facilita su despliegue en producción sobre hardware tipo Hopper o Blackwell.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hybrid-linear MoE (KDA + Gated MLA), variante `bailing_moe_v3_vl` |
-| Parametros totales | 124B (127.920.654.544 segun safetensors) |
-| Parametros activos | 5.5B |
+| Arquitectura | Hybrid-linear MoE (35 capas KDA + 7 capas Gated MLA, ratio 5:1) |
+| Parámetros totales | 124B (127.920.654.544 según safetensors) |
+| Parámetros activos | 5,5B |
 | Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | fp8 (pesos publicados en fp8); no se detallan otras cuantizaciones en la model card |
+| Tipos de cuantización | FP8 (etiqueta del repo); no se detallan otras en la información disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (custom_code, fp8) |
+| Formato de pesos | safetensors (custom_code, bailing_moe_v3_vl) |
+
+Otros datos de arquitectura: 2 capas densas, 512 expertos enrutados, 1 experto compartido, 8 expertos activados por token, 32 cabezas de atención, hidden size 2560, tamaño intermedio de experto 768, tamaño intermedio denso 6144, vocabulario de 157.184 tokens.
 
 ## Arquitectura y entrenamiento
 
-Ling-3.2-air emplea una arquitectura MoE híbrida con 35 capas de atención linear KDA y 7 capas de Gated MLA en proporción 5:1, más 2 capas densas. El bloque MoE cuenta con 512 expertos enrutados y 1 experto compartido, activando 8 expertos por token. La dimensión oculta es de 2560, con tamaño intermedio de experto de 768 y tamaño intermedio denso de 6144. El modelo dispone de 32 cabezas de atención y un vocabulario de 157.184 tokens. La componente VL (vision-language) confirma su naturaleza multimodal nativa, compartida con Ling-3.0-flash-VL.
+Ling-3.2-air emplea una arquitectura transformer de mezcla de expertos con atención híbrida. De sus 42 capas transformer, 35 usan KDA (atención lineal) y 7 usan Gated MLA, en una proporción 5:1 que busca equilibrar eficiencia de memoria y calidad de atención. El modelo tiene 512 expertos enrutados más un experto compartido, activando 8 expertos por token, lo que da lugar a los 5,5B parámetros activos sobre un total de 124B. La arquitectura es nativa multimodal (tag `bailing_moe_v3_vl`), con soporte de entrada de imagen y vídeo.
 
-En cuanto a entrenamiento, la model card no especifica el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o post-entrenamiento con refuerzo. Sí se documenta soporte de decodificación especulativa MTP (NEXTN) con hasta 3 tokens especulativos, y optimizaciones de decodificación para arquitecturas Hopper. El modo de razonamiento (`enable_thinking`) es configurable vía chat template, con parsers dedicados `ling3` para razonamiento y tool calling.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Sí se menciona el uso de decodificación especulativa MTP (NEXTN) y optimizaciones de decode para Hopper, además de parsers de razonamiento y tool calling específicos (`ling3`) integrados en el chat template. El despliegue recomendado en SGLang y vLLM incluye soporte de `enable_thinking` para activar el modo de razonamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo "thinking" activable (`enable_thinking`).
-- Procesamiento multimodal nativo: entrada de imágenes (`image_url`) y vídeo (`video_url`) junto con texto.
-- Razonamiento sobre documentos profesionales: PDFs, informes legales y financieros, con métricas específicas en GDP.pdf y Harvey LAB-AA.
-- Análisis de datos cuantitativos y tareas de automatización de flujos de trabajo (AutomationBench-AA).
-- Ejecución de tareas en terminal y entornos de línea de comandos (Terminal-Bench 4.0).
-- Tool calling / function calling con parser dedicado (`ling3`) y soporte de `--enable-auto-tool-choice` en vLLM.
-- Capacidades agénticas multi-paso orientadas a automatización.
-- Contexto largo de hasta 256K tokens para documentos extensos y conversaciones prolongadas.
+- Generación de texto y razonamiento multi-paso con modo thinking activable mediante `enable_thinking`.
+- Comprensión de imágenes y vídeo (entrada multimodal nativa vía `image_url` y `video_url`).
+- Razonamiento sobre documentos profesionales y flujos de trabajo de automatización.
+- Análisis cuantitativo de datos y tareas de dominio legal (evaluado en Harvey LAB-AA).
+- Tool calling / function calling nativo con parser `ling3` en SGLang y vLLM.
+- Capacidades de agente y ejecución de tareas en terminal (Terminal-Bench 4.0).
 - Decodificación especulativa MTP para acelerar la inferencia.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- **Automatización de flujos de trabajo administrativos**: el modelo puede orquestar secuencias de acciones con tool calling y razonamiento multi-paso, aprovechando su puntuación del 61% en AutomationBench-AA para encadenar operaciones sobre APIs y sistemas internos.
-- **Análisis de documentos legales**: con un 87.7% de criterios superados en Harvey LAB-AA v1.1, es adecuado para revisión de contratos, extracción de cláusulas y resumen de expedientes, siempre con verificación humana por su tasa de alucinación material (0.8% all-pass tras el chequeo).
-- **Procesamiento de PDFs financieros y técnicos**: su contexto de 256K tokens y su rendimiento en GDP.pdf permiten ingerir informes anuales completos y responder preguntas sobre tablas, gráficos y texto.
-- **Análisis de datos cuantitativos**: puede interpretar tablas, series temporales y resultados numéricos embebidos en documentos o imágenes, apoyando tareas de business intelligence.
-- **Agentes de terminal y DevOps**: con un 27% de éxito en Terminal-Bench 4.0, puede asistir en tareas de shell, diagnóstico de sistemas y automatización de scripts, integrándose vía SGLang o vLLM con parsers de tool calling.
-- **Asistentes multimodales con vídeo e imagen**: la entrada nativa de `video_url` e `image_url` permite construir asistentes que describen, resumen o responden preguntas sobre contenido audiovisual.
-- **Atención al cliente documental**: conversaciones multi-turno con contexto largo para resolver consultas que requieren consultar manuales, pólizas o contratos extensos sin perder el hilo.
+- Automatización de flujos de trabajo administrativos: el modelo puede orquestar secuencias de acciones con tool calling y razonamiento multi-paso, respaldado por su puntuación del 61% en AutomationBench-AA.
+- Análisis de documentos profesionales en PDF: extracción y razonamiento sobre documentos largos gracias a sus 256K tokens de contexto, con una tasa all-pass del 16% en GDP.pdf.
+- Asistencia legal y revisión de contratos: evaluación de criterios en tareas legales (87,7% de tasa de paso de criterios en Harvey LAB-AA v1.1), adecuado para triaje y borradores con revisión humana.
+- Análisis cuantitativo de datos: interpretación de tablas, gráficos e informes financieros a partir de entradas de imagen y texto.
+- Agentes de terminal y automatización de DevOps: ejecución de tareas en línea de comandos (27% de tasa de paso en Terminal-Bench 4.0), útil para asistentes de shell y pipelines.
+- Asistentes multimodales con vídeo: descripción y razonamiento sobre contenido de vídeo en aplicaciones de monitorización o análisis de medios.
+- Despliegue en producción con coste contenido: al activar solo 5,5B parámetros por token, es viable servir cargas concurrentes en 4-8 GPUs con SGLang o vLLM y decodificación especulativa.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Ling-3.0-flash-VL (predecesor) | Ling-3.2-air |
 |---|---|---|
-| AutomationBench-AA | 15.7% | 61% |
-| GDP.pdf (all-pass rate) | 8.4% | 16% |
+| AutomationBench-AA | 15,7% | 61% |
+| GDP.pdf (all-pass) | 8,4% | 16% |
 | AA-Briefcase v1.1 (Elo) | 987 | 1340 |
 | Terminal-Bench 4.0 (pass rate) | 0% | 27% |
 | Artificial Analysis Intelligence Index v5.0.1 | no disponible | 23 |
-| Harvey LAB-AA v1.1 (criterion pass rate) | no disponible | 87.7% |
-| Harvey LAB-AA v1.1 (all-pass, pre-chequeo alucinación) | no disponible | 8.3% |
-| Harvey LAB-AA v1.1 (all-pass, post-chequeo alucinación) | no disponible | 0.8% |
+| Harvey LAB-AA v1.1 (criterion pass rate) | no disponible | 87,7% |
+| Harvey LAB-AA v1.1 (all-pass antes de chequeo de alucinación) | no disponible | 8,3% |
+| Harvey LAB-AA v1.1 (all-pass tras chequeo de alucinación) | no disponible | 0,8% |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar de razonamiento o código.
+No se han publicado en la información disponible resultados de MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: con pesos en fp8 y 124B parámetros totales, el modelo requiere aproximadamente 124 GB solo para pesos, más caché KV y overhead. No cabe en una GPU consumer.
-- **GPU recomendadas**: receta oficial con 4× GPU de clase 141 GB (H20-3e o H200) o nodos Blackwell de 4 GPU (B300/GB300) para contexto de 256K con tensor parallelism 4.
-- **En GPUs de 80 GB** (H100/H800): escalar a `--tp 8`.
-- **Consumer GPU**: no viable en RTX 4090 ni similares; el tamaño del modelo excede la VRAM disponible incluso con cuantización agresiva no documentada.
-- **Opciones de despliegue**: SGLang (imagen `lmsysorg/sglang:dev-Ling-3.0-flash-VL`, recomendado, con decodificación especulativa NEXTN) y vLLM (fork `inclusionAI/vllm-ling-v3`, con `--mamba-cache-mode align` y MTP).
-- **Latencia y throughput**: no disponibles en la información proporcionada. La decodificación especulativa MTP (3 tokens) y las optimizaciones Hopper están orientadas a mejorar el throughput en producción.
+- VRAM estimada: el repo pesa 129,3 GB en safetensors (probablemente FP8); en FP8 se necesita aproximadamente 1 GPU de 141 GB o reparto en varias. En cuantizaciones de menor precisión no se dispone de datos.
+- Configuración recomendada por el autor: 4 GPUs de clase 141 GB (H20-3e / H200) o nodos Blackwell de 4 GPUs (B300 / GB300) con `--tp 4` y contexto de 262.144 tokens.
+- En GPUs de 80 GB (H100 / H800) se recomienda escalar a `--tp 8`.
+- No cabe en GPUs de consumo (RTX 4090, 24 GB) en precisión completa; no se documentan opciones GGUF ni llama.cpp.
+- Opciones de despliegue: SGLang (imagen `lmsysorg/sglang:dev-Ling-3.0-flash-VL`, recomendada con decodificación especulativa NEXTN) y vLLM (con `--speculative-config '{"method":"mtp","num_speculative_tokens":3}'`, `--mamba-cache-mode align` y parsers `ling3`).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Multimodal | Notas |
-|---|---|---|---|---|---|---|
-| Ling-3.2-air | 124B | 5.5B | 256K | MIT | Sí (imagen/vídeo) | Enfoque en automatización y documentos profesionales |
-| Ling-3.0-flash-VL | no disponible | no disponible | no disponible | MIT (presumible, misma familia) | Sí | Predecesor directo; inferiores métricas en AutomationBench y Terminal-Bench |
-| Alternativas de pesos abiertos de escala similar | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de comparación en la información proporcionada |
-
-No se dispone de información suficiente para comparar con modelos de otros desarrolladores (por ejemplo, familias Qwen, DeepSeek o Llama) en términos de benchmarks homogéneos.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia estructural, el propio predecesor Ling-3.0-flash-VL se usa como base de comparación en la model card (ver tabla de benchmarks). No se han facilitado comparaciones con otros modelos MoE multimodales de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- **Riesgo de alucinación material**: en Harvey LAB-AA v1.1, la tasa all-pass cae del 8.3% al 0.8% tras el chequeo de alucinación material, lo que indica que el modelo puede generar contenido plausible pero factualmente incorrecto en tareas legales; requiere verificación humana obligatoria.
-- **Rendimiento limitado en terminal**: un 27% de éxito en Terminal-Bench 4.0 implica que la mayoría de tareas de terminal no se completan correctamente; no apto para automatización desatendida de shell sin supervisión.
-- **Tasa all-pass baja en documentos profesionales**: el 16% en GDP.pdf y el 8.3% pre-chequeo en Harvey LAB-AA reflejan que, aunque los criterios parciales se superan con frecuencia, la finalización completa de tareas documentales complejas sigue siendo frágil.
-- **Idiomas**: no se documentan los idiomas soportados; no se puede asumir un rendimiento multilingüe equilibrado sin evaluación previa.
-- **Licencia**: MIT permite uso comercial, pero el modelo se distribuye con `custom_code` y requiere `--trust-remote-code` en los servidores de inferencia, lo que implica ejecutar código del autor; conviene auditar el repositorio antes de desplegar en producción.
-- **Requisitos de hardware elevados**: no es desplegable en GPUs consumer; requiere nodos multi-GPU de clase H100/H200 o superior, lo que limita su uso a entornos con infraestructura dedicada.
-- **Dependencia de forks**: el soporte en vLLM se proporciona mediante un fork específico (`vllm-ling-v3`), lo que puede retrasar actualizaciones de seguridad y compatibilidad respecto al upstream.
-- **Sesgos**: no se documentan análisis de sesgo en la información disponible; se recomienda evaluación propia antes de uso en dominios sensibles.
+- La tasa all-pass en Harvey LAB-AA cae del 8,3% al 0,8% tras aplicar el chequeo de alucinaciones de material, lo que indica un riesgo relevante de alucinación en tareas legales y de documentos profesionales.
+- No se detallan sesgos conocidos ni composición del dataset de entrenamiento, lo que dificulta evaluar riesgos de sesgo.
+- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe más allá de lo que se observe empíricamente.
+- Licencia MIT: permite uso comercial, pero conviene revisar las dependencias de `custom_code` (`bailing_moe_v3_vl`) y las licencias de las herramientas de despliegue.
+- Requiere `--trust-remote-code` en SGLang y vLLM, lo que implica ejecutar código del repositorio; auditar antes en entornos sensibles.
+- El rendimiento óptimo depende de activar `enable_thinking` y de usar los parámetros de muestreo recomendados (temperature 1.0, top_p 0.95, top_k 20); desviarse puede degradar resultados.
+- El despliegue exige hardware de gama alta (4-8 GPUs de 80-141 GB); no es viable en GPUs de consumo en la configuración documentada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/inclusionAI/Ling-3.2-air
+- Hugging Face: https://huggingface.co/inclusionAI/Ling-3.2-air
+- ModelScope: https://www.modelscope.cn/models/inclusionAI/Ling-3.0-flash-VL (referenciado en la model card; el enlace directo de Ling-3.2-air en ModelScope no está disponible)
 - Organización en Hugging Face: https://huggingface.co/inclusionAI
-- Modelo en ModelScope: https://www.modelscope.cn/models/inclusionAI/Ling-3.2-air
-- Modelo predecesor (Ling-3.0-flash-VL): https://huggingface.co/inclusionAI/Ling-3.0-flash-VL
-- Fork de vLLM para Ling v3: https://github.com/inclusionAI/vllm-ling-v3
-- Imagen SGLang: `lmsysorg/sglang:dev-Ling-3.0-flash-VL` (Docker Hub)
+- Predecesor Ling-3.0-flash-VL: https://huggingface.co/inclusionAI/Ling-3.0-flash-VL
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Imagen SGLang: `lmsysorg/sglang:dev-Ling-3.0-flash-VL` (Docker Hub; URL no disponible en la información)

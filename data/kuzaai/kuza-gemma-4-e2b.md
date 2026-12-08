@@ -2,101 +2,93 @@
 
 ## Resumen
 
-Kuza Gemma 4 E2B es un asistente conversacional especializado en agricultura de África Oriental, publicado por el usuario kuzaai. Se trata de un ajuste fino mediante LoRA (rango 32, alpha 64) sobre `unsloth/gemma-4-E2B-it-qat-q4_0-unquantized`, un derivado de la familia Gemma 4 de Google entrenado con cuantización consciente del entrenamiento (QAT) en int4. Los pesos safetensors suman 4.628.569.635 parámetros y el modelo se distribuye tanto como adaptador PEFT como en GGUF cuantizado y en pesos fusionados en bf16.
+Kuza Gemma 4 E2B es un ajuste fino del modelo Gemma 4 E2B de Google, publicado por el usuario kuzaai en Hugging Face. Está especializado como asistente agrícola para África Oriental, con soporte bilingüe inglés-swahili, y se distribuye como un archivo completo de una ejecución de entrenamiento (pesos, adaptadores PEFT, checkpoints, cuantizaciones GGUF y procedencia). El modelo base es `unsloth/gemma-4-E2B-it-qat-q4_0-unquantized`, una variante de Gemma 4 con cuantización consciente del entrenamiento (QAT) en int4.
 
-El objetivo del proyecto es cubrir consultas agrícolas en inglés y suajili, dos idiomas relevantes para África Oriental. El repositorio se publica como archivo completo de la ejecución de entrenamiento: adaptador, checkpoints, corpus de calibración, imatrix, diagnósticos de divergencia KL y tres candidatos GGUF. El derivado es exclusivamente de texto: se conservan las PLE (Per-Layer Embeddings) del modelo base, pero se descartan las capacidades de visión y audio, y el modo de razonamiento (thinking) queda desactivado.
+El ajuste se realizó mediante LoRA con RsLoRA (r=32, alpha=64) sobre el modelo base cuantizado, seguido de alineación por preferencias con DPO. El resultado es un adaptador PEFT que se puede fusionar con los pesos base, más una colección de cuantizaciones GGUF optimizadas para despliegue en CPU y dispositivos de borde, que es el objetivo declarado del autor (edge target).
 
-Con solo 24 descargas y 0 likes en el momento de redactar esta ficha, se trata de un modelo muy reciente y con escasa validación por parte de la comunidad, algo que conviene ponderar antes de llevarlo a producción. La licencia es la Gemma de Google y no se han publicado resultados de benchmarks en la información disponible.
+La relevancia de esta ficha radica en que documenta un caso de uso vertical muy concreto (agricultura en África Oriental, inglés y swahili) sobre una arquitectura Gemma 4 de ~4.600 millones de parámetros, con un pipeline de entrenamiento reproducible y artefactos de cuantización evaluados mediante métricas de divergencia KL y precisión en un conjunto oculto. El modelo tiene 534 descargas y 1 like en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de la familia Gemma 4; modelo base `unsloth/gemma-4-E2B-it-qat-q4_0-unquantized`. No se detallan más especificidades en la información disponible |
-| Parámetros totales | 4.628.569.635 (dato de los pesos safetensors) |
-| Parámetros activos | No aplica / no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | No disponible (la longitud de secuencia usada en el ajuste fue de 1024 tokens) |
-| Tipos de cuantización | LoRA con QAT int4; GGUF `q4_k_m` (dos variantes: `q4_k_m_ud_style` y `ud_q4_k_xl`) y GGUF `q4_0` alineado con QAT; pesos fusionados en BF16 |
-| Idiomas soportados | Inglés (en) y suajili (sw) |
-| Licencia | Gemma (términos de Google: https://ai.google.dev/gemma/terms) |
-| Formato de pesos | safetensors (adaptador PEFT y `merged_bf16/`) y GGUF (`reference/` y `quants/`) |
+| Arquitectura | Transformer (Gemma 4), ajuste fino con LoRA RsLoRA sobre base QAT int4 |
+| Parametros totales | 4.628.569.635 (~4,63 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrenamiento con secuencia de 2048 tokens) |
+| Tipos de cuantizacion | GGUF: iq4_nl, iq4_xs, q4_0 (imatrix puro), q4_0 (export QAT lattice), q4_k_m (default y estilo UD), q8_0, q4_k_m (UD Q4_K_XL); base QAT int4 |
+| Idiomas soportados | en, sw (incluye code-switching Sw-En en entrenamiento) |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | safetensors (adaptador PEFT y merged_bf16), GGUF |
+| Tamano del repo | 72,0 GB |
+| Libreria | peft |
+| Modelo base | unsloth/gemma-4-E2B-it-qat-q4_0-unquantized |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un Gemma 4 E2B ajustado con QAT en int4 y se especializa mediante un adaptador LoRA del tipo RsLoRA con rango 32 y alpha 64, aplicado sobre una representación cuantizada int4. El entrenamiento usó una longitud de secuencia de 1024 tokens, 2 épocas y una tasa de aprendizaje de 2e-05. La mezcla de datos combina un 100% de inglés procedente de `kuzaai/kuza_sft_english`, un 35% de suajili de `kuzaai/kuza_sft_swahili`, un 8% de `HuggingFaceH4/no_robots`, un 5% de datos adversarios de `kuzaai/kuza_sft_adversarial` y la totalidad de los datos multiturno de `kuzaai/kuza_sft_multiturn`.
+El modelo parte de Gemma 4 E2B, un transformer de aproximadamente 4,63 mil millones de parámetros. Sobre él se aplicó un adaptador LoRA con RsLoRA de rango 32 y alpha 64, entrenado sobre el modelo base ya cuantizado con QAT int4. La longitud de secuencia de entrenamiento fue de 2048 tokens, con 2 épocas y tasa de aprendizaje 0,0001. El modo de razonamiento (thinking) está desactivado. Los GGUFs son solo texto: conservan PLE pero descartan visión y audio.
 
-Como innovación destacable del proceso, el repositorio incluye un pipeline de selección de cuantizaciones con corpus de calibración, imatrix, diagnóstico de divergencia KL en GPU y un `results.json` que ordena los candidatos GGUF por precisión en un conjunto oculto, después por tamaño y finalmente por TPS en GPU. En el plano arquitectónico, el derivado conserva las PLE del modelo base, pero elimina visión y audio, y el modo de razonamiento queda desactivado. No se documentan detalles adicionales sobre el preentrenamiento, el número total de tokens vistos por el modelo base ni si hubo fases de RLHF o DPO.
+La mezcla de entrenamiento combina varias fuentes: 100 % inglés de `kuzaai/kuza_sft_english`, 50 % swahili de `kuzaai/kuza_sft_swahili`, 8 % de `HuggingFaceH4/no_robots`, 5 % adversario de `kuzaai/kuza_sft_adversarial`, 3 % multiturno de `kuzaai/kuza_sft_multiturn`, 10 % code-switching Sw-En de `kuzaai/kuza_sft_code_switch` y 6 % QA anclado a pasajes de `kuzaai/kuza_sft_grounding`. Tras el SFT se aplicó DPO con beta 0,1, RPO alpha 1,0, LR 5e-06, 1 época y pérdida sigmoide, usando 866 pares de entrenamiento y 97 de validación del dataset `kuzaai/kuza_dpo_preference`. Se preservan el adaptador SFT prístino (`adapter-sft/`) y la salida DPO previa a la promoción (`adapter-dpo/`).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y suajili, con especialización temática en agricultura de África Oriental.
-- Conversaciones multiturno: el ajuste incorpora explícitamente datos de `kuza_sft_multiturn`, aunque la longitud de secuencia de entrenamiento es de 1024 tokens.
-- Respuestas sobre prácticas agrícolas, presumiblemente orientadas al contexto de África Oriental, a partir de los corpus de ajuste supervisado del autor.
-- Robustez frente a entradas adversarias: se incluyó un 5% de datos de `kuza_sft_adversarial` en la mezcla de entrenamiento.
-- Formato de adaptador PEFT, lo que permite seguir ajustando o fusionar el adaptador sobre el modelo base.
-- Capacidades de tool calling / function calling: no disponibles en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (thinking): desactivado.
-- Visión y audio: descartados en este derivado (solo texto).
-- Ventana de contexto amplia: no disponible.
+- Generación de texto conversacional en inglés y swahili, con soporte explícito de code-switching entre ambos idiomas.
+- Respuesta a preguntas anclada a pasajes (passage-grounded QA), útil para respuestas basadas en documentación agrícola.
+- Conversaciones multiturno, entrenadas con un conjunto específico de diálogos multiturno.
+- Robustez ante entradas adversarias, gracias al conjunto de entrenamiento adversario.
+- Alineación de preferencias mediante DPO para respuestas más útiles y seguras.
+- Capacidades de visión y audio: no disponibles en los GGUFs distribuidos (fueron descartadas); el modelo base las soporta, pero este ajuste se distribuye como solo texto.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo de razonamiento (thinking): desactivado.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia agrícola por chat en inglés y suajili: el modelo puede gestionar consultas de agricultores sobre cultivos, insumos o calendarios, respondiendo en el idioma del usuario gracias al ajuste mixto en/suajili.
-- Canal de soporte vía mensajería (WhatsApp, SMS con intermediación): al ser un modelo pequeño y con cuantizaciones GGUF de tipo q4, es viable desplegarlo en servidores modestos y atender volúmenes altos de consultas cortas.
-- Triaje textual de problemas de cultivo: dado que no tiene visión, se limita a recoger la descripción del agricultor y orientar hacia causas probables o hacia un técnico humano, sin diagnóstico por imagen.
-- Formación y apoyo a agentes de extensión rural: puede usarse como asistente interno que redacte borradores de recomendaciones o material divulgativo en inglés y suajili para revisión humana.
-- Despliegue offline en portátiles o equipos sin conectividad: los GGUF `q4_k_m` y `q4_0` permiten ejecución local con llama.cpp u Ollama en hardware de consumo.
-- Punto de partida para ajustes posteriores: al publicarse el adaptador PEFT y el pipeline de cuantización, un equipo puede reentrenar el adaptador con datos propios del dominio agrícola.
-- Base para un asistente conversacional multiturno en cooperativas o ONG: el entrenamiento incluye datos multiturno, aunque la ventana efectiva de entrenamiento de 1024 tokens limita conversaciones muy largas.
-- Evaluación comparativa de cuantizaciones en producción: el repositorio incluye imatrix, corpus de calibración y logs de divergencia KL, útiles para replicar el proceso de selección de cuantización en otros modelos.
+- Asistencia agrícola a agricultores de África Oriental: el modelo responde en swahili e inglés sobre prácticas de cultivo, plagas y fertilización, aprovechando su entrenamiento bilingüe y su QA anclado a pasajes para citar recomendaciones basadas en documentación técnica.
+- Atención al cliente rural por SMS o aplicaciones de bajo ancho de banda: las cuantizaciones GGUF q4_0 y q4_k_m permiten desplegar en CPU o dispositivos de borde, con latencia medida en el propio repositorio (`screen/results.json` incluye t/s en CPU).
+- Extensión agrícola con documentación local: el componente de passage-grounded QA permite construir un sistema RAG que responda citando manuales y boletines agronómicos en swahili.
+- Soporte multilingüe con code-switching: en comunidades donde los usuarios mezclan swahili e inglés en la misma frase, el modelo fue entrenado específicamente con un 10 % de datos de code-switching, lo que mejora la coherencia en conversaciones reales.
+- Despliegue en estaciones de campo sin GPU: los GGUFs (iq4_nl, iq4_xs, q4_k_m, q8_0) están pensados para inferencia en CPU, con métricas de rendimiento y RSS máximo registradas para seleccionar la variante ganadora.
+- Filtrado y respuesta a consultas adversarias: el entrenamiento con un 5 % de datos adversarios permite usar el modelo en entornos donde los usuarios intentan obtener respuestas fuera de dominio o manipuladas.
+- Base para ajustes posteriores en otros dominios agrícolas: al distribuirse como adaptador PEFT con checkpoints y recetas, otro equipo puede reutilizar el pipeline (SFT + DPO + cuantización) para una región o cultivo distinto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye `screen/results.json`, que ordena los candidatos GGUF por precisión en un conjunto oculto, tamaño y TPS en GPU, pero no se proporcionan los valores numéricos. La model card advierte además que el TPS medido en GPU no debe interpretarse como una medición en un portátil ADTC.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye un diagnóstico de divergencia KL en GPU, puntuaciones en un conjunto oculto y `screen/results.json`, que aplica puertas de calidad (seguridad, idioma, same-top-p, techo de KLD) y clasifica las cuantizaciones por precisión en el conjunto oculto, t/s de generación en CPU, tamaño del GGUF y RSS máximo. No se proporcionan los valores numéricos de estos resultados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (cálculo derivado de 4.628.569.635 parámetros, sin incluir caché KV ni sobrecarga del runtime):
-  - BF16 (`merged_bf16/`): aproximadamente 8,6-9,3 GB solo de pesos; en la práctica, 11-12 GB con contexto y activaciones.
-  - GGUF `q4_k_m` / `q4_0`: aproximadamente 2,5-3 GB de pesos; en torno a 4-5 GB en ejecución real.
-- GPU recomendadas: H100, A100 o L40S para BF16 con lotes grandes; RTX 4090 o RTX 3090 para BF16 en un único dispositivo; RTX 3060 de 12 GB como mínimo ajustado para BF16.
-- Compatibilidad con GPU de consumo: sí. Las cuantizaciones q4 deberían caber en tarjetas de 6-8 GB de VRAM; los pesos BF16 requieren al menos 12 GB.
-- Opciones de despliegue: llama.cpp u Ollama para los GGUF; transformers con PEFT para el adaptador; vLLM o TGI para los pesos fusionados en bf16, siempre que la arquitectura del modelo base esté soportada por esas herramientas (no confirmado en la información disponible).
-- Latencia y throughput: no disponibles. La model card solo indica que existe una métrica de TPS en GPU dentro de `screen/results.json`, sin publicar el valor.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con ~4,63 B parámetros, en BF16 se requieren aproximadamente 9,3 GB solo para pesos; en q8_0 unos 4,9 GB; en q4_k_m alrededor de 2,7-3 GB.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cabría en GPUs de consumo con 8 GB o más en cuantizaciones q4/q8; en BF16 requeriría 12-16 GB.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 en cuantizaciones q4 y q8; en BF16 en tarjetas de 16 GB o más.
+- Opciones de despliegue: llama.cpp y Ollama para los GGUFs; PEFT/Transformers para el adaptador y los pesos fusionados en BF16; vLLM y TGI no están confirmados en la información disponible.
+- Latencia y throughput: el repositorio incluye t/s de generación en CPU como señal de despliegue para el objetivo edge, pero los valores no se detallan en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| kuzaai/kuza-gemma-4-e2b | 4.628.569.635 | No disponible | en, sw | Gemma | Hugging Face, 24 descargas, 0 likes |
-| unsloth/gemma-4-E2B-it-qat-q4_0-unquantized (modelo base) | No disponible | No disponible | No disponible | Gemma | Hugging Face |
-| Otros asistentes agrícolas para África Oriental | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
+| Kuza Gemma 4 E2B | ~4,63 B | no disponible | en, sw | gemma | Ajuste vertical agrícola con DPO y GGUFs para edge |
+| Gemma 4 E2B (base) | ~4,63 B (QAT int4) | no disponible | multilingüe (segun base) | gemma | Modelo base sin especialización agrícola |
+| Qwen2.5-3B / 7B | 3 B / 7 B | 32 K (segun versión) | multilingüe | Apache 2.0 / otras | Alternativa de tamaño similar; datos no verificados en esta ficha |
+| Llama 3.2 3B | 3 B | 128 K | multilingüe | Llama | Alternativa de tamaño similar; datos no verificados en esta ficha |
 
-No se dispone de datos de rendimiento ni de especificaciones de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparativa se limita a parámetros, licencia e idiomas.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación relevante: se trata de un asistente de dominio agrícola, donde una recomendación incorrecta sobre plagas, fitosanitarios o fertilización puede causar daños económicos o de cultivo. Requiere supervisión humana en decisiones críticas.
-- Sesgos conocidos: no documentados en la información disponible. La mezcla de datos está fuertemente sesgada hacia el inglés (100% de `kuza_sft_english` frente a un 35% de suajili), lo que puede traducirse en mayor calidad de respuesta en inglés que en suajili.
-- Limitaciones de idioma: solo inglés y suajili. No hay soporte declarado para otras lenguas de la región (kikuyu, luganda, amárico, etc.), frecuentes en el mismo contexto geográfico.
-- Limitaciones de contexto: la longitud de secuencia usada en el ajuste es de 1024 tokens y no se declara la ventana de contexto final del modelo; las conversaciones multiturno largas pueden degradarse.
-- Modalidad limitada: al descartar visión y audio, no puede analizar fotografías de cultivos ni notas de voz, algo habitual en el uso real en zonas rurales.
-- Sin modo de razonamiento: el thinking está desactivado, por lo que no se beneficia de cadenas de razonamiento explícitas en tareas complejas.
-- Restricciones de licencia: se aplica la licencia Gemma de Google, con sus condiciones de uso y política de uso prohibido; conviene revisar los términos antes de un uso comercial.
-- Validación escasa: 24 descargas y 0 likes, sin benchmarks publicados ni evaluación independiente. El modelo está recién publicado y no ha sido contrastado por terceros.
-- Tamaño del repositorio: 33,2 GB, ya que incluye checkpoints, corpus de calibración, imatrix y varias cuantizaciones, no solo los pesos finales.
-- Advertencia del autor: los valores de TPS medidos en GPU no equivalen a una medición en portátil, por lo que no deben usarse para estimar rendimiento en equipos de consumo.
+- Sesgos conocidos: no documentados en la información proporcionada; al estar entrenado con datos agrícolas de África Oriental, puede tener cobertura desigual fuera de ese dominio.
+- Riesgo de alucinación: presente como en cualquier modelo generativo; el componente de QA anclado a pasajes mitiga pero no elimina el riesgo en recomendaciones agronómicas.
+- Limitaciones de contexto: la longitud de contexto del modelo base no se especifica; el entrenamiento usó secuencias de 2048 tokens, lo que puede limitar el rendimiento en contextos más largos.
+- Limitaciones de idioma: solo inglés y swahili; no se garantiza calidad en otras lenguas.
+- Restricciones de licencia: sujeto a los Gemma Terms of Use; es necesario revisar las condiciones de uso comercial y de redistribución antes de desplegar en producción.
+- Los GGUFs son solo texto: visión y audio fueron descartados, por lo que no deben usarse para tareas multimodales.
+- El modo de razonamiento está desactivado; no se debe esperar comportamiento de cadena de pensamiento extendida.
+- El repositorio es un archivo de ejecución de entrenamiento de 72 GB; para producción conviene descargar solo el adaptador o la cuantización GGUF necesaria, no el repositorio completo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kuzaai/kuza-gemma-4-e2b
 - Modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it-qat-q4_0-unquantized
+- Dataset de preferencias DPO: https://huggingface.co/datasets/kuzaai/kuza_dpo_preference
 - Licencia Gemma: https://ai.google.dev/gemma/terms
-- Dataset de ajuste en inglés: https://huggingface.co/datasets/kuzaai/kuza_sft_english
-- Dataset de ajuste en suajili: https://huggingface.co/datasets/kuzaai/kuza_sft_swahili
-- Dataset adversario: https://huggingface.co/datasets/kuzaai/kuza_sft_adversarial
-- Dataset multiturno: https://huggingface.co/datasets/kuzaai/kuza_sft_multiturn
-- Dataset auxiliar: https://huggingface.co/datasets/HuggingFaceH4/no_robots
-
-Nota: la búsqueda web realizada no devolvió ningún resultado relevante sobre este modelo; los enlaces recuperados correspondían a generadores de vectores e imágenes y no guardan relación con Kuza Gemma 4 E2B.

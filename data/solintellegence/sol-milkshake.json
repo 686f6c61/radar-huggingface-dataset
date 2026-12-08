@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google-Konto für Gmail erstellen - Gmail-Hilfe",
-      "url": "https://support.google.com/mail/answer/56256?hl=de",
-      "snippet": "Mit einem Google-Konto können Sie sich in Gmail und anderen Google-Diensten wie YouTube, Google Play, Google Drive und …"
-    },
-    {
-      "title": "Create a Google Account for Gmail",
-      "url": "https://support.google.com/mail/answer/56256?hl=en-gb",
-      "snippet": "Important: Before you create a new Google Account, sign out of your current account. Learn how to sign out of Gmail. From your …"
-    },
-    {
-      "title": "iPhone使用者です。GoogleMail (グーグルメール)もしく... - Yahoo!知 …",
-      "url": "https://detail.chiebukuro.yahoo.co.jp/qa/question_detail/q14326509714",
-      "snippet": "Mar 22, 2026 · iPhone使用者です。 GoogleMail (グーグルメール)もしくは普通の水色アイコンのMail (メール)でメールを送りたいの …"
-    },
-    {
-      "title": "ある人にメールを送ると、\"mailer-daemon@googlemail... - Yahoo!知 …",
-      "url": "https://detail.chiebukuro.yahoo.co.jp/qa/question_detail/q1270897957",
-      "snippet": "Sep 9, 2011 · ある人にメールを送ると、\"mailer-daemon@googlemail.com\"というアドレスからメールが届きます。これはどんな意 …"
-    },
-    {
-      "title": "steam正版网站是什么? - 知乎",
-      "url": "https://www.zhihu.com/question/509353816",
-      "snippet": "—————————— 浏览这个回答的人好多，看来有不少新玩家朋友加入steam，在此添加一些注意事项 1.确保你下的是正版steam. …"
-    }
-  ]
+  "sources": []
 }

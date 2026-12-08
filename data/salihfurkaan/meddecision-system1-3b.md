@@ -2,86 +2,106 @@
 
 ## Resumen
 
-MedDecision-System1-3B es un adaptador LoRA publicado por el usuario salihfurkaan sobre el modelo base unsloth/Qwen3.5-4B. Se trata, por tanto, de un fine-tuning mediante PEFT (Parameter-Efficient Fine-Tuning) y no de un modelo entrenado desde cero: el repositorio contiene unicamente los pesos del adaptador (0,2 GB), que deben combinarse con el modelo base para poder ejecutarse. El nombre sugiere un enfoque hacia la toma de decisiones en el ambito medico, aunque la model card no documenta ni el proposito exacto, ni el dataset de entrenamiento, ni la metodologia seguida.
+MedDecision-System1-4B es un adaptador PEFT (LoRA más una cabeza de decisión) sobre el modelo base Qwen3.5-4B, publicado por el usuario salihfurkaan en Hugging Face. No es un modelo generativo al uso: sustituye la generación autoregresiva de tokens por una puntuación discriminativa en un único pase hacia delante, siguiendo el paradigma "System 1" de Jev (TypeSafe AI) y Clef (Cloudflare). Recibe una viñeta clínica junto con un conjunto de rúbricas tipadas y devuelve distribuciones de probabilidad calibradas sobre opciones discretas.
 
-El modelo se distribuye con la libreria PEFT y el pipeline de text-generation, e incorpora las etiquetas propias de un adaptador LoRA entrenado con Unsloth (lora, transformers, unsloth, conversational). La model card es una plantilla sin rellenar: practicamente todos los campos relevantes (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, hiperparametros, evaluacion) figuran como "[More Information Needed]". El repositorio no registra descargas ni likes en el momento de la consulta.
+El modelo está orientado a soporte a la decisión clínica: selección de diagnósticos o acciones de manejo (`choice`), compuertas binarias de seguridad clínica como suficiencia de evidencia o necesidad de revisión humana (`noul`) y escalas ordenadas de urgencia (`score`). Al eliminar la generación libre de texto, evita errores de sintaxis JSON y reduce la superficie de alucinación abierta, un problema habitual cuando se emplean LLM generativos en entornos clínicos.
 
-Su relevancia practica es limitada tal como esta publicado: no hay evidencia documentada de calidad, seguridad clinica ni rendimiento. Cualquier uso en un contexto sanitario real exigiria una validacion independiente exhaustiva que el autor no proporciona.
+La relevancia actual del modelo reside en su enfoque de calibración: declara un ECE de 0,0152 en el split de test, lo que implica que las probabilidades predichas se aproximan a la precisión empírica. Está pensado como front-end rápido de triaje y verificación de evidencia delante de un modelo de razonamiento más lento (System 2), como Avicenna-8B-Base del mismo autor. El repositorio ocupa 0,2 GB y contiene 64,5 millones de parámetros entrenados (LoRA más cabeza de decisión) sobre un backbone de 3,07B parámetros activos en cuantización de 4 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only (modelo base unsloth/Qwen3.5-4B) |
-| Parametros totales | No disponible para el adaptador; el modelo base Qwen3.5-4B tiene aproximadamente 4B parametros |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, sin especificar) |
-| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador LoRA PEFT) |
+| Arquitectura | Transformer discriminativo (Qwen3.5-4B) con cabeza de decisión tipo Clef y adaptadores LoRA; puntuación en un único pase |
+| Parametros totales | Backbone Qwen3.5-4B (tamaño total no disponible); 64,5M parámetros entrenados (LoRA + cabeza) |
+| Parametros activos | 3,07B en cuantización de 4 bits |
+| Longitud de contexto | 2048 tokens (max_seq_length en el ejemplo de uso) |
+| Tipos de cuantizacion | 4 bits (load_in_4bit) mediante Unsloth; otros formatos no disponibles |
+| Idiomas soportados | Inglés (etiqueta `en` en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptadores PEFT) |
+| Modelo base | Qwen3.5-4B |
+| Libreria | peft / unsloth (FastDecisionModel) |
+| Tamano del repositorio | 0,2 GB |
+| Fecha de publicacion | 2026-11-22 (creacion), 2026-11-24 (actualizacion) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango que se aplica sobre el modelo base unsloth/Qwen3.5-4B, un transformer decoder-only de la familia Qwen. La tag `base_model:adapter:unsloth/Qwen3.5-4B` confirma la relacion de dependencia: sin cargar el modelo base, el adaptador no es funcional. El entrenamiento se realizo presumiblemente con la libreria Unsloth (optimizaciones de memoria y velocidad para fine-tuning), segun indican las tags, y se empaqueto con PEFT 0.21.2.
+El modelo sigue el paradigma "System 1" discriminativo: en lugar de generar texto token a token, codifica simultáneamente la presentación del paciente (`state`) y todas las rúbricas clínicas candidatas (`questions`) en un único pase hacia delante. Sobre el backbone Qwen3.5-4B se añaden adaptadores LoRA y una cabeza de decisión estilo Clef implementada en Unsloth como `FastDecisionModel`. La salida son distribuciones de probabilidad sobre primitivas tipadas: `choice` (selección multiclase entre diagnósticos o acciones), `noul` (compuertas binarias como `evidence_sufficient` o `needs_human_review`) y `score` (escalas ordenadas de urgencia como `routine`, `urgent`, `emergent`).
 
-No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO, la precision numerica empleada ni los hiperparametros del LoRA (rango, alpha, dropout, target modules). Tampoco se documenta ninguna innovacion tecnica adicional mas alla del propio fine-tuning eficiente en parametros.
+El entrenamiento se realizó sobre el corpus `salihfurkaan/meddecision-clinical-case-corpus`, configuración `typed_decisions`. La calibración de temperatura se ajusta por tipo de primitiva sobre el split de validación mediante `FastDecisionModel.calibrate`, de modo que las probabilidades predichas reflejen la precisión empírica. El autor no detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO; únicamente se indica que el split de test contiene 984 casos clínicos libres de fuga de datos.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline declarado: text-generation).
-- Herencia de las capacidades del modelo base Qwen3.5-4B, sin que el autor documente cuales se preservan o mejoran.
-- Especializacion presunta hacia "decisiones medicas" por el nombre del modelo, sin evidencia documentada.
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Puntuación discriminativa de decisiones clínicas tipadas en un único pase, sin generación autoregresiva de texto.
+- Selección multiclase (`choice`) entre diagnósticos candidatos o acciones de manejo clínico.
+- Compuertas binarias de seguridad clínica (`noul`): suficiencia de evidencia y necesidad de revisión humana.
+- Escalas ordenadas de urgencia y completitud (`score`): routine, urgent, emergent.
+- Calibración de temperatura por primitiva, con ECE declarado de 0,0152.
+- Integración como front-end de triaje delante de un modelo System 2 (Avicenna-8B-Base) en arquitecturas de doble proceso.
+- Soporte de inferencia en 4 bits mediante Unsloth, con `max_seq_length` configurable (2048 en el ejemplo).
+- Capacidades multilingües: no disponibles más allá del inglés declarado.
+- Tool calling, agentes multi-paso, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Prototipado de asistentes clinicos de bajo coste: al partir de un modelo de ~4B, el adaptador puede desplegarse en hardware modesto para experimentar con flujos de triaje o apoyo a la decision, siempre como prueba de concepto y nunca en produccion sin validacion.
-- Investigacion sobre fine-tuning eficiente en dominios especializados: sirve como ejemplo de adaptador LoRA entrenado con Unsloth para estudiar el impacto del ajuste fino en un modelo pequeno.
-- Base para evaluaciones comparativas de seguridad clinica: util para montar un banco de pruebas que mida alucinaciones y errores medicos frente al modelo base sin adaptar.
-- Generacion de borradores de texto administrativo sanitario (resumenes, notas estructuradas) en entornos controlados con revision humana obligatoria.
-- Educacion y formacion: simulacion de casos clinicos para estudiantes, con supervision de un tutor y advertencias explicitas sobre la falta de validacion del modelo.
-- Integracion en pipelines de investigacion con PEFT: permite cargar y descargar el adaptador sobre Qwen3.5-4B para experimentar con tecnicas de merge, cuantizacion o evaluacion sin reentrenar.
+- Triaje hospitalario automatizado: el modelo recibe la viñeta del paciente y una rúbrica de urgencia (`score`) y devuelve una distribución calibrada sobre routine, urgent o emergent, lo que permite priorizar la cola de atención con probabilidades interpretables en lugar de texto libre.
+- Verificación de suficiencia de evidencia: como compuerta `noul` previa a un diagnóstico automático, el modelo indica si el texto clínico disponible basta para confirmar una impresión diagnóstica o si debe solicitarse más información.
+- Enrutamiento a revisión humana: la compuerta `needs_human_review` permite derivar casos ambiguos o de alto riesgo a un clínico antes de cualquier decisión automatizada, integrándose en flujos de trabajo con supervisión.
+- Selección de diagnóstico diferencial: dada una lista cerrada de condiciones candidatas (`choice`), el modelo devuelve probabilidades calibradas que pueden ordenar las sospechas y alimentar sistemas de apoyo a la decisión.
+- Front-end de un sistema de doble proceso: al actuar como gatekeeper rápido delante de un modelo de razonamiento lento como Avicenna-8B-Base, reduce el coste computacional al filtrar y estructurar los casos antes del razonamiento profundo.
+- Auditoría y monitorización de decisiones clínicas: la calibración por primitiva permite registrar probabilidades y compararlas con resultados reales, facilitando la detección de deriva y la validación regulatoria.
+- Investigación en calibración de modelos médicos: sirve como referencia para estudiar ECE y fiabilidad de probabilidades en tareas de clasificación clínica tipada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna seccion de evaluacion cumplimentada ni metricas de ningun tipo.
+Resultados declarados por el autor en el split de test (984 casos) del corpus `meddecision-clinical-case-corpus`, configuración `typed_decisions`. No verificados de forma independiente.
+
+| Metrica | Cabeza aleatoria pre-entrenamiento | MedDecision-System1-4B (calibrado) | Mejora |
+|---|---|---|---|
+| Per-Decision Accuracy | 31,34% | 94,46% | +63,12% |
+| Full-Record Exact Match | 8,01% | 90,55% | +82,54% |
+| Expected Calibration Error (ECE) | 0,1999 | 0,0152 | -92,40% |
+| Validation / Test Loss | 1,0571 | 0,2178 | -0,8393 |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en si ocupa ~0,2 GB; el modelo base Qwen3.5-4B requiere aproximadamente 8-9 GB en FP16, 4-5 GB en cuantizacion de 8 bits y 2,5-3 GB en 4 bits (estimaciones orientativas, no confirmadas por el autor).
-- GPU recomendadas: RTX 4090, RTX 3090, A100 o H100 para FP16; GPUs consumer de 8 GB o mas con cuantizacion 4/8 bits.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas de 8-12 GB con cuantizacion, aunque no hay confirmacion oficial.
-- Opciones de despliegue: transformers + PEFT para cargar el adaptador; vLLM o TGI tras fusionar el adaptador con el modelo base; llama.cpp/Ollama solo si se convierte a GGUF tras el merge.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al cargar el backbone de 3,07B parámetros activos en 4 bits, se estima un consumo en torno a 2-3 GB de VRAM para pesos, más overhead de activaciones y contexto (2048 tokens); cifra no confirmada por el autor.
+- GPU recomendadas: no disponibles de forma explícita; por tamaño, cabría en RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 6 GB o más de VRAM en cuantización de 4 bits.
+- Opciones de despliegue: Unsloth `FastDecisionModel` (requerido por la cabeza de decisión personalizada); vLLM, llama.cpp, Ollama o TGI no están soportados de forma nativa al no ser un modelo causal estándar.
+- Latencia y throughput: no disponibles; el autor lo describe como "ultra-fast" para triaje, pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedDecision-System1-3B (este) | Adaptador sobre ~4B | No disponible | No disponible | Hugging Face, 0 descargas | Sin documentacion ni evaluacion |
-| unsloth/Qwen3.5-4B (base) | ~4B | No disponible | No disponible | Hugging Face | Modelo base sin especializar |
-| Modelos medicos open source tipo Meditron o BioMistral | 7B | Variable | Variable | Hugging Face | Con model cards y evaluaciones publicadas; comparacion cualitativa, no de rendimiento |
+| MedDecision-System1-4B | 3,07B activos (4 bits) + 64,5M entrenados | 2048 | Discriminativo System 1, decisiones tipadas | Apache 2.0 | Hugging Face (45 descargas) |
+| Avicenna-8B-Base | 8B (no confirmado) | no disponible | Generativo System 2, razonamiento | no disponible | Hugging Face (mismo autor) |
+| Jev (TypeSafe AI) | no disponible | no disponible | Discriminativo System 1 | no disponible | Referencia conceptual citada |
+| Clef (Cloudflare) | no disponible | no disponible | Cabeza de decisión tipada | no disponible | Referencia conceptual citada |
 
-No hay datos de rendimiento que permitan una comparacion cuantitativa con alternativas.
+No se dispone de datos de benchmarks comparativos directos con alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre datos, metodologia, evaluacion ni limitaciones declaradas por el autor.
-- Riesgo elevado de alucinacion en contenido medico, agravado por la ausencia de validacion clinica documentada.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos demograficos, linguisticos o clinicos.
-- Licencia no disponible: no se puede asumir permiso para uso comercial ni para redistribucion; el uso queda en una zona legal ambigua.
-- Dependencia del modelo base: el adaptador no funciona de forma autonoma y hereda las limitaciones (y la licencia) de Qwen3.5-4B.
-- Sin descargas ni likes: no hay senales de uso comunitario ni de validacion por terceros.
-- Uso clinico real desaconsejado: cualquier aplicacion sanitaria exigiria validacion regulatoria, auditoria de sesgos y supervision medica humana.
-- Idiomas no declarados: no se puede garantizar un rendimiento adecuado en castellano.
+- Resultados de benchmarks declarados por el autor y marcados como no verificados; no han sido reproducidos de forma independiente.
+- El modelo no genera texto: requiere el uso de `FastDecisionModel` de Unsloth y no es compatible con pipelines estándar de `transformers`, vLLM o llama.cpp.
+- Idiomas: solo se declara inglés; el rendimiento en castellano u otros idiomas no está evaluado.
+- Contexto limitado a 2048 tokens, lo que puede ser insuficiente para historiales clínicos extensos.
+- Riesgo de alucinación reducido por el enfoque discriminativo, pero persisten sesgos derivados del corpus de entrenamiento, cuya composición y procedencia no se detallan.
+- No es un dispositivo médico: no se declara validación regulatoria (CE, FDA) ni estudios clínicos prospectivos; su uso en producción sanitaria requeriría supervisión humana y evaluación adicional.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre decisiones clínicas recae en el implementador.
+- El autor no documenta el número de tokens de entrenamiento, la composición del dataset ni posibles sesgos demográficos.
+- La model card mezcla referencias a "MedDecision-System1-3B" y "MedDecision-System1-4B", lo que puede generar confusión sobre la versión exacta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/salihfurkaan/MedDecision-System1-3B
-- Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B
-- Referencia citada en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental ML: https://mlco2.github.io/impact
+- Modelo en Hugging Face: https://huggingface.co/salihfurkaan/MedDecision-System1-3B
+- Dataset de entrenamiento: https://huggingface.co/datasets/salihfurkaan/meddecision-clinical-case-corpus
+- Modelo System 2 complementario (Avicenna-8B-Base): https://huggingface.co/salihfurkaan/Avicenna-8B-Base
+- Unsloth (librería de inferencia): https://github.com/unslothai/unsloth
+- Referencia conceptual Jev (TypeSafe AI): no disponible
+- Referencia conceptual Clef (Cloudflare): no disponible

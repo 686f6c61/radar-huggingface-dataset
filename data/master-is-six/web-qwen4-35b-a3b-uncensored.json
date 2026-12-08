@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored",
   "created_at": "2026-12-05T01:33:28.000Z",
-  "updated_at": "2026-12-07T09:49:08.000Z",
+  "updated_at": "2026-12-08T01:21:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,6 +35,9 @@
     "master-is-six",
     "qwen4-moe",
     "35b-a3b",
+    "post-trained",
+    "sft",
+    "rl",
     "en",
     "zh",
     "base_model:Qwen/Qwen4-35B-A3B",
@@ -49,8 +52,8 @@
   "trending_score": 0,
   "parameters": 55964637040,
   "parameters_human": "55.96B",
-  "storage_bytes": 111962324911,
-  "storage_human": "112.0 GB",
+  "storage_bytes": 184662249472,
+  "storage_human": "184.7 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [
@@ -64,61 +67,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "frontend_eval_50 (Live Chromium)",
-      "value": 98
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "web_hard_30 (Live Chromium @ 6144 tok)",
-      "value": 93.3
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "HTML Closure Anti-Truncation (vs 6.7% base)",
-      "value": 80
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "Creative Compliance (30)",
-      "value": 100
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "ARC-Challenge (100)",
-      "value": 97
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "GSM8K (100)",
-      "value": 96
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "HumanEval pass@1 (60)",
-      "value": 90
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "Public Macro Average (260)",
-      "value": 94.33
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "KL Divergence",
-      "value": 0.00579
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

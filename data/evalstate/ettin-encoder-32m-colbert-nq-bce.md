@@ -1,101 +1,124 @@
 # evalstate/ettin-encoder-32m-colbert-nq-bce
 
 ## Resumen
-`evalstate/ettin-encoder-32m-colbert-nq-bce` es un modelo de recuperacion de informacion (retrieval) de tipo multi-vector con interaccion tardia (late interaction) al estilo ColBERT, construido sobre el encoder `jhu-clsp/ettin-encoder-32m` de la familia ModernBERT. Lo desarrolla el usuario evalstate y esta publicado en Hugging Face bajo licencia MIT. El modelo no genera texto: produce embeddings multi-vector por token que se comparan mediante la operacion MaxSim para puntuar pares consulta-documento.
 
-Con solo 31.883.136 parametros (unos 32 M) y un repositorio de 0,1 GB, es un modelo extremadamente ligero pensado para experimentacion, prototipado rapido y despliegues con recursos minimos. Se ha afinado con `MultiVectorSigmoidBCELoss` sobre un conjunto de 3.000 ejemplos derivados de Natural Questions con negativos duros, segun las etiquetas de la model card.
+Ettin-encoder-32m-colbert-nq-bce es un modelo de recuperación de información multi-vector basado en el encoder Ettin de 32 millones de parámetros de JHU CLSP, adaptado con una cabeza y entrenamiento de tipo ColBERT (late interaction). Lo publica el usuario evalstate como un fine-tune generado a partir de `jhu-clsp/ettin-encoder-32m`, pensado para búsqueda semántica eficiente en escenarios donde el coste computacional y la huella de memoria son críticos.
 
-Su relevancia es acotada y debe interpretarse con cautela: los resultados declarados por el autor en la model card son muy bajos (Accuracy@1 de 0,02 en NanoMSMARCO y 0,0 en NanoNQ), lo que sugiere que se trata de un artefacto de entrenamiento experimental mas que de un modelo listo para produccion. Resulta util como referencia para estudiar el pipeline ColBERT con encoders pequenos y para tareas de investigacion sobre eficiencia en retrieval.
+El modelo resuelve el problema de la recuperación densa a nivel de token: en lugar de producir un único vector por documento, genera una matriz de embeddings por token y calcula la similitud mediante MaxSim, lo que permite un ranking más fino sin renunciar a un encoder minúsculo. Se ha entrenado sobre el dataset Natural Questions con negativos duros y una función de pérdida BCE sigmoidea multi-vector, según declara el autor.
+
+Su relevancia actual radica en la combinación de tamaño (31,9 millones de parámetros, repo de 0,3 GB) con licencia MIT y compatibilidad con la librería sentence-transformers y con text-embeddings-inference, lo que lo hace desplegable en entornos con recursos muy limitados y en pipelines de búsqueda a gran escala. Es un modelo solo para inglés y de extracción de features, no generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, familia Ettin) con cabeza multi-vector ColBERT (late interaction) |
+| Arquitectura | Transformer encoder (ModernBERT, base Ettin) con cabeza multi-vector ColBERT (late interaction) |
 | Parametros totales | 31.883.136 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con text-embeddings-inference) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; cuantizacion no declarada por el autor) |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `jhu-clsp/ettin-encoder-32m`, un encoder de la familia ModernBERT con atencion bidireccional y disenado para secuencias largas, y le anade el esquema de retrieval multi-vector de ColBERT: cada token de la consulta y del documento recibe un embedding, y la puntuacion se calcula con MaxSim (suma sobre tokens de consulta del maximo producto escalar contra los tokens del documento). Esto lo diferencia de los bi-encoders clasicos, que colapsan cada texto en un unico vector.
 
-El ajuste fino se realizo con la perdida `MultiVectorSigmoidBCELoss` (etiqueta `loss:MultiVectorSigmoidBCELoss` en los tags) sobre un dataset de 3.000 ejemplos (`dataset_size:3000`), descrito en el nombre del modelo como Natural Questions con negativos duros. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases adicionales de RLHF o DPO (no aplicables en un modelo de retrieval). El modelo se genero con `SentenceTransformerTrainer` (`generated_from_trainer`) y esta etiquetado como compatible con `text-embeddings-inference`.
+El modelo parte de `jhu-clsp/ettin-encoder-32m`, un encoder de la familia Ettin basada en ModernBERT de apenas 32 millones de parámetros. Sobre esa base se aplica un esquema ColBERT de interacción tardía: cada token de la consulta y del documento se proyecta a un embedding y la puntuación se obtiene mediante MaxSim (suma sobre tokens de consulta del máximo de similitud coseno con los tokens del documento). Esto produce representaciones multi-vector en lugar de un único vector denso.
+
+El entrenamiento se realizó sobre Natural Questions con negativos duros, empleando la pérdida `MultiVectorSigmoidBCELoss` (BCE sigmoidea multi-vector) y un dataset de 96.658 ejemplos según los metadatos del repo. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de destilación o ajuste adicional. El modelo se generó con el framework de entrenamiento de sentence-transformers (`generated_from_trainer`).
 
 ## Capacidades
-- Extraccion de embeddings multi-vector para retrieval y ranking (pipeline `feature-extraction`).
-- Puntuacion de relevancia consulta-documento mediante MaxSim con interaccion tardia.
-- Busqueda semantica sobre corpus en ingles.
-- Re-ranking de candidatos recuperados por un sistema de primera fase.
-- Integracion con `sentence-transformers` y con `text-embeddings-inference`.
-- Capacidad multilingue: limitada al ingles (`language: en`).
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un encoder de retrieval.
+
+- Extracción de features y representaciones multi-vector para recuperación de información (pipeline `feature-extraction`).
+- Ranking por late interaction (MaxSim) sobre pares consulta-documento.
+- Búsqueda semántica en inglés con negativos duros entrenados sobre NQ.
+- Compatible con la API de sentence-transformers para codificar consultas y documentos.
+- Compatible con text-embeddings-inference y con endpoints de Hugging Face (`endpoints_compatible`).
+- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso.
+- Sin capacidades de visión, audio ni modo thinking.
+- Multilingüismo: limitado a inglés.
 
 ## Casos de uso
-- Prototipado de pipelines ColBERT: permite montar y depurar un flujo de indexacion y busqueda multi-vector con un modelo de 32 M de parametros antes de escalar a encoders mayores, reduciendo el coste de iteracion.
-- Experimentacion academica sobre eficiencia en retrieval: su tamano minimo facilita estudiar el compromiso entre numero de parametros y calidad de ranking en entornos con GPU modesta.
-- Pruebas de integracion con text-embeddings-inference: al estar etiquetado como `endpoints_compatible`, sirve para validar despliegues de TEI con modelos ColBERT sin consumir recursos significativos.
-- Generacion de datasets sinteticos de entrenamiento: puede usarse como recuperador de negativos duros o como baseline debil para comparar contra modelos mas grandes en la construccion de conjuntos de entrenamiento.
-- Docencia y formacion: su tamano (0,1 GB) y su licencia MIT permiten distribuirlo en materiales didacticos y ejecutarlo en portatiles para explicar la interaccion tardia.
-- Baseline de referencia en evaluaciones internas: util para medir la mejora marginal que aportan encoders mas grandes en un corpus concreto antes de invertir en infraestructura.
+
+- Búsqueda semántica de bajo coste: indexar corpus en inglés con un encoder de 32M y recuperar pasajes mediante MaxSim; el reducido tamaño permite indexar millones de documentos con poca memoria.
+- Reranking ligero en pipelines RAG: usar el modelo como segunda etapa de ranking sobre los candidatos de un retriever BM25 o denso, aprovechando la granularidad token a token.
+- Búsqueda en dispositivos con recursos limitados: al ocupar 0,3 GB en safetensors, puede desplegarse en CPU o GPUs de gama baja para aplicaciones de búsqueda locales.
+- Question answering sobre bases documentales: entrenado sobre Natural Questions, es adecuado para localizar el pasaje que responde a una pregunta en inglés.
+- Filtrado previo en sistemas de recomendación de contenido textual: puntuar pares consulta-documento con late interaction para ordenar resultados.
+- Evaluación y prototipado de arquitecturas ColBERT: al ser un modelo pequeño y con licencia MIT, sirve como banco de pruebas para experimentos de recuperación multi-vector.
+- Servicio de embeddings en producción con text-embeddings-inference: integración directa en un endpoint compatible con la infraestructura de Hugging Face.
 
 ## Benchmarks y rendimiento
+
 Resultados declarados por el autor en la model card (no verificados, `verified: false`):
 
-| Metrica | NanoMSMARCO | NanoNQ |
+| Dataset | Metrica | Valor |
 |---|---|---|
-| MaxSim Accuracy@1 | 0,02 | 0,0 |
-| MaxSim Accuracy@3 | 0,02 | 0,0 |
-| MaxSim Accuracy@5 | 0,02 | 0,0 |
-| MaxSim Accuracy@10 | 0,02 | 0,0 |
-| MaxSim Precision@1 | 0,02 | 0,0 |
-| MaxSim Precision@3 | 0,0067 | 0,0 |
-| MaxSim Precision@5 | 0,004 | 0,0 |
-| MaxSim Precision@10 | 0,002 | 0,0 |
-| MaxSim Recall@1 | 0,02 | 0,0 |
-| MaxSim Recall@3 | 0,02 | 0,0 |
-| MaxSim Recall@5 | 0,02 | 0,0 |
-| MaxSim Recall@10 | 0,02 | 0,0 |
-| MaxSim NDCG@10 | 0,02 | 0,0 |
-| MaxSim MRR@10 | 0,02 | 0,0 |
-| MaxSim MAP@100 | 0,0236 | 0,0017 |
+| NanoMSMARCO | Accuracy@1 | 0,38 |
+| NanoMSMARCO | Accuracy@3 | 0,64 |
+| NanoMSMARCO | Accuracy@5 | 0,78 |
+| NanoMSMARCO | Accuracy@10 | 0,84 |
+| NanoMSMARCO | Precision@1 | 0,38 |
+| NanoMSMARCO | Precision@3 | 0,2133 |
+| NanoMSMARCO | Precision@5 | 0,1560 |
+| NanoMSMARCO | Precision@10 | 0,0840 |
+| NanoMSMARCO | Recall@1 | 0,38 |
+| NanoMSMARCO | Recall@3 | 0,64 |
+| NanoMSMARCO | Recall@5 | 0,78 |
+| NanoMSMARCO | Recall@10 | 0,84 |
+| NanoMSMARCO | NDCG@10 | 0,6145 |
+| NanoMSMARCO | MRR@10 | 0,5417 |
+| NanoMSMARCO | MAP@100 | 0,5511 |
+| NanoNQ | Accuracy@1 | 0,48 |
+| NanoNQ | Accuracy@3 | 0,66 |
+| NanoNQ | Accuracy@5 | 0,72 |
+| NanoNQ | Accuracy@10 | 0,76 |
+| NanoNQ | Precision@1 | 0,48 |
+| NanoNQ | Precision@3 | 0,22 |
+| NanoNQ | Precision@5 | 0,1520 |
+| NanoNQ | Precision@10 | 0,08 |
+| NanoNQ | Recall@1 | 0,45 |
+| NanoNQ | Recall@3 | 0,61 |
+| NanoNQ | Recall@5 | 0,68 |
+| NanoNQ | Recall@10 | 0,72 |
+| NanoNQ | NDCG@10 | 0,5965 |
+| NanoNQ | MRR@10 | 0,5757 |
+| NanoNQ | MAP@100 | 0,5553 |
 
-No se han publicado en la informacion disponible otros resultados (MMLU, HumanEval, GSM8K u otros), que ademas no aplican a un modelo de retrieval.
+No se han publicado en la información disponible resultados en benchmarks estándar como MMLU, HumanEval o GSM8K, que además no aplican a un modelo de recuperación.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (32 M de parametros, unos 128 MB de pesos); en fp16 o bf16, alrededor de 64 MB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; tambien funciona en CPU.
-- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3060, RTX 4090, e incluso en iGPU y en Raspberry Pi para pruebas.
-- Opciones de despliegue: `sentence-transformers`, `text-embeddings-inference` (etiquetado `endpoints_compatible`), y exportacion a ONNX si se necesita. No se documenta soporte nativo de llama.cpp u Ollama, orientados a modelos generativos.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera un coste por documento muy bajo, pero no hay cifras publicadas.
+
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los pesos (31,9M de parámetros); el consumo real depende del tamaño de lote y de la longitud de las secuencias al generar representaciones multi-vector.
+- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 o H100. También es viable en CPU.
+- Cabe en cualquier GPU consumer, incluso en tarjetas integradas o en entornos sin GPU.
+- Opciones de despliegue: sentence-transformers, text-embeddings-inference, endpoints de Hugging Face; también puede exportarse a ONNX para inferencia en CPU.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| evalstate/ettin-encoder-32m-colbert-nq-bce | 31,9 M | no disponible | ColBERT multi-vector | MIT | Accuracy@1 0,02 (NanoMSMARCO) |
-| jhu-clsp/ettin-encoder-32m (base) | ~32 M | no disponible | Encoder denso | no disponible en esta ficha | no disponible |
-| ColBERTv2 (referencia) | ~110 M | 512 tokens (tipico) | ColBERT multi-vector | BSD-2 / MIT segun variante | no disponible en esta ficha |
-| Modelos bi-encoder tipo MiniLM | ~22-33 M | 256-512 tokens | Bi-encoder denso | Apache 2.0 (segun variante) | no disponible en esta ficha |
+| evalstate/ettin-encoder-32m-colbert-nq-bce | 31,9 M | no disponible | ColBERT multi-vector | MIT | Hugging Face |
+| jhu-clsp/ettin-encoder-32m (base) | 32 M | no disponible | Encoder denso | MIT | Hugging Face |
+| ColBERTv2 (checkpoints oficiales) | ~110 M (BERT base) | 512 tokens | ColBERT multi-vector | BSD-3 / MIT segun checkpoint | Hugging Face y repos oficiales |
 
-La comparativa con ColBERTv2 y MiniLM se ofrece solo como referencia de categoria; no se dispone de sus cifras en la informacion proporcionada para una comparacion numerica directa.
+No se dispone en la información proporcionada de resultados comparativos directos entre estos modelos en los mismos benchmarks.
 
 ## Limitaciones y advertencias
-- Rendimiento muy bajo segun los propios datos del autor: Accuracy@1 de 0,02 en NanoMSMARCO y 0,0 en NanoNQ. No es apto para produccion sin un reentrenamiento sustancial.
-- Entrenado con solo 3.000 ejemplos, lo que limita severamente la generalizacion.
-- Solo soporta ingles; no se ha validado en otros idiomas.
-- No se documenta la longitud maxima de secuencia, lo que impide planificar el troceado de documentos largos con garantias.
-- Riesgo de sesgos: al derivarse de Natural Questions, puede heredar los sesgos de distribucion de ese corpus (predominio de entidades y temas populares en ingles).
-- Al ser un encoder de retrieval, no genera texto y no puede alucinar contenido, pero si producir rankings erroneos o recuperar pasajes irrelevantes con alta puntuacion.
-- Licencia MIT: permite uso comercial y modificacion con atribucion; conviene conservar el aviso de copyright.
-- Los resultados de la model card estan marcados como no verificados; no deben citarse como evidencia de calidad.
+
+- Solo soporta inglés; no se ha entrenado ni evaluado en otros idiomas.
+- Es un modelo de recuperación, no generativo: no responde preguntas ni genera texto por sí mismo.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados; deben tomarse con cautela.
+- Entrenado sobre Natural Questions con negativos duros, por lo que puede generalizar peor en dominios muy distintos (código, textos legales, conversaciones).
+- El tamaño reducido (32M) implica menor capacidad de representación que encoders de cientos de millones de parámetros; el rendimiento en tareas complejas será inferior.
+- La longitud de contexto no está declarada; conviene validar el comportamiento con secuencias largas antes de usarlo en producción.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones del modelo base `jhu-clsp/ettin-encoder-32m` y de los datos de entrenamiento.
+- Riesgo de sesgos heredados de los datos de entrenamiento (Natural Questions), no documentados por el autor.
+- Sin garantías de mantenimiento: el repo tiene 45 descargas y 0 likes, lo que sugiere poca validación por parte de la comunidad.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/evalstate/ettin-encoder-32m-colbert-nq-bce
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-32m
 - Paper de ColBERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084
-- Documentacion de sentence-transformers: https://www.sbert.net/
-- Documentacion de text-embeddings-inference: https://huggingface.co/docs/text-embeddings-inference

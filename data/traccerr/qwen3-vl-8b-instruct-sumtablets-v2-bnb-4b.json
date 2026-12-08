@@ -5,9 +5,9 @@
   "author": "TRACCERR",
   "url": "https://huggingface.co/TRACCERR/Qwen3-VL-8B-Instruct-Sumtablets-V2-bnb-4b",
   "created_at": "2026-06-03T01:55:14.000Z",
-  "updated_at": "2026-11-25T00:19:43.000Z",
-  "license": "cc-by-4.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-08T05:12:29.000Z",
+  "license": "traccerr-tful-1.1",
+  "license_family": "unknown",
   "pipeline_tag": "text-generation",
   "library": "transformers",
   "languages": [
@@ -41,7 +41,7 @@
     "dataset:colesimmons/SumTablets",
     "base_model:unsloth/Qwen3-VL-8B-Instruct-unsloth-bnb-4bit",
     "base_model:adapter:unsloth/Qwen3-VL-8B-Instruct-unsloth-bnb-4bit",
-    "license:cc-by-4.0",
+    "license:other",
     "endpoints_compatible",
     "region:us",
     "conversational"
@@ -59,7 +59,7 @@
     "gguf"
   ],
   "is_conversational": true,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

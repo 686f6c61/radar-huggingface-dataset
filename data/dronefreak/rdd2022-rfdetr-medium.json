@@ -79,31 +79,5 @@
       "value": 55.98
     }
   ],
-  "sources": [
-    {
-      "title": "Index.hr",
-      "url": "https://www.index.hr/",
-      "snippet": "Najčitaniji portal u Hrvatskoj. Pročitajte prijelomne, najnovije i najtočnije vijesti: Hrvatska danas, svijet, politika, zdravlje, crna kronika, …"
-    },
-    {
-      "title": "Najnovije vijesti - Index.hr",
-      "url": "https://www.index.hr/najnovije?kategorija=3",
-      "snippet": "Pratite najnovije vijesti iz Hrvatske i svijeta iz minute u minutu: politika, ekonomija, crna kronika, stanje u prometu, nogomet, košarka, …"
-    },
-    {
-      "title": "Vijesti - Najnovije i najčitanije - Index.hr",
-      "url": "https://www.index.hr/vijesti",
-      "snippet": "Prijelomne vijesti, prvi u Hrvatskoj! Najčitaniji hrvatski news portal. Pročitajte najnovije vijesti iz Hrvatske, regije i svijeta iz minute u …"
-    },
-    {
-      "title": "Sport - Najnovije vijesti iz sporta - Index.hr",
-      "url": "https://www.index.hr/sport",
-      "snippet": "Najnovije sportske vijesti, tablice i rezultati. Vijesti danas: Nogomet, košarka, rukomet, tenis, Dinamo, Hajduk, NBA, Real, Barcelona..."
-    },
-    {
-      "title": "Index Oglasi",
-      "url": "https://www.index.hr/oglasi",
-      "snippet": "Index Oglasi - Najbrže rastući oglasnik u Hrvatskoj. Predajte oglas za svoj auto, stan, posao ili apartman POTPUNO BESPLATNO. …"
-    }
-  ]
+  "sources": []
 }

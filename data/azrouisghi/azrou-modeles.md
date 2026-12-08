@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Azrou Modeles es un repositorio de modelos publicado por el usuario azrouisghi en Hugging Face, concebido para alimentar una aplicacion movil llamada Azrou Voix que funciona completamente en el dispositivo (on-device) y sin conexion a red. El repositorio agrupa dos artefactos con funciones complementarias: un modelo de lenguaje en formato GGUF derivado de Qwen3-0.6B, afinado mediante LoRA sobre frases en frances, que se encarga de seleccionar la accion del asistente a partir de una frase del usuario en formato compacto `action;clé=valeur`; y un paquete de reconocimiento automatico del habla (ASR) para frances continuo basado en sherpa-onnx y el modelo streaming zipformer de k2-fsa.
+Azrou-modeles es un repositorio de modelos empaquetados para la aplicacion movil Azrou Voix, un asistente de voz en frances que funciona integramente en el dispositivo, sin conexion a la nube. Lo publica el usuario azrouisghi en Hugging Face y agrupa varios artefactos heterogeneos: un modelo de lenguaje para seleccion de acciones, dos motores de reconocimiento de voz (STT) y cuatro voces sinteticas (TTS). No se trata de un unico modelo entrenado desde cero, sino de una coleccion de componentes derivados de terceros y adaptados para inferencia local en telefono.
 
-El modelo de lenguaje es, por tanto, un enrutador de intenciones de muy baja capacidad (0.6 mil millones de parametros) y no un generador de respuestas: segun la model card, el agente solo propone una accion y la aplicacion la verifica antes de ejecutarla, sin escribir nunca una respuesta a la persona. Esta separacion de responsabilidades es relevante para el diseno de asistentes de voz con requisitos estrictos de privacidad, ya que ningun dato del usuario abandona el telefono.
+El componente central es `azrou-agent-qwen3-0.6b-q8_0.gguf`, un Qwen3-0.6B afinado con LoRA sobre frases en frances para emitir acciones en formato compacto `action;cle=valeur`. El modelo base tiene 596.049.920 parametros y se distribuye cuantizado en Q8_0 dentro de un fichero GGUF. El resto del repositorio son binarios de sherpa-onnx y Piper para STT y TTS, con licencias dispares (Apache 2.0, MIT, OpenRAIL-M, CC BY-SA 4.0 y AGPL 3.0).
 
-La relevancia actual del repositorio es limitada en terminos de ecosistema: registra cero descargas y cero likes, no declara pipeline en Hugging Face y la informacion publica se reduce a la model card. Aun asi, ilustra un patron de despliegue interesante (LLM pequeno cuantizado a Q8_0 para function calling local, combinado con ASR streaming en int8), y su licencia Apache 2.0 facilita la reutilizacion comercial de los pesos empaquetados.
+Su relevancia es acotada pero concreta: ilustra un patron de despliegue on-device para asistentes de voz en los que la privacidad es requisito (ningun dato sale del telefono) y el modelo de lenguaje solo propone acciones que la aplicacion valida antes de ejecutar. No es un modelo de proposito general ni compite en benchmarks abiertos; es infraestructura de producto empaquetada como artefacto descargable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base declarado es Qwen3-0.6B, afinado con LoRA; arquitectura concreta del adaptador no especificada) |
-| Parametros totales | no disponible (modelo base Qwen3-0.6B: 0,6 mil millones) |
-| Parametros activos | no aplica (no se declara arquitectura MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3-0.6B) para el agente; Zipformer streaming (sherpa-onnx) para STT; VITS/Piper y Supertonic para TTS |
+| Parametros totales | 596.049.920 (modelo de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q8_0 para el modelo de agente; int8 para el encoder y el joiner del ASR |
-| Idiomas soportados | frances (fr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`azrou-agent-qwen3-0.6b-q8_0.gguf`); paquete tar.bz2 con artefactos ONNX para el ASR (`azrou-stt-fr.tar.bz2`) |
+| Tipos de cuantizacion | Q8_0 en el agente (GGUF); int8 en los componentes STT y TTS |
+| Idiomas soportados | fr (frances) |
+| Licencia | other (agregada); componentes individuales: Apache 2.0, MIT, OpenRAIL-M, CC BY-SA 4.0, AGPL 3.0 |
+| Formato de pesos | GGUF (agente), tar.bz2 con binarios ONNX (STT y TTS) |
 
 ## Arquitectura y entrenamiento
 
-El componente de agente parte de Qwen3-0.6B, un transformer decoder-only de la familia Qwen3, y se afina mediante LoRA sobre un conjunto de frases en frances segun declara el autor. El objetivo del ajuste no es la generacion libre de texto, sino la clasificacion de intenciones expresada como una cadena compacta con el formato `action;clé=valeur`, lo que reduce la longitud de salida y facilita el parseo deterministico en la aplicacion movil. Los pesos distribuidos estan cuantizados a Q8_0 en GGUF, formato orientado a inferencia eficiente en CPU y dispositivos con memoria limitada. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO.
+El agente se construye sobre Qwen3-0.6B, un transformer decoder-only denso de aproximadamente 0,6 mil millones de parametros, afinado mediante LoRA sobre un conjunto de frases en frances. El objetivo del ajuste no es la generacion libre de texto, sino la clasificacion estructurada: dada una frase del usuario, el modelo emite una accion en el formato compacto `action;cle=valeur`. La model card indica explicitamente que el agente solo propone la accion y que la aplicacion la verifica antes de actuar; el modelo nunca redacta la respuesta final a la persona. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-El componente de reconocimiento de voz no es un modelo propio, sino una integracion del modelo streaming zipformer para frances de k2-fsa (sherpa-onnx, version 2023-04-14), empaquetado con encoder y joiner en int8, decoder y vocabulario de tokens. La innovacion tecnica del conjunto es de integracion mas que de investigacion: cadena ASR streaming en el dispositivo, enrutamiento de intenciones con un LLM de 0,6 B cuantizado y validacion de la accion por parte de la aplicacion anfitriona antes de ejecutarla. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido.
+Los componentes de voz no son transformers generativos: el STT es un zipformer en streaming de sherpa-onnx (variante fr 2023-04-14 de k2-fsa), y el TTS combina Supertonic 3 (via sherpa-onnx) con varias voces Piper (fr_FR-upmc-medium, fr_FR-tom-medium, fr_FR-tjiho-model2). Todos los binarios de voz se distribuyen en int8. La innovacion practica del paquete es el empaquetado on-device: todo corre en el telefono sin conexion, y cada archivo conserva la licencia y la ficha de su modelo de origen.
 
 ## Capacidades
 
-- Clasificacion de intenciones en frances: dado un enunciado, emite una accion en forma compacta `action;clé=valeur`.
-- Function calling restringido: la salida esta pensada para ser parseada por la aplicacion, que valida la accion antes de ejecutarla.
-- Reconocimiento automatico del habla en frances continuo mediante el paquete sherpa-onnx streaming zipformer incluido.
-- Inferencia completamente offline en el dispositivo, sin envio de datos a servidores.
-- Generacion de texto libre: no disponible como capacidad declarada; la model card indica explicitamente que el agente no escribe respuestas a la persona.
-- Razonamiento multi-paso y agentes autonomos: no disponibles segun la documentacion.
-- Capacidades multilingues: limitadas al frances; no se declaran otros idiomas.
-- Vision, audio nativo en el LLM o modo thinking: no disponibles.
+- Seleccion de acciones conversacionales: dado un enunciado en frances, emite una accion estructurada en formato `action;cle=valeur` que la aplicacion interpreta y valida.
+- Reconocimiento de voz continuo en frances mediante zipformer streaming (encodeador y joiner en int8).
+- Sintesis de voz en frances con varias voces (Supertonic 3, Piper upmc, tom y tjiho).
+- Ejecucion completamente on-device y sin conexion, orientada a privacidad.
+- No realiza generacion de texto libre ni redaccion de respuestas al usuario.
+- Soporte de tool calling: no disponible como capacidad general; el mecanismo de acciones es un sustituto acotado y validado por la app.
+- Capacidades multilingues: solo frances.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Vision y audio como entrada multimodal del LLM: no disponible (el audio se gestiona con componentes STT separados).
 
 ## Casos de uso
 
-- Asistente de voz movil sin conexion: la aplicacion captura audio, lo transcribe con el paquete zipformer y envia el texto al agente Qwen3-0.6B Q8_0, que devuelve la accion a ejecutar; todo el pipeline reside en el telefono y no requiere red.
-- Automatizacion de acciones locales por comandos de voz: el formato `action;clé=valeur` permite mapear frases como ajustes de configuracion o consultas a una accion concreta verificable por la app antes de actuar.
-- Prototipado de enrutadores de intenciones en frances: util para equipos que necesiten un clasificador de comandos de baja latencia con un modelo de 0,6 B y cuantizacion Q8_0, sin depender de APIs externas.
-- Aplicaciones con requisitos estrictos de privacidad: al no salir datos del dispositivo, encaja en escenarios regulados (salud, menores, entornos corporativos) donde el envio de audio a la nube es inviable.
-- Accesibilidad en dispositivos de gama media: el tamano del modelo (0,6 B en Q8_0) y el ASR en int8 permiten ejecucion en moviles sin GPU dedicada, aunque el rendimiento concreto no esta documentado.
-- Base para afinar un router de comandos propio: el adaptador LoRA y el formato de salida sirven como punto de partida para adaptar el enrutador a otro conjunto de acciones, reentrenando el LoRA sobre frases del dominio.
-- Transcripcion continua de voz a texto en frances: el paquete sherpa-onnx puede reutilizarse de forma independiente al LLM para dictado o subtitulado offline.
+- Asistente de voz movil sin conexion: el paquete permite montar un asistente que escucha (STT), decide una accion (agente Qwen3-0.6B) y responde con voz (TTS) sin enviar audio ni texto a servidores externos.
+- Seleccion de comandos por voz en aplicaciones de accesibilidad: el agente traduce una frase en frances a una accion estructurada que la app valida, lo que reduce el riesgo de ejecutar comandos erroneos.
+- Dictado y transcripcion en frances en tiempo real: el zipformer streaming de sherpa-onnx permite transcripcion continua con baja latencia sobre audio capturado en el dispositivo.
+- Interfaces de voz para entornos con conectividad intermitente o nula: al no requerir red, el paquete es adecuado para uso en campo, transporte o zonas rurales.
+- Prototipado de asistentes de voz privados: util para equipos que necesitan un pipeline STT + agente + TTS completo y con licencias conocidas por componente.
+- Lectura de contenido en voz alta: las voces Piper y Supertonic permiten sintetizar texto en frances con distintas voces y estilos para aplicaciones de lectura.
+- Investigacion sobre agentes de accion compactos: el agente Qwen3-0.6B afinado con LoRA sirve como caso de estudio de como un modelo pequeno puede emitir acciones validadas por el cliente en lugar de texto libre.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Como referencia de orden de magnitud, un modelo de 0,6 B en Q8_0 ocupa aproximadamente 0,6-0,7 GB de pesos, pero el autor no publica mediciones de memoria en ejecucion.
-- GPU recomendadas: no disponible; el diseno apunta a CPU de telefono mediante GGUF, no a GPU de servidor.
-- Compatibilidad con GPU de consumo: no documentada; el formato GGUF Q8_0 es compatible con llama.cpp y derivados, pero no se declaran pruebas en RTX 4090, A100 u H100.
-- Opciones de despliegue: inferencia GGUF con llama.cpp y sus envoltorios (Ollama, entre otros) para el agente; sherpa-onnx para el paquete de ASR. vLLM y TGI no estan documentados para este repositorio.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio contiene un GGUF Q8_0 de un modelo de 0,6 B y un archivo tar.bz2 de ASR; los tamanos exactos no se especifican en la informacion proporcionada.
+- VRAM estimada para el agente: el fichero Q8_0 de un modelo de 0,6 mil millones de parametros ocupa del orden de 0,6-0,7 GB; la inferencia cabe holgadamente en memoria unificada de moviles modernos.
+- GPU recomendadas: no aplica para el caso de uso principal (movil); en escritorio puede ejecutarse en CPU y en GPUs consumer como RTX 3060 o superiores sin problema.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer actual, y en CPU.
+- Opciones de despliegue: llama.cpp / Ollama para el GGUF del agente; sherpa-onnx para STT y TTS; no se documenta soporte de vLLM o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Azrou Modeles (este repositorio) | 0,6 B (base Qwen3-0.6B) | no disponible | fr | Apache 2.0 | Router de intenciones + ASR offline | Hugging Face, 0 descargas |
-| Qwen3-0.6B | 0,6 B | no disponible en esta ficha | multilingue | Apache 2.0 | LLM generativo generalista | Hugging Face |
-| Modelos ASR streaming de k2-fsa (sherpa-onnx zipformer fr 2023-04-14) | no disponible | no disponible | fr | Apache 2.0 | ASR streaming | Hugging Face / repositorio k2-fsa |
-| Qwen2.5-0.5B-Instruct | 0,5 B | no disponible en esta ficha | multilingue | Apache 2.0 | LLM instruct generalista | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Azrou-modeles (agente) | 596 M | no disponible | other (componente Apache 2.0) | Acciones estructuradas on-device en frances |
+| Qwen3-0.6B base | 596 M | no disponible | Apache 2.0 | LLM generalista |
+| Whisper (variantes pequenas) | 39 M - 244 M | no aplica | MIT / Apache 2.0 | STT multilingue |
+| Piper (voces fr) | no disponible | no aplica | AGPL / CC BY-SA segun voz | TTS local |
 
-La comparacion se limita a los modelos citados en la propia model card (Qwen3-0.6B y sherpa-onnx zipformer fr) y a un alternativo de tamano similar; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
+La comparativa directa es limitada porque Azrou-modeles no es un modelo unico sino un paquete de componentes con proposito de producto. Frente a Qwen3-0.6B base, la diferencia es el ajuste LoRA para emitir acciones y el empaquetado Q8_0; frente a Whisper, el STT es streaming y especifico de frances; frente a otras voces Piper, el paquete agrega varias con licencias distintas.
 
 ## Limitaciones y advertencias
 
-- El agente no genera respuestas al usuario: solo propone acciones, y la aplicacion debe validarlas antes de ejecutarlas. Usarlo como generador de texto produciria salidas fuera de su dominio de entrenamiento.
-- Cobertura linguistica limitada al frances; no se declaran capacidades en castellano ni en otros idiomas.
-- No hay informacion sobre el dataset de afinado LoRA, por lo que se desconocen sesgos y cobertura de vocabulario o acentos.
-- Riesgo de alucinacion en la accion propuesta: el formato compacto reduce la superficie de error, pero el parseo y la validacion por parte de la app son imprescindibles.
-- Cero descargas y cero likes en Hugging Face: no existe evidencia publica de validacion por terceros ni de uso en produccion.
-- No se publican benchmarks, requisitos de hardware, latencia ni limites de contexto; cualquier evaluacion de produccion requerira mediciones propias.
-- El paquete de ASR depende de una version concreta de sherpa-onnx (streaming zipformer fr 2023-04-14); cambios de version en el runtime pueden afectar a la compatibilidad.
-- La licencia Apache 2.0 permite uso comercial de los artefactos publicados, pero conviene verificar las licencias de los modelos base (Qwen3-0.6B y sherpa-onnx) y de los datasets empleados en el afinado.
+- Sesgos conocidos: no documentados en la informacion disponible; al estar afinado solo con frases en frances, el comportamiento fuera de ese dominio es incierto.
+- Riesgo de alucinacion: el agente puede proponer acciones invalidas o mal formadas; la model card exige que la aplicacion valide la accion antes de ejecutarla.
+- Limitaciones de contexto e idioma: solo frances; la longitud de contexto no esta documentada.
+- Restricciones de licencia: la licencia agregada es "other" y los componentes tienen licencias incompatibles entre si para uso comercial (Apache 2.0, MIT, OpenRAIL-M, CC BY-SA 4.0 y AGPL 3.0). El uso comercial del paquete completo requiere revisar cada componente; las voces Piper tom y tjiho estan bajo AGPL 3.0, lo que impone obligaciones de copyleft.
+- El agente no redacta respuestas al usuario; no debe emplearse como generador de texto conversacional.
+- El STT y el TTS son binarios precompilados para sherpa-onnx; la portabilidad a otras plataformas depende de ese runtime.
+- El repositorio tiene un numero muy bajo de descargas (35) y ningun "like", sin senales de validacion por parte de la comunidad.
+- Fecha de creacion y actualizacion en 2026, posteriores a la mayoria de los datos de referencia; conviene verificar la vigencia de los modelos base citados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/azrouisghi/azrou-modeles
-- Modelo base del agente (Qwen3-0.6B): no se proporciona enlace directo en la informacion disponible
-- Proyecto sherpa-onnx (k2-fsa): no se proporciona enlace directo en la informacion disponible
-- Modelo streaming zipformer fr 2023-04-14 (k2-fsa): no se proporciona enlace directo en la informacion disponible
-- Aplicacion Azrou Voix: no se proporciona enlace en la informacion disponible
+- sherpa-onnx (k2-fsa): https://github.com/k2-fsa/sherpa-onnx
+- Piper (voces fr): https://github.com/rhasspy/piper
+- Modelo de voz Tjiho: https://github.com/tjiho/French-tts-model-piper
+- espeak-ng (datos de pronunciacion): https://github.com/espeak-ng/espeak-ng
+- Supertonic 3 (Supertone): no disponible como enlace en la informacion proporcionada
+- Qwen3-0.6B: no disponible como enlace en la informacion proporcionada

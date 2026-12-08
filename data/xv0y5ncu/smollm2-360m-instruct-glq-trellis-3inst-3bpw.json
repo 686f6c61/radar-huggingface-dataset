@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "HuggingFaceTB/SmolLM2-360M-Instruct · Hugging Face",
-      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "xv0y5ncu/SmolLM2-360M-Instruct-GLQ-block-diagonal-4bpw · Hugging Face",
-      "url": "https://huggingface.co/xv0y5ncu/SmolLM2-360M-Instruct-GLQ-block-diagonal-4bpw",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "SmolLM 360M Instruct by HuggingFaceTB - llm-explorer.com",
-      "url": "https://llm-explorer.com/model/HuggingFaceTB%2FSmolLM-360M-Instruct,76YTJSoJZHZ72crbdrfWij",
-      "snippet": "SmolLM 360M Instruct is an open-source 360m LLM by HuggingFaceTB. VRAM 0.7GB, 2K context. Compare benchmarks, capabilities, and deployment details on LLM Explorer."
-    },
-    {
-      "title": "SmolLM2 360M Instruct (未知) — MMLU 35 | Deploy Guide & Hardware Fit ...",
-      "url": "https://openmodelmap.com/model/HuggingFaceTB/SmolLM2-360M-Instruct",
-      "snippet": "SmolLM2 360M Instruct by HuggingFaceTB. Scores: MMLU 35, . 未知 open-source AI model. SmolLM2 360M Instruct is a super-small instruction-following model from HuggingFace with only 360 mi"
-    },
-    {
-      "title": "GitHub - saucam/SmolLM-360M-Instruct",
-      "url": "https://github.com/saucam/SmolLM-360M-Instruct",
-      "snippet": "SmolLM is a series of language models available in three sizes: 135M, 360M, and 1.7B parameters. These models are trained on SmolLM-Corpus, a curated collection of high-quality educational and synthetic data designed for training LLMs. For further details, we refer to our blogpost. To build SmolLM ..."
-    }
-  ]
+  "sources": []
 }

@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 43,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": 8030261248,
   "parameters_human": "8.03B",
@@ -58,31 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Rumiii/Qwen3-8B-MedReasonPath · Hugging Face",
-      "url": "https://huggingface.co/Rumiii/Qwen3-8B-MedReasonPath",
-      "snippet": "Instructions to use Rumiii/Qwen3-8B-MedReasonPath with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use Rumiii/Qwen3-8B-MedReasonPath with Transformers:"
-    },
-    {
-      "title": "Rumiii/Qwen3-8B-MedReasonPath at main - Hugging Face",
-      "url": "https://huggingface.co/Rumiii/Qwen3-8B-MedReasonPath/tree/main",
-      "snippet": "Instructions to use Rumiii/Qwen3-8B-MedReasonPath with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use Rumiii/Qwen3-8B-MedReasonPath with Transformers:"
-    },
-    {
-      "title": "GitHub - fhir-fli/fhir_r4: R4 Version of the FHIR Specification",
-      "url": "https://github.com/fhir-fli/fhir_r4",
-      "snippet": "R4 Version of the FHIR Specification. Contribute to fhir-fli/fhir_r4 development by creating an account on GitHub."
-    },
-    {
-      "title": "Index - FHIR v4.0.1",
-      "url": "https://www.hl7.org/fhir/R4/",
-      "snippet": "This page is part of the FHIR Specification (v4.0.1: R4 - Mixed Normative and STU) in it&#x27;s permanent home (it will always be available at this URL). The current version which supercedes this version is 5.0.0. For a full list of available versions, see the Directory of published versions . Page versions: R5 R4B R4 R3 R2 0 Welcome to FHIR® FHIR is a standard for health care data exchange ..."
-    },
-    {
-      "title": "GitHub - HL7/fhir: Official source for the HL7 FHIR Specification",
-      "url": "https://github.com/HL7/fhir",
-      "snippet": "Official source for the HL7 FHIR Specification. Contribute to HL7/fhir development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

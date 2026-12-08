@@ -2,48 +2,50 @@
 
 ## Resumen
 
-`Qwen3.8-Flash-Next-OBLITERATED-BF16-v1-i1-GGUF` es un conjunto de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base `OBLITERATUS/Qwen3.8-Flash-Next-OBLITERATED-BF16-v1`. Se trata, por tanto, de un artefacto de distribucion derivado y no de un modelo entrenado de forma original: el autor del repositorio se limita a aplicar el pipeline de cuantizacion de llama.cpp sobre los pesos en BF16 publicados por el autor original.
+Qwen3.8-Flash-Next-OBLITERATED-BF16-v1-i1-GGUF es una cuantizacion GGUF con imatrix realizada por mradermacher a partir del modelo OBLITERATUS/Qwen3.8-Flash-Next-OBLITERATED-BF16-v1, que a su vez deriva del Qwen3.8-Flash-Next de Qwen. Se trata de una variante "abliterated" (tambien etiquetada como "obliterated"), es decir, un modelo al que se le han eliminado o atenuado los mecanismos de rechazo aprendidos durante el ajuste por preferencias, conservando la arquitectura y los pesos base en BF16 antes de la cuantizacion.
 
-El nombre sugiere una variante de la familia Qwen3 con una supuesta modificacion denominada "OBLITERATED", pero la model card no aporta ninguna descripcion funcional, ficha tecnica ni justificacion del cambio respecto al modelo de referencia. La informacion disponible se reduce a metadatos de conversion y a la lista de tipos de cuantizacion generados.
+El modelo cuenta con 179.551.050.368 parametros totales segun los datos de safetensors, lo que lo situa en la categoria de modelos de gran escala (aproximadamente 180.000 millones de parametros). La model card indica que se trata de un modelo de vision, ya que menciona que los ficheros mmproj, si existen, estarian en el repositorio de cuantizaciones estaticas. El repositorio ocupa 2293,6 GB, coherente con un modelo denso de este tamano en BF16 junto con las multiples variantes cuantizadas.
 
-El dato objetivo mas relevante es el recuento de parametros en safetensors: 287.628.795, es decir, aproximadamente 288 millones de parametros. Este tamano es incompatible con las denominaciones comerciales habituales de la familia Qwen3 (que van desde los 0,6B hasta los 235B en versiones MoE), lo que refuerza la hipotesis de que el nombre del repositorio no describe fielmente el contenido. El repositorio ocupa 1,2 GB y no registra descargas ni interacciones en el momento de la consulta.
+La relevancia de esta ficha radica en que ofrece un formato GGUF listo para inferencia local con llama.cpp y derivados, con un amplio abanico de cuantizaciones que van desde IQ1_S (73,5 GB) hasta Q6_K, lo que permite desplegar un modelo de ~180B en hardware de gama alta o en configuraciones multi-GPU. La licencia es qwen-community-1.0, con enlace al LICENSE del modelo base Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 287.628.795 (segun safetensors) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base Qwen3.8-Flash-Next; transformer segun tags de transformers) |
+| Parametros totales | 179.551.050.368 |
+| Parametros activos | no disponible (no se indica que sea MoE en la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (origen en BF16 safetensors) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, Q2_K, IQ2_M, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_M, Q3_K_S, IQ3_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_1, Q4_K_S, IQ4_NL (small), Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | en (ingles, segun model card) |
+| Licencia | qwen-community-1.0 (license: other, license_link a Qwen) |
+| Formato de pesos | GGUF (imatrix/i1); modelo base en BF16 safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base. La model card del repositorio de cuantizacion no incluye descripcion de la red, del dataset de entrenamiento ni de posibles fases de ajuste (RLHF, DPO o similares). Los unicos metadatos tecnicos presentes son los comentarios del pipeline de conversion (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`), que indican que la conversion se realizo desde pesos en formato Hugging Face y que los tensores de salida fueron cuantizados.
+La informacion disponible no detalla la arquitectura interna del modelo base Qwen3.8-Flash-Next. Los tags de Hugging Face indican library_name transformers y la presencia de pesos en safetensors en el modelo base (dato real de parametros: 179.551.050.368). El proceso de "obliteration" o "abliteration" consiste en modificar los pesos del modelo para eliminar la direccion de rechazo en el espacio de activaciones, de modo que el modelo deja de negarse a responder a ciertas peticiones. No se especifica en la model card la tecnica exacta empleada, el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO adicionales tras la abliteration.
 
-El proceso aplicado es el habitual de mradermacher: generacion de cuantizaciones ponderadas con matriz de importancia (imatrix) para reducir la perdida de calidad en los niveles bajos de bits. La lista de cuantizaciones cubre desde IQ1_S e IQ1_M (extremadamente agresivas, en torno a 1-2 bits por peso) hasta Q6_K, pasando por toda la familia K-quant e I-quant de llama.cpp. No se documenta ninguna innovacion arquitectonica propia.
+La model card del repositorio GGUF es una plantilla estandar de mradermacher para cuantizaciones: indica que se han generado cuantizaciones ponderadas con imatrix (i1), que las cuantizaciones estaticas estan en un repositorio separado y que, al ser un modelo de vision, los ficheros mmproj se encontrarian en el repositorio estatico. No se aportan detalles sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta modo thinking, vision ni audio.
-- La unica capacidad verificable es la de ejecucion en llama.cpp y derivados (Ollama, LM Studio, etc.) gracias al formato GGUF.
+- Generacion de texto conversacional: el tag conversational y la pipeline de transformers sugieren uso en dialogos multi-turno.
+- Capacidades de vision: la model card indica explicitamente "This is a vision model", por lo que el modelo base admite entrada de imagenes (los mmproj estarian en el repositorio estatico).
+- Modelo "abliterated"/"obliterated": se espera que no aplique los rechazos habituales del modelo original, lo que cambia el perfil de respuestas.
+- Soporte multilingue: la model card solo declara el idioma en (ingles); no se confirman otros idiomas.
+- Tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades especiales (thinking mode, audio): no disponible en la informacion.
 
 ## Casos de uso
 
-- Despliegue en CPU o GPU de gama baja: al contar con unos 288 millones de parametros, las cuantizaciones Q4_K_M o Q5_K_M caben holgadamente en equipos con 8 GB de RAM o VRAM, lo que permite probar el modelo en portatiles sin GPU dedicada.
-- Experimentacion con cuantizacion extrema: las variantes IQ1_S e IQ1_M permiten estudiar el deterioro de calidad en regimenes de 1-2 bits por peso sobre un modelo pequeno, util para investigacion sobre compresion.
-- Evaluacion de artefactos derivados: sirve como caso de estudio de como se propaga (o se pierde) informacion en cadenas de cuantizacion cuando el repositorio original no documenta nada.
-- Pruebas de integracion con llama.cpp: util para validar pipelines de carga de GGUF en entornos de CI antes de pasar a modelos mayores.
-- Reproduccion de conversiones: los metadatos de la model card permiten replicar el proceso de cuantizacion con la misma version del conversor.
-- Uso educativo: ejemplo de repositorio con nomenclatura enganosa respecto al contenido real, apropiado para formar a revisores en la verificacion de fichas de modelos.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la abliteration afecta al comportamiento de rechazo en un modelo de ~180B, comparando respuestas con el modelo base original en entornos controlados.
+- Generacion de texto creativo sin filtros: util para experimentacion literaria o de guiones donde se quiere explorar el espacio de respuestas sin los sesgos de rechazo del modelo alineado, siempre con revision humana.
+- Procesamiento de documentos con imagenes: al ser un modelo de vision, puede emplearse para extraer y describir contenido de capturas, diagramas o documentos escaneados, usando los ficheros mmproj del repositorio estatico.
+- Despliegue local con llama.cpp: las cuantizaciones IQ2/IQ3 permiten ejecutar el modelo en estaciones de trabajo con varias GPU, para pruebas de inferencia sin depender de APIs externas.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece un espectro amplio de cuantizaciones (de IQ1_S a Q6_K) que permite medir la degradacion de calidad frente al coste de VRAM en un modelo grande.
+- Fine-tuning o destilacion sobre respuestas: las salidas del modelo pueden servir como datos sinteticos para entrenar modelos mas pequenos, con la advertencia de revisar la licencia y el contenido generado.
+- Chat conversacional en ingles: uso como asistente de texto en ingles gracias al tag conversational, con las cautelas propias de un modelo sin filtros.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB para las cuantizaciones IQ1/IQ2; en torno a 1,5-2 GB para Q5_K_M y Q6_K, considerando los 288 millones de parametros.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060) es suficiente; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas de los ultimos diez anos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todos los casos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: segun el fichero GGUF elegido. Las cuantizaciones mas bajas ocupan aproximadamente 73,5 GB (IQ1_S), 75,4 GB (IQ1_M), 78,6 GB (IQ2_XXS), 81,2 GB (IQ2_XS), 82,8 GB (Q2_K), 88,9 GB (IQ3_XXS), 92,0 GB (IQ3_M), 100,6 GB (Q3_K_L), 101,4 GB (IQ4_XS). Las cuantizaciones mayores (Q4_K_M, Q5_K_M, Q6_K) no tienen tamano listado en el fragmento disponible, pero seran superiores.
+- GPU recomendadas: para las cuantizaciones de ~73-100 GB se requiere multi-GPU (por ejemplo, 2x A100 80GB, 2x H100 80GB, o combinaciones de 4x RTX 4090 24GB con offload). No cabe en una unica GPU consumer.
+- Cabe en consumer GPU: no para el modelo completo; solo mediante offloading parcial a RAM/CPU con llama.cpp, a costa de latencia muy alta.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) para GGUF; vLLM/TGI no soportan directamente GGUF de este tipo sin conversion a safetensors.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Este repositorio (Qwen3.8-Flash-Next-OBLITERATED BF16 v1 i1 GGUF) | ~288 M | no disponible | no disponible | GGUF |
-| Qwen2.5-0.5B-Instruct (GGUF de referencia) | 494 M | 32.768 tokens | Apache 2.0 | GGUF |
-| SmolLM2-360M-Instruct | 362 M | 8.192 tokens | Apache 2.0 | safetensors, GGUF |
-| Llama-3.2-1B-Instruct | 1.240 M | 131.072 tokens | Llama 3.2 Community License | safetensors, GGUF |
-
-La comparacion es aproximada: el modelo evaluado no publica contexto, licencia ni idiomas, por lo que solo el recuento de parametros permite situarlo en la franja de los modelos pequenos. Cualquier comparacion de rendimiento carece de base al no existir benchmarks publicados.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-OBLITERATED-BF16-v1-i1-GGUF (este) | ~179,5B | no disponible | GGUF (i1) | qwen-community-1.0 | Abliterated, vision, cuantizaciones de 73,5 GB en adelante |
+| Qwen3.8-Flash-Next (modelo base original) | ~179,5B | no disponible | safetensors BF16 | qwen-community-1.0 | Modelo alineado de referencia, con rechazos |
+| OBLITERATUS/Qwen3.8-Flash-Next-OBLITERATED-BF16-v1 | ~179,5B | no disponible | safetensors BF16 | qwen-community-1.0 | Version abliterated sin cuantizar |
+| Cuantizaciones estaticas de mradermacher (repositorio -GGUF) | ~179,5B | no disponible | GGUF estatico | qwen-community-1.0 | Incluye mmproj para vision |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card descriptiva, ni ficha de arquitectura, ni dataset, ni evaluacion.
-- Nomenclatura enganosa: el nombre sugiere un modelo de la familia Qwen3 de gran tamano, pero el recuento real de parametros (~288 M) corresponde a un modelo pequeno; conviene verificar el contenido antes de cualquier uso.
-- Licencia no declarada: sin licencia explicita no se puede asumir permiso para uso comercial; el modelo base podria arrastrar restricciones no visibles en este repositorio.
-- Riesgo de alucinacion: no evaluado, pero esperable en un modelo de este tamano sin documentacion de ajuste.
-- Sesgos: desconocidos, al no existir informacion sobre datos de entrenamiento.
-- Idiomas: no declarados; no se puede garantizar calidad en castellano ni en ningun otro idioma.
-- Cadena de derivacion opaca: al ser una cuantizacion de un modelo a su vez derivado, los errores de conversion se acumulan sin trazabilidad.
-- Sin actividad en la comunidad: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que los fallos hayan sido detectados y corregidos.
+- La abliteration elimina los rechazos del modelo, lo que aumenta el riesgo de generar contenido danino, ofensivo o inseguro; no es apto para produccion sin capas de moderacion externas.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad para esta variante; la modificacion de pesos puede degradar capacidades respecto al modelo original.
+- Idiomas: la model card solo declara ingles; el rendimiento en castellano no esta verificado.
+- Longitud de contexto: no disponible; no se puede planificar su uso en tareas de contexto largo sin confirmacion.
+- Licencia qwen-community-1.0: es necesario revisar el LICENSE enlazado (Qwen/Qwen3.8-Flash-Next) para conocer las restricciones de uso comercial, que pueden incluir condiciones especificas de la comunidad Qwen.
+- Las cuantizaciones de muy baja calidad (IQ1_S, IQ2_XXS, Q2_K_S) degradan notablemente la calidad; la propia model card advierte "very low quality" o "for the desperate".
+- Los ficheros mmproj para vision no estan en este repositorio, sino en el de cuantizaciones estaticas; hay que descargarlos aparte para usar la entrada de imagenes.
+- El repositorio ocupa 2293,6 GB; conviene descargar solo la cuantizacion necesaria.
 
 ## Enlaces
 
-- Repositorio de cuantizacion: https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-OBLITERATED-BF16-v1-i1-GGUF
-- Modelo base: https://huggingface.co/OBLITERATUS/Qwen3.8-Flash-Next-OBLITERATED-BF16-v1
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio Hugging Face (este modelo): https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-OBLITERATED-BF16-v1-i1-GGUF
+- Modelo base de la cuantizacion: https://huggingface.co/OBLITERATUS/Qwen3.8-Flash-Next-OBLITERATED-BF16-v1
+- Cuantizaciones estaticas de mradermacher: https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-OBLITERATED-BF16-v1-GGUF
+- Pagina de descargas de mradermacher: https://hf.tst.eu/model#Qwen3.8-Flash-Next-OBLITERATED-BF16-v1-i1-GGUF
+- Licencia del modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

@@ -2,88 +2,92 @@
 
 ## Resumen
 
-Money Book assistant es un ajuste fino (fine-tune) del modelo base LiquidAI/LFM2.5-350M, desarrollado por el usuario oamna para funcionar como asistente local dentro de la aplicacion Money Book, una app de gestion de finanzas personales. El modelo esta especializado en registrar gastos, ingresos, transferencias, prestamos y devoluciones a traves de las herramientas (tools) propias de la aplicacion, en ingles y roman urdu.
+Money Book assistant es un ajuste fino (fine-tune) del modelo LiquidAI/LFM2.5-350M, desarrollado por el usuario oamna, diseñado específicamente como asistente on-device para la aplicación Money Book. Su función es interpretar mensajes de usuario y registrar gastos, ingresos, transferencias, préstamos y devoluciones mediante las herramientas (tools) propias de la aplicación, tanto en inglés como en roman urdu. No se trata de un modelo conversacional de propósito general, sino de un modelo especializado en una tarea acotada de extracción de intenciones y ejecución de acciones.
 
-Se distribuye unicamente como archivo GGUF con cuantizacion Q4_K_M, pensado para ejecutarse en el dispositivo mediante llama.cpp o wllama. Con 354.483.968 parametros y un tamano de repositorio de 0,2 GB, el objetivo es ofrecer inferencia local sin conexion en moviles o equipos de bajos recursos.
+El modelo parte de la arquitectura LFM2.5 de LiquidAI (familia LFM, optimizada para despliegue en dispositivo) con 354.483.968 parámetros totales. Se distribuye en dos formatos orientados a inferencia local: GGUF Q4_K_M para llama.cpp y wllama, y ONNX de 4 bits para transformers.js y onnxruntime-web sobre WebGPU. El repositorio ocupa 1,9 GB e incluye el runtime web necesario para la aplicación.
 
-La relevancia de este modelo es acotada: no es un modelo de proposito general, sino un componente de producto entrenado contra un system prompt y un conjunto de herramientas concretos. Su interes tecnico radica en el salto de precision reportado en casos reservados (77,6 % frente al 13,5 % del modelo base) sobre una tarea de function calling muy delimitada.
+La relevancia actual radica en su enfoque de despliegue 100% en cliente (navegador o dispositivo), sin dependencia de servidores, y en su metodología de evaluación sobre casos retenidos: el ajuste fino pasa el 89,4% de los casos frente al 13,5% del modelo base, lo que ilustra el impacto de la especialización en tareas estructuradas de herramienta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/LFM2.5-350M) |
+| Arquitectura | LFM2.5 (transformer, modelo base LiquidAI/LFM2.5-350M) |
 | Parametros totales | 354.483.968 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | ingles y roman urdu |
-| Licencia | lfm1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (money-book-350m-v2.q4.gguf) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) y 4 bits (ONNX) |
+| Idiomas soportados | ingles y roman urdu (segun la model card) |
+| Licencia | lfm1.0 (other) |
+| Formato de pesos | GGUF, ONNX, safetensors (repo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base LiquidAI/LFM2.5-350M ni los datos exactos de entrenamiento del ajuste fino. Se sabe que el fine-tune se ha realizado sobre el modelo base de LiquidAI y que esta orientado a un system prompt y un conjunto de herramientas especificos de la aplicacion Money Book.
+El modelo hereda la arquitectura LFM2.5 de LiquidAI, una familia de transformers compactos orientada a inferencia en dispositivo. El ajuste fino parte de LiquidAI/LFM2.5-350M y se especializa en la ejecucion de herramientas de la aplicacion Money Book, con entrenamiento orientado a su system prompt y conjunto de tools propios. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-El entrenamiento se evalua mediante casos reservados (held-out cases): el modelo ajustado supera el 77,6 % de casos frente al 13,5 % del modelo base, lo que indica una especializacion intensa en la tarea de invocar correctamente las herramientas de registro financiero. No se especifica si se emplearon tecnicas de RLHF, DPO ni el volumen de datos de entrenamiento.
+La innovacion principal no reside en la arquitectura, sino en el pipeline de despliegue: se ofrecen pesos cuantizados en Q4_K_M para llama.cpp/wllama y en ONNX de 4 bits para transformers.js con onnxruntime-web sobre WebGPU, e incluso se incluye el runtime web (onnxruntime-web 1.31) en el directorio `web/` para que la aplicacion lo cargue directamente. La evaluacion se realiza sobre libros contables retenidos y casos límite nuevos, comparando versiones v2, v3 y v4 del fine-tune.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a la gestion de finanzas personales.
-- Invocacion de herramientas (tool calling) para registrar gastos, ingresos, transferencias, prestamos y devoluciones.
-- Razonamiento multi-paso limitado al flujo de la aplicacion (identificar la operacion, extraer importes y entidades, invocar la tool).
-- Soporte bilingue: ingles y roman urdu.
-- Ejecucion en dispositivo (on-device) mediante llama.cpp o wllama.
-- No esta disenado como modelo de chat general: su comportamiento depende del system prompt y las tools de Money Book.
+- Interpretacion de mensajes de usuario para registrar gastos, ingresos, transferencias, prestamos y devoluciones mediante las tools de la app.
+- Ejecucion de tool calling / function calling segun el esquema propio de Money Book.
+- Comprension de mensajes realistas en ingles y roman urdu.
+- Razonamiento de un solo paso orientado a extraccion de intenciones y parametros de herramienta.
+- Inferencia on-device en navegador (WebGPU, transformers.js) y en local (llama.cpp, wllama).
+- No esta disenado como modelo de chat general ni para tareas ajenas a la aplicacion.
 
 ## Casos de uso
 
-- Registro de gastos por voz o texto en la app: el modelo interpreta una frase como "gaste 500 en comida" y genera la llamada a la herramienta de gasto con el importe y la categoria.
-- Registro de ingresos: extrae el importe y la fuente de una frase del usuario y construye la llamada correspondiente a la tool de ingresos.
-- Transferencias entre cuentas: identifica cuenta origen, cuenta destino e importe, y emite la invocacion de transferencia.
-- Gestion de prestamos y devoluciones: distingue entre prestar y devolver, y rellena los parametros de la herramienta adecuada.
-- Asistente financiero local sin conexion: al ejecutarse como GGUF Q4_K_M en llama.cpp o wllama, permite uso offline en moviles y equipos de bajos recursos.
-- Soporte en roman urdu: atiende a usuarios que escriben en roman urdu, idioma poco cubierto por asistentes financieros comerciales.
-- Integracion embebida en la app: al ocupar 0,2 GB, puede empaquetarse dentro de la aplicacion sin depender de servidores externos.
+- Asistente de registro de gastos en la app Money Book: el modelo recibe el mensaje del usuario y emite la llamada a la herramienta correspondiente para anotar un gasto, con los parametros extraidos del texto.
+- Registro de ingresos y transferencias: interpreta frases como transferencias entre cuentas o ingresos puntuales y genera la accion estructurada adecuada.
+- Gestion de prestamos y devoluciones: identifica operaciones de prestamo y su devolucion, mapeandolas a las tools de la aplicacion.
+- Asistente en navegador sin backend: al ejecutarse con transformers.js y WebGPU, permite registrar operaciones sin enviar datos financieros a un servidor.
+- Aplicacion movil o de escritorio offline con wllama/llama.cpp: el GGUF Q4_K_M permite integracion local en dispositivos con recursos limitados.
+- Soporte bilingue ingles-roman urdu: atiende a usuarios que escriben en roman urdu, un caso poco cubierto por modelos generales.
+- Evaluacion de pipelines de extraccion de intenciones: sirve como referencia de fine-tune compacto con metricas sobre casos retenidos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | money-book-350m-v2.q4.gguf | Modelo base (stock) |
-|---|---|---|
-| Casos reservados superados | 77,6 % | 13,5 % |
+| Modelo / version | Casos retenidos superados | Mensajes realistas | Casos limite nuevos (libros retenidos) |
+|---|---|---|---|
+| money-book-350m-v4 (GGUF Q4_K_M y ONNX q4) | 89,4% | 90% | 87/101 (v3: 47/101) |
+| money-book-350m-v3 (GGUF Q4_K_M) | 91,2% | 83,3% | no disponible |
+| money-book-350m-v2 (GGUF Q4_K_M) | 77,6% | 71,7% | no disponible |
+| Modelo base (stock) | 13,5% | no disponible | no disponible |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB para el archivo Q4_K_M (repositorio de 0,2 GB); cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, GTX 1650, RTX 3060, RTX 4090) es mas que suficiente.
-- Dispositivos moviles: viable gracias al formato GGUF y a los 354 M de parametros.
-- Opciones de despliegue: llama.cpp y wllama (segun la model card); otros runners compatibles con GGUF no se mencionan.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo tiene 354 millones de parametros; en Q4 la huella de pesos ronda los 200-250 MB, mas overhead de runtime, por lo que cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU integrada o dedicada con soporte WebGPU para el camino ONNX; para llama.cpp, GPUs de consumo como RTX 3060/4060 o superiores no son necesarias pero aceleran la inferencia.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en CPU.
+- Opciones de despliegue: llama.cpp y wllama (GGUF), transformers.js y onnxruntime-web 1.31 sobre WebGPU (ONNX), y el runtime web incluido en `web/`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| money-book-350m | 354 M | no disponible | lfm1.0 | GGUF Q4_K_M | Fine-tune especializado en tools de Money Book |
-| LiquidAI/LFM2.5-350M (base) | 350 M | no disponible | lfm1.0 | no disponible | Modelo base; 13,5 % en los casos reservados de la app |
-| Otros fine-tunes de 350 M para function calling | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Money Book assistant (oamna) | 354,5 M | no disponible | lfm1.0 | Fine-tune especializado en tools de una app financiera |
+| LiquidAI/LFM2.5-350M (base) | 350 M aprox. | no disponible | lfm1.0 | Modelo general on-device |
+| Otros fine-tunes de 350M para tool calling | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion sobre alternativas equivalentes de la misma categoria en la documentacion proporcionada.
+La comparativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada; el unico punto de referencia documentado es el modelo base, que pasa el 13,5% de los casos retenidos frente al 89,4% del fine-tune.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat general: esta entrenado para el system prompt y las herramientas de Money Book, por lo que su comportamiento fuera de ese contexto sera deficiente.
-- Riesgo de alucinacion en importes, entidades o llamadas a herramientas cuando la entrada es ambigua; conviene validar los parametros antes de ejecutar operaciones financieras.
-- Cobertura linguistica limitada a ingles y roman urdu; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Licencia lfm1.0: es necesario revisar las condiciones del modelo base de LiquidAI para uso comercial y redistribucion.
-- Solo se distribuye en GGUF Q4_K_M; no hay pesos en safetensors ni otras cuantizaciones publicadas.
-- Sin datos publicados sobre sesgos, contexto maximo ni robustez frente a entradas adversarias.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face, lo que indica ausencia de validacion por parte de la comunidad.
+- Modelo especializado: no es un chat general; su rendimiento fuera del dominio de Money Book y de su system prompt/tools no esta garantizado.
+- Idiomas limitados a ingles y roman urdu; no se documenta soporte de castellano ni de otros idiomas.
+- Riesgo de alucinacion en la extraccion de parametros de herramienta (importes, cuentas, fechas) si el mensaje es ambiguo.
+- Sesgos: no se documentan sesgos conocidos, pero al ser un fine-tune pequeno sobre un modelo base, puede heredar sesgos del corpus original.
+- Licencia lfm1.0: es necesario revisar las condiciones de uso comercial del modelo base LiquidAI/LFM2.5-350M antes de desplegarlo en produccion.
+- El rendimiento reportado (89,4%) procede de la evaluacion del propio autor sobre casos retenidos; no hay validacion independiente.
+- Longitud de contexto no documentada; mensajes muy largos o conversaciones multi-turno extensas pueden degradar el rendimiento.
+- Dependencia del runtime y del esquema de tools de la aplicacion; cambios en el system prompt o en las tools requieren reentrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/oamna/money-book-350m
+- Hugging Face: https://huggingface.co/oamna/money-book-350m
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-350M
 - Licencia del modelo base: https://huggingface.co/LiquidAI/LFM2.5-350M/blob/main/LICENSE

@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "bambocher/Qwen3.5-2B-oQ6-mtp · Hugging Face",
-      "url": "https://huggingface.co/bambocher/Qwen3.5-2B-oQ6-mtp",
-      "snippet": "This model was quantized using oQ (oMLX v0.7.1rc1) mixed-precision quantization. The effective average is 8.106 bits/weight for the complete checkpoint. Affine 6-bit, group 64 1.725B 75.837% 1.305 GiB 6.50 Affine 8-bit, group 64 0.209B 9.196% 0.207 GiB 8.50 ..."
-    },
-    {
-      "title": "bambocher/Qwen3.5-2B-oQ8e-mtp · Hugging Face",
-      "url": "https://huggingface.co/bambocher/Qwen3.5-2B-oQ8e-mtp",
-      "snippet": "Libraries MLX How to use bambocher/Qwen3.5-2B-oQ8e-mtp with MLX: # Download the model from the Hub pip install huggingface_hub [hf_xet] hf download bambocher/Qwen3.5-2B-oQ8e-mtp --local-dir Qwen3.5-2B-oQ8e-mtp Notebooks Google Colab Kaggle Local AppsSettings LM Studio Atomic Chat Qwen3.5-2B-oQ8e-mtp Quantization and Bit Distribution Storage ..."
-    },
-    {
-      "title": "Qwen3.5-2B - Qualcomm AI Hub",
-      "url": "https://aihub.qualcomm.com/models/qwen3_5_2b",
-      "snippet": "Qwen3.5-2B Balanced 2B parameter model from the Qwen3.5 series for on‑device inference. Qwen3.5 is the latest multilingual language model series from Alibaba Cloud with improved reasoning and instruction‑following capabilities over Qwen3."
-    },
-    {
-      "title": "ai-hub-models/src/qai_hub_models/models/qwen3_5_2b/README.md ... - GitHub",
-      "url": "https://github.com/qualcomm/ai-hub-models/blob/main/src/qai_hub_models/models/qwen3_5_2b/README.md",
-      "snippet": "This is based on the implementation of Qwen3.5-2B found here. This repository contains scripts for optimized on-device export suitable to run on Qualcomm® devices. More details on model performance across various devices, can be found here. Qualcomm AI Hub Models uses Qualcomm AI Hub Workbench to compile, profile, and evaluate this model."
-    },
-    {
-      "title": "GitHub - ABDtmx/Qwen3.5: Qwen3.5 is the large language model series ...",
-      "url": "https://github.com/ABDtmx/Qwen3.5",
-      "snippet": "Qwen3.5 features the following enhancement: Unified Vision-Language Foundation: Early fusion training on trillions of multimodal tokens achieves cross-generational parity with Qwen3 and outperforms Qwen3-VL models across reasoning, coding, agents, and visual understanding benchmarks."
-    }
-  ]
+  "sources": []
 }

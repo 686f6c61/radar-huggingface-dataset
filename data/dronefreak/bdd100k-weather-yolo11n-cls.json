@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 40,
+  "downloads_30d": 60,
   "trending_score": 0,
   "parameters": 1550231,
   "parameters_human": "1.6M",
@@ -77,31 +77,5 @@
       "value": 61.19
     }
   ],
-  "sources": [
-    {
-      "title": "pallavdwivedi/Weather-Robust-Object-Detection-on-BDD100K - GitHub",
-      "url": "https://github.com/pallavdwivedi/Weather-Robust-Object-Detection-on-BDD100K",
-      "snippet": "Weather-Robust Vehicle Detection on BDD100K (YOLOv11) This project trains and evaluates a YOLOv11n-based vehicle detector (car, truck, bus) on a 10% subset of the BDD100K dataset, with a clear-weather baseline and mixed-weather testing using test-time augmentation (TTA)."
-    },
-    {
-      "title": "@dronefreak on Hugging Face: \" Open-sourcing the BDD100K Object ...",
-      "url": "https://huggingface.co/posts/dronefreak/988753800362571",
-      "snippet": "The \"test\" split here is BDD100K&#x27;s official validation set.🤖 Collection: dronefreak/bdd100k-object-detection-model-zoo-6aafc46f2f6c5e4d8676d894Feedback and contributions welcome."
-    },
-    {
-      "title": "BDD100K Object Detection Model Zoo - a dronefreak Collection",
-      "url": "https://huggingface.co/collections/dronefreak/bdd100k-object-detection-model-zoo",
-      "snippet": "A collection of YOLO object detection models fine-tuned on the BDD100K benchmark for autonomous-driving scene detection. RF-DETR variants to follow."
-    },
-    {
-      "title": "GitHub - SysCV/bdd100k-models: Model Zoo of BDD100K Dataset",
-      "url": "https://github.com/SysCV/bdd100k-models",
-      "snippet": "Model Zoo of BDD100K Dataset. Contribute to SysCV/bdd100k-models development by creating an account on GitHub."
-    },
-    {
-      "title": "Berkeley DeepDrive",
-      "url": "http://bdd-data.berkeley.edu/",
-      "snippet": "Please go to our discussion board with any questions on the BDD100K dataset usage and contact Fisher Yu for other inquiries."
-    }
-  ]
+  "sources": []
 }

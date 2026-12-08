@@ -5,7 +5,7 @@
   "author": "flintglass",
   "url": "https://huggingface.co/flintglass/Gemma-4-26B-A4B-PrismSQL",
   "created_at": "2026-12-06T03:57:50.000Z",
-  "updated_at": "2026-12-06T04:06:09.000Z",
+  "updated_at": "2026-12-07T17:52:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 44,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": 323235590,
   "parameters_human": "323.2M",
@@ -65,32 +65,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Macy Leigh - Free sexy pics, galleries & more at Babepedia",
-      "url": "https://www.babepedia.com/babe/Macy_Leigh",
-      "snippet": "Macy Leigh has 17 sexy pics at Babepedia. Check out her biography & photos now, and discover similar babes."
+      "task": "Zero-shot classification",
+      "dataset": "SST-2",
+      "metric": "Accuracy",
+      "value": 0.942
     },
     {
-      "title": "macy leigh Porn Videos - PornSlash",
-      "url": "https://www.pornslash.com/cat/macy%20leigh",
-      "snippet": "macy leigh - big tits, fingering pussy porn slut, brazzers, bros sluts, gjhyj, fucking, anal, mom, gangbang, striptease 3.7k views 480p …"
+      "task": "Zero-shot classification",
+      "dataset": "ARC-Easy",
+      "metric": "Accuracy",
+      "value": 0.602
     },
     {
-      "title": "Macy Leigh - Boobpedia - Encyclopedia of big boobs",
-      "url": "https://www.boobpedia.com/boobs/Macy_Leigh",
-      "snippet": "Macy Leigh is an webcam model. A big boobs fan last modified this page at 19:16, 22 April 2021."
+      "task": "Zero-shot classification",
+      "dataset": "BoolQ",
+      "metric": "Accuracy",
+      "value": 0.851
     },
     {
-      "title": "BustyBloom - Where The Bosoms Blossom - Macy Leigh Photo Albums",
-      "url": "https://www.bustybloom.com/models/Macy_Leigh.html?category=Glamour",
-      "snippet": "Macy Leigh Photo Albums - I personally selected these galleries featuring the best of busty babes Glamour Macy Leigh via Studio66 TV"
+      "task": "Zero-shot classification",
+      "dataset": "MNLI (matched)",
+      "metric": "Accuracy",
+      "value": 0.892
     },
     {
-      "title": "macy leigh humungous boobs underwear busty home mummy web …",
-      "url": "https://exiporn.com/play/epYKq7xjj",
-      "snippet": "macy leigh humungous boobs underwear busty home mummy web cam nude de-robe siski razdelas kast mp4 Edit Report 41:16"
+      "task": "Zero-shot classification",
+      "dataset": "AG News",
+      "metric": "Accuracy",
+      "value": 0.929
     }
-  ]
+  ],
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "Pleistocene",
   "url": "https://huggingface.co/Pleistocene/ringzero-qwen3.5-4b-systemist",
   "created_at": "2026-12-01T06:37:50.000Z",
-  "updated_at": "2026-12-01T06:44:05.000Z",
+  "updated_at": "2026-12-08T00:16:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,12 +29,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 251,
+  "downloads_30d": 255,
   "trending_score": 0,
   "parameters": 4659865088,
   "parameters_human": "4.66B",
-  "storage_bytes": 9393637990,
-  "storage_human": "9.4 GB",
+  "storage_bytes": 18774467998,
+  "storage_human": "18.8 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.5-4B",
   "formats": [
@@ -53,22 +53,22 @@
     {
       "title": "Pléistocène — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Pl%C3%A9istoc%C3%A8ne",
-      "snippet": "Puis Lyell remplaça le terme de Pliocène plus récent par Pleistocene (français : Pléistocène), période caractérisée par un nombre …Read more"
+      "snippet": "Puis Lyell remplaça le terme de Pliocène plus récent par Pleistocene (français : Pléistocène), période caractérisée par un nombre …"
     },
     {
       "title": "Pleistocene - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Pleistocene",
-      "snippet": "The end of the Early Pleistocene is marked by the Mid-Pleistocene Transition, with the cyclicity of glacial cycles changing from …Read more"
+      "snippet": "The end of the Early Pleistocene is marked by the Mid-Pleistocene Transition, with the cyclicity of glacial cycles changing from …"
     },
     {
       "title": "Définition | Pléistocène : qu'est-ce que c'est ? | planète - Futura",
       "url": "https://www.futura-sciences.com/planete/definitions/geologie-pleistocene-3779/",
-      "snippet": "Apr 22, 2023 · Le Pléistocène est la première époque géologique du Quaternaire. Elle débute avec la fin du Pliocène il y a 2,58 …Read more"
+      "snippet": "Apr 22, 2023 · Le Pléistocène est la première époque géologique du Quaternaire. Elle débute avec la fin du Pliocène il y a 2,58 …"
     },
     {
       "title": "Pléistocène supérieur — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Pl%C3%A9istoc%C3%A8ne_sup%C3%A9rieur",
-      "snippet": "« A potential global boundary stratotype section and point (GSSP) for the Tarentian Stage, Upper Pleistocene, from the Taranto area …Read more"
+      "snippet": "« A potential global boundary stratotype section and point (GSSP) for the Tarentian Stage, Upper Pleistocene, from the Taranto area …"
     }
   ]
 }

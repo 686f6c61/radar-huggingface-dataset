@@ -2,86 +2,79 @@
 
 ## Resumen
 
-Amoeba-1B es un modelo de lenguaje publicado en Hugging Face por el usuario leexamp bajo licencia Apache 2.0. Su identificador indica un tamano de aproximadamente mil millones de parametros, lo que lo situa en la categoria de modelos pequenos orientados a despliegue eficiente en hardware modesto. La fecha de creacion registrada en el repositorio es el 25 de noviembre de 2026.
+Amoeba-1B es un modelo de lenguaje de 1.080 millones de parametros publicado por el desarrollador leexamp dentro de la familia "Amoeba release". Se distribuye bajo licencia Apache-2.0 con pesos en formato safetensors y esta etiquetado como modelo de generacion de texto orientado a decodificacion especulativa (speculative decoding) y como small language model. El repositorio ocupa 2,2 GB y el modelo se integra en el ecosistema transformers con soporte declarado para text-generation-inference y endpoints compatibles.
 
-La model card publicada no contiene ninguna descripcion funcional, datos de entrenamiento, arquitectura ni resultados de evaluacion: incluye unicamente el bloque de metadatos con la licencia. El repositorio no registra descargas ni interacciones, y no declara pipeline de inferencia ni idiomas soportados. Por tanto, cualquier dato tecnico distinto del tamano nominal y la licencia debe considerarse no disponible a partir de la informacion proporcionada.
+El interes del modelo no reside tanto en sus capacidades generativas aisladas como en su papel dentro de un esquema de decodificacion especulativa: la model card reporta un speedup de 1,30x con Amoeba-DA y un acuerdo de tokens (token agreement) de 0,734 medido sobre la variante de 2B. El autor es explicito al afirmar que la propuesta preserva la capacidad downstream y no una fidelidad bit a bit, lo que lo situa como un modelo borrador (draft model) para acelerar la inferencia de un modelo mayor.
 
-Su relevancia actual es limitada y de naturaleza exploratoria: se trata de un checkpoint con trazabilidad minima, util unicamente como referencia de licencia permisiva para experimentacion, no como modelo validado para produccion.
+La informacion publicada es escasa: no se detallan idiomas soportados, composicion del dataset de entrenamiento ni resultados de benchmarks estandar. La model card remite a un estudio empirico completo, incluidas las conclusiones negativas, publicado en el repositorio de GitHub del proyecto, y aclara que el corpus "CCI3 dirty" no se utilizo en el entrenamiento liberado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 1 000 millones (inferido del nombre del modelo) |
-| Parametros activos | no disponible (no se declara que sea MoE) |
+| Arquitectura | Transformer tipo llama (tag "llama" en Hugging Face); detalles internos no disponibles |
+| Parametros totales | 1.080.632.832 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizaciones oficiales) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo (si es un transformer decoder-only, un modelo hibrido o otra variante), ni sobre el numero de tokens de entrenamiento, la composicion del corpus, la existencia de fases de ajuste supervisado, RLHF o DPO, o cualquier innovacion tecnica asociada. La model card no incluye ningun apartado descriptivo mas alla de la declaracion de licencia.
+El modelo se etiqueta con la arquitectura llama y se distribuye en safetensors con 1.080.632.832 parametros, lo que encaja con un transformer decoder-only de escala 1B. No se publican en la informacion disponible el numero de capas, dimensiones ocultas, cabezas de atencion, vocabulario ni la longitud de contexto nativa.
 
-El unico dato estructural derivable es el sufijo "1B" del identificador, que convencionalmente indica un orden de magnitud de mil millones de parametros. Este dato no esta confirmado por ninguna seccion del repositorio y debe tratarse como estimacion nominal.
+Respecto al entrenamiento, la model card no detalla el volumen de tokens, la composicion del dataset ni si se aplicaron fases de RLHF, DPO o ajuste por instrucciones. La unica informacion concreta es de caracter negativo: el corpus "CCI3 dirty" no se utilizo en el entrenamiento de la version liberada. La innovacion tecnica destacada es su integracion en el esquema Amoeba-DA de decodificacion especulativa, con un speedup reportado de 1,30x y un token agreement de 0,734 medido sobre el modelo de 2B de la misma familia. El autor remite al paper del repositorio de GitHub para el estudio empirico completo.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por la model card; no se documenta ninguna tarea de generacion, resumen, traduccion o clasificacion.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el repositorio no declara ningun idioma.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Modo de conversacion o plantilla de chat: no disponible.
+- Generacion de texto autoregresiva como tarea principal (pipeline text-generation).
+- Actuacion como modelo borrador en decodificacion especulativa para acelerar un modelo verificador de mayor tamano.
+- Integracion con transformers y con text-generation-inference.
+- Compatibilidad declarada con endpoints (tag endpoints_compatible).
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; no se declaran idiomas.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de licencia permisiva: al estar publicado bajo Apache 2.0, el checkpoint puede inspeccionarse y utilizarse como base para experimentos internos sin restricciones de atribucion comercial, siempre que se verifique primero su contenido real.
-- Pruebas de infraestructura de despliegue: sirve como artefacto de tamano pequeno para validar pipelines de servido (carga de pesos, tokenizador, batching) antes de migrar a modelos documentados.
-- Fine-tuning exploratorio: un modelo de aproximadamente mil millones de parametros es candidato natural para ajuste con LoRA en una unica GPU consumer, aunque la ausencia de datos de entrenamiento impide anticipar la calidad del resultado.
-- Benchmarking de herramientas: util para comprobar el comportamiento de frameworks de inferencia con checkpoints de trazabilidad minima.
-- Docencia y demostraciones: adecuado para ilustrar el flujo completo de publicacion de un modelo en Hugging Face, incluida la estructura de la model card y los metadatos de licencia.
-- Archivado y auditoria de licencias: caso de uso documental, verificando la coherencia entre la etiqueta `license:apache-2.0` del repositorio y el bloque YAML de la model card.
-
-En todos los casos anteriores, la idoneidad es estructural (tamano y licencia), no funcional: no hay evidencia publicada de que el modelo ejecute correctamente ninguna tarea.
+- Aceleracion de inferencia en produccion: desplegar Amoeba-1B como draft model junto a un modelo verificador mayor para reducir la latencia por token mediante decodificacion especulativa, aprovechando el speedup de 1,30x reportado.
+- Servicio de generacion de texto ligero: atender peticiones de completado o resumen de baja complejidad en solitario, dado su tamano de 1B parametros y su compatibilidad con text-generation-inference.
+- Prototipado rapido en transformers: validar pipelines de generacion y de integracion con endpoints antes de escalar a modelos mayores, gracias a la licencia Apache-2.0 y al formato safetensors estandar.
+- Experimentacion academica en decodificacion especulativa: reproducir o extender el estudio empirico del autor, incluidos los resultados negativos, usando un checkpoint abierto de 1B.
+- Despliegue en entornos con recursos limitados: el peso del repositorio (2,2 GB) permite alojar el modelo en infraestructura modesta, aunque no se documentan requisitos oficiales de VRAM.
+- Evaluacion comparativa de modelos pequenos: usar Amoeba-1B como linea base de 1B en pruebas internas de calidad de generacion, con la cautela de que no hay benchmarks publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es el speedup de 1,30x con Amoeba-DA y el token agreement de 0,734 sobre el modelo de 2B de la familia, que no constituyen metricas de calidad downstream comparables a MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como dato publicado. Para un modelo de aproximadamente 1 000 millones de parametros, las estimaciones habituales de la categoria serian del orden de 2 GB en cuantizacion de 4 bits, 4 GB en FP16 y 8 GB en FP32, pero estos valores son proyecciones genericas y no estan confirmados para este checkpoint.
-- GPU recomendadas: no disponible. Por tamano nominal, una RTX 4090 o una RTX 3090 seria suficiente para inferencia en precision reducida; A100 y H100 quedarian sobredimensionadas para este orden de parametros.
-- Compatibilidad con GPU consumer: probable por tamano nominal, no verificada.
-- Opciones de despliegue: no disponible. No se declara compatibilidad con vLLM, llama.cpp, Ollama o TGI, ni se especifica el formato de pesos necesario para cada uno.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano de parametros (1,08B), una carga en fp16 requeriria del orden de 2,2 GB solo para pesos, y en cuantizaciones de 8 o 4 bits aproximadamente la mitad o un cuarto, aunque el autor no publica cuantizaciones ni cifras verificadas.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en GPU de consumo: previsiblemente si por volumen de pesos, pero no hay confirmacion oficial en la model card.
+- Opciones de despliegue: transformers y text-generation-inference (declarados); llama.cpp, Ollama o vLLM no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles; el unico dato relacionado es el speedup de 1,30x en el esquema Amoeba-DA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Amoeba-1B | aproximadamente 1B (nominal) | no disponible | no disponible | Apache 2.0 | repositorio Hugging Face sin descargas registradas |
-| Alternativas de la categoria ~1B | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion suficiente para establecer una comparativa con alternativas concretas de la misma categoria: la model card no aporta arquitectura, contexto ni evaluaciones, y no se han proporcionado referencias a otros modelos en la busqueda.
+No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de la misma categoria ni datos de rendimiento que permitan establecer una comparativa fundamentada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card contiene unicamente la licencia, sin descripcion de arquitectura, datos, tokenizador ni uso previsto.
-- Riesgo elevado de alucinacion y comportamiento impredecible: al no existir evaluaciones publicadas, no hay garantia de calidad en ninguna tarea.
-- Sesgos desconocidos: no se documenta la composicion del corpus de entrenamiento, por lo que no es posible caracterizar sesgos de genero, idioma, cultura o dominio.
-- Idiomas no declarados: no se puede asumir competencia multilingue ni siquiera en ingles.
-- Contexto desconocido: no se especifica la longitud de ventana, lo que impide planificar tareas de contexto largo.
-- Trazabilidad limitada: cero descargas y cero interacciones registradas en el momento de la consulta; sin historial de versiones documentado.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial con atribucion y conservacion del aviso de licencia, pero dicha permisividad legal no compensa la falta de evidencia funcional; se recomienda validacion empirica antes de cualquier despliegue en produccion.
-- Formato de pesos no declarado: imposibilita confirmar la compatibilidad con herramientas de cuantizacion y servido habituales.
+- La model card afirma explicitamente que se preserva la capacidad downstream, no una fidelidad bit a bit; no debe asumirse equivalencia exacta con el modelo verificado.
+- El token agreement de 0,734 implica que una fraccion relevante de tokens propuestos difiere del modelo verificador, lo que condiciona su uso como draft model.
+- No se publican datos de sesgos, toxicidad ni evaluaciones de seguridad.
+- Riesgo de alucinacion no cuantificado; al ser un modelo de 1B sin benchmarks publicados, la fiabilidad en tareas complejas es desconocida.
+- Idiomas soportados no declarados: no hay garantia de calidad fuera del idioma o idiomas de entrenamiento, que tampoco se especifican.
+- Longitud de contexto no documentada, lo que impide planificar casos de uso con contextos largos.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo tiene un volumen de descargas muy bajo (46) y ningun "like", lo que sugiere poca validacion externa.
+- El corpus "CCI3 dirty" no se uso en el entrenamiento liberado, segun el autor; no se detalla que otros datos si se emplearon.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/leexamp/Amoeba-1B
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/leexamp/Amoeba-1B
+- Repositorio del proyecto y paper: https://github.com/leexamp/Amoeba

@@ -2,107 +2,103 @@
 
 ## Resumen
 
-`kjarni-ai/bert-base-multilingual-uncased-sentiment` es un reempaquetado del modelo `nlptown/bert-base-multilingual-uncased-sentiment`, un clasificador BERT multilingüe que asigna una puntuación de 1 a 5 estrellas a reseñas de productos. El autor del reempaquetado es kjarni-ai, que lo distribuye listo para ejecutarse con Kjarni, su runtime nativo multiplataforma que no requiere Python, servidor ni servicio en la nube. Los pesos son idénticos byte a byte a los del modelo original; solo cambia el empaquetado.
+`kjarni-ai/bert-base-multilingual-uncased-sentiment` es un reempaquetado del modelo `nlptown/bert-base-multilingual-uncased-sentiment`, un clasificador de sentimiento basado en BERT que asigna una valoracion de 1 a 5 estrellas a resenas de productos. El autor del reempaquetado es `kjarni-ai`, que lo distribuye como parte del ecosistema Kjarni, una libreria nativa (Rust, C++, C#, Go, Python) que permite ejecutar modelos localmente sin runtime de Python, servidor ni servicio en la nube. El modelo original fue desarrollado por NLP Town y afinado sobre BERT multilingual uncased.
 
-El modelo resuelve un problema acotado y bien definido: análisis de sentimiento granular (no binario) sobre texto de reseñas en inglés, neerlandés, alemán, francés, italiano y español. Al ser un BERT base con 167,4 millones de parámetros y una ventana de 512 tokens, es adecuado para clasificación de alta velocidad en CPU, sin GPU, y con una huella de disco de aproximadamente 670 MB.
+La relevancia de esta version radica en su empaquetado: el archivo `model.safetensors` es identico byte a byte al del modelo original, pero se anaden un `tokenizer.json` generado a partir del `vocab.txt` original y archivos de configuracion re-guardados con una version mas reciente de transformers. Esto permite cargarlo tanto en Kjarni como en transformers, con puntuaciones que coinciden hasta cuatro decimales en los ejemplos de la model card.
 
-Su relevancia actual radica en la ergonomía de despliegue: ofrece enlaces nativos para Rust, Python, C#, C++, Go y línea de comandos, con resultados que coinciden con transformers hasta cuatro decimales en los ejemplos publicados. Es una opción práctica para equipos que quieren inferencia local de sentimiento sin arrastrar un stack de Python.
+El modelo tiene 167.360.261 parametros (aproximadamente 167 M), un tamano de repositorio de 1,3 GB y esta pensado para clasificacion de sentimiento multilingue en seis idiomas: ingles, neerlandes, aleman, frances, italiano y espanol. Su licencia es MIT, lo que facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT base (transformer encoder, uncased), cabeza de clasificación de secuencia con 5 etiquetas |
+| Arquitectura | BERT (transformer encoder, uncased) para clasificacion de secuencias |
 | Parametros totales | 167.360.261 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite estándar de BERT base) |
-| Tipos de cuantizacion | no disponible (el repo publica safetensors en precisión original; no se documentan variantes GGUF/ONNX) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, nl, de, fr, it, es |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`), más `tokenizer.json`, `config.json` y ficheros de tokenizer |
-| Clase de modelo | `BertForSequenceClassification` |
+| Formato de pesos | safetensors |
+| Clase de modelo | BertForSequenceClassification |
 | Modelo base | nlptown/bert-base-multilingual-uncased-sentiment |
-| Tamano del repo | 1,3 GB |
-| Libreria | kjarni (compatible tambien con transformers) |
-| Pipeline | text-classification |
+| Libreria | kjarni (tambien compatible con transformers) |
+| Tamano del repositorio | 1,3 GB |
+| Etiquetas de salida | 1 star, 2 stars, 3 stars, 4 stars, 5 stars |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder BERT base multilingüe en modo uncased, con vocabulario multilingüe compartido y una cabeza lineal de clasificación sobre el token `[CLS]` que produce cinco logits correspondientes a 1, 2, 3, 4 y 5 estrellas. No hay mecanismos de atención lineal, decodificación especulativa ni componentes MoE: es un encoder bidireccional clásico optimizado para clasificación, no para generación.
+El modelo es un BERT multilingual uncased afinado para clasificacion de secuencias con cinco clases de salida (una por cada nivel de estrellas). La arquitectura es un transformer encoder estandar de BERT, con la cabeza de clasificacion `BertForSequenceClassification`. El modelo original de NLP Town fue entrenado sobre resenas de productos multilingues etiquetadas con valoraciones de 1 a 5 estrellas.
 
-El entrenamiento corresponde al modelo original de nlptown, afinado sobre reseñas de productos multilingües con la puntuación en estrellas como supervisión. La model card de este reempaquetado no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; esos datos deben consultarse en la ficha del modelo original. La innovación de este artefacto es puramente de empaquetado: se añade un `tokenizer.json` generado a partir del `vocab.txt` original y se re-guardan configuración y tokenizer con una versión más reciente de transformers, manteniendo los pesos sin modificar.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El reempaquetado de kjarni-ai no modifica los pesos: solo anade `tokenizer.json` y re-guarda configuracion y tokenizer con una version mas reciente de transformers. La model card indica que los archivos tambien cargan en transformers y que las puntuaciones de Kjarni coinciden con las de transformers ejecutando el modelo original hasta cuatro decimales en los ejemplos mostrados.
 
 ## Capacidades
 
-- Clasificación de sentimiento granular en cinco clases (1 a 5 estrellas) sobre texto de reseñas.
-- Salida probabilística por clase, útil para umbrales y para detectar ambigüedad (por ejemplo, distribuciones repartidas entre 3 y 4 estrellas).
-- Multilingüe en seis idiomas: inglés, neerlandés, alemán, francés, italiano y español, con un único modelo y sin enrutado por idioma.
-- Ejecución local en CPU mediante el runtime Kjarni, sin Python, sin servidor y sin llamadas a la nube.
-- Enlaces nativos para Rust, Python, C#, C++ (C++23), Go y CLI.
-- Compatibilidad con transformers para quienes prefieran el ecosistema Python estándar.
-- No soporta generación de texto, tool calling, razonamiento multi-paso, agentes, visión ni audio: es exclusivamente un clasificador.
+- Clasificacion de sentimiento en resenas de productos con salida de 1 a 5 estrellas.
+- Multilingue: ingles, neerlandes, aleman, frances, italiano y espanol.
+- Devuelve etiqueta y puntuacion de confianza (probabilidad) por clase.
+- Ejecucion local sin Python runtime, servidor ni servicio en la nube mediante Kjarni.
+- APIs nativas en Rust, C++, C#, Go y Python, ademas de linea de comandos.
+- Compatible con transformers para carga e inferencia.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un clasificador, no un modelo generativo).
+- No soporta vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Moderación y triaje de reseñas en e-commerce: clasificar automáticamente cada reseña con su número de estrellas predicho para detectar discrepancias entre la nota declarada por el usuario y el tono real del texto, y priorizar la revisión manual de casos con alta probabilidad en 1 estrella.
-- Enrutado de tickets de soporte: usar la puntuación predicha como señal de insatisfacción para escalar conversaciones a agentes senior cuando la probabilidad de 1 o 2 estrellas supera un umbral, sin necesidad de GPU.
-- Analítica de voz del cliente multinacional: agregar sentimiento por idioma y por producto sobre grandes volúmenes de reseñas en los seis idiomas soportados, ejecutando el modelo en lote en CPU dentro del propio pipeline de datos.
-- Procesamiento en el borde o en escritorio: al pesar unos 670 MB y correr sin Python, encaja en aplicaciones de escritorio o en entornos con restricciones de dependencias, clasificando reseñas localmente sin enviar texto a terceros.
-- Filtrado previo en pipelines de moderación de contenido: descartar o marcar reseñas claramente negativas antes de pasarlas a modelos más caros, reduciendo coste computacional en el tramo inicial.
-- Investigación en análisis de sentimiento multilingüe: servir como línea base reproducible y ligera para comparar con modelos generativos o clasificadores más grandes, gracias a su licencia MIT y a la coincidencia documentada con transformers.
+- Analisis de resenas de e-commerce: clasificar automaticamente resenas de clientes en seis idiomas y agregar la distribucion de estrellas para paneles de satisfaccion. El modelo devuelve probabilidades por clase, lo que permite umbrales de confianza.
+- Moderacion y triaje de feedback: detectar resenas con sentimiento muy negativo (1 estrella con alta confianza) para escalarlas a atencion al cliente o a equipos de calidad.
+- Monitorizacion de reputacion multilingue: procesar opiniones en ingles, aleman, frances, italiano, neerlandes y espanol con un unico modelo, evitando mantener seis clasificadores separados.
+- Enrutamiento de tickets de soporte: usar la etiqueta de estrellas como senal para priorizar incidencias graves frente a comentarios neutros o positivos.
+- Analisis de encuestas NPS o CSAT: mapear respuestas abiertas a una escala de 1 a 5 estrellas para complementar metricas cuantitativas.
+- Integracion en aplicaciones nativas: desplegar el clasificador dentro de aplicaciones Rust, C++, C#, Go o Python mediante Kjarni, sin dependencia de un servidor Python, util en entornos de escritorio o edge.
+- Procesamiento por lotes en pipelines de datos: clasificar grandes volumenes de resenas en local con la CLI de Kjarni o con la API del lenguaje elegido.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la model card son las métricas de exactitud del modelo original sobre 5.000 reseñas retenidas por idioma. "Exacto" es la proporción de reseñas a las que se asigna exactamente el número de estrellas del reseñador; "desviación de una estrella" es la proporción dentro de una estrella.
+La model card original reporta precision sobre 5.000 resenas de productos reservadas por idioma. "Exact" es la proporcion de resenas clasificadas exactamente con el numero de estrellas del revisor; "off by one" es la proporcion dentro de una estrella. La informacion proporcionada se corta en la tabla, por lo que no se dispone de los valores numericos.
 
-| Idioma | Exacto | Desviacion de una estrella |
-|---|---:|---:|
-| Ingles | 67% | 95% |
-| Neerlandes | 57% | 93% |
-| Aleman | 61% | 94% |
-| Frances | 59% | 94% |
-| Italiano | 59% | 95% |
-| Espanol | 58% | 95% |
+| Idioma | Exact | Off by one |
+|---|---|---|
+| no disponible | no disponible | no disponible |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks generativos en la información disponible, y no procede aplicarlos a un clasificador.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que el modelo es un clasificador y no un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; en FP32 el modelo ocupa aproximadamente 670 MB de memoria, y en FP16 unos 335 MB si se convierte.
-- GPU recomendadas: cualquiera con al menos 1 GB de memoria libre serviría; no obstante, el diseño está pensado para CPU.
-- Cabe en cualquier GPU de consumo (GTX 1050, RTX 3060, RTX 4090) y también en Raspberry Pi o portátiles modestos en CPU.
-- Opciones de despliegue: runtime Kjarni (CLI, Python, Rust, C#, C++, Go) y transformers con PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos generativos.
-- Latencia y throughput: no disponibles de forma oficial; por el tamaño (167 M de parámetros) y la ventana de 512 tokens, se espera latencia de milisegundos por muestra en CPU moderna, pero no se han publicado cifras verificables.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 167 M parametros en fp32 el modelo ocupa aproximadamente 670 MB, coherente con el tamano indicado en la model card ("about 670 MB").
+- GPU recomendadas: no disponible; el modelo es lo suficientemente pequeno para ejecutarse en CPU, como muestra el ejemplo de la CLI con `Device: Cpu`.
+- Cabe en GPU consumer: si, por su tamano reducido (167 M parametros); cualquier GPU consumer moderna es suficiente, aunque no se especifican modelos concretos.
+- Opciones de despliegue: Kjarni (CLI, Rust, C++, C#, Go, Python) y transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---:|---|---|---|---|
-| kjarni-ai/bert-base-multilingual-uncased-sentiment | 167,4 M | 512 | 6 | MIT | Reempaquetado del original; runtime Kjarni sin Python |
-| nlptown/bert-base-multilingual-uncased-sentiment | 167,4 M | 512 | 6 | MIT (segun el original) | Modelo de referencia; pesos identicos |
-| CardiffNLP twitter-xlm-roberta-base-sentiment | ~278 M | 512 | multilingue | MIT | Clasificador binario/ternario de sentimiento, orientado a redes sociales |
-| distilbert-base-multilingual-cased-sentiments-student | ~135 M | 512 | multilingue | MIT | Version destilada, mas rapida, con 5 clases en algunos checkpoints |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| kjarni-ai/bert-base-multilingual-uncased-sentiment | 167.360.261 | no disponible | en, nl, de, fr, it, es | MIT | safetensors |
+| nlptown/bert-base-multilingual-uncased-sentiment | no disponible en la informacion | no disponible | en, nl, de, fr, it, es | no disponible en la informacion | no disponible en la informacion |
+| Alternativas adicionales | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con alternativas generativas no es pertinente: este modelo no genera texto. Frente a los clasificadores anteriores, la diferencia principal es el empaquetado para el runtime Kjarni y la garantía de pesos idénticos al original.
+El unico comparable directo identificable en la informacion es el modelo base `nlptown/bert-base-multilingual-uncased-sentiment`, del que este es un reempaquetado con pesos identicos. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador de sentimiento, no un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- La exactitud publicada es moderada (57-67% de acierto exacto); la desviación de una estrella supera el 93%, por lo que es más fiable como señal ordinal que como nota exacta.
-- Entrenado sobre reseñas de productos; puede degradarse en dominios distintos (redes sociales, noticias, soporte técnico) y en textos muy cortos o irónicos.
-- Ventana máxima de 512 tokens: reseñas largas se truncan, con posible pérdida de contexto.
-- Solo seis idiomas; no se garantiza comportamiento en otros, incluidos el portugués o el catalán.
-- Riesgo de sesgo heredado del corpus de reseñas original (posible sobrerrepresentación de ciertos productos, plataformas o culturas).
-- Licencia MIT, lo que permite uso comercial sin restricciones adicionales; conviene verificar la licencia del modelo original por si hubiera cambiado.
-- El modelo card no documenta la composición del dataset de entrenamiento ni posibles sesgos específicos; para producción, se recomienda validar con datos propios por idioma.
-- La dependencia del runtime Kjarni implica evaluar su madurez y soporte a largo plazo; la alternativa con transformers está disponible y verificada.
+- Es un clasificador de sentimiento, no un modelo generativo: no puede responder preguntas, generar texto ni razonar.
+- Entrenado sobre resenas de productos; su rendimiento puede degradarse en otros dominios (redes sociales, noticias, texto tecnico).
+- Solo cubre seis idiomas; el resto no esta soportado.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si puede producir clasificaciones erroneas con alta confianza en textos ambiguos o sarcasticos.
+- La model card no detalla sesgos conocidos; al derivar de resenas de productos, puede reflejar sesgos de esos datos.
+- La licencia MIT permite uso comercial, pero se recomienda verificar la licencia del modelo original de NLP Town antes de redistribuir.
+- El reempaquetado anade `tokenizer.json` y re-guarda configuracion; aunque la model card afirma compatibilidad con transformers, conviene validar en el entorno de produccion.
+- No se especifica la longitud maxima de contexto; textos muy largos pueden truncarse segun la configuracion de BERT.
+- La fecha de creacion indicada (2026-01-20) y la de actualizacion (2026-12-07) deben tratarse con cautela.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kjarni-ai/bert-base-multilingual-uncased-sentiment
-- Modelo original: https://huggingface.co/nlptown/bert-base-multilingual-uncased-sentiment
+- Hugging Face: https://huggingface.co/kjarni-ai/bert-base-multilingual-uncased-sentiment
+- Modelo base: https://huggingface.co/nlptown/bert-base-multilingual-uncased-sentiment
 - Documentacion de Kjarni: https://kjarni.ai
-- Instalador de Kjarni: https://kjarni.ai/install.sh
-- Instalador para Windows: https://kjarni.ai/install.ps1
-- Repositorio de transformers: https://github.com/huggingface/transformers
-- Cliente Go de Kjarni: https://github.com/kjarni-ai/kjarni-go
+- Repositorio Kjarni: https://github.com/kjarni-ai/kjarni
+- Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
+- Paquete Go de Kjarni: https://github.com/kjarni-ai/kjarni-go
+- Transformers: https://github.com/huggingface/transformers

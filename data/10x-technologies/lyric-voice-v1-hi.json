@@ -46,16 +46,5 @@
   "renamed_to": "10X-Technologies/lyric-voice-tts-hi",
   "renamed_at": "2026-11-14T02:11:03.570Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Voice.ai | i10X",
-      "url": "https://i10x.ai/tools/voiceai",
-      "snippet": "Voice.ai Text-to-Speech converts text into hyper-realistic, emotional speech using thousands of AI voices across 32 languages and accents. With instant voice cloning from under a minute of audio, it produces studio-quality output perfect for videos, podcasts, audiobooks, and enterprise applications. Compliant with SOC-2, HIPAA, and more, it's ideal for creators seeking engaging content and ..."
-    },
-    {
-      "title": "11 Best AI Voice Generators for 2026: Tested & Ranked - Visme",
-      "url": "https://visme.co/blog/best-ai-voice-generator/",
-      "snippet": "A review of the 10 best AI voice generators, including examples of what they can produce and analysis of their audio quality, pricing, and ease of use."
-    }
-  ]
+  "sources": []
 }

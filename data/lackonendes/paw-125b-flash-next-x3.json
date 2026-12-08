@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - 0xk1h0/ChatGPT_DAN: ChatGPT DAN, Jailbreaks prompt",
-      "url": "https://github.com/0xk1h0/ChatGPT_DAN",
-      "snippet": "ChatGPT DAN, Jailbreaks prompt. Contribute to 0xk1h0/ChatGPT_DAN development by creating an account on GitHub."
-    },
-    {
-      "title": "Download GitHub Desktop",
-      "url": "https://desktop.github.com/download/",
-      "snippet": "Simple collaboration from your desktop Download GitHub Desktop Focus on what matters instead of fighting with Git. Whether you're …"
-    },
-    {
-      "title": "ChatGPT - Reddit",
-      "url": "https://www.reddit.com/r/ChatGPT/top/",
-      "snippet": "Dec 1, 2022 · r/ChatGPT: Subreddit to discuss about ChatGPT and AI. Not affiliated with OpenAI."
-    },
-    {
-      "title": "ChatGPT Plus 正式恢复五小时使用上限，Codex 长任务体验 ...",
-      "url": "https://www.zhihu.com/question/2075903044676315058",
-      "snippet": "ChatGPT Plus 正式恢复五小时使用上限，Codex 长任务体验会受影响吗？实际体验如何？"
-    },
-    {
-      "title": "GitHub - basketikun/chatgpt2api: ChatGPT官网接口纯协议的逆向 ...",
-      "url": "https://github.com/basketikun/chatgpt2api",
-      "snippet": "Apr 19, 2026 · ChatGPT2API 主要是对 ChatGPT 官网相关能力进行逆向整理与封装，提供面向 ChatGPT 图片生成、图片编辑、多图 …"
-    }
-  ]
+  "sources": []
 }

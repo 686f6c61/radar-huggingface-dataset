@@ -53,9 +53,9 @@
   "benchmarks": [
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Spanish English",
+      "dataset": "spanish English",
       "metric": "Wer",
-      "value": 12.313432835820896
+      "value": 12.338308457711443
     }
   ],
   "sources": []

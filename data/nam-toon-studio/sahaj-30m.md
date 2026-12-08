@@ -2,87 +2,86 @@
 
 ## Resumen
 
-Sahaj-30M es un modelo de lenguaje causal de 30 millones de parámetros desarrollado por Gurpreet Singh Dhillon (Toon Studio / AMRIT Research) y publicado en Hugging Face bajo licencia MIT. Su principal innovación es operar directamente sobre bytes UTF-8 sin tokenizador tradicional (BPE o SentencePiece), lo que elimina el problema de vocabulario fuera de cobertura y permite manejar cualquier idioma o script de forma universal. Está entrenado desde cero con una arquitectura híbrida que combina atención lineal recurrente (estilo RetNet/GLA) con Grouped Query Attention (GQA) y activaciones SwiGLU, logrando una alta eficiencia paramétrica y una generación muy rápida.
+Sehaj 30M es un modelo de lenguaje experimental de tipo transformer causal que opera directamente sobre bytes UTF-8, sin tokenizador (vocabulario de 256 entradas). Lo desarrolla Gurpreet Singh Dhillon bajo el sello Nam-toon Studio, y está orientado principalmente al punyabí escrito en gurmukhi, aunque su diseño byte-level le permite procesar cualquier secuencia UTF-8, incluido texto en hindi e inglés. Con unos 30,07 millones de parámetros reales (29,6 M según el autor), es lo bastante pequeño para ejecutarse en la CPU de un portátil.
 
-El modelo está orientado principalmente al punjabi y al inglés, aunque su diseño byte-level le permite procesar cualquier texto. Con una ventana de contexto de 512 bytes (escalable), es un modelo pequeño pensado para tareas de generación de texto, razonamiento sintético, matemáticas y código, con un rendimiento notable en compresión (bits por byte) para su tamaño. Su relevancia radica en demostrar que arquitecturas lineales recurrentes pueden competir con transformers clásicos en modelos compactos, y en ofrecer una alternativa sin tokenizador para lenguas con recursos limitados.
+El modelo pertenece a la línea interna SEHAJ v4.1 y se distribuye como un checkpoint de PyTorch afinado para pregunta-respuesta (`m30_qa_finetuned.pt`), junto con el código de definición del modelo y un script de generación. Su relevancia es acotada y de carácter investigador: explora si un modelo de escala muy reducida puede manejar morfología aglutinante y escritura gurmukhi sin depender de un tokenizador entrenado, lo que simplifica el preprocesado y elimina los fallos típicos de tokenización en lenguas de bajos recursos.
+
+Conviene subrayar que el propio autor corrigió la model card el 1 de octubre de 2026 para retirar cifras de benchmarks (84,6 % en preguntas de salud, 91,4 % en seguimiento de instrucciones, 89,2 % en gramática, tablas de latencia en móvil) que, según admite, nunca se midieron. Por tanto, debe tratarse como un experimento temprano y no como un asistente validado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RetNet/GLA causal fast weights + GQA, SwiGLU, RMSNorm, RoPE, byte-level |
-| Parametros totales | 30.072.960 (30,07M) |
+| Arquitectura | Transformer causal byte-level (linaje SEHAJ v4.1), 6 capas, d_model 640, 8 cabezas de atencion y 2 cabezas KV (GQA), SwiGLU, RoPE, variante de atencion de pesos rápidos (fast-weight) y pasos iterativos de refinamiento "vichar" |
+| Parametros totales | 30.072.960 (29,6 M según el autor) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 bytes (escalable) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | punjabi (pa), ingles (en) |
+| Longitud de contexto | 512 bytes |
+| Tipos de cuantizacion | no disponible (el repo solo publica checkpoint PyTorch en fp32/fp16 sin variantes cuantizadas) |
+| Idiomas soportados | punyabí (pa, gurmukhi) como objetivo principal; hindi (hi) e inglés (en) por el diseño byte-level; cualquier texto UTF-8 en la práctica |
 | Licencia | MIT |
-| Formato de pesos | safetensors (PyTorch) |
+| Formato de pesos | PyTorch (`m30_qa_finetuned.pt`); no se publican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Sahaj-30M emplea una arquitectura de lenguaje causal basada en atención lineal recurrente por bloques (chunked linear-attention fast-weights, estilo RetNet/GLA) en lugar del mecanismo de atención softmax tradicional. Esta elección permite mantener un estado recurrente compacto entre bloques sin fuga causal (verificada con 0,0 de fuga en perturbaciones multi-paso). Además incorpora Grouped Query Attention (GQA) con 8 cabezas de consulta y 2 de clave/valor, lo que reduce el ancho de banda de memoria durante la inferencia. El núcleo del transformer incluye FFN SwiGLU con dimensión 2048, RMSNorm (eps=1e-6), embeddings rotatorios (RoPE) y embeddings de entrada/salida atados.
+La arquitectura es un transformer causal de 6 capas con dimensión de modelo 640, ocho cabezas de atención y dos cabezas de clave-valor (atención con consultas agrupadas, GQA), activación SwiGLU y codificación posicional rotatoria (RoPE). Incorpora una variante de atención de pesos rápidos y un mecanismo de refinamiento iterativo denominado "vichar", con 3 pasos durante el entrenamiento y hasta 5 en evaluación. La entrada se procesa como bytes UTF-8 crudos con vocabulario de 256 símbolos, de modo que no existe tokenizador y la longitud efectiva de contexto son 512 bytes, equivalentes a bastantes menos caracteres en gurmukhi (cada carácter de esa escritura ocupa tres bytes en UTF-8).
 
-El modelo se entrena desde cero (scratch-trained) sobre bytes UTF-8 crudos, con un vocabulario de 256 tokens (bytes). No utiliza tokenizador, lo que elimina cualquier cuello de botella de vocabulario y permite manejar cualquier script. El entrenamiento incluye un mecanismo de "Latent Vichar Reasoning Loops" que permite iteraciones de razonamiento latente adaptativas por token (con verificación dinámica de convergencia) para problemas matemáticos y lógicos. No se especifican el número de tokens de entrenamiento ni la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO.
+El checkpoint publicado corresponde a un ajuste fino de instrucciones del tipo pregunta-respuesta. No se especifican en la información disponible el volumen de tokens de entrenamiento, la composición del corpus, ni si se aplicaron RLHF, DPO u otras técnicas de alineación. Tampoco se documentan detalles del dataset de ajuste fino más allá de su orientación a pares pregunta-respuesta. La innovación técnica declarada se limita al enfoque byte-level sin tokenizador y a los pasos de refinamiento "vichar"; no hay datos que permitan evaluar su efecto real.
 
 ## Capacidades
 
-- Generación de texto causal a nivel de byte, sin tokenizador, capaz de procesar cualquier idioma o script (incluidos punjabi, inglés, código y matemáticas).
-- Razonamiento sintético y lógico con alta coherencia, gracias a los bucles de razonamiento latente adaptativos.
-- Razonamiento matemático y aritmético, con soporte para operaciones cuantitativas.
-- Generación de código con representación de estructura sintáctica.
-- Procesamiento multilingüe universal al operar sobre bytes UTF-8, sin vocabulario fijo.
-- Compresión eficiente de texto (bits por byte) en dominios variados, lo que indica buena modelización del lenguaje.
-- No se mencionan capacidades de tool calling, agentes, visión ni audio.
+- Generación de texto autorregresiva sobre secuencias UTF-8, sin necesidad de tokenizador específico del idioma.
+- Manejo nativo de escritura gurmukhi y de texto mixto punyabí-inglés, frecuente en contextos digitales del Punjab.
+- Respuesta a preguntas en formato instruccional, fruto del ajuste fino `m30_qa_finetuned.pt`.
+- Procesamiento de texto en hindi e inglés a nivel de bytes, aunque sin entrenamiento específico declarado para esas lenguas.
+- Ejecución en CPU de portátil, sin GPU, gracias a su tamaño de 30 M de parámetros.
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso con agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Generación de texto en punjabi: el modelo puede producir texto en gurmukhi (escritura punjabi) de forma directa, útil para aplicaciones de contenido local, chatbots o asistentes en esta lengua, gracias a su procesamiento byte-level sin tokenizador.
-- Prototipado rápido de modelos de lenguaje: al ser extremadamente pequeño (30M) y ligero, sirve como base para experimentar con arquitecturas lineales recurrentes y técnicas de entrenamiento sin tokenizador en entornos de investigación o educación.
-- Compresión de texto y modelado de lenguaje: su bajo BPB en punjabi (2,125) lo hace adecuado para tareas de compresión de texto o evaluación de modelos de lenguaje en lenguas de bajos recursos.
-- Generación de código en entornos con recursos limitados: puede utilizarse para autocompletar fragmentos de código o generar scripts simples en dispositivos con poca memoria, aunque su contexto corto limita la complejidad.
-- Razonamiento matemático básico: su capacidad para manejar operaciones aritméticas y razonamiento sintético permite su uso en ejercicios educativos o generación de problemas matemáticos sencillos.
-- Aplicaciones educativas multilingües: al procesar bytes, puede servir para enseñar o practicar escritura en diferentes alfabetos, como el gurmukhi, sin necesidad de tokenizadores específicos.
+- Investigación sobre tokenización byte-level en lenguas índicas: sirve como banco de pruebas controlado para medir cuánto aprende un modelo de 30 M sin vocabulario subpalabra, comparando con variantes con tokenizador en gurmukhi.
+- Prototipado de correctores ortográficos o de normalización de texto punyabí: al operar sobre bytes, puede modelar secuencias gurmukhi sin depender de un vocabulario externo, útil para detectar patrones anómalos en corpus.
+- Generación de texto sintético de bajo coste para aumento de datos: con muestreo y penalización de repetición puede producir borradores de frases en punyabí que un anotador humano filtre y corrija.
+- Docencia y demostraciones de arquitecturas transformer: sus 6 capas y 640 de dimensión permiten ejecutar el modelo completo en un portátil y visualizar el flujo de atención sin infraestructura.
+- Pruebas de despliegue en entornos con recursos mínimos: validar pipelines de inferencia (servidor local incluido en el repo, `sehaj_omni_service.py`) antes de escalar a modelos mayores de la misma familia.
+- Experimentos de ajuste fino de instrucciones a pequeña escala: el checkpoint y el código de definición permiten reproducir el pipeline de QA con presupuesto de cómputo trivial.
+- No es adecuado para atención al cliente, generación de código en producción, tareas médicas, legales o financieras, ni para cualquier escenario que exija precisión factual.
 
 ## Benchmarks y rendimiento
 
-El autor declara los siguientes resultados de bits por byte (BPB, menor es mejor) sobre un conjunto de evaluación propio con particiones estrictamente separadas (held-out). No se han verificado de forma independiente.
-
-| Dominio | BPB (Held) |
-|---|---|
-| Punjabi | 2,125 |
-| Synthetic Reasoning | 3,090 |
-| Math | 4,165 |
-| English | 4,169 |
-| Code | 4,456 |
-| Overall Average | 3,012 |
-
-No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor retiró explícitamente las cifras que figuraban en una versión anterior de la model card por no haber sido medidas, y declara que no ha ejecutado una evaluación proper sobre conjunto reservado de este checkpoint.
 
 ## Requisitos de hardware
 
-- Al tener solo 30,07M de parámetros, el modelo es extremadamente ligero. En precisión fp32 ocupa aproximadamente 120 MB, en fp16 unos 60 MB y en int8 unos 30 MB.
-- Puede ejecutarse en CPU sin problemas, así como en cualquier GPU consumer (por ejemplo, RTX 3060, RTX 4090) e incluso en dispositivos con poca memoria.
-- No se requieren GPUs de datacenter (A100, H100) para inferencia.
-- Opciones de despliegue: al ser un modelo PyTorch, puede servirse con frameworks como vLLM, TGI o llama.cpp (si se convierte a GGUF), aunque no se proporcionan instrucciones específicas. También se puede usar directamente con el script `generate.py` incluido en el repositorio.
-- No se dispone de datos de latencia o throughput estimados.
+- VRAM estimada: el checkpoint en fp32 ocupa aproximadamente 120 MB (30,07 M de parámetros × 4 bytes); en fp16, unos 60 MB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: ninguna en particular; el modelo está pensado para CPU. Cualquier GPU con 1 GB o más de memoria (GTX 1050, RTX 3060, RTX 4090, A100, H100) lo ejecuta sin problema, pero el cuello de botella será el lanzamiento de kernels, no la memoria.
+- Cabe en GPU consumer: sí, en todas las actuales, incluidas integradas con memoria compartida.
+- Opciones de despliegue: el repo incluye `generate.py` (script de generación), `modeling_sahaj.py` (definición del modelo), `app.py` y `sehaj_omni_service.py` (servidor local y demo experimentales). No se publican pesos en GGUF, por lo que llama.cpp y Ollama no son viables sin conversión previa; tampoco hay integración con vLLM o TGI documentada, y la arquitectura personalizada (atención fast-weight, pasos "vichar") requeriría adaptaciones.
+- Latencia y throughput: no disponibles. No se han publicado mediciones; las tablas de latencia en móvil que aparecían en la versión anterior de la card fueron retiradas por no ser reales.
+- Nota: el APK `SahajAI-30M.apk` incluido es un prototipo de interfaz; el autor advierte que no está revisado en materia de seguridad ni se sabe que ejecute realmente el modelo en el teléfono.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la misma categoría (modelos byte-level de ~30M con arquitectura lineal recurrente). No se puede realizar una comparativa fiable con los datos proporcionados.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sehaj 30M | 30,07 M | 512 bytes | Byte-level, sin tokenizador, orientado a gurmukhi | MIT | Hugging Face, checkpoint PyTorch |
+| Nam-toon-studio/sahaj-86m | no disponible en la informacion (denominacion 86M) | no disponible | Mismo linaje, con cifras medidas y capa de recuperación (RAG) según el autor | no disponible | Hugging Face |
+| Modelos índicos pequeños con tokenizador (p. ej. variantes reducidas de familias tipo IndicBERT o GPT pequeños para lenguas índicas) | no disponible | no disponible | Subpalabra (BPE/SentencePiece) | variable | variable |
+
+La comparación cuantitativa con alternativas no es posible: no hay benchmarks publicados de este checkpoint ni datos de rendimiento de los modelos citados en la información proporcionada. La alternativa más directa y documentada por el propio autor es el modelo hermano sahaj-86m, que declara métricas medidas y soporte de recuperación.
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado: solo 512 bytes (aproximadamente 500 caracteres), lo que restringe la coherencia en textos largos y la capacidad de manejar dependencias de largo alcance.
-- Tamaño reducido: con 30M de parámetros, su capacidad de razonamiento complejo y generación de código avanzado es limitada; es adecuado para tareas simples o prototipado.
-- Sesgos potenciales: al estar entrenado principalmente en punjabi e inglés, puede presentar sesgos culturales o lingüísticos; no se han documentado evaluaciones de sesgo.
-- Riesgo de alucinación: como todo modelo de lenguaje pequeño, puede generar contenido plausible pero incorrecto, especialmente en dominios no representados en el entrenamiento.
-- Datos de entrenamiento no especificados: no se detalla el volumen de tokens ni la composición del dataset, lo que dificulta evaluar su cobertura y posibles sesgos.
-- Sin soporte para tool calling ni agentes: no se mencionan capacidades de integración con herramientas externas.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantías; se recomienda validar el modelo en producción.
+- Precisión factual muy baja: el autor advierte que modelos de esta escala recuerdan pocos hechos sin ayuda externa y que las respuestas suelen ser incorrectas. No debe usarse para decisiones médicas, legales o de cualquier índole crítica.
+- Repetición y bucles: es frecuente que el modelo repita líneas; se recomienda muestreo con penalización de repetición.
+- Ausencia de evaluación: no existe una evaluación proper sobre conjunto reservado de este checkpoint, y las métricas publicadas anteriormente fueron retiradas por no haberse medido nunca.
+- Contexto muy corto: 512 bytes equivalen a pocos cientos de caracteres latinos y a un número aún menor de caracteres gurmukhi (3 bytes por carácter), lo que limita conversaciones multi-turno y documentos largos.
+- Idiomas: el entrenamiento declarado se centra en punyabí; el soporte de hindi e inglés es incidental por el diseño byte-level y no está evaluado.
+- Sin cuantizaciones publicadas: no hay GGUF ni safetensors, lo que complica el despliegue en herramientas estándar y obliga a cargar el checkpoint con código propio.
+- Artefactos no auditados: el APK incluido no ha pasado revisión de seguridad ni se ha verificado que ejecute el modelo; el servidor y la demo son experimentales.
+- Sesgos: no se documenta ninguna evaluación de sesgos, toxicidad o comportamiento en dominios sensibles; al entrenarse sobre corpus no especificado, los sesgos son desconocidos.
+- Licencia MIT: permite uso comercial y modificación sin restricciones, pero ello no implica idoneidad técnica para producción; la ausencia de garantías es total.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Nam-toon-studio/sahaj-30m
-- Perfil del autor en Hugging Face: https://huggingface.co/Nam-toon-studio
-- Datasets del autor: https://huggingface.co/Nam-toon-studio/datasets
+- Modelo hermano mayor: https://huggingface.co/Nam-toon-studio/sahaj-86m

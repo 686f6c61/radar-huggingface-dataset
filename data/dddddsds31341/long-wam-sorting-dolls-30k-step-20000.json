@@ -42,16 +42,5 @@
   "renamed_to": "dddddsds31341/Long-WAM-Sorting-Dolls-20k-Step-20000",
   "renamed_at": "2026-11-11T04:59:23.050Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "dddddsds31341/Long-WAM-Nesting-Doll-Epoch-1 · Hugging Face",
-      "url": "https://huggingface.co/dddddsds31341/Long-WAM-Nesting-Doll-Epoch-1",
-      "snippet": "Nest the Russian dolls from smallest to largest by placing each smaller doll inside the next larger one, repeating until all dolls are nested securely inside the largest doll. The original training configuration retains SIP filesystem paths. For a different machine, set the model-assets root via ..."
-    },
-    {
-      "title": "dddddsds31341/vla-adapter-nesting_3dolls-30k · Hugging Face",
-      "url": "https://huggingface.co/dddddsds31341/vla-adapter-nesting_3dolls-30k",
-      "snippet": "Task: nesting_3dolls Demonstrations: 99 valid Model: VLA-Adapter Training step: 30000 Instruction: Nest the Russian dolls from smallest to largest by placing each smaller doll inside the next larger one, repeating until all dolls are nested securely inside the largest doll."
-    }
-  ]
+  "sources": []
 }

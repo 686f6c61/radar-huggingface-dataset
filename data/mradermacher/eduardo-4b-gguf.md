@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Eduardo-4b-GGUF es la versión cuantizada en formato GGUF del modelo Eduardo-4b, desarrollado originalmente por eth-nlped y empaquetado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 4.841 millones de parámetros (4,84B) orientado específicamente al ámbito educativo: tutoría, pedagogía y resolución de problemas matemáticos. El modelo base fue sometido a un proceso de aprendizaje por refuerzo (reinforcement learning), incluyendo RL multi-turno, sobre el dataset dmacjam/eduardoRL-transfer-dataset, lo que sugiere un entrenamiento orientado a mantener conversaciones pedagógicas coherentes a lo largo de múltiples intercambios.
+Eduardo-4b es un modelo de lenguaje de aproximadamente 4.841 millones de parámetros (4,84 B) desarrollado por el grupo eth-nlped y especializado en educación, tutoría y pedagogía matemática. Se trata de un modelo ajustado mediante aprendizaje por refuerzo (reinforcement learning) sobre conversaciones multi-turno, según indican sus etiquetas y el pipeline declarado. La versión aquí documentada es una cuantización GGUF estática producida por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica de despliegue local del modelo mediante cuantizaciones GGUF, desde Q2_K (2,3 GB) hasta f16 (9,8 GB), lo que permite ejecutarlo en hardware de consumo. El modelo está etiquetado como conversacional y compatible con endpoints, y su licencia CC-BY-4.0 facilita el uso comercial con atribución.
+El modelo está pensado para asistir en tareas de tutoría educativa, resolución de problemas matemáticos paso a paso y diálogo pedagógico. Su entrenamiento con RL multi-turno sugiere un énfasis en mantener coherencia a lo largo de interacciones educativas, no solo en respuestas puntuales. El idioma declarado es únicamente inglés, lo que limita su uso directo en castellano.
 
-No obstante, la información publicada es limitada: la model card del repositorio GGUF es fundamentalmente un envoltorio de cuantización y no detalla arquitectura interna, datos de entrenamiento ni resultados de benchmarks. Esta ficha refleja únicamente los datos verificables disponibles.
+La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar un modelo educativo de 4,8 B en equipos locales, con cuantizaciones que van desde 2,3 GB (Q2_K) hasta 9,8 GB (f16), y con un suplemento multimodal (mmproj) que sugiere capacidad de visión en el modelo base. La licencia CC-BY-4.0 permite uso comercial con atribución.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base eth-nlped/Eduardo-4b; transformer presumible por el pipeline transformers, sin confirmar) |
-| Parametros totales | 4.841.450.496 (4,84B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (no se detalla variante concreta; pipeline de reinforcement-learning) |
+| Parámetros totales | 4.841.450.496 (4,84 B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; además mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantización | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; además mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
+| Idiomas soportados | inglés (en) |
 | Licencia | cc-by-4.0 |
 | Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base (eth-nlped/Eduardo-4b). El pipeline declarado es "reinforcement-learning" y las etiquetas incluyen "multi-turn-rl", lo que indica que el modelo fue ajustado mediante aprendizaje por refuerzo orientado a conversaciones multi-turno en el dominio educativo. El dataset de entrenamiento declarado es dmacjam/eduardoRL-transfer-dataset, aunque no se especifica su composición, número de tokens ni el algoritmo de RL empleado (por ejemplo, PPO, DPO u otro).
+La información disponible no detalla la arquitectura interna más allá de tratarse de un transformer de 4,84 B de parámetros. El modelo base (eth-nlped/Eduardo-4b) se presenta con pipeline de reinforcement-learning y etiquetas que apuntan a multi-turn-rl, lo que indica un ajuste mediante RL sobre diálogos multi-turno orientados a educación y pedagogía. El conjunto de datos empleado se identifica como dmacjam/eduardoRL-transfer-dataset.
 
-El repositorio GGUF es una conversión estática realizada por mradermacher mediante su pipeline de cuantización (convert_type: hf, output_tensor_quantised: 1, quantize_version: 2). No se han generado cuantizaciones ponderadas/imatrix según indica el propio autor, y se incluyen ficheros mmproj (suplemento multimodal) en Q8_0 y f16, lo que sugiere que el modelo base podría tener capacidades multimodales, aunque esto no se confirma en la información proporcionada.
+No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otras técnicas de alineamiento más allá del RL multi-turno mencionado. La presencia de un suplemento multimodal (mmproj) en la cuantización sugiere que el modelo base incorpora un codificador visual, aunque la model card no lo confirma explícitamente. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a tutoría y pedagogía.
-- Resolución de problemas matemáticos y apoyo educativo (etiquetas math, education, tutoring, pedagogy).
-- Conversación multi-turno, reforzada mediante RL multi-turno según las etiquetas del modelo.
-- Posible soporte multimodal: el repositorio incluye ficheros mmproj, lo que apunta a entrada de imagen, aunque no se detalla en la model card.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: solo inglés declarado.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la información.
+- Generación de texto conversacional en inglés, orientada a diálogo educativo multi-turno.
+- Tutoría y explicación pedagógica, con énfasis declarado en matemáticas y resolución de problemas.
+- Razonamiento paso a paso en contextos de enseñanza (según las etiquetas de pedagogía y math).
+- Posible capacidad multimodal (visión) por la presencia de archivos mmproj en la cuantización, aunque no se confirma en la model card.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente; el RL multi-turno sugiere cierta tolerancia a interacciones encadenadas.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
+- Modo thinking u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Tutoría matemática conversacional: el modelo puede mantener diálogos pedagógicos multi-turno para guiar al estudiante en la resolución de problemas, aprovechando su ajuste por RL multi-turno en el dominio educativo.
-- Asistente de refuerzo escolar en local: al disponer de cuantizaciones desde 2,3 GB, puede desplegarse en un portátil o equipo de sobremesa para ofrecer apoyo educativo sin conexión.
-- Generación de explicaciones paso a paso: adecuado para producir razonamientos pedagógicos en inglés sobre conceptos matemáticos y educativos.
-- Prototipado de chatbots educativos: su compatibilidad con endpoints y formato GGUF permite integrarlo rápidamente en aplicaciones de demostración con llama.cpp u Ollama.
-- Evaluación de técnicas de RL en educación: investigadores pueden usar el modelo como referencia para estudiar el efecto del RL multi-turno en la calidad de la tutoría.
-- Despliegue en entornos con recursos limitados: las cuantizaciones Q4_K_S y Q4_K_M (3,0-3,2 GB), marcadas como "fast, recommended" por el autor, permiten inferencia en GPUs de consumo.
-- Filtrado y generación de material didáctico: puede redactar ejercicios y explicaciones en inglés para plataformas de aprendizaje.
+- Tutoría matemática interactiva: el modelo puede guiar a un estudiante paso a paso en la resolución de problemas, manteniendo el hilo a lo largo de varios turnos gracias a su entrenamiento con RL multi-turno.
+- Asistente de refuerzo educativo en plataformas de e-learning: integrado como backend conversacional para explicar conceptos y corregir ejercicios en inglés, con despliegue local vía llama.cpp.
+- Generación de explicaciones pedagógicas: producir explicaciones graduadas por dificultad para materiales didácticos, aprovechando el ajuste orientado a pedagogía.
+- Práctica de conversación guiada: simular un tutor que formula preguntas y evalúa respuestas del alumno en sesiones multi-turno.
+- Evaluación formativa automatizada: analizar respuestas de estudiantes y ofrecer retroalimentación constructiva en inglés, con la ventaja de ejecutarse en hardware de consumo.
+- Prototipado de investigación en RL educativo: servir como base para experimentos de ajuste fino o evaluación de técnicas de RL multi-turno en dominios de tutoría, dado su origen en ese pipeline.
+- Despliegue en entornos con requisitos de privacidad: al poder ejecutarse localmente con cuantizaciones de 3-4 GB, permite procesar datos de estudiantes sin enviarlos a la nube.
 
 ## Benchmarks y rendimiento
 
@@ -55,38 +54,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización): Q2_K ~2,3 GB; Q3_K_S ~2,4 GB; Q3_K_M ~2,7 GB; Q3_K_L ~2,9 GB; IQ4_XS ~3,0 GB; Q4_K_S ~3,0 GB; Q4_K_M ~3,2 GB; Q5_K_S ~3,5 GB; Q5_K_M ~3,6 GB; Q6_K ~4,1 GB; Q8_0 ~5,3 GB; f16 ~9,8 GB. Añadir ~0,5-0,8 GB si se usa el suplemento mmproj.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, una RTX 3060 de 12 GB o superior puede alojar cualquier cuantización; una RTX 4090 o A100/H100 quedan sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, desde GPUs con 4 GB (Q2_K) hasta 12 GB para f16. Modelos integrados con suficiente memoria compartida también podrían ejecutar las cuantizaciones más pequeñas.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers y endpoints.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 3-4 GB con Q4_K_M (3,2 GB de pesos) o Q4_K_S (3,0 GB); alrededor de 5-6 GB con Q8_0 (5,3 GB); en torno a 10-12 GB con f16 (9,8 GB).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 para cuantizaciones altas; A100/H100 solo necesarias para f16 con lotes grandes o fine-tuning.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 6 GB o más usando cuantizaciones Q4 o Q5; incluso en 4 GB con Q2_K o Q3_K_S (2,3-2,4 GB).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; el modelo base en safetensors podría servirse con vLLM o TGI, aunque no se confirma compatibilidad.
+- Latencia y throughput estimados: no disponibles; dependerán del hardware y de la cuantización elegida.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la información proporcionada. Se indica "no disponible".
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Eduardo-4b (esta ficha) | 4,84 B | no disponible | en | cc-by-4.0 | GGUF, safetensors | Especializado en tutoría y matemáticas vía RL multi-turno |
+| Modelos educativos de ~4 B (genéricos) | ~4 B | variable | multi | variable | safetensors, GGUF | No disponible comparativa directa con benchmarks |
+| Alternativas de propósito general ~7 B | ~7 B | variable | multi | variable | safetensors, GGUF | Mayor tamaño; no especializados en pedagogía |
 
-| Modelo | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Eduardo-4b-GGUF | 4,84B | no disponible | cc-by-4.0 | GGUF |
-| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa fiable con alternativas concretas. La comparativa se limita a parámetros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo se declara inglés; no hay evidencia de soporte para castellano u otros idiomas.
-- Sesgos conocidos: no documentados en la información disponible; al ser un modelo educativo entrenado con RL, podría reflejar sesgos del dataset dmacjam/eduardoRL-transfer-dataset, cuya composición no se detalla.
-- Riesgo de alucinación: no cuantificado; como todo modelo generativo, puede producir explicaciones matemáticas incorrectas, especialmente en cuantizaciones de baja precisión (Q2_K, Q3_K).
-- Contexto: la longitud de contexto no está especificada, lo que impide garantizar conversaciones largas.
-- Licencia: CC-BY-4.0 permite uso comercial con atribución; es necesario citar al autor original (eth-nlped) y respetar los términos.
-- Cuantizaciones: el autor advierte que Q3_K_M es de "lower quality" y que f16 es "overkill"; las cuantizaciones ponderadas/imatrix no están disponibles.
-- Producción: la ausencia de benchmarks y de documentación sobre el modelo base desaconseja su uso en producción sin una evaluación previa propia.
-- Multimodalidad: la presencia de ficheros mmproj sugiere capacidades de visión, pero no se confirma ni se documenta su funcionamiento.
+- Sesgos conocidos: no documentados; al entrenarse con un dataset específico de tutoría, puede reflejar sesgos de ese corpus.
+- Riesgo de alucinación: presente como en cualquier modelo de 4,8 B; en contextos matemáticos puede producir pasos incorrectos con apariencia de corrección.
+- Limitaciones de contexto e idioma: solo inglés declarado; la longitud de contexto no se especifica, lo que dificulta planificar conversaciones largas.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución; es necesario citar al autor original (eth-nlped) y al cuantizador (mradermacher) según corresponda.
+- Caveats para producción: la model card no documenta evaluación, alineamiento ni seguridad; no se confirma tool calling ni soporte de agentes; la capacidad multimodal (mmproj) no está descrita formalmente.
+- El modelo base tiene pocas descargas y ninguna valoración (0 likes), lo que reduce la evidencia comunitaria sobre su calidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Eduardo-4b-GGUF
 - Modelo base: https://huggingface.co/eth-nlped/Eduardo-4b
+- Cuantizaciones ponderadas/iMatrix: https://huggingface.co/mradermacher/Eduardo-4b-i1-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Eduardo-4b-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/dmacjam/eduardoRL-transfer-dataset
-- Página de descargas del autor: https://hf.tst.eu/model#Eduardo-4b-GGUF
 - Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas sobre cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
 - Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests

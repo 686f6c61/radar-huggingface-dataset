@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Fluxnat-Coder-3B es un modelo de lenguaje publicado en Hugging Face por el usuario k4ran909, con un total de 3.085.938.688 parametros segun los pesos en formato safetensors del repositorio. La etiqueta de arquitectura declarada es qwen2, lo que apunta a un transformer decoder-only de la familia Qwen2, si bien el autor no ha publicado una model card que confirme la procedencia, el proceso de entrenamiento ni la relacion con el modelo base original. El repositorio ocupa 6,2 GB, un tamano coherente con 3.09B parametros almacenados en precision de 16 bits.
+Fluxnat Coder 3B es un modelo de lenguaje especializado en auditoría de seguridad de código fuente, desarrollado por el autor independiente k4ran909 bajo la marca Fluxnat. Está afinado a partir de una base de 3.085.938.688 parámetros mediante QLoRA con Unsloth, sobre corpus de vulnerabilidades, inteligencia de amenazas y trayectorias estructuradas de razonamiento paso a paso orientadas a auditoría de seguridad. Su propósito es actuar como analista SAST autónomo y revisor de código seguro, mapeando hallazgos a identificadores CWE y OWASP Top 10 y proponiendo remediaciones listas para producción.
 
-El modelo se presenta con el sufijo "Coder", lo que sugiere un enfoque en generacion de codigo, aunque no hay documentacion que lo confirme ni evaluaciones publicadas. En el momento de la consulta acumulaba 0 descargas y 1 like, y las fechas de creacion y actualizacion (21 de septiembre de 2026, con apenas minuto y medio de diferencia) indican una subida reciente y sin iteraciones posteriores. No se declara licencia, idiomas soportados, pipeline ni ventana de contexto.
+El modelo se posiciona explícitamente como libre de rechazos para análisis defensivo autorizado, verificación de pentesting y triaje automatizado de vulnerabilidades, un punto diferencial frente a modelos genéricos de código que suelen negarse ante peticiones de auditoría ofensiva. La model card declara una ventana de contexto de 128K tokens, soporte para más de 30 identificadores CWE y técnicas MITRE ATT&CK, e integración con un agente ReAct de 13 herramientas denominado SmartAGENT.
 
-Por tanto, se trata de un artefacto de pesos sin documentacion tecnica asociada. Su relevancia potencial esta en ser un modelo denso de ~3B parametros, un rango que cabe en GPU de consumo y resulta atractivo para inferencia local y fine-tuning ligero, pero cualquier evaluacion seria exige inspeccion directa de los pesos, ya que no hay benchmarks, ni licencia, ni garantias de calidad publicadas.
+Su relevancia actual radica en el tamaño reducido (3B) combinado con especialización vertical: la model card afirma que cabe en GPUs de consumo con 4 GB de VRAM en cuantización de 4 bits, lo que lo hace desplegable en entornos de desarrollo locales y pipelines de CI/CD con recursos limitados. La licencia Apache 2.0 facilita su adopción comercial, aunque la información publicada sobre benchmarks es inexistente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only; etiqueta declarada qwen2 |
-| Parametros totales | 3.085.938.688 (3,09B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en el repositorio (solo se publican pesos safetensors) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 6,2 GB |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 21 de septiembre de 2026 |
-| Ultima actualizacion | 21 de septiembre de 2026 |
-| Descargas / likes | 0 / 1 |
+| Arquitectura | Transformer decoder-only (base no especificada), afinado con QLoRA mediante Unsloth |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128K tokens (según model card; no verificado) |
+| Tipos de cuantizacion | 4 bits mencionado en model card; no se listan formatos concretos (GGUF, AWQ, GPTQ) |
+| Idiomas soportados | Inglés y código (según frontmatter de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers, requiere trust_remote_code) |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion estructural disponible es la etiqueta qwen2, que situa el modelo en la familia de transformers decoder-only con atencion causal desarrollada por Alibaba. El recuento de parametros (3.085.938.688) es compatible con un modelo denso de aproximadamente 3B parametros, en la linea de variantes como Qwen2-1.5B o Qwen2.5-3B, aunque no hay confirmacion de que sea un fine-tune de ninguna de ellas ni de que mantenga su tokenizador o su configuracion de cabezas de atencion.
+La información disponible no detalla la arquitectura interna más allá de tratarse de un transformer decoder-only de 3B parámetros para generación de texto. El modelo se obtuvo mediante ajuste fino con QLoRA usando la librería Unsloth, partiendo de una base no identificada en la model card. El entrenamiento se realizó sobre datasets curados de vulnerabilidades, corpus de inteligencia de amenazas y trayectorias de razonamiento en cadena (Chain-of-Thought) estructuradas para auditoría de seguridad.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF, DPO o SFT, ni sobre innovaciones tecnicas como atencion lineal, decodificacion especulativa o modos de razonamiento extendido. Tampoco se ha publicado config.json, tokenizer_config.json ni ningun documento que aclare si el modelo partio de un checkpoint preentrenado o fue entrenado desde cero. Todo lo relativo al proceso de entrenamiento debe considerarse no disponible.
+La model card menciona el uso de plantillas de chat con etiquetas de rol tipo im_start/im_end, lo que sugiere un formato conversacional multi-turno. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones arquitectónicas como decodificación especulativa o atención lineal; el valor diferencial declarado es la especialización del ajuste fino y la ausencia de rechazos en contextos de seguridad defensiva.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: capacidad estandar de cualquier transformer decoder-only, supeditada a la calidad real de los pesos, que no ha sido evaluada publicamente.
-- Generacion de codigo: sugerida por el sufijo "Coder" del nombre, pero no confirmada por ninguna evaluacion ni por la model card.
-- Razonamiento y matematicas: no disponibles como capacidades verificadas.
-- Tool calling / function calling: no disponible; no hay plantilla de chat ni formato de herramientas declarado.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; no se declara ninguna lista de idiomas.
-- Vision, audio o modalidades adicionales: no disponibles; las etiquetas solo mencionan safetensors, qwen2 y region:us.
-- Modo "thinking" o razonamiento explicito: no disponible.
+- Generación de texto y razonamiento paso a paso orientado a auditoría de seguridad.
+- Análisis de flujo de datos contaminados (taint flow) con trazabilidad Source → Sanitizer → Sink.
+- Mapeo de hallazgos a más de 30 identificadores MITRE CWE (CWE-89, CWE-78, CWE-22, CWE-79, CWE-502, CWE-918, CWE-611, CWE-798, CWE-1321, CWE-1336, CWE-362, CWE-416, entre otros) y categorías OWASP Top 10.
+- Razonamiento ofensivo y de red team: cadenas de explotación multipaso, construcción de payloads (SQLi, XSS, SSTI, SSRF, LFI, reverse shells) y técnicas MITRE ATT&CK (T1558.003, T1068, T1547, T1550).
+- Generación de remediaciones seguras listas para producción: consultas parametrizadas, APIs de ejecución segura, canonicalización de rutas.
+- Soporte declarado de múltiples ecosistemas: Python, JavaScript/TypeScript/Node.js, Go, C/C++, Java, PHP e infraestructura/Active Directory.
+- Integración con agente ReAct de 13 herramientas (SmartAGENT): recon, exploit_db, generate_payload, web_attack, post_exploit, scan_code, fix_code, entre otras.
+- Capacidad conversacional multi-turno mediante plantillas de chat con roles system/user/assistant.
+- No se documenta soporte explícito de tool calling nativo fuera del agente SmartAGENT, ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Inferencia local en portatil o estacion de trabajo: con 3,09B parametros el modelo puede ejecutarse en GPU de consumo o incluso en CPU con cuantizacion a 4 bits, lo que lo hace apto para prototipos de generacion de texto sin conexion. Requiere convertir los safetensors a GGUF, ya que el repositorio no incluye cuantizaciones.
-- Base para fine-tuning especifico de dominio: su tamano reducido permite reentrenar con LoRA o QLoRA en una unica GPU de 24 GB, partiendo de los pesos safetensors publicados.
-- Experimentacion academica sobre derivados de Qwen2: util para estudiar que ocurre al reentrenar o ajustar un modelo de ~3B, siempre que se verifique primero la integridad de los pesos.
-- Asistente de codigo en editor local: si el modelo conserva capacidades de generacion de codigo del supuesto base, podria integrarse en un servidor compatible con la API de OpenAI servido por llama.cpp u Ollama. No verificado.
-- Clasificacion y extraccion de informacion en pipelines internos: un modelo de 3B es suficiente para tareas de etiquetado, resumen corto o normalizacion de texto en lotes, con coste de hardware bajo.
-- Evaluacion comparativa de artefactos no documentados: sirve como caso de estudio sobre los riesgos de desplegar modelos sin model card, sin licencia y sin benchmarks publicados.
+- Auditoría SAST en CI/CD: integración del modelo en pipelines para analizar diffs de código en cada pull request, detectando inyecciones SQL, XSS o deserialización insegura y bloqueando fusiones con hallazgos críticos mapeados a CWE.
+- Triaje automatizado de vulnerabilidades: clasificación de alertas de escáneres existentes, priorizando por explotabilidad y categoría OWASP, reduciendo el ruido de falsos positivos mediante razonamiento de flujo de datos.
+- Revisión de código seguro en desarrollo local: con 3B parámetros y cuantización de 4 bits, puede ejecutarse en una GPU de consumo para que el desarrollador audite funciones antes de commitear, sin enviar código a servicios externos.
+- Verificación de pentesting autorizado: generación y análisis de cadenas de explotación multipaso y payloads en entornos de laboratorio, con mapeo a técnicas MITRE ATT&CK para documentar el informe.
+- Remediación asistida: dado un hallazgo, el modelo produce parches concretos (consultas parametrizadas, APIs seguras, canonicalización de rutas) que el equipo puede revisar e integrar.
+- Análisis de infraestructura y Active Directory: detección de contenedores Docker ejecutados como root, fugas de secretos en .env, escaladas de privilegios SUID/Sudo en Linux y abuso de ACL o Kerberoasting en AD.
+- Formación y concienciación en seguridad: uso como tutor conversacional que explica causa raíz y superficie de ataque de vulnerabilidades reales sobre fragmentos de código del equipo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K, MBPP ni de ninguna otra evaluacion estandar, y no se ha publicado ningun informe de evaluacion por parte del autor.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: en torno a 6,2 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda un minimo de 8-10 GB de VRAM.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 3,1-4 GB para pesos, mas overhead; viable en GPUs de 6-8 GB.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 1,8-2,5 GB para pesos, mas overhead; cabe en GPUs de 4-6 GB y en equipos con RAM suficiente para inferencia en CPU.
-- GPU recomendadas: para FP16, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A10G, L4, A100 o H100. Para cuantizacion 4 bits, cualquier GPU con 6 GB o mas.
-- Cabe en GPU de consumo: si, en la practica totalidad de las GPU actuales con 8 GB o mas en FP16, y con 6 GB o mas en cuantizacion agresiva. Las cifras son estimaciones derivadas del recuento de parametros, no medidas publicadas.
-- Opciones de despliegue: al publicarse unicamente safetensors, es directamente cargable con transformers, vLLM, Text Generation Inference o SGLang. Para llama.cpp u Ollama es necesario convertir previamente los pesos a GGUF, conversion que no se ha publicado.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas ni configuracion de referencia.
+- VRAM estimada: aproximadamente 6-7 GB en FP16 para los 3.085 millones de parámetros; la model card afirma que cabe en 4 GB en cuantización de 4 bits.
+- GPU recomendadas: RTX 3060/4060 (12 GB u 8 GB), RTX 4090, A100, H100; cualquier GPU con al menos 4-8 GB de VRAM según cuantización.
+- Cabe en GPU de consumo: sí, según la model card, en GPUs con 4 GB o más en 4 bits.
+- Opciones de despliegue: transformers con trust_remote_code (documentado); vLLM, llama.cpp, Ollama y TGI no están confirmados en la información disponible, aunque al ser un transformer estándar son candidatos plausibles.
+- Latencia y throughput: no disponibles. El repo ocupa 24,7 GB, lo que sugiere pesos en precisión completa o múltiples formatos además de safetensors.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Benchmarks publicados | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Fluxnat-Coder-3B | 3,09B | no disponible | no disponible | no disponible | Pesos safetensors en Hugging Face |
-| Modelos comparables de ~3B (Qwen2.5-Coder-3B, Llama-3.2-3B, Phi-3.5-mini) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
+| Fluxnat Coder 3B | 3,09B | 128K (declarado) | Auditoría de seguridad y SAST | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-3B | 3,09B | 32K (versión base) | Código general | Apache 2.0 | Hugging Face |
+| Llama-3.2-3B-Instruct | 3,21B | 128K | Propósito general | Llama 3.2 Community | Hugging Face |
 
-No se dispone de datos verificados de los modelos alternativos dentro de la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa fiable. La unica comparacion defendible es de categoria: se trata de un modelo denso de ~3B parametros, rango en el que existen alternativas ampliamente documentadas con licencias permisivas y evaluaciones publicas, frente a las cuales este modelo no aporta ninguna metrica.
+La comparación se limita a parámetros, contexto y licencia, ya que no hay datos de benchmarks publicados para Fluxnat Coder 3B que permitan contrastar rendimiento. Frente a modelos de código generalistas, su ventaja declarada es la especialización en seguridad y la ausencia de rechazos en auditoría; su desventaja es la falta de validación independiente y de métricas reproducibles.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documenta el dataset de entrenamiento, el proceso de alineacion ni las intenciones del autor, lo que impide evaluar sesgos o comportamientos esperados.
-- Licencia no disponible: sin licencia explicita no hay autorizacion clara para uso comercial. En ausencia de terminos, debe asumirse que el uso comercial no esta permitido hasta que el autor lo aclare.
-- Riesgo de alucinacion: desconocido y no medido; al no haber evaluaciones, no puede acotarse.
-- Riesgo de pesos corruptos o incompletos: el repositorio tiene 6,2 GB para 3,09B parametros, lo que sugiere pesos en FP16 o BF16, pero no se ha verificado la integridad ni la coherencia del checkpoint. Conviene comprobar el config.json y el tokenizer antes de cualquier despliegue.
-- Idiomas no declarados: no puede asumirse soporte de castellano ni de ningun otro idioma concreto.
-- Contexto no declarado: se desconoce la ventana maxima, lo que impide dimensionar cache KV y planificar tareas de contexto largo.
-- Procedencia dudosa: la etiqueta qwen2 no implica que el modelo sea un derivado oficial; podria tratarse de un fine-tune, de una mezcla de pesos o de un entrenamiento desde cero con arquitectura copiada. Sin confirmacion, no debe atribuirse ninguna capacidad del modelo base original.
-- Sin benchmarks ni validacion de terceros: 0 descargas y 1 like en el momento de la consulta implican ausencia de validacion por parte de la comunidad.
-- Fechas de publicacion y actualizacion separadas por menos de dos minutos: no hay historial de revisiones ni correcciones posteriores.
-- Uso en produccion: no recomendado sin una evaluacion propia previa, dado que no existe licencia, ni documentacion, ni metricas de calidad.
+- No hay benchmarks publicados ni evaluaciones independientes que respalden las capacidades declaradas en la model card.
+- Riesgo de alucinación en la identificación de vulnerabilidades y, especialmente, en la generación de exploits o parches que podrían ser incorrectos o inseguros.
+- El modelo está orientado a análisis defensivo autorizado; su uso ofensivo sin permiso puede vulnerar leyes y políticas de uso aceptable, aunque la licencia Apache 2.0 no impone restricciones adicionales.
+- Idiomas: solo inglés y código según la model card; el rendimiento en castellano no está documentado.
+- La ventana de 128K tokens es una afirmación de la model card no verificada; el comportamiento real en contextos largos puede degradarse.
+- La base sobre la que se aplicó el ajuste fino no se identifica, lo que dificulta evaluar sesgos heredados.
+- Requiere trust_remote_code=True, lo que implica ejecutar código del repositorio; conviene auditar los archivos antes de cargarlo en producción.
+- El tamaño del repo (24,7 GB) es desproporcionado para 3B parámetros y puede indicar pesos duplicados o en precisión completa, encareciendo el almacenamiento y la descarga.
+- Las remediaciones generadas deben revisarse por un humano antes de aplicarse; no sustituyen una revisión de seguridad formal.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/k4ran909/Fluxnat-Coder-3B
-- Paper, blog, repositorio o demo oficial: no disponible
-- Resultados de la busqueda web: no relevantes para el modelo (los resultados devueltos correspondian a servicios de correo y no guardaban relacion con Fluxnat-Coder-3B)
+- Repositorio del agente SmartAGENT: https://github.com/k4ran909/smartAGENT
+- Unsloth (librería de ajuste fino): https://github.com/unslothai/unsloth
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

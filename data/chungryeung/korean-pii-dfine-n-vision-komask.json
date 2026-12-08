@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "chungryeung/korean-pii-dfine-n-vision-komask",
+  "slug": "chungryeung-korean-pii-dfine-n-vision-komask",
+  "author": "chungryeung",
+  "url": "https://huggingface.co/chungryeung/korean-pii-dfine-n-vision-komask",
+  "created_at": "2026-12-08T12:11:44.000Z",
+  "updated_at": "2026-12-08T12:11:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "d_fine",
+    "object-detection",
+    "pii",
+    "privacy",
+    "redaction",
+    "d-fine",
+    "document-ai",
+    "korean",
+    "stamp",
+    "signature",
+    "id-card",
+    "license-plate",
+    "cpu",
+    "arxiv:2410.13842",
+    "arxiv:2304.08069",
+    "base_model:ustc-community/dfine-nano-coco",
+    "base_model:quantized:ustc-community/dfine-nano-coco",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3750049,
+  "parameters_human": "3.8M",
+  "storage_bytes": 30435644,
+  "storage_human": "30 MB",
+  "context_length": null,
+  "base_model": "ustc-community/dfine-nano-coco",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Korean Visual PII Detection (4-Class Synthetic OOD Benchmark)",
+      "dataset": "KoMask Clean-Room Visual OOD Benchmark (400 images, 509 boxes, 80 hard negatives)",
+      "metric": "mAP@50 (%)",
+      "value": 99.27
+    },
+    {
+      "task": "Korean Visual PII Detection (4-Class Synthetic OOD Benchmark)",
+      "dataset": "KoMask Clean-Room Visual OOD Benchmark (400 images, 509 boxes, 80 hard negatives)",
+      "metric": "Overall Recall@0.5 (%)",
+      "value": 98.82
+    },
+    {
+      "task": "Korean Visual PII Detection (4-Class Synthetic OOD Benchmark)",
+      "dataset": "KoMask Clean-Room Visual OOD Benchmark (400 images, 509 boxes, 80 hard negatives)",
+      "metric": "Overall Precision@0.5 (%)",
+      "value": 99.21
+    }
+  ],
+  "sources": []
+}

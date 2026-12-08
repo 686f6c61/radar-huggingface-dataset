@@ -1,100 +1,102 @@
 # jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
 
 ## Resumen
+Qwen4-35B-A3B-Pi-Agent-LoRA es un adaptador LoRA (PEFT) publicado por el desarrollador independiente James Arslan sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer MoE de la familia Qwen 4. El adaptador está especializado en comportamiento de agente de código: tool calling, function calling, razonamiento multi-paso sobre repositorios y abstención calibrada cuando la herramienta solicitada no es relevante. Resuelve el problema de que un MoE grande, sin ajuste fino, rinde de forma mediocre en tareas de agente con esquemas de herramientas estrictos y tiende a invocar funciones de forma innecesaria.
 
-Qwen4-35B-A3B-Pi-Agent-LoRA es un adaptador LoRA de tipo PEFT publicado por el usuario jamesarslan sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer con arquitectura MoE (mixture of experts) que combina atencion completa con bloques de atencion lineal Gated-DeltaNet. El adaptador esta disenado especificamente para el harness de agente de codigo `pi` en su version 1.5.2, con el objetivo de mejorar el rendimiento en ingenieria de software agéntica, tool calling y function calling multi-turno sin degradar las capacidades generales de codigo y matematicas del modelo base.
+La versión 3.0 incorpora un LoRA de rango 32 sobre 310 tensores siempre activos (atención completa, capas Gated-DeltaNet y el MLP del experto compartido), dejando intactos los 256 expertos enrutados, el router, la torre de visión y la cabeza MTP. El adaptador se ha fusionado en GGUFs dinámicos de 2 shards, de modo que el despliegue en llama.cpp no requiere cargar el adaptador en tiempo de ejecución. El repositorio LoRA en sí ocupa 1,8 GB y declara 22.179.840 parámetros en safetensors, aunque la model card indica 42,33 M parámetros entrenables en la configuración r=32, α=64.
 
-El modelo resuelve el problema de adaptar un LLM generalista a un harness concreto de agente de codigo (pi 1.5.2) manteniendo la estabilidad en tareas generales. Se distribuye en dos variantes complementarias: una "Flagship" orientada a maximizar la tasa de resolucion en tareas SWE y otra "KL-DPOP" orientada a eficiencia de tokens y reduccion de errores en el uso de herramientas. Ambas se ofrecen como pesos PEFT nativos y como LoRA GGUF fusionados de 44,4 MB en F16, lo que permite su carga en caliente sobre cualquier GGUF de Qwen4 en llama.cpp.
-
-La relevancia actual del adaptador radica en que demuestra un flujo de trabajo completo de especializacion de un MoE de gran tamano (35B totales, 3B activos) para agentes de codigo, con evaluacion sobre 534 problemas en dos harnesses independientes y con tecnicas de alineacion como KL-DPO y DPO. El repositorio tiene un tamano de 1,4 GB y el adaptador declara 22.179.840 parametros entrenables en safetensors.
+Es relevante ahora porque demuestra un flujo completo de ajuste de agente sobre un MoE grande con verificación reproducible adjunta (logs JSON por ítem y artefactos de medición en `verification/`), y porque publica los GGUFs cuantizados listos para consumir en GPUs de consumo, algo poco habitual en adaptadores de agente de este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE con atencion hibrida: 10 bloques de atencion completa y 30 bloques Gated-DeltaNet de atencion lineal |
-| Parametros totales | 22.179.840 (parametros del adaptador LoRA en safetensors); el modelo base Qwen4-35B-A3B declara 35B totales |
-| Parametros activos | 3B (modelo base, segun nomenclatura A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | LoRA en F16 (GGUF fusionado de 44,4 MB); el modelo base se distribuye en GGUF UD-Q4_K_XL y otras cuantizaciones en el repo complementario |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE Qwen4-35B-A3B; rank 32, alpha 64, 310 tensores objetivo |
+| Parametros totales | 22.179.840 (safetensors del adaptador); 42,33 M entrenables segun model card |
+| Parametros activos | no disponible (depende del modelo base Qwen4-35B-A3B) |
+| Longitud de contexto | no disponible en la informacion proporcionada (la evaluacion usa 8.192 posiciones) |
+| Tipos de cuantizacion | GGUFs dinamicos UD-IQ3_XXS a Q8_0, con mmproj-BF16.gguf; tensores ajustados preservados en Q8_0 |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT), GGUF (LoRA fusionado F16) |
+| Formato de pesos | safetensors (adaptador PEFT), GGUF (fusionado en 2 shards) |
 
 ## Arquitectura y entrenamiento
+El adaptador se aplica sobre un transformer MoE de la familia Qwen 4 con atención completa y capas Gated-DeltaNet (atención lineal con compuerta). El LoRA de rango 32 y alpha 64 cubre 310 tensores siempre activos: 40 bloques de atención completa (`self_attn.{q,k,v,o}_proj`), 150 tensores de Gated-DeltaNet (`linear_attn.{in_proj_qkv,in_proj_z,in_proj_b,in_proj_a,out_proj}`) y 120 tensores del MLP del experto compartido (`mlp.shared_expert.{gate,up,down}_proj`). Quedan sin tocar los 256 expertos enrutados, las compuertas del router, la torre de visión, la cabeza borrador MTP y `per_layer_token_embd.weight`.
 
-El adaptador se aplica sobre Qwen4-35B-A3B, un modelo MoE que combina 10 bloques de atencion completa con 30 bloques de atencion lineal Gated-DeltaNet (con proyeccion fusionada `in_proj_qkvz` en GGUF), 40 MLPs de expertos compartidos, 256 expertos MoE enrutados y una tabla Engram de 20B (`per_layer_token_embd`). El adaptador LoRA usa rango r=16 y alpha=16, y se distribuye en dos variantes entrenadas de forma independiente: la Flagship (v2-frontier) y la KL-DPOP (v6-kl-dpo-ckpt15).
-
-El entrenamiento emplea tecnicas de alineacion KL-DPO y DPO sobre el harness pi 1.5.2, con el objetivo de mejorar el uso de herramientas y el razonamiento multi-paso sin provocar olvido catastrofico. Una innovacion tecnica destacable es la fusion block-diagonal de las matrices LoRA en tensores `attn_qkv_gate.weight.lora_{a,b}` exactos, necesaria porque el conversor estandar `convert_lora_to_gguf.py` genera matrices separadas `in_proj_qkv` e `in_proj_z` que no se acoplan al tensor fusionado `attn_qkv_gate` de GGUF. Esto permite la carga en caliente sobre llama.cpp b12977 / b12992+ sin desajustes de claves. No se especifica en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+El entrenamiento se organiza en dos etapas. La etapa 1 es un SFT de tool calling multi-turno, abstención calibrada e instrucciones, con 9.568 filas deduplicadas y anclaje explícito Forward Base-KL. La etapa 2 es RL on-policy con trayectorias recolectadas del agente Pi 1.8.0 sobre 40 repositorios multi-lenguaje estrictamente disjuntos, usando la recompensa de eficiencia de herramientas de TRL `async_grpo_harbor` (`1.0 + 0.3 * clip(1 - n_tools/15, 0, 1)`) y optimización con DPOP anclado a referencia más anclajes Base-KL. La model card reporta un desplazamiento de pesos del 78,92 % de elementos en la fusión BF16 sobre 310 tensores y una relación señal-ruido KL de 10,76 en la posición 8.192 comparando Q8_0 frente a IQ4_XS.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento general sobre el modelo base Qwen4-35B-A3B.
-- Ingenieria de software agéntica: resolucion de tareas SWE en Python, Rust, TypeScript, Java 17, AWS/Terraform y Git dentro del harness pi 1.5.2.
-- Tool calling y function calling con esquemas estrictos de herramientas, incluyendo batching de multi-edicion y rechazo de irrelevancia.
-- Razonamiento multi-turno con seguimiento de estado, esquemas anidados y casos limite de rechazo (BFCL-Pi15-Hard).
-- Codigo: generacion y reparacion de codigo evaluada en HumanEval y MBPP-Sanitized.
-- Matematicas: resolucion de problemas evaluada en GSM8K y MATH-500.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- Dos modos de comportamiento segun variante: Flagship para maxima tasa de resolucion y KL-DPOP para eficiencia de tokens y reduccion de errores de herramienta.
+- Generación de texto y razonamiento multi-paso orientado a tareas de agente.
+- Tool calling y function calling con esquemas estrictos, incluyendo llamadas en paralelo y paralelas múltiples.
+- Abstención calibrada: detecta cuándo una herramienta no es relevante y evita invocarla (splits `irrelevance` y `live_irrelevance` de BFCL v3).
+- Agente de código (SWE-agent): resolución de tareas multi-archivo sobre repositorios, con flujo de pensamiento en modo "thinking med" según la model card.
+- Seguimiento de instrucciones verificables (IFEval) en inglés.
+- Capacidades multilingües limitadas al inglés según el campo `language`.
+- No se documentan capacidades de visión, audio ni modo thinking extendido más allá de lo citado.
 
 ## Casos de uso
-
-- Agente de codigo autonomo en repositorios: el adaptador Flagship permite ejecutar el harness pi 1.5.2 sobre repositorios sandbox con suites de test ocultas, resolviendo tareas de multiples ficheros en Python, Rust, TypeScript, Java 17, AWS/Terraform y Git. Es adecuado porque fue entrenado y evaluado especificamente en ese harness.
-- Depuracion multi-fichero: el modelo mantiene estado entre turnos y aplica ediciones por lotes, lo que lo hace util para localizar y corregir errores que afectan a varios ficheros de un proyecto.
-- Integracion en pipelines de CI/CD: mediante tool calling y function calling puede invocarse desde un orquestador que exponga herramientas de compilacion, test y control de versiones, aprovechando el batching de multi-edicion.
-- Asistente de refactorizacion con Terraform y AWS: el entrenamiento cubre infraestructura como codigo, por lo que puede generar y modificar configuraciones de Terraform y recursos AWS dentro de un flujo agéntico.
-- Automatizacion de tareas de Git: el adaptador puede gestionar operaciones de control de versiones como parte de un agente que crea ramas, aplica cambios y prepara commits, gracias al soporte de tool calling.
-- Razonamiento matematico asistido: la variante KL-DPOP conserva el rendimiento en GSM8K (99,0%) y MATH-500 (84,0%), lo que la hace adecuada para tareas de calculo y verificacion dentro de flujos agénticos.
-- Despliegue en entornos con VRAM limitada: el LoRA GGUF de 44,4 MB en F16 se carga en caliente sobre GGUF del modelo base en llama.cpp, LM Studio u Ollama, permitiendo especializar el modelo sin duplicar los pesos completos.
+- Automatización de atención al cliente con herramientas: el modelo puede encadenar consultas a APIs de pedidos, devoluciones y facturación en una misma conversación multi-turno, y abstenerse de llamar funciones cuando la petición del usuario no encaja con ninguna herramienta disponible.
+- Agente de resolución de incidencias en CI/CD: integrado en un pipeline, recibe el fallo de build, inspecciona varios archivos del repositorio y propone o aplica el parche, aprovechando su entrenamiento en SWE multi-archivo.
+- Asistente de operaciones con function calling en producción: expone un catálogo de funciones internas (consulta de estado, reinicio de servicios, escalado) y el modelo decide qué invocar y en qué orden, con la recompensa de eficiencia de herramientas favoreciendo trayectorias cortas.
+- Generación de código asistida en IDE: completado y refactorización con llamadas a herramientas de análisis estático, tests y linters, beneficiándose de los GGUFs de 4 bits para despliegue local.
+- Enrutado y orquestación de agentes: como capa de decisión que selecciona qué subagente o herramienta activar en un sistema multi-agente, gracias a los resultados en los splits de paralelismo de BFCL v3.
+- Evaluación interna de guardarraíles: usar el modelo como clasificador de si una acción de herramienta es pertinente antes de ejecutarla, apoyándose en las 762 tareas de guardarraíles citadas en la certificación.
+- Despliegue en estación de trabajo con GPU de consumo: los GGUFs UD-IQ4_XS fusionados permiten ejecutar el modelo completo en llama.cpp sin cargar el adaptador, útil para prototipado local de agentes de código.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente), sobre `unsloth/Qwen4-35B-A3B-GGUF` UD-Q4_K_XL y llama.cpp b12992:
+Resultados declarados por el autor (no verificados de forma independiente, `verified: false`). Evaluación sobre llama.cpp b13043 con temperatura 0,0 y graders deterministas, comparando el modelo base cuantizado UD-IQ4_XS frente al modelo fusionado v3.0 UD-IQ4_XS.
 
-| Modelo | Pi 1.5.2 SWE (20) | BFCL-Pi15 (30) | BFCL-Hard (20) | All Tools (50) | HumanEval (164) | MBPP (100) | GSM8K (100) | MATH-500 (100) | 514 publicos | 534 total |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Base Qwen4-35B-A3B | 95,0% (19/20) | 86,7% (26/30) | 75,0% (15/20) | 82,0% (41/50) | 92,1% (151/164) | 93,0% | 99,0% | 84,0% | 91,05% (468/514) | 91,20% (487/534) |
-| Flagship LoRA (v2-frontier) | 100,0% (20/20) | no disponible | 90,0% (+15,0%) | 90,0% | 92,1% (+0,0%) | 92,0% | 98,0% | 83,0% | no disponible | no disponible |
-| KL-DPOP LoRA (v6-kl-dpo-ckpt15) | no disponible | 93,3% (28/30, 187 tokens) | no disponible | 90,0% | no disponible | no disponible | 99,0% | 84,0% (+0,0%) | no disponible | no disponible |
+| Benchmark | N | Base UD-IQ4_XS | v3.0 UD-IQ4_XS | Delta |
+|---|---:|---:|---:|---:|
+| BFCL v3 live_simple | 258 | 71,32 % | 85,27 % | +13,95 |
+| BFCL v3 live_parallel | 16 | 50,00 % | 87,50 % | +37,50 |
+| BFCL v3 live_parallel_multiple | 24 | 58,33 % | 66,67 % | +8,33 |
+| BFCL v3 parallel | 200 | 64,50 % | 93,00 % | +28,50 |
+| BFCL v3 parallel_multiple | 200 | 77,00 % | 89,50 % | +12,50 |
+| BFCL v3 irrelevance | 240 | 76,67 % | 90,42 % | +13,75 |
+| BFCL v3 live_irrelevance | 882 | 77,55 % | 88,55 % | +11,00 |
+| BFCL v3 total (7/7) | 1.820 | 74,56 % | 88,63 % | +14,07 |
+| IFEval-541 prompt-strict | 541 | 77,82 % | 78,74 % | +0,92 |
+| Combinado BFCL + IFEval | 2.361 | 75,31 % | 86,36 % | +11,05 |
+| HumanEval+ pass@1 | 164 | no disponible | 88,41 % | no disponible |
+| Total 3.123 tareas publicas | 3.123 | no disponible | 84,12 % | no disponible |
+| Live Pi 1.8.0 SWE multi-archivo (8 repos) | 8 | no disponible | 100 % pass rate | no disponible |
 
-Metricas adicionales declaradas en el model-index: Pass Rate 100 en Pi 1.5.2 SWE, 90 en BFCL-Pi15 Tool Schema + Irrelevance, 90 en BFCL-Pi15-Hard Multi-Turn, 90 en Combined Agentic Tools, 92,1 pass@1 en HumanEval, 92 pass@1 en MBPP-Sanitized, 98 en GSM8K y 83 en MATH-500. La variante Flagship declara ademas 489/534 en el total agregado, frente a 487/534 del modelo base. La variante KL-DPOP declara una media de 9,67 herramientas por tarea en Pi y 8/8 en tareas Deep, con 5 veces menos errores de herramienta.
+Métricas adicionales declaradas: desplazamiento de pesos del 78,92 % de elementos en la fusión BF16 (310 tensores) y relación señal-ruido KL de 10,76 (Q8_0 frente a IQ4_XS a 8.192 posiciones).
 
 ## Requisitos de hardware
-
-- El adaptador LoRA en si ocupa 44,4 MB en F16 (GGUF fusionado) o un repo de 1,4 GB con pesos PEFT; el coste real de VRAM lo determina el modelo base Qwen4-35B-A3B.
-- El modelo base se distribuye en GGUF UD-Q4_K_XL y otras cuantizaciones en el repo complementario `jamesarslan/Qwen4-35B-A3B-Pi-Agent-GGUF`, orientado a entornos de 16 GB a 64 GB de VRAM/RAM.
-- GPU recomendadas: no disponible de forma explicita; por el rango de VRAM declarado, el modelo base en Q4 puede ejecutarse en GPUs consumer de gama alta con 24 GB o mas (por ejemplo RTX 4090) y en GPUs de datacenter como A100 o H100 para cuantizaciones mayores.
-- Cabe en GPU consumer con 16 GB o mas segun la guia de VRAM del repo complementario, dependiendo de la cuantizacion elegida.
-- Opciones de despliegue: llama.cpp (b12977 / b12992+), LM Studio, Ollama, y pesos PEFT para frameworks compatibles con PEFT.
-- Latencia y throughput: no disponible. La variante KL-DPOP declara un uso de 187 tokens en BFCL-Pi15 y una media de 9,67 herramientas por tarea en Pi, lo que indica un perfil de eficiencia de tokens.
+- El adaptador LoRA aislado ocupa 1,8 GB en disco y requiere cargar el modelo base Qwen4-35B-A3B completo para inferencia.
+- Para el modelo fusionado en GGUF de 4 bits (UD-IQ4_XS), se estima un consumo de VRAM en el rango de 18 a 22 GB, dependiendo de la longitud de contexto y del tamaño de la caché KV; no se proporciona una cifra oficial en la información disponible.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para la variante de 4 bits. Para Q8_0 se necesita aproximadamente el doble de VRAM.
+- Cabe en GPU de consumo de 24 GB (RTX 4090, RTX 3090) en cuantizaciones de 4 bits; en 16 GB solo con cuantizaciones más agresivas (UD-IQ3_XXS) y contexto reducido.
+- Opciones de despliegue: llama.cpp (versión b13043 usada en la evaluación), Ollama, vLLM y TGI para la variante safetensors con el adaptador PEFT cargado.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Pi-Agent-LoRA (Flagship) | 35B totales / 3B activos (base) + LoRA r=16 | no disponible | Agente de codigo pi 1.5.2, SWE y tool calling | apache-2.0 | Hugging Face, PEFT y GGUF LoRA |
-| Qwen4-35B-A3B-Pi-Agent-LoRA (KL-DPOP) | 35B totales / 3B activos (base) + LoRA r=16 | no disponible | Eficiencia de tokens y reduccion de errores de herramienta | apache-2.0 | Hugging Face, PEFT y GGUF LoRA |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Modelo generalista MoE | apache-2.0 | Hugging Face y GGUF |
-| Qwen4-35B-A3B-Pi-Agent-GGUF (repo complementario) | 35B totales / 3B activos | no disponible | GGUFs fusionados multi-cuantizacion sin LoRA en runtime | apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Pi-Agent-LoRA | 42,33 M entrenables (adaptador) | no disponible | LoRA de agente de código sobre MoE | apache-2.0 | Hugging Face, GGUFs fusionados |
+| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | MoE generalista | no disponible | Hugging Face |
+| Adaptadores de agente sobre MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de comparaciones con modelos de otros desarrolladores de la misma categoria.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada para establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
-
-- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados; no deben tratarse como mediciones independientes.
-- El adaptador esta especializado en el harness pi 1.5.2; su rendimiento fuera de ese harness o con otros esquemas de herramientas no esta documentado.
-- El soporte de idiomas declarado es unicamente ingles, lo que limita su uso en castellano u otros idiomas.
-- La longitud de contexto no esta disponible en la informacion proporcionada.
-- Riesgo de alucinacion inherente al modelo base; no se documentan mitigaciones especificas en el adaptador.
-- No se detallan sesgos conocidos en la model card.
-- La licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B antes de desplegarlo en produccion.
-- El adaptador requiere la fusion block-diagonal especifica para GGUF; usar el conversor estandar puede provocar desajustes de claves al cargar el LoRA.
-- Las metricas de la variante KL-DPOP y la Flagship no cubren exactamente el mismo conjunto de pruebas, por lo que no son directamente comparables entre si en todas las filas.
+- Todos los resultados de benchmarks están marcados como `verified: false`; proceden del autor y no han sido replicados de forma independiente.
+- El modelo está entrenado y evaluado únicamente en inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea inferior.
+- La licencia apache-2.0 del adaptador no exime de comprobar la licencia del modelo base Qwen/Qwen4-35B-A3B, que puede imponer condiciones adicionales para uso comercial.
+- La cifra de parámetros del safetensors (22.179.840) no coincide con los 42,33 M entrenables declarados en la model card; conviene verificar la configuración real antes de reentrenar o fusionar.
+- El adaptador está especializado en comportamiento de agente; puede degradar el rendimiento en tareas generales de conversación o conocimiento enciclopédico respecto al modelo base.
+- Riesgo de alucinación en la selección de herramientas y en la generación de parches de código; se recomienda validación determinista y sandboxing en producción.
+- El modo "thinking med" y la integración con Pi 1.8.0 son específicos del flujo del autor; no hay garantía de que se reproduzcan con otros orquestadores.
+- La fusión en GGUF de 4 bits preserva los 310 tensores ajustados en Q8_0, pero el resto de pesos sufre la pérdida habitual de la cuantización; el comportamiento puede diferir del adaptador en BF16.
+- No se documentan sesgos específicos ni evaluaciones de seguridad más allá de las 762 tareas de guardarraíles citadas.
 
 ## Enlaces
-
-- Repositorio Hugging Face del adaptador: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
+- Repositorio del adaptador: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
+- GGUFs fusionados: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-GGUF
+- Evidencia de verificación: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA/tree/main/verification
+- Artículo técnico del autor: https://jamesarslan.com/qwen4-pi-agent
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repo complementario de GGUFs fusionados: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-GGUF
-- GGUFs del modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

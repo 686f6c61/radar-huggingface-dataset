@@ -5,7 +5,7 @@
   "author": "SpaceshipCreative",
   "url": "https://huggingface.co/SpaceshipCreative/GLiDE-2B-hindsight-v2",
   "created_at": "2026-12-03T13:31:32.000Z",
-  "updated_at": "2026-12-03T13:33:35.000Z",
+  "updated_at": "2026-12-08T00:00:00.000Z",
   "license": "fastino-community",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",

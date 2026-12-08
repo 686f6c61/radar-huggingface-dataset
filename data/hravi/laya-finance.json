@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Discord - Group Chat That’s All Fun & Games",
-      "url": "https://discord.com/",
-      "snippet": "Discord is great for playing games and chilling with friends, or even building a worldwide community. Customize your own space to …"
-    },
-    {
-      "title": "Download Discord to Talk, Play, and Hang Out",
-      "url": "https://discord.com/download",
-      "snippet": "Download Discord to talk, play, and hang out with friends over voice, video, or text. Available for Windows, macOS, Linux, iOS, …"
-    },
-    {
-      "title": "Discord - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Discord",
-      "snippet": "Discord runs on Windows, macOS, Android, iOS, iPadOS, Linux, and in web browsers. As of 2025, Discord has 200 million monthly …"
-    },
-    {
-      "title": "Discord",
-      "url": "https://discord.com/store",
-      "snippet": "Discord is great for playing games and chilling with friends, or even building a worldwide community. Customize your own space to …"
-    },
-    {
-      "title": "Discord",
-      "url": "https://support.discord.com/hc/fr",
-      "snippet": "Des paramètres du compte aux permissions, trouvez de l'aide pour tout ce qui concerne Discord Si vous êtes nouveau ou nouvelle …"
-    }
-  ]
+  "sources": []
 }

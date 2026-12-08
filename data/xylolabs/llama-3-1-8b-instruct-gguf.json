@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-GGUF",
   "created_at": "2026-11-14T21:08:40.000Z",
-  "updated_at": "2026-12-07T02:22:14.000Z",
+  "updated_at": "2026-12-07T20:34:29.000Z",
   "license": "llama3.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 5911,
+  "downloads_30d": 6454,
   "trending_score": 0,
   "parameters": 8030261312,
   "parameters_human": "8.03B",

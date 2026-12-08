@@ -2,80 +2,102 @@
 
 ## Resumen
 
-mini-beatrix-2s es un modelo de lenguaje experimental de 237 millones de parámetros desarrollado por AbstractPhil, que opera directamente sobre bytes UTF-8 en lugar de tokens subpalabra. Forma parte de la línea alephllm, que explora arquitecturas de atención lineal basadas en "codebooks" o pizarras de anclas aprendidas, en contraposición a la atención softmax sobre posiciones. El modelo está entrenado con 16.101 mil millones de bytes (tokens byte-level) y completó su entrenamiento el 31 de agosto de 2026.
+mini-beatrix-2s es un modelo de generación de texto de 237,9 millones de parámetros desarrollado por AbstractPhil, un autor independiente que publica bajo el paraguas de su línea "aleph". Su particularidad es radical: sustituye por completo la atención softmax sobre posiciones por un mecanismo propietario denominado CausalSplatHUB, una atención lineal con direcciones firmadas que opera sobre "pizarras" (blackboards) de códigos aprendidos, presente en los 20 bloques de la red. No hay atención softmax en ninguna capa.
 
-Su relevancia radica en ser el primer modelo de la familia en implementar un "CausalSplatHUB" completo en los 20 bloques, con una cabeza aleph funcional, y en demostrar que es posible entrenar un modelo de lenguaje con una arquitectura de atención lineal de estado constante (sin caché de prefijo) manteniendo una métrica de compresión competitiva (1.1097 bpb en el holdout de fineweb-edu). Está disponible bajo licencia MIT y su código se distribuye en el repositorio alephllm.
+El modelo trabaja a nivel de byte (vocabulario de 256 valores UTF-8) con embeddings de trigramas de bytes, una longitud de contexto de 4096 tokens y un estado de prefijo de tamaño constante: cada capa codifica la secuencia sobre una pizarra direccionable de anchura fija en lugar de almacenar una caché KV que crece con el contexto. Se entrenó con 16.101B tokens en una única GPU RTX 6000 Pro Blackwell durante unas 78 horas, mediante un currículo por etapas y un annealing final en dos fases.
 
-El modelo está diseñado para investigación en arquitecturas de atención alternativa, modelos byte-level y sistemas de entrenamiento con currículo. No está pensado para producción directa, pero ofrece una base interesante para experimentación.
+Su relevancia ahora es doble. Por un lado, explora una alternativa arquitectónica a la atención cuadrática con un estado de contexto de coste fijo, algo de interés directo para despliegues con memoria limitada. Por otro lado, el autor publicó un gemelo de control con atención softmax (SDPA) entrenado con la misma receta y dieta, que se desestabilizó gravemente (2,8846 bpb frente a 1,1097 bpb del modelo principal en el punto final emparejado), lo que convierte al modelo en un experimento comparativo documentado más que en un producto listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención lineal (splat-attention) sobre codebooks, byte-level (vocab 256) |
-| Parametros totales | 237.908.285 |
-| Parametros activos | No aplica (modelo denso, sin MoE) |
-| Longitud de contexto | 4096 |
-| Tipos de cuantizacion | No disponible (solo bf16 en safetensors) |
-| Idiomas soportados | en (inglés) |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer de 20 bloques con CausalSplatHUB (atención lineal con direcciones firmadas sobre pizarras de códigos aprendidos); sin atención softmax sobre posiciones |
+| Parametros totales | 237.908.285 (237,9M) |
+| Parametros activos | no disponible (no es MoE; usa 3 bancos de expertos de anchura completa por bloque con despacho firmado) |
+| Longitud de contexto | 4096 tokens |
+| Tipos de cuantizacion | no disponible (el repo solo distribuye safetensors en bf16; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | CC BY-NC-SA 4.0 (no comercial, compartir igual) |
+| Formato de pesos | safetensors con custom_code (requiere trust_remote_code=True) |
+
+Otros datos técnicos: d_model 1024, 20 capas, embedding de trigramas de bytes (ids de entrada 0-255), 4 constelaciones × 64 anclas con D=128 por bloque, 3 expertos de anchura completa por bloque, doble cabeza (lectura lineal más lectura "aleph" firmada de 256 anclas a 256). Tamaño del repositorio: 0,5 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo usa una arquitectura transformer de 20 capas con d_model 1024 y embedding de trigramas a nivel de byte. En lugar de atención softmax sobre posiciones, cada bloque contiene un CausalSplatHUB: 4 constelaciones de 64 anclas con dimensión 128, donde la secuencia se codifica en una pizarra de direcciones de tamaño fijo. La composición se realiza por presupuesto (suma de numeradores y masas de acuerdo antes de una división), sin operaciones comparativas como argmax o top-k. Cada bloque incluye además 3 bancos de expertos de ancho completo con despacho con signo, y una doble cabeza de lectura: una lineal y una "aleph" con 256 anclas.
+La arquitectura abandona la atención softmax clásica en favor de un hub multi-constelación por bloque. Cada bloque contiene 4 constelaciones de 64 anclas con separación mínima gobernada desde el inicio (45 grados) y composición por presupuesto: los numeradores y las masas de acuerdo se suman antes de una única división, de modo que la operación es reconstructiva y nunca comparativa (sin argmax, sin top-k, con inhibición como ciudadano de primera clase). El resultado es un estado de prefijo de tamaño constante que codifica la secuencia en una pizarra direccionable de anchura fija, en lugar de cachearla. Los bancos de anclas añaden 3 expertos de anchura completa por bloque con despacho firmado, y la cabeza doble combina una lectura lineal con una lectura aleph firmada que fue "revivida" a mitad de entrenamiento mediante una escritura de frontera determinista.
 
-El entrenamiento se realizó en una única GPU RTX 6000 Pro Blackwell durante aproximadamente 78 horas, con un total de 61.422 pasos. El currículo por etapas incluyó un calentamiento con wikitext (0.3B), seguido de fineweb-edu (5B), un currículo de nueve etapas para habilidades como narrativa, razonamiento, aritmética y causalidad (8.8B), y dos fases de anneal de 1B cada una (la segunda con el formato de chat). Se usó el optimizador Muon combinado con Adam, en bf16, sin picos de pérdida. La validación final alcanzó 1.1097 bits por byte en el holdout de fineweb-edu.
+El entrenamiento consumió 16.101B tokens en una sola RTX 6000 Pro Blackwell (61.422 pasos, ~78 horas), con la siguiente composición: calentamiento con wikitext (0,3B), fineweb-edu (5B), un currículo de vida temprana en nueve etapas s0-s8 (8,8B: narrativa, perspectiva, conceptos, cadenas de reglas, aritmética, causalidad, intento-fallo, mixto y registro) y un annealing en dos fases (1B de cambio de distribución sin el marco de chat y 1B con él). Se usó Muon más Adam puro con partición, learning rate plano, bf16 y cero picos de pérdida en toda la ejecución. Además del texto plano, el modelo incorpora un plano de control de tokens especiales con 13 ids que el UTF-8 válido nunca puede producir (probado por agotamiento), entrenados explícitamente: DOC (0xFF), USER/MODEL (0xFE/0xFD), END (0xFC), SYS (0xFB), MODE, ESC y varios reservados para instrumentación, incluidas etiquetas think.
 
 ## Capacidades
 
-- Generación de texto en inglés a nivel de byte, con manejo directo de UTF-8.
-- Razonamiento básico y aritmética, entrenado mediante el currículo de etapas.
-- Formato de chat estructurado con tokens especiales reservados (SYS, USER, MODEL, END) que no pueden aparecer en texto UTF-8 válido.
-- Soporte de secuencias de hasta 4096 bytes de contexto.
-- Capacidad de "thinking mode" incipiente mediante el token THINK reservado (no documentado en detalle).
-- No se ha verificado soporte de tool calling ni de agentes multi-paso.
+- Generación de texto a nivel de byte sobre UTF-8 crudo, sin tokenizador intermedio.
+- Razonamiento y cadenas de reglas, trabajados explícitamente en las etapas s3 y s5 del currículo.
+- Aritmética básica y tareas de causalidad, incluidas en las etapas s4 y s5.
+- Narrativa y cambio de perspectiva, con etapas dedicadas (s0, s1).
+- Aprendizaje por intento-fallo modelado en la etapa s6.
+- Control de registro (register) mediante el token MODE más un byte ASCII, para etiquetar el tono o el dominio del texto.
+- Formato de chat con marco infalsificable: `[SYS] texto [END] [USER] texto [END] [MODEL] texto [END]`, donde el texto codificado no puede contener un token especial.
+- Etiquetas think y tokens de instrumentación reservados (THINK, DATA, SEP, CUE, RES).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad documentada.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Investigación en arquitecturas de atención lineal: el modelo sirve como banco de pruebas para estudiar el comportamiento de splat-attention y codebooks en generación de lenguaje, comparándolo con transformers clásicos.
-- Experimentación con modelos byte-level: al operar sobre bytes, permite explorar ventajas y limitaciones frente a modelos tokenizados, especialmente en robustez ante errores ortográficos o lenguajes sin tokenización previa.
-- Prototipos de generación de texto en inglés: para aplicaciones donde se requiera un modelo pequeño, rápido y con licencia permisiva, por ejemplo en entornos educativos o de demostración.
-- Estudio de entrenamiento con currículo: el repositorio de entrenamiento incluye informes de cada etapa, útil para investigar metodologías de curriculum learning.
-- Generación de código en entornos de investigación: aunque no está específicamente entrenado para código, su capacidad de manejo de bytes permite experimentar con formatos de código fuente sin preprocesamiento.
-- Evaluación de métricas de compresión (bpb): como modelo byte-level, es adecuado para medir la calidad de modelos de lenguaje mediante bits por byte, una métrica alternativa a la perplejidad.
+- Investigación en arquitecturas de atención alternativa: el modelo sirve como referencia reproducible para estudiar atención lineal con estado de coste fijo frente a softmax, ya que el autor publica el gemelo de control y 17 informes de frontera con todos los checkpoints.
+- Experimentos con contexto largo y memoria acotada: con 4096 tokens de contexto y un estado de prefijo de anchura constante, es adecuado para prototipos donde la caché KV creciente de un transformer estándar resulta prohibitiva, por ejemplo en dispositivos con poca VRAM.
+- Generación de texto en inglés con control de registro: el token MODE permite etiquetar el registro (formal, técnico, narrativo) y condicionar la salida, útil para generar variantes estilísticas de un mismo contenido en pipelines de aumento de datos.
+- Enseñanza y divulgación de mecánicas de entrenamiento: el currículo por etapas, los informes de frontera y el experimento controlado con softmax lo convierten en un caso de estudio para cursos sobre entrenamiento de LLM a pequeña escala.
+- Prototipado de diálogo con marco de chat estructural: el formato SYS/USER/MODEL/END permite construir conversaciones multi-turno con delimitadores imposibles de falsificar por el texto del usuario, interesante para experimentos de seguridad de prompts.
+- Procesamiento de texto byte a byte sin tokenizador: útil para corpus con codificaciones mixtas, ruido o dominios donde un tokenizador BPE introduce pérdidas, como logs o texto técnico heterogéneo.
+- Evaluación comparativa de estabilidad de entrenamiento: el par de modelos (con y sin hub) sirve para estudiar la relación entre mecanismo de atención y estabilidad del gradiente bajo una receta fija.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica reportada es la validación final en el holdout de fineweb-edu: 1.1097 bits por byte (bpb), alcanzada durante la fase de chat. Esta métrica es comparable con la de otros modelos byte-level, pero no se dispone de datos para comparación directa con modelos similares.
+| Metrica | mini-beatrix-2s | mini-beatrix-2s-control (SDPA) |
+|---|---|---|
+| bpb en holdout fineweb-edu (punto final emparejado, paso 61.422) | 1,1097 | 2,8846 |
+| bpb a 0,3B tokens | 2,363 | 2,106 |
+| bpb a 5,3B tokens (primera fila emparejada) | 1,1172 | 1,1763 |
+| Norma de gradiente antes de recorte (pasos registrados) | 0 de 824 recortados, máximo 0,62 | 813 de 824 recortados, picos hasta 41.070 |
+| Parametros | 237,9M | 257,4M |
+
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor documenta además contribuciones causales finales en el ledger de retención: hubs +3,36 bpb, bancos +3,31 bpb y cabeza +0,012 bpb.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: viable para generación corta (menos de 100 tokens) con memoria RAM de 1-2 GB.
-- Inferencia en GPU: con 237M parámetros en bf16 (~475 MB de pesos), cabe en cualquier GPU con al menos 2 GB de VRAM, incluyendo GTX 1650, RTX 3060, etc.
-- Para contexto de 4096 bytes, la memoria de activaciones es moderada (~100-200 MB adicionales).
-- El entrenamiento se realizó en una RTX 6000 Pro Blackwell, pero no se requieren requisitos especiales para inferencia.
-- Opciones de despliegue: al ser un modelo con `trust_remote_code`, se puede cargar con transformers estándar; no se mencionan integraciones con vLLM, llama.cpp u Ollama.
-- Se recomienda usar `torch.compile` o `bettertransformer` para optimizar la inferencia en GPU.
+- VRAM estimada para inferencia: en bf16, los 237,9M de parámetros ocupan aproximadamente 0,48 GB de pesos; con overhead de activaciones y estado, cabe holgadamente en menos de 2 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; el modelo se entrenó en una RTX 6000 Pro Blackwell, pero para inferencia basta una RTX 3060, RTX 4060 o superior.
+- Cabe en GPU consumer: sí, en cualquier tarjeta con al menos 2-4 GB de VRAM.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requisito, por el código personalizado de la arquitectura). No se documentan soportes de vLLM, llama.cpp, Ollama ni TGI, y la ausencia de pesos GGUF hace improbable su uso inmediato en llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles. El estado de prefijo de tamaño constante sugiere un coste de contexto favorable, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos de la misma categoría. El modelo se posiciona como un experimento en arquitecturas de atención lineal y byte-level, sin competidores directos publicados con las mismas características. Se podría mencionar como referencia conceptual a ByT5 o MegaByte, pero no se tienen datos de rendimiento comparables.
+| Modelo | Parametros | Contexto | Atención | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mini-beatrix-2s | 237,9M | 4096 | CausalSplatHUB lineal, sin softmax | CC BY-NC-SA 4.0 | Hugging Face, safetensors |
+| mini-beatrix-2s-control | 257,4M | 4096 | Softmax causal (SDPA) de 16 cabezas | no disponible | Hugging Face (gemelo de control del autor) |
+| Modelos byte-level pequeños tipo ByT5 o CANINE | variable | variable | transformer estándar | variable | Hugging Face |
+
+La comparación más directa y documentada es el gemelo de control del propio autor, entrenado con la misma receta y dieta: el modelo principal obtiene 1,1097 bpb frente a 2,8846 del gemelo en el punto final, con una estabilidad de gradiente muy superior. No se dispone de comparaciones con modelos de terceros de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: la arquitectura es novedosa y no ha sido validada en aplicaciones de producción.
-- Entrenado solo en inglés; el rendimiento en otros idiomas no está garantizado.
-- La capacidad de chat es joven (solo 1B tokens con el formato de chat) y puede mostrar comportamientos inconsistentes.
-- No se han publicado benchmarks estándar, lo que dificulta evaluar su calidad relativa.
-- Riesgo de alucinaciones y sesgos derivados de los datos de fineweb-edu.
-- El formato de chat requiere el uso de tokens especiales que deben ser generados exactamente; errores en el prompt pueden degradar la salida.
-- No se garantiza compatibilidad con versiones futuras de transformers o de alephllm, al depender de código personalizado.
-- La licencia MIT permite uso comercial, pero el autor no ofrece soporte ni garantías.
+- Licencia CC BY-NC-SA 4.0: prohíbe el uso comercial y obliga a compartir las obras derivadas bajo la misma licencia.
+- Solo inglés: la model card declara únicamente el idioma inglés; el rendimiento en castellano no está evaluado.
+- Modelo muy pequeño (237,9M) entrenado con 16.101B tokens: su capacidad de conocimiento factual y de razonamiento complejo es limitada en comparación con modelos de miles de millones de parámetros.
+- Riesgo de alucinación inherente a un modelo de este tamaño y a un corpus mayoritariamente web (fineweb-edu, wikitext); no se documentan mitigaciones.
+- La capacidad de chat es joven: el marco de chat se incorporó solo en los últimos 1B tokens de annealing y el propio autor pide tratarlo como una capacidad incipiente.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar el módulo antes de desplegarlo.
+- La atención CausalSplatHUB es una arquitectura propietaria y poco extendida: no hay soporte en runtimes de inferencia estándar, lo que limita el despliegue a transformers.
+- El experimento comparativo con softmax es de una sola semilla por brazo y el gemelo carece de estabilizadores habituales (sin normalización QK, sin weight decay, sin decaimiento de learning rate), por lo que la ventaja medida refleja estabilidad más que capacidad, según la propia auditoría del autor.
+- No hay datos publicados de benchmarks estándar ni de cuantización, lo que dificulta la comparación objetiva con otros modelos.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/AbstractPhil/mini-beatrix-2s
-- Repositorio de entrenamiento (informes y checkpoints): https://huggingface.co/AbstractPhil/alephllm-mini-beatrix-training
-- Blog con detalles del entrenamiento de mini-beatrix-1: https://huggingface.co/blog/AbstractPhil/beatrix-ft1
-- Código de la arquitectura alephllm: https://github.com/AbstractEyes/alephllm
+- Modelo en Hugging Face: https://huggingface.co/AbstractPhil/mini-beatrix-2s
+- Repositorio de entrenamiento (17 informes de frontera y checkpoints): https://huggingface.co/AbstractPhil/alephllm-mini-beatrix-training
+- Gemelo de control con softmax: https://huggingface.co/AbstractPhil/mini-beatrix-2s-control

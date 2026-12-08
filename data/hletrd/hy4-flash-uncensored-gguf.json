@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/Hy4-flash-Uncensored-GGUF",
   "created_at": "2026-11-28T06:00:21.000Z",
-  "updated_at": "2026-12-07T08:21:05.000Z",
+  "updated_at": "2026-12-08T07:00:27.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 10250,
+  "downloads_30d": 15788,
   "trending_score": 0,
   "parameters": 218938353741,
   "parameters_human": "218.94B",

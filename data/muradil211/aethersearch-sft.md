@@ -2,11 +2,11 @@
 
 ## Resumen
 
-AetherSearch-SFT es un modelo de búsqueda agéntica (agentic search) de 3.000 millones de parámetros, desarrollado por muradil211 como parte del proyecto AetherSearch. Se trata de un fine-tuning del modelo Qwen2.5-3B-Instruct sobre 2.000 trayectorias de búsqueda completas, con el objetivo de que el modelo aprenda a razonar sobre qué información le falta, emitir consultas de búsqueda estructuradas y generar respuestas fundamentadas en la evidencia recuperada.
+AetherSearch-SFT es un ajuste fino supervisado (SFT) del modelo Qwen2.5-3B-Instruct, desarrollado por el usuario muradil211, orientado a construir un agente de busqueda compacto. El modelo aprende a decidir cuando y que consultar antes de responder, emitiendo trazas de razonamiento, peticiones de busqueda y respuestas finales dentro de un protocolo XML propio. No es un servicio de QA autocontenido: el runtime anfitrion debe ejecutar cada consulta y devolver la evidencia recuperada.
 
-El modelo resuelve el problema de la generación aumentada por búsqueda (search-augmented generation) de forma agéntica: en lugar de depender de un pipeline RAG externo que inyecta contexto de forma pasiva, el propio modelo decide cuándo buscar, qué consulta formular y cuándo tiene suficiente evidencia para responder. Esto lo hace relevante para sistemas de respuesta a preguntas, asistentes de investigación y agentes conversacionales que necesitan acceso a información externa actualizada.
+El modelo parte de una arquitectura transformer causal Qwen2 con 3.085.938.688 parametros en BF16 y una ventana de contexto de 32.768 posiciones (las secuencias de entrenamiento se limitaron a 4.096). Se entreno durante una unica epoca sobre 2.600 trayectorias completas de agente, con una mezcla de 600 ejemplos de respuesta directa, 1.025 de busqueda unica y 975 de busqueda multiple.
 
-La arquitectura es un transformer causal de la familia Qwen2, con una ventana de contexto de 32.768 posiciones (aunque el entrenamiento se limitó a secuencias de 4.096 tokens). El modelo está disponible en formato SafeTensors con pesos en BF16, y su licencia no está especificada en la ficha de Hugging Face.
+Su relevancia actual reside en que ofrece un punto de partida reproducible y ligero para experimentar con politicas de busqueda agente y generacion aumentada por recuperacion, con codigo de entrenamiento, checksum del dataset y pruebas de esquema publicados. Es un modelo unicamente en ingles y su licencia no esta declarada en la informacion disponible.
 
 ## Especificaciones tecnicas
 
@@ -14,77 +14,88 @@ La arquitectura es un transformer causal de la familia Qwen2, con una ventana de
 |---|---|
 | Arquitectura | Qwen2 causal language model (transformer decoder-only) |
 | Parametros totales | 3.085.938.688 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 posiciones (entrenamiento limitado a 4.096) |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 posiciones; entrenamiento limitado a 4.096 |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se documentan GGUF/AWQ/GPTQ) |
+| Idiomas soportados | ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | SafeTensors (BF16, dos shards) |
+| Formato de pesos | safetensors (BF16) |
+| Modelo base | Qwen/Qwen2.5-3B-Instruct (revision aa8e72537993ba99e69dfaafa59ed015b17504d1) |
+| Etapa de entrenamiento | SFT de trayectoria completa, una epoca |
+| Tamano del repositorio | 6,2 GB |
+| Descargas / likes | 48 / 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-3B-Instruct, un transformer causal con atención de ventana deslizante y atención completa alternadas, normalización RMSNorm y activación SwiGLU. Sobre esta base, AetherSearch-SFT se entrena mediante una única etapa de supervised fine-tuning (SFT) sobre 2.000 trayectorias de búsqueda completas, de las cuales 1.025 son de búsqueda única y 975 de búsqueda múltiple.
+Se trata de un transformer decoder-only de la familia Qwen2, con atencion causal estandar y sin componentes MoE ni SSM. El ajuste no modifica la arquitectura del modelo base: se aplica un unico estadio de SFT sobre trayectorias completas de agente. El entrenamiento uso una epoca, learning rate 2e-6, scheduler coseno, precision BF16 con TF32, gradient checkpointing, padding dinamico, batch global efectivo de 24 y DeepSpeed ZeRO-3 sobre una topologia de tres workers (batch por dispositivo 1 y acumulacion de gradientes 8). El checkpoint final se exporta como `final_model/`.
 
-El protocolo de entrenamiento define un contrato de supervisión estricto: los tokens del sistema, usuario y pregunta se enmascaran en la pérdida, así como los tramos completos de `<information>...</information>` (la evidencia recuperada). Solo se supervisan los tramos de razonamiento (`thinking`), las consultas de búsqueda (`<search>`) y las respuestas finales (`<answer>`), junto con el token final `<|im_end|>`. Esto fuerza al modelo a aprender a generar consultas de búsqueda y respuestas fundamentadas sin que la evidencia inyectada contribuya directamente a la pérdida.
-
-La receta de entrenamiento es reproducible: una época, tasa de aprendizaje 2e-6 con programación coseno, tamaño de lote global 24, precisión BF16 con TF32, checkpointing de gradientes, padding dinámico y DeepSpeed ZeRO-3. El dataset público `muradil211/AetherSearch_SFT` incluye el checksum SHA-256 de los datos canónicos.
+La innovacion principal esta en el contrato de supervision y el protocolo de interaccion. Se enmascaran los tokens de sistema, usuario y pregunta, asi como los spans completos de informacion recuperada, de modo que la perdida solo se calcula sobre los spans de razonamiento, busqueda y respuesta del asistente, mas el token final de fin de turno. El modelo emite etiquetas think para razonar sobre lo que falta, etiquetas search con la consulta de recuperacion y etiquetas answer con la respuesta final; el runtime debe parsear la consulta, ejecutarla contra un backend de busqueda o RAG, insertar la evidencia como informacion y reanudar la generacion hasta que aparezca la respuesta. El dataset canonico `final_sft_2600.jsonl` tiene SHA-256 `5619896ccc30bfb9d39c2676ec058cb59a0295c31082645153318102da0a7ec8`.
 
 ## Capacidades
 
-- Generación de texto con razonamiento explícito: el modelo emite un bloque de `thinking` antes de decidir si necesita buscar o responder directamente.
-- Búsqueda agéntica: genera consultas de búsqueda estructuradas en formato `<search>consulta</search>` y consume la evidencia devuelta en `<information>...</information>`.
-- Búsqueda múltiple: puede iterar varias veces sobre el bucle de búsqueda si la primera ronda no es suficiente, gracias a las 975 trayectorias multi-búsqueda del entrenamiento.
-- Respuestas fundamentadas en evidencia: el modelo aprende a citar o parafrasear la información recuperada dentro de `<answer>`, reduciendo la probabilidad de alucinación cuando el runtime le proporciona contexto relevante.
-- Protocolo XML propietario: el modelo espera un formato de interacción específico (system, user, assistant con spans de thinking, search, information y answer) que debe preservarse exactamente en producción.
-- Soporte multilingüe: no disponible; el modelo está entrenado únicamente en inglés.
+- Generacion de texto conversacional en ingles con formato de chat del modelo base.
+- Razonamiento previo a la respuesta mediante etiquetas think.
+- Decision autonoma de buscar o responder directamente, segun la mezcla de trayectorias de entrenamiento.
+- Formulacion de consultas de busqueda enfocadas dentro de etiquetas search.
+- Encadenamiento de busquedas multiples cuando la evidencia inicial es insuficiente.
+- Generacion de respuestas fundamentadas en la evidencia recuperada dentro de etiquetas answer.
+- Integracion con backends de recuperacion externos (el modelo no recupera por si mismo).
+- Soporte de tool calling generico y de agentes multi-paso: no disponible como funcion nativa documentada; el unico mecanismo de accion documentado es el protocolo de busqueda XML.
+- Capacidades multilingues: limitadas al ingles.
+- Vision, audio y modo thinking extendido: no disponibles.
 
 ## Casos de uso
 
-- Asistentes de investigación documental: el modelo puede formular consultas de búsqueda sobre una base de conocimiento corporativa, recuperar pasajes relevantes y sintetizar una respuesta con citas, reduciendo el tiempo de revisión manual de documentos.
-- Sistemas de respuesta a preguntas con verificación: en un entorno de atención al cliente, el modelo consulta una base de artículos o FAQs, verifica la información antes de responder y evita inventar políticas o datos no confirmados.
-- Agentes de generación de informes: dado un tema, el modelo decide qué buscar, recopila evidencia de múltiples fuentes y redacta un resumen estructurado, útil para analistas que necesitan informes preliminares.
-- Chatbots con grounding en datos actualizados: al integrarse con un motor de búsqueda web o una API de noticias, el modelo puede responder sobre eventos recientes sin necesidad de reentrenamiento, gracias a su bucle de recuperación.
-- Automatización de soporte técnico de nivel 1: el modelo diagnostica problemas consultando una base de conocimiento técnica, emite consultas de búsqueda específicas y proporciona pasos de resolución basados en la documentación recuperada.
-- Prototipado de pipelines RAG agénticos: por su tamaño compacto (3B) y su protocolo bien definido, sirve como banco de pruebas para investigar estrategias de búsqueda adaptativa, comparando políticas de cuándo buscar frente a responder directamente.
+- Asistente de busqueda documental interna: el modelo decide que consulta lanzar contra un indice corporativo, recibe los fragmentos como evidencia y redacta una respuesta citando lo recuperado. Su ventana de 32K permite mantener varias rondas de evidencia en contexto.
+- Atencion al cliente con base de conocimiento: se conecta a un buscador sobre articulos de soporte; el modelo emite consultas acotadas y responde con la informacion devuelta, reduciendo respuestas inventadas al anclarse en evidencia.
+- Investigacion web asistida: en un pipeline que ejecute las consultas contra un motor de busqueda, el modelo encadena varias busquedas para preguntas que requieren sintetizar fuentes distintas.
+- Generacion de respuestas con trazabilidad: al conservar los spans de busqueda y evidencia en la salida, permite auditar que consultas se hicieron y sobre que pasajes se construyo la respuesta.
+- Prototipado de agentes RAG en entornos con recursos limitados: sus 3B parametros permiten iterar en una sola GPU consumer antes de escalar a un modelo mayor con el mismo protocolo.
+- Evaluacion de recuperadores: al fijar la politica de busqueda, sirve como componente controlado para medir como afecta la calidad del retriever a la respuesta final.
+- Filtrado y enrutamiento de consultas: la rama de respuesta directa permite clasificar preguntas que no necesitan recuperacion, evitando llamadas innecesarias al backend de busqueda.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones específicas de búsqueda. El repositorio de GitHub menciona un directorio de evaluación (`AetherSearch-Eval` en Hugging Face), pero no se proporcionan números concretos en la documentación accesible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en BF16 ocupan aproximadamente 6,2 GB. Con la ventana de contexto máxima de 32.768 tokens, se recomienda al menos 12-16 GB de VRAM para evitar desbordamientos; con secuencias de 4.096 tokens (las usadas en entrenamiento), 8 GB pueden ser suficientes.
-- GPU recomendadas: RTX 3090, RTX 4090, A100 40 GB o superiores. En consumer, una RTX 4070 Ti Super (16 GB) o RTX 4080 (16 GB) pueden ejecutar el modelo con secuencias moderadas.
-- Opciones de despliegue: compatible con Hugging Face Transformers (carga directa con `AutoModelForCausalLM`), vLLM, Text Generation Inference (TGI) y, tras conversión a GGUF, llama.cpp y Ollama.
-- Latencia y throughput estimados: no disponibles. Al ser un modelo de 3B, se espera una latencia de decodificación de decenas de tokens por segundo en GPUs modernas, pero el bucle de búsqueda añade latencia de red y de recuperación que domina el tiempo total de respuesta.
+- VRAM estimada en BF16: en torno a 6,2 GB solo para pesos, mas memoria para KV cache y activaciones; con contexto largo la huella crece de forma apreciable.
+- Cuantizacion a 8 bits: aproximadamente 3,1 GB de pesos; a 4 bits, en torno a 1,6 GB, aunque el autor no publica artefactos cuantizados.
+- GPU recomendadas: A100 o H100 para entrenamiento y servicio de alta concurrencia; L40S o RTX 4090 para inferencia comoda en BF16.
+- GPU consumer: cabe en tarjetas con 12 GB o mas en BF16 y en tarjetas de 8 GB con cuantizacion de 8 o 4 bits, siempre que se genere el artefacto cuantizado.
+- Despliegue: transformers con `device_map="auto"` es la via documentada; vLLM, TGI, llama.cpp y Ollama son compatibles en principio con el formato Qwen2, pero no estan validados en la model card.
+- Latencia y throughput: no disponibles; dependen del backend de recuperacion, que domina la latencia en el bucle de busqueda.
+- Entrenamiento de referencia: DeepSpeed ZeRO-3 sobre tres workers con batch por dispositivo 1 y acumulacion 8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| AetherSearch-SFT | 3,09 B | 32.768 | Búsqueda agéntica (SFT) | no disponible |
-| Qwen2.5-3B-Instruct (base) | 3,09 B | 32.768 | Chat/instrucciones general | Apache 2.0 |
-| AetherSearch (modelo completo) | 3 B | no disponible | Búsqueda agéntica (SFT + DPO + RL) | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AetherSearch-SFT | 3,09B | 32K (entrenado a 4K) | Agente de busqueda con protocolo XML | no disponible | Hugging Face, 48 descargas |
+| Qwen2.5-3B-Instruct | 3,09B | 32K | Chat general con tool calling | Apache 2.0 | Hugging Face, ampliamente usado |
+| Qwen2.5-7B-Instruct | 7,6B | 128K | Chat general, mayor capacidad | Apache 2.0 | Hugging Face |
+| Llama 3.2 3B Instruct | 3,2B | 128K | Chat general multilingue | Llama 3.2 Community License | Hugging Face |
 
-La comparativa directa con otros modelos de búsqueda agéntica de tamaño similar no está disponible en la información proporcionada. Frente a su modelo base, AetherSearch-SFT añade el protocolo de búsqueda estructurada y el entrenamiento en trayectorias, pero pierde parte de la generalidad conversacional de Qwen2.5-Instruct. El proyecto AetherSearch también publica una versión completa entrenada con DPO y reinforcement learning, que probablemente ofrezca mayor robustez, aunque no se detallan sus pesos en esta ficha.
+Frente a su modelo base, AetherSearch-SFT sacrifica generalidad y multilinguesimo a cambio de una politica de busqueda especializada y un formato de salida parseable. Frente a alternativas de mayor tamano, ofrece menor coste de despliegue pero tambien menor capacidad de razonamiento y una unica epoca de ajuste sobre 2.600 ejemplos, lo que limita su robustez fuera de la distribucion de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un runtime externo: el modelo no ejecuta búsquedas por sí mismo; requiere un orquestador que intercepte los spans `<search>`, ejecute la consulta contra un backend de recuperación y devuelva la evidencia en `<information>`. Sin este bucle, el modelo no puede completar su tarea.
-- Entrenamiento limitado: solo 2.000 trayectorias y una única época, lo que puede provocar sobreajuste a los patrones del dataset y menor generalización a dominios o formatos de consulta no vistos.
-- Idioma único: el modelo solo soporta inglés; no es adecuado para despliegues multilingües sin adaptación adicional.
-- Riesgo de alucinación: aunque el entrenamiento enmascara la evidencia en la pérdida, el modelo puede generar respuestas plausibles sin evidencia suficiente si el runtime no devuelve información relevante; no hay garantía de verificación factual.
-- Licencia no especificada: a diferencia del modelo base (Apache 2.0), la licencia de este fine-tuning no está declarada, lo que genera incertidumbre legal para uso comercial.
-- Ventana de contexto teórica vs. práctica: aunque el modelo soporta 32.768 posiciones, el entrenamiento se limitó a 4.096 tokens, por lo que el comportamiento con contextos largos puede degradarse.
-- Sin benchmarks publicados: no hay métricas objetivas que permitan comparar su rendimiento con alternativas; cualquier evaluación debe realizarse de forma independiente.
+- Licencia no declarada: no hay base explicita para uso comercial; conviene contactar con el autor antes de desplegarlo en produccion.
+- Dependencia total del runtime: sin un ejecutor que procese las consultas y devuelva evidencia, el modelo no puede completar el bucle y su utilidad se reduce a respuestas directas.
+- Fragilidad del protocolo: alteraciones en el formato XML de las etiquetas de busqueda, informacion y respuesta pueden romper el parseo.
+- Entrenamiento muy acotado: una epoca sobre 2.600 trayectorias reduce el riesgo de sobreajuste, pero limita la cobertura de dominios y estilos.
+- Solo ingles: no se documenta soporte de otros idiomas y el modelo base no garantiza un comportamiento fiable fuera del ingles tras el ajuste.
+- Riesgo de alucinacion: aunque el entrenamiento incentiva el anclaje en evidencia, el modelo puede responder directamente cuando deberia buscar o ignorar evidencia contradictoria.
+- Sin benchmarks publicados: no hay medicion objetiva de calidad de recuperacion ni de exactitud de respuesta.
+- Ventana efectiva de 4K en entrenamiento: aunque el contexto nativo es de 32K, el comportamiento mas alla de 4.096 tokens no esta validado.
+- Ecosistema minimo: 48 descargas y 1 like indican poca validacion externa; no hay artefactos cuantizados ni integraciones de terceros documentadas.
+- Sesgos: no se documenta ninguna evaluacion de sesgos; hereda los del corpus de Qwen2.5-3B-Instruct y los del dataset de trayectorias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/muradil211/AetherSearch-SFT
-- Dataset de entrenamiento: https://huggingface.co/datasets/muradil211/AetherSearch_SFT
-- Repositorio del proyecto: https://github.com/Muradil-mamat-211/AetherSearch
-- Código de entrenamiento SFT: https://github.com/Muradil-mamat-211/AetherSearch/tree/main/sft
+- Dataset de SFT: https://huggingface.co/datasets/muradil211/AetherSearch_SFT
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Modelo AetherSearch completo: https://huggingface.co/muradil211/AetherSearch
-- Conjunto de evaluación: https://huggingface.co/muradil211/AetherSearch-Eval
-- Despliegue en FriendliAI: https://friendli.ai/models/muradil211/AetherSearch
+- Repositorio del proyecto: https://github.com/Muradil-mamat-211/AetherSearch
+- Codigo de entrenamiento: https://github.com/Muradil-mamat-211/AetherSearch/tree/main/sft

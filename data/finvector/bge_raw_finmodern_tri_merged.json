@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 43,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": 567754752,
   "parameters_human": "567.8M",
@@ -58,8 +58,14 @@
       "task": "Triplet",
       "dataset": "triplet eval",
       "metric": "Cosine Accuracy",
-      "value": 0.9976047873497009
+      "value": 0.9980040192604065
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Trotz, Wegen Merged | PDF - Scribd",
+      "url": "https://www.scribd.com/document/822350826/Trotz-Wegen-Merged",
+      "snippet": "Trotz, Wegen Merged - Free download as PDF File (.pdf) or read online for free. The document contains grammar exercises focused …Read more"
+    }
+  ]
 }

@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Neko Alpha7 SDXL v1 es un adaptador LoRA de tipo personaje (character LoRA) para Stable Diffusion XL, publicado por el usuario Nekodeus en Hugging Face. El adaptador se entrena sobre `stabilityai/stable-diffusion-xl-base-1.0` y está diseñado para generar imágenes fotorrealistas de una persona concreta (identificada como Chris Evans en la model card) mediante el token de activación `alpha7`. No es un modelo de lenguaje, sino un módulo de difusión para generación de imágenes texto-a-imagen.
+Neko alpha7 SDXL v1 es un LoRA (Low-Rank Adaptation) de personaje entrenado sobre Stable Diffusion XL Base 1.0, publicado por el usuario Nekodeus. No es un modelo de lenguaje ni un modelo fundacional: es un adaptador de bajo rango que se carga sobre el checkpoint base de SDXL para especializar la generacion de imagenes hacia un sujeto concreto, en este caso el actor Chris Evans, activado mediante el token de disparo `alpha7`.
 
-El modelo resuelve un problema muy acotado: la personalización de un modelo de difusión base para reproducir de forma consistente el rostro de un sujeto concreto a partir de un conjunto reducido de imágenes (~100). Con un tamaño de repositorio de 0,2 GB y una dimensión de red de 8, el LoRA es extremadamente ligero y se puede cargar sobre el pipeline SDXL estándar sin reentrenar el modelo base.
+El adaptador resuelve un problema acotado y muy comun en el ecosistema de difusion: conseguir consistencia visual de una identidad facial concreta a lo largo de multiples generaciones sin reentrenar el modelo completo. Con un repositorio de apenas 0,2 GB y unas 40 descargas en el momento de la consulta, se trata de un artefacto de nicho, orientado a experimentacion y a la generacion de retratos fotorrealistas a 1024 px.
 
-Su relevancia es limitada pero práctica: sirve como ejemplo de pipeline de entrenamiento de character LoRAs de bajo coste (GPU P100 de Kaggle, 1500 pasos, 8-bit Adam) y como componente reutilizable dentro de flujos de generación de imágenes con ComfyUI o diffusers. La licencia Apache 2.0 facilita su uso y redistribución, aunque el contenido generado puede estar sujeto a consideraciones de derechos de imagen.
+La relevancia tecnica es limitada pero ilustrativa: documenta un flujo de entrenamiento completamente offline sobre GPUs gratuitas de Kaggle (NVIDIA P100), con un dataset pequeno y curado, lo que lo convierte en un ejemplo reproducible de como construir LoRAs de personaje con recursos minimos. Su licencia Apache 2.0 y su integracion directa con diffusers y ComfyUI facilitan su evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre Stable Diffusion XL (UNet transformer + VAE + text encoders CLIP) |
-| Parametros totales | no disponible (dimensión de red 8/8; tamaño del repo 0,2 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de difusión texto-a-imagen; resolución nativa 1024x1024) |
-| Tipos de cuantizacion | no disponible (pesos LoRA en safetensors; el modelo base admite fp16/fp32) |
-| Idiomas soportados | no disponible (prompts en inglés en los ejemplos de la model card) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre Stable Diffusion XL Base 1.0 (UNet con atencion cruzada, VAE y dos text encoders) |
+| Parametros totales | No disponible (el repositorio ocupa 0,2 GB; el adaptador se distribuye como `alpha7.safetensors`) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo text-to-image; la ventana efectiva la determina el limite de 77 tokens por bloque del text encoder de SDXL) |
+| Tipos de cuantizacion | No disponible de forma explicita; el ejemplo oficial usa `torch.float16`. El ecosistema SDXL admite fp16, fp32 y cuantizaciones de UNet para VRAM reducida |
+| Idiomas soportados | No disponible (las prompts del ejemplo estan en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`alpha7.safetensors`) |
+| Formato de pesos | safetensors (`alpha7.safetensors`), cargable via `diffusers` y ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango bajo (network dim 8, alpha 8) aplicado sobre el modelo base Stable Diffusion XL 1.0. SDXL es un modelo de difusión latente con un UNet de mayor tamaño que SD 1.5, doble text encoder (CLIP ViT-L y CLIP ViT-bigG) y un VAE que opera a 1024x1024 píxeles nativos. El LoRA inyecta matrices de bajo rango en las capas del UNet para adaptar la generación al sujeto objetivo sin modificar los pesos del modelo base.
+El adaptador se entrena sobre `stabilityai/stable-diffusion-xl-base-1.0`, un modelo de difusion latente con UNet y atencion cruzada que opera a 1024 px. El LoRA inyecta matrices de bajo rango en las capas del UNet, con una dimension de red y alpha de 8/8 en la mayoria de conjuntos y 16/16 en algunos, lo que mantiene el numero de parametros entrenables muy bajo respecto al checkpoint base.
 
-El entrenamiento se realizó con 1500 pasos a resolución 1024, learning rate 1e-4, optimizador AdamW de 8 bits con batch 2, y xformers, sobre una GPU NVIDIA P100 de Kaggle en modo offline. El dataset consta de aproximadamente 100 imágenes de Chris Evans verificadas facialmente con OpenCV y etiquetadas con un caption uniforme (`a photo of alpha7 person`). No se documenta uso de RLHF, DPO ni técnicas de preferencia; es un ajuste supervisado puro sobre pares imagen-texto.
+El entrenamiento se realizo con 1500 pasos, resolucion 1024, learning rate 1e-4, optimizador Adafactor con batch 2 y atencion sdpa, sobre una NVIDIA P100 de Kaggle en modo completamente offline y sin tokens de API. El dataset consta de aproximadamente 100 imagenes curadas de Chris Evans, verificadas facialmente con OpenCV y etiquetadas con un caption uniforme del tipo "a photo of alpha7 person". El dataset publico asociado es `nekodeus/alpha7-chris-evans`. No se documenta uso de RLHF, DPO ni tecnicas de destilacion; el pipeline es el clasico de fine-tuning supervisado de LoRA para difusion.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen fotorrealistas de un sujeto concreto mediante el token `alpha7`.
-- Personalización de personaje: reproduce el rostro del sujeto entrenado en distintos prompts de escena, iluminación y estilo.
-- Compatible con el pipeline `StableDiffusionXLPipeline` de diffusers mediante `load_lora_weights`.
-- Compatible con ComfyUI mediante nodo LoRA loader y el token `alpha7` en el prompt.
-- Resolución nativa de 1024x1024 píxeles.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
-- No dispone de modo thinking, visión ni audio.
+- Generacion text-to-image de retratos y escenas del sujeto `alpha7` a 1024x1024 px sobre SDXL Base 1.0.
+- Control de identidad facial mediante el token de disparo `alpha7`, combinable con modificadores de estilo, iluminacion y encuadre en la prompt.
+- Integracion con el ecosistema diffusers mediante `load_lora_weights` y con ComfyUI mediante nodo LoRA loader.
+- Composicion con otros LoRAs y con el checkpoint base, al ser un adaptador independiente.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking: es un modelo generativo de imagenes, no de lenguaje.
+- No dispone de capacidades de vision de entrada, audio ni video.
+- Capacidades multilingues no documentadas; los ejemplos oficiales usan prompts en ingles.
 
 ## Casos de uso
 
-- Generación de retratos de personaje consistentes: usar `alpha7` junto con prompts de iluminación y encuadre para obtener variaciones fotorrealistas del sujeto en estudios de fotografía sintética.
-- Creación de storyboards y previsualización: integrar el LoRA en un pipeline diffusers para generar frames con un personaje recurrente en secuencias narrativas.
-- Prototipado de personajes para videojuegos o cómics: generar hojas de personaje con distintas expresiones y ángulos usando el token de activación como ancla de identidad.
-- Pruebas de concepto de personalización de difusión: servir como referencia de bajo coste para evaluar la viabilidad de character LoRAs en flujos internos antes de invertir en entrenamientos mayores.
-- Composición en ComfyUI: encadenar el LoRA con nodos de ControlNet o img2img para mantener la identidad del sujeto en ediciones controladas.
-- Investigación sobre sesgos y derechos de imagen: analizar cómo los LoRAs de personajes reales reproducen rostros y qué salvaguardas son necesarias antes de publicar contenido.
-- Docencia y demostraciones: ejemplo didáctico de entrenamiento LoRA con dataset pequeño, caption uniforme y hardware consumer/cloud de gama baja.
+- Generacion de retratos fotorrealistas de personaje: cargando el LoRA sobre SDXL Base a 1024 px con el token `alpha7` se obtienen retratos con identidad consistente, util para pruebas de concepto de character design.
+- Storyboarding y previsualizacion: generar multiples encuadres del mismo sujeto para secuencias narrativas o mockups, apoyandose en la consistencia que aporta el token de disparo.
+- Prototipado de assets para videojuegos o medios interactivos: variaciones de un personaje concreto antes de encargar arte final, con coste de computo bajo al ser un adaptador de 0,2 GB.
+- Investigacion sobre LoRA de identidad: servir como caso reproducible de entrenamiento offline en GPUs gratuitas para estudiar el efecto de la dimension de red (8 vs 16) y del numero de pasos en la fidelidad facial.
+- Evaluacion comparativa de pipelines de difusion: probar el mismo LoRA en diffusers, ComfyUI y otras herramientas para medir diferencias de calidad y latencia.
+- Fines educativos y demos de text-to-image: ejemplo didactico de como un adaptador de bajo rango modifica el comportamiento de un checkpoint base sin reentrenarlo.
+- Composicion con otros adaptadores: combinar con LoRAs de estilo o iluminacion para explorar variaciones esteticas manteniendo la identidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, similitud facial) ni comparaciones numericas con otros LoRAs de personaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el LoRA en sí ocupa ~0,2 GB; el pipeline SDXL base en fp16 requiere aproximadamente 8-10 GB de VRAM para 1024x1024.
-- GPU recomendadas: NVIDIA RTX 3090/4090 (24 GB), A100 (40/80 GB) o H100 para lotes grandes; el entrenamiento documentado se hizo en una P100 de Kaggle (16 GB).
-- Cabe en GPU consumer: sí, en RTX 3060 12 GB o superiores con fp16 y optimizaciones (xformers, attention slicing); en 8 GB puede requerir offloading o resolución reducida.
-- Opciones de despliegue: diffusers (`StableDiffusionXLPipeline` + `load_lora_weights`), ComfyUI (nodo LoRA loader), Automatic1111/Forge con soporte SDXL, y otros frontends compatibles con safetensors.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del hardware y de los pasos de muestreo configurados.
+- VRAM estimada para inferencia: el checkpoint base SDXL en fp16 requiere aproximadamente 8-10 GB de VRAM; el LoRA anade un consumo marginal (el repositorio ocupa 0,2 GB).
+- GPU recomendadas: NVIDIA A100, H100 o RTX 4090 para generacion rapida a 1024 px; RTX 3090 y RTX 4080 tambien son adecuadas.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en fp16; con 6 GB puede requerir cuantizacion del UNet u offloading.
+- Opciones de despliegue: diffusers (ejemplo oficial), ComfyUI (nodo LoRA loader), Automatic1111/Forge y otras interfaces compatibles con SDXL y LoRA.
+- Latencia y throughput estimados: no disponibles. El entrenamiento se realizo en una NVIDIA P100 de Kaggle, pero no se documentan tiempos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Tipo | Parametros / tamaño | Contexto / resolución | Licencia | Disponibilidad |
+| Modelo | Tipo | Base | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Nekodeus/neko-alpha7-sdxl-v1 | SDXL 1.0 | LoRA de personaje | dim 8/8, repo 0,2 GB | 1024x1024 | Apache 2.0 | Hugging Face (0 descargas) |
-| Nekodeus/neko-hollywood-alpha-sdxl-v1 | SDXL 1.0 | LoRA de personaje (serie) | no disponible | 1024x1024 | no disponible | Hugging Face |
-| Nekodeus/neko-hollywood-alpha-sd15-v1 | SD 1.5 | LoRA de personaje (serie) | no disponible | 512x512 (SD 1.5) | no disponible | Hugging Face |
-| stabilityai/stable-diffusion-xl-base-1.0 | — | Modelo base de difusión | ~3,5B (UNet + text encoders) | 1024x1024 | CreativeML Open RAIL++-M | Hugging Face |
+| Neko alpha7 SDXL v1 | LoRA de personaje | SDXL Base 1.0 | No disponible (repo 0,2 GB) | No aplica | Apache 2.0 | Hugging Face, 40 descargas |
+| Nekodeus/neko-hollywood-alpha-sdxl-v1 | LoRA de personaje (serie Hollywood) | SDXL | No disponible | No aplica | No disponible en la informacion | Hugging Face |
+| Nekodeus/neko-hollywood-alpha-sd15-v1 | LoRA de personaje (serie Hollywood) | SD 1.5 | No disponible | No aplica | No disponible en la informacion | Hugging Face |
+| stabilityai/stable-diffusion-xl-base-1.0 | Modelo base text-to-image | — | No disponible | No aplica | OpenRAIL++-M | Hugging Face |
+
+No se dispone de datos de rendimiento comparado ni de benchmarks que permitan una comparacion cuantitativa con otros LoRAs de personaje.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado sobre un único sujeto; no generaliza a otras identidades ni a estilos artísticos amplios.
-- Dataset de ~100 imágenes con caption uniforme: riesgo de sobreajuste y de baja diversidad en poses, expresiones e iluminación.
-- Posible reproducción de sesgos presentes en las imágenes de entrenamiento (edad, género, etnia, encuadre).
-- Riesgo de generar imágenes no fieles al sujeto real (alucinación visual) en prompts alejados del dominio de entrenamiento.
-- Uso de la imagen de una persona real: la licencia Apache 2.0 cubre los pesos, pero no exime de obligaciones sobre derechos de imagen, publicidad o privacidad en la jurisdicción de uso.
-- Sin datos de benchmarks ni evaluaciones de calidad objetivas; no se recomienda para producción sin validación previa.
-- Idiomas soportados no documentados; los ejemplos de la model card usan prompts en inglés.
-- Repositorio con 0 descargas y 0 likes: sin evidencia de uso comunitario ni validación externa.
-- No es un modelo de lenguaje: no admite tool calling, agentes ni razonamiento multi-paso.
+- Dataset muy pequeno (~100 imagenes) y caption uniforme, lo que puede limitar la variedad de poses, expresiones e iluminaciones y favorecer el sobreajuste a los encuadres del set de entrenamiento.
+- Riesgo de sesgo hacia la apariencia concreta del sujeto y hacia las condiciones de las imagenes de entrenamiento; no se documentan evaluaciones de sesgo.
+- Riesgo de alucinacion visual: el modelo puede generar rasgos faciales inconsistentes o artefactos en angulos no vistos durante el entrenamiento.
+- Limitacion de idioma: los ejemplos oficiales usan prompts en ingles; el comportamiento con prompts en castellano no esta documentado.
+- El uso de la identidad de una persona real plantea consideraciones de derechos de imagen y de consentimiento que la licencia Apache 2.0 no resuelve por si sola; conviene revisar la normativa aplicable antes de un uso comercial.
+- La licencia Apache 2.0 del adaptador no exime de cumplir la licencia del modelo base (OpenRAIL++-M de SDXL), que impone restricciones de uso adicionales.
+- Al ser un LoRA, la calidad final depende del checkpoint base y de la configuracion del sampler, los pasos y el CFG; no se documentan ajustes recomendados.
+- No apto para tareas de lenguaje, razonamiento, codigo o agentes: es exclusivamente un modelo de generacion de imagenes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Nekodeus/neko-alpha7-sdxl-v1
+- Hugging Face del modelo: https://huggingface.co/Nekodeus/neko-alpha7-sdxl-v1
 - Modelo base: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
-- Dataset de entrenamiento: https://huggingface.co/nekodeus/alpha7-chris-evans
-- Serie Hollywood alpha (SD1.5): https://huggingface.co/Nekodeus/neko-hollywood-alpha-sd15-v1
-- Serie Hollywood alpha (SDXL): https://huggingface.co/Nekodeus/neko-hollywood-alpha-sdxl-v1
-- Librería diffusers: https://github.com/huggingface/diffusers
-- ComfyUI: https://github.com/comfyanonymous/ComfyUI
+- Dataset de entrenamiento: https://huggingface.co/datasets/nekodeus/alpha7-chris-evans
+- Serie Hollywood SDXL: https://huggingface.co/Nekodeus/neko-hollywood-alpha-sdxl-v1
+- Serie Hollywood SD1.5: https://huggingface.co/Nekodeus/neko-hollywood-alpha-sd15-v1

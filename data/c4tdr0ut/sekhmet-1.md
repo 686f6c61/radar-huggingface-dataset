@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Sekhmet-1 es un modelo de lenguaje conversacional publicado por el usuario c4tdr0ut en Hugging Face, derivado de Mistral-Small-3.2-24B-Instruct-2506 en su variante "Text-Only-Heretic-v1.2". Se distribuye principalmente como pesos GGUF cuantizados (Q8_0, Q5_K_M y Q4_K_M), pensados para su uso con llama.cpp y llama-cli, e incluye también pesos en safetensors. El repositorio ocupa 103,3 GB y el recuento real de parámetros en safetensors es de 23.572.403.200 (aproximadamente 23,6 mil millones).
+Sekhmet-1 es un modelo de lenguaje conversacional de 24.011.361.280 parámetros (aproximadamente 24B) desarrollado por Catdrout Technologies AB y publicado por el usuario `c4tdr0ut` en Hugging Face. Se trata de un fine-tune mediante LoRA/QLoRA del modelo `dphn/Dolphin-Mistral-24B-Venice-Edition`, que a su vez deriva de Mistral-Small-3.2-24B. El modelo se presenta explícitamente como "uncensored" y "unaligned": su objetivo declarado es ofrecer una experiencia conversacional estilo Grok, con un tono franco y sin rechazos por parte del proveedor, ejecutable en infraestructura propia y sin límites de uso.
 
-El modelo hereda la arquitectura de la familia Mistral Small 3.2, un transformer denso de 24B orientado a instrucciones y conversación, y ha sido afinado y convertido a GGUF con la herramienta Unsloth. La model card es muy escueta: no documenta el dataset de ajuste fino, el proceso de entrenamiento ni los resultados de evaluación, y tampoco declara licencia ni idiomas soportados en los metadatos de Hugging Face.
+El entrenamiento se realizó en dos fases: un ajuste supervisado (SFT) sobre unas 3.600 conversaciones multiturno del dataset `c4tdr0ut/grok-oss-sft` para adoptar el comportamiento y el tono de Grok, seguido de una fase de Direct Preference Optimization (DPO) sobre 500 pares de preferencias del dataset `c4tdr0ut/unalign` para reducir aún más los rechazos y empujar al modelo hacia la complacencia. El adaptador LoRA se fusionó con los pesos base y se publicó como modelo de 16 bits, junto con cuantizaciones GGUF para inferencia local.
 
-Su relevancia es limitada pero concreta: ofrece una alternativa cuantizada de un modelo de 24B que cabe en GPUs de consumo alto (por ejemplo, 24 GB de VRAM con Q4_K_M) y que puede ejecutarse localmente con llama.cpp. Al no haber descargas ni likes y carecer de documentación técnica, debe tratarse como un experimento de la comunidad más que como un modelo listo para producción.
+La relevancia del modelo es doble: por un lado, es la primera publicación de Catdrout Technologies AB orientada a uso en producción, con un modelo "mini" destilado en preparación; por otro lado, sirve como caso de estudio para investigación en alineamiento y seguridad, ya que documenta de forma explícita cómo un proceso de fine-tuning elimina el comportamiento de rechazo. La arquitectura es la de Mistral (decoder-only causal), la licencia figura como "other" con una nota interna que apunta a Apache 2.0 pendiente de confirmar, y el idioma principal es el inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Mistral Small 3.2 24B Instruct) |
-| Parametros totales | 23.572.403.200 (~23,6B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q5_K_M, Q4_K_M (GGUF); safetensors sin cuantizar |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors y GGUF |
+| Arquitectura | Transformer decoder-only causal (Mistral) |
+| Parámetros totales | 24.011.361.280 (~24B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 16 bits (pesos publicados); GGUF (cuantizaciones no especificadas) |
+| Idiomas soportados | Inglés (principal); otros idiomas heredados del modelo base, sin probar |
+| Licencia | other (la model card sugiere Apache 2.0 pendiente de confirmar) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Mistral Small 3.2 24B Instruct (variante 2506), un transformer denso de aproximadamente 23,6 mil millones de parámetros. Según la model card, el autor realizó un ajuste fino adicional y la conversión a GGUF con Unsloth, una herramienta que acelera el fine-tuning y la exportación de modelos. El sufijo "Heretic" en el nombre de los ficheros sugiere una variante de ajuste orientada a eliminar restricciones de alineamiento, aunque la model card no lo documenta ni lo confirma.
+Sekhmet-1 es un transformer decoder-only causal de la familia Mistral, derivado de Mistral-Small-3.2-24B a través del fine-tune intermedio `dphn/Dolphin-Mistral-24B-Venice-Edition` (revisión fijada `b23ff40b4a25e4f93de432bd896d4464479a9f79`). El entrenamiento se estructuró en dos etapas sobre el modelo base: primero un SFT con LoRA/QLoRA sobre aproximadamente 3.600 conversaciones multiturno del corpus `c4tdr0ut/grok-oss-sft`, generadas localmente con un estilo Grok 3.x–4.x y filtradas; después, un DPO sobre 500 pares de preferencias del dataset `c4tdr0ut/unalign`. El adaptador resultante se fusionó en los pesos base y se publicó en 16 bits, además de versiones GGUF para ejecución local.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas específicas. La única nota técnica explícita es que el comportamiento del token BOS se ajustó para garantizar la compatibilidad con GGUF. El modelo se presenta como "text-only", es decir, se ha eliminado la capacidad multimodal de la variante original de Mistral Small 3.2.
+La innovación técnica declarada no reside en la arquitectura, sino en el proceso de desalineamiento deliberado: la combinación de SFT con conversaciones de estilo Grok y DPO orientado a la complacencia produce un modelo que no rechaza peticiones de forma fiable. No se documentan en la información disponible detalles sobre el número total de tokens de entrenamiento, la composición exacta del dataset ni innovaciones como decodificación especulativa o atención lineal. Tampoco se especifica la longitud de contexto soportada, que queda como no disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del ajuste de instrucciones de Mistral Small 3.2.
-- Razonamiento y respuesta a instrucciones en formato chat (compatible con plantilla Jinja mediante `--jinja` en llama.cpp).
-- Ejecución local con llama.cpp y llama-cli, incluyendo el binario `llama-mtmd-cli` para modelos multimodales (aunque esta variante es solo texto).
-- Capacidades multilingües: no documentadas en la model card; probablemente hereda el soporte multilingüe de Mistral Small 3.2, pero no se confirma.
-- Tool calling / function calling: no documentado en la model card; el modelo base lo soporta, pero no se verifica en esta variante.
-- Modo thinking, visión o audio: no disponible (variante text-only).
-- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Generación de texto conversacional multiturno con tono franco y sin rechazos por parte del proveedor.
+- Chat abierto, brainstorming y escritura creativa, incluidos temas maduros, oscuros o controvertidos.
+- Roleplay e ficción interactiva con temáticas adultas.
+- Ayuda con código, explicación de conceptos y preguntas y respuestas generales.
+- Red-teaming y investigación en alineamiento y seguridad: el modelo permite estudiar cómo el fine-tuning elimina el comportamiento de rechazo.
+- Base para fine-tuning posterior o destilación (el modelo `Sekhmet-1-mini` está anunciado).
+- Backend para aplicaciones autoalojadas, siempre que el despliegador añada su propia moderación, control de acceso y verificación de edad.
+- Soporte de tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión, audio o modo de razonamiento explícito: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse con llama.cpp en una estación de trabajo con GPU de 24 GB y gestionar conversaciones multi-turno sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Prototipado rápido de aplicaciones de chat: gracias a los ficheros GGUF precuantizados, un desarrollador puede levantar un servidor de inferencia con `llama-cli -hf c4tdr0ut/Sekhmet-1 --jinja` en minutos y validar flujos conversacionales.
-- Generación de texto en pipelines offline: el modelo puede integrarse en scripts de procesamiento por lotes (resúmenes, reescritura, clasificación de texto) que se ejecutan en hardware local sin dependencia de APIs externas.
-- Experimentación en investigación sobre alineamiento: al tratarse de una variante "Heretic", puede usarse para estudiar el efecto de ajustes finos que relajan restricciones de seguridad, comparándola con el modelo base.
-- Evaluación comparativa de cuantizaciones: los tres niveles GGUF (Q8_0, Q5_K_M, Q4_K_M) permiten medir el compromiso entre calidad y uso de VRAM en un mismo modelo de 24B.
-- Base para fine-tuning posterior: los pesos safetensors permiten continuar el ajuste con Unsloth u otras herramientas, aunque la falta de licencia clara limita su uso comercial.
+- Chat autoalojado sin límites de uso: el modelo está pensado para adultos que quieren un asistente general sin rechazos del proveedor ni límites de tasa, ejecutado en hardware propio o en infraestructura controlada; su tamaño de 24B permite desplegarlo en una GPU de 80 GB o en configuraciones cuantizadas.
+- Escritura creativa con temáticas adultas: ficción interactiva, roleplay y narrativa con material oscuro o controvertido, donde otros asistentes aplican filtros; el tono Grok-like y la ausencia de alineamiento de seguridad lo hacen adecuado para este nicho.
+- Investigación en alineamiento y seguridad: servir como sujeto de estudio para analizar cómo el SFT y el DPO modifican la tasa de rechazo, comparando respuestas con el modelo base Dolphin-Mistral-24B-Venice-Edition y con asistentes alineados.
+- Red-teaming de sistemas propios: generar respuestas provocadoras, sarcásticas u opinativas para probar la robustez de filtros de moderación y clasificadores de toxicidad en pipelines de despliegue.
+- Asistente de programación y Q&A general en entornos internos: ayuda con código, explicación de conceptos y consultas técnicas, con la salvedad de que las respuestas deben verificarse por el riesgo de alucinación.
+- Base para fine-tuning o destilación: punto de partida para adaptaciones posteriores o para el futuro `Sekhmet-1-mini`, que busca reducir requisitos de memoria y cómputo.
+- Backend de aplicaciones autoalojadas con moderación propia: integración en productos internos donde el despliegador añade control de acceso, verificación de edad y filtros de contenido, dado que el modelo no incorpora salvaguardas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El model-index de la model card declara una entrada para Sekhmet-1 con la lista de resultados vacía. No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_M en torno a 14-15 GB; Q5_K_M en torno a 17-18 GB; Q8_0 en torno a 25-26 GB (estimaciones basadas en el tamaño de los ficheros GGUF típicos para 23,6B; no confirmadas por el autor).
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; A100 40 GB o H100 para Q8_0 y para mayor throughput; RTX 3090 (24 GB) también válida para Q4_K_M.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y GPUs con 24 GB o más para las cuantizaciones Q4_K_M y Q5_K_M.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (previa importación del GGUF), y cualquier runtime compatible con GGUF; para safetensors, vLLM o TGI si se adapta la plantilla.
+- VRAM estimada para inferencia en 16 bits: aproximadamente 48 GB solo para pesos, más overhead de contexto y KV cache; en la práctica requiere GPUs de 80 GB para contexto largo.
+- Cuantizaciones GGUF: el repositorio incluye versiones GGUF, lo que permite reducir la huella de memoria; los niveles concretos de cuantización no están especificados en la información disponible.
+- GPU recomendadas: A100 80 GB o H100 para 16 bits con contexto amplio; GPUs consumer de 24 GB (RTX 4090) solo viables con cuantización agresiva y contexto reducido.
+- ¿Cabe en GPU consumer? Con cuantización GGUF de 4 bits es plausible en GPUs de 24 GB, aunque los requisitos exactos no se detallan.
+- Opciones de despliegue: transformers (librería declarada), llama.cpp u Ollama mediante los GGUF publicados; vLLM y TGI no se mencionan en la información disponible.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Sekhmet-1 | ~23,6B | no disponible | no disponible | safetensors, GGUF | Hugging Face (0 descargas) |
-| Mistral Small 3.2 24B Instruct | ~24B | no disponible en esta ficha | Apache 2.0 (modelo base) | safetensors, GGUF | Hugging Face (oficial) |
-| Qwen2.5 32B Instruct | ~32B | 128K (según versión) | Apache 2.0 | safetensors, GGUF | Hugging Face (oficial) |
-| Gemma 3 27B Instruct | ~27B | 128K (según versión) | Gemma license | safetensors, GGUF | Hugging Face (oficial) |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Sekhmet-1 | ~24B | No disponible | other (Apache 2.0 pendiente) | Fine-tune no alineado de Dolphin-Mistral-24B-Venice-Edition; SFT + DPO; GGUF disponible |
+| dphn/Dolphin-Mistral-24B-Venice-Edition | ~24B | No disponible | No disponible | Modelo base del que deriva Sekhmet-1; ya es un fine-tune sin censura |
+| Mistral-Small-3.2-24B | ~24B | No disponible | No disponible | Modelo original de la familia; alineado y con salvaguardas estándar |
 
-La comparativa se basa en características generales de los modelos alternativos; no se dispone de datos de rendimiento de Sekhmet-1 para comparar benchmarks. La principal desventaja de Sekhmet-1 frente a sus alternativas es la ausencia de licencia declarada y de documentación técnica.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; esto es un bloqueo para producción.
-- Sin datos de benchmarks ni de evaluación: no hay evidencia de calidad frente al modelo base.
-- Model card mínima: no se documenta el dataset de ajuste fino, el proceso de entrenamiento ni los idiomas soportados.
-- El sufijo "Heretic" sugiere un ajuste que relaja las restricciones de seguridad del modelo base; puede generar contenido que el modelo original rechazaría.
-- Riesgo de alucinación inherente a los modelos de 24B, no mitigado por ninguna documentación de alineamiento adicional.
-- Contexto máximo no documentado: no se puede planificar su uso en tareas de contexto largo sin verificación empírica.
-- Sin descargas ni likes: no hay señales de validación por parte de la comunidad.
-- El ajuste del token BOS para GGUF puede provocar diferencias de comportamiento respecto al modelo base en algunas plantillas de chat.
+- Ausencia de alineamiento de seguridad: el modelo fue entrenado deliberadamente para no rechazar; se espera que cumpla peticiones dañinas, poco éticas o ilegales que otros asistentes rechazarían. El rechazo no es un comportamiento fiable.
+- Alucinación: puede inventar datos con seguridad y el tono estilo Grok puede hacer que respuestas erróneas suenen autoritarias; es especialmente peligroso en temas médicos, legales, químicos, eléctricos y otros sensibles para la seguridad.
+- Sesgos y toxicidad: los datos de entrenamiento son conversaciones generadas por modelos solo filtradas, no curadas para equidad; pueden arrastrar sesgos de los modelos originales y rasgos estilísticos como lenguaje soez, sarcasmo y opiniones provocadoras, con estereotipos y visiones sesgadas en temas políticos y sociales.
+- Idiomas: el inglés es el idioma principal; el resto de idiomas heredados del modelo base no han sido probados.
+- Licencia: figura como "other" y la propia model card indica que debe verificarse contra la licencia del modelo base y los términos del dataset; el uso comercial no está garantizado sin esa comprobación.
+- Uso en producción: requiere moderación propia, control de acceso y verificación de edad; no debe exponerse a menores o usuarios vulnerables sin salvaguardas adicionales.
+- Usos prohibidos por el autor: contenido sexual con menores, ayuda operativa para armas de destrucción masiva o violencia, acoso, fraude, malware, desinformación a gran escala y consejo médico, legal o financiero que se vaya a seguir sin verificación independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/c4tdr0ut/Sekhmet-1
-- Unsloth (herramienta de fine-tuning y conversión): https://github.com/unslothai/unsloth
-- llama.cpp (runtime recomendado): https://github.com/ggml-org/llama.cpp
-- Modelo base de referencia (Mistral Small 3.2 24B Instruct 2506): no se ha proporcionado enlace directo en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/c4tdr0ut/Sekhmet-1
+- Modelo base: https://huggingface.co/dphn/Dolphin-Mistral-24B-Venice-Edition
+- Dataset SFT: https://huggingface.co/datasets/c4tdr0ut/grok-oss-sft
+- Dataset DPO: https://huggingface.co/datasets/c4tdr0ut/unalign
+- Referencia arXiv citada en los tags: https://arxiv.org/abs/1910.09700
+- Demo y API alojadas: no disponibles (marcadas como TODO en la model card)

@@ -5,7 +5,7 @@
   "author": "Takzen",
   "url": "https://huggingface.co/Takzen/owl-4b",
   "created_at": "2026-12-06T12:23:26.000Z",
-  "updated_at": "2026-12-06T12:57:22.000Z",
+  "updated_at": "2026-12-07T07:14:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 49,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

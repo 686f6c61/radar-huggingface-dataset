@@ -2,124 +2,120 @@
 
 ## Resumen
 
-`autonomous-rally-ppo` es un agente de aprendizaje por refuerzo entrenado con PPO (Proximal Policy Optimization) mediante la librería Stable-Baselines3, desarrollado por Kevinnieto0001 como proyecto final de MLOps de la Universidad Externado de Colombia. El modelo resuelve una tarea de conducción autónoma en un simulador de rally: completar una vuelta a un circuito de 1 048,6 m inspirado en Mónaco, pasando seis checkpoints en orden y operando bajo condiciones meteorológicas variables (seco, lluvia, llovizna, diluvio) y perturbaciones de sensores y de pista.
+`autonomous-rally-ppo` es un agente de aprendizaje por refuerzo entrenado con PPO (Proximal Policy Optimization) mediante la librería Stable-Baselines3 sobre un entorno propio de conducción autónoma denominado `AutonomousRally-v0`. Lo desarrolla el usuario Kevinnieto0001 como proyecto final de MLOps de la Universidad Externado de Colombia. El agente debe completar una vuelta a un circuito de 1 048,6 m inspirado en Mónaco, pasando seis checkpoints en orden, en condiciones de seco, lluvia y perturbaciones de sensores y de pista.
 
-No se trata de un modelo de lenguaje ni de un transformer generativo, sino de una política neuronal compacta que mapea una observación de 24 valores a una acción de control continua. Su relevancia es fundamentalmente metodológica: documenta un pipeline completo de MLOps con versionado por etiquetas de git, registro en MLflow, hashes SHA-256 de los artefactos y una evaluación sobre un conjunto de test reservado de 100 semillas no presentes en el repositorio de entrenamiento.
+No es un modelo de lenguaje ni un transformer generativo: es una política neuronal que mapea una observación de 24 valores a una acción de control continua. Su relevancia es metodológica, no de escala: documenta un pipeline completo de MLOps (entrenamiento en GitHub Actions, versionado con etiquetas de git, registro de runs en MLflow, hash SHA-256 de los pesos y un test reservado de 100 semillas ejecutado una sola vez). La versión publicada como recomendada es `ppo-modelo-v6-pistas-s1`, que se entrenó en tres pistas (Mónaco, Bosque y Puerto) para evitar el sobreajuste a un único trazado.
 
-El repositorio tiene un tamaño de 0,0 GB (artefacto `modelo.zip` de pesos de Stable-Baselines3), 74 descargas y 0 likes en el momento de la consulta. La versión recomendada es `v5-s1` (etiqueta de git `modelo-v5-s1`), con versiones anteriores disponibles bajo las etiquetas `v1`, `v2` y `v4`.
+El repositorio ocupa 0,0 GB, acumula 44 descargas y no declara licencia ni idiomas, algo coherente con un artefacto de política de control y no con un modelo multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal de aprendizaje por refuerzo (PPO, Stable-Baselines3); topología de capas no disponible |
+| Arquitectura | Política neuronal de aprendizaje por refuerzo (PPO, Stable-Baselines3); topología de la red no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica; observación de 24 valores por paso |
-| Tipos de cuantizacion | no disponible (pesos en `modelo.zip` de Stable-Baselines3) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en `modelo.zip` de Stable-Baselines3, sin variantes GGUF ni cuantizadas) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
 | Licencia | no disponible |
-| Formato de pesos | `modelo.zip` (formato nativo de Stable-Baselines3) |
-| Version recomendada | `ppo-modelo-v5-s1`, etiqueta de git `modelo-v5-s1` |
+| Formato de pesos | `modelo.zip` (serialización de Stable-Baselines3); SHA-256 `1f68d191777373d5811c205ce23650558dd0cf2ac55d6fd50156be20c1c94edf` |
+| Version | `ppo-modelo-v6-pistas-s1` (etiqueta de git `modelo-v6-pistas-s1`) |
 | Entorno | `AutonomousRally-v0` versión `0.4-monaco-configurable` |
-| Longitud del circuito | 1 048,6 m, inspirado en Mónaco, 6 checkpoints |
-| Pasos de entrenamiento | 3 millones |
 | Semilla | 1 |
-| SHA-256 de `modelo.zip` | `ea24b02d858695996fdc4b9bcff4cba7174ddd41e3acdf790c8a3b972a3edade` |
-| Commit | `60fee8ce3b605022bb5229f5e2883c361c29b403` |
-| Run de MLflow | `8635b75241cb471ca5aa5ee142e4bcf5` |
+| Commit | `a193a45805a863c199eddcca7b1cbcb54b86042a` |
+| Run de MLflow | `65771e5dc18146f9ac59caaf44214212` |
 
 ## Arquitectura y entrenamiento
 
-El agente se entrena con PPO sobre el entorno `AutonomousRally-v0` (versión `0.4-monaco-configurable`), que expone una observación de 24 valores y un espacio de acciones de control continuo. El entrenamiento combina DAgger (imitation learning con un piloto maestro) y PPO, a lo largo de 3 millones de pasos, con dominio aleatorio (random domain randomization) y ruido inyectado en los sensores. La semilla empleada es la 1. No se dispone de información sobre el número de capas, el tamaño de las capas ocultas ni la función de activación de la política.
+El agente sigue el esquema actor-crítico de PPO implementado en Stable-Baselines3, con una política que consume una observación de 24 valores y emite acciones de control del vehículo en el entorno Gymnasium `AutonomousRally-v0` (versión `0.4-monaco-configurable`). El número de capas y de neuronas de la red no se detalla en la información disponible.
 
-El pipeline de MLOps es parte central del proyecto: cada versión se publica con una etiqueta de git, un commit identificable, un run de MLflow y un hash SHA-256 del artefacto `modelo.zip`, lo que permite reproducibilidad y trazabilidad del binario desplegado. La evaluación se realizó una sola vez sobre un test reservado de 100 semillas ausentes del repositorio de entrenamiento, con 19 pruebas extremas cuyo promedio fue del 99,9 %.
+El entrenamiento combina dos fases: imitación con un piloto maestro mediante DAgger y posterior optimización con PPO sobre tres pistas (Mónaco, Bosque y Puerto), con dominio aleatorio y ruido en los sensores. El proceso se ejecutó en GitHub Actions con la semilla 1 y quedó registrado en MLflow. Esta versión sustituye a `ppo-modelo-v5-s1`, que se conserva con la etiqueta `v5-s1` para hacer rollback. La innovación destacable no es algorítmica sino de ingeniería: trazabilidad completa del artefacto (hash del `.zip`, commit, run de MLflow) y evaluación sobre un conjunto de semillas reservado y no filtrado.
 
 ## Capacidades
 
-- Control de conducción autónoma en un circuito de rally simulado de 1 048,6 m con seis checkpoints que deben pasarse en orden.
-- Robustez ante condiciones meteorológicas: seco, casi seco, llovizna, lluvia, límite de lluvia y diluvio.
-- Robustez ante perturbaciones de pista: pista angosta, pista ancha, mayor agarre, salida torcida.
-- Robustez ante perturbaciones de sensores: sensores con ruido, sensores cortos y sensores largos.
-- Robustez ante variaciones del vehículo: carro lento y carro rápido en lluvia.
-- Inferencia determinista mediante `model.predict(obs, deterministic=True)`.
-- Integración con Gymnasium y Stable-Baselines3 para evaluación y reentrenamiento.
-- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingües ni modos de razonamiento extendido: no es un modelo de lenguaje.
+- Control continuo de un vehículo en un circuito de rally simulado de 1 048,6 m con seis checkpoints obligatorios en orden.
+- Conducción robusta en seco, mojado, llovizna, casi seco, diluvio y en el límite de lluvia.
+- Adaptación a variaciones de agarre, de anchura de pista (angosta y ancha) y de salida torcida.
+- Tolerancia a ruido en sensores y a sensores cortos o largos.
+- Generalización a condiciones de vehículo lento y de vehículo rápido con lluvia.
+- Entrenamiento multi-pista para reducir la memorización de un único trazado.
+- No soporta tool calling, function calling, agentes multi-paso ni capacidades multilingües: es una política de control, no un modelo generativo.
 
 ## Casos de uso
 
-- Evaluación de pipelines de RL en simulación: el agente sirve como referencia reproducible para validar un stack completo de Gymnasium + Stable-Baselines3 + MLflow, dado que cada versión está etiquetada, hasheada y vinculada a un run de MLflow.
-- Investigación en robustez de políticas: el conjunto de 19 pruebas extremas (meteorología, sensores, geometría de pista y dinámica del vehículo) permite medir la degradación de una política ante cambios de dominio y comparar contra variantes propias.
-- Docencia en MLOps: el repositorio documenta versionado por tags, hashes de artefactos y evaluación sobre test reservado, lo que lo convierte en un ejemplo completo de ciclo de vida de un modelo de RL.
-- Baseline para imitation learning: al combinar DAgger con PPO, sirve como punto de partida para comparar estrategias de entrenamiento (solo PPO, solo BC, DAgger + PPO) sobre el mismo entorno.
-- Pruebas de integración de entornos Gymnasium personalizados: el paquete `rally` registra `AutonomousRally-v0`, por lo que el modelo permite validar que un entorno custom se registra, resetea con semilla y produce observaciones compatibles con SB3.
-- Prototipado de conducción autónoma en simulación: útil para experimentar con control continuo y percepción simplificada (24 valores de observación) antes de escalar a simuladores de mayor fidelidad.
+- Simulación de conducción autónoma en investigación: sirve como línea base reproducible de PPO sobre un entorno Gymnasium propio, con pesos verificables por hash y un run de MLflow asociado, lo que permite repetir experimentos y comparar variantes.
+- Docencia de MLOps: el repositorio documenta el ciclo completo (entrenamiento en CI, versionado con etiquetas de git, registro de experimentos y test reservado), por lo que es útil como plantilla de asignatura para proyectos de refuerzo.
+- Evaluación de robustez frente a dominio aleatorio: el conjunto de 19 pruebas extremas (lluvia, ruido, anchura de pista, salida torcida) permite medir la degradación de una política ante perturbaciones sistemáticas.
+- Pruebas de regresión de entornos de simulación: al fijar el SHA-256 del modelo y la versión `0.4-monaco-configurable` del entorno, se puede detectar si un cambio en el simulador rompe el comportamiento del agente.
+- Comparación de algoritmos de RL: la etiqueta `v5-s1` disponible para rollback permite contrastar dos políticas del mismo autor y medir el intercambio entre velocidad (68,6 s en seco en v5) y robustez (80,4 s en v6).
+- Generación de datos sintéticos de trayectorias: las vueltas completadas al 100 % en las 21 condiciones documentadas pueden emplearse como referencia para entrenar o validar otros controladores.
+- Demostración de despliegue de políticas en pipelines: la carga vía `hf_hub_download` con revisión fijada encaja en flujos de integración que necesitan artefactos inmutables.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (no verificados, `verified: false`):
+Resultados declarados por el autor (no verificados de forma independiente) sobre el test reservado de 100 semillas de `AutonomousRally-v0` 0.4. Todos los promedios de las 19 pruebas extremas alcanzan el 100 % de vueltas completas.
 
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| reinforcement-learning | AutonomousRally-v0 0.4, test reservado de 100 semillas | Vueltas completas en seco (%) | 100 |
-| reinforcement-learning | AutonomousRally-v0 0.4, test reservado de 100 semillas | Vueltas completas con lluvia (%) | 100 |
-
-Desglose de las 19 pruebas extremas del test reservado (100 semillas, ejecución única, promedio 99,9 %):
-
-| Condicion | Vueltas | Tiempo mediano |
+| Condición | Vueltas | Tiempo mediano |
 |---|---|---|
-| Seco | 100 % | 68,6 s |
-| Mojado | 100 % | 89,3 s |
-| Llovizna | 100 % | 85,3 s |
-| Casi seco | 100 % | 84,3 s |
-| Mas agarre | 100 % | 66,5 s |
-| Salida torcida | 100 % | 68,7 s |
-| Salida torcida lluvia | 100 % | 89,2 s |
-| Sensores ruido | 100 % | 68,7 s |
-| Sensores ruido lluvia | 100 % | 88,8 s |
-| Diluvio | 98 % | 93,1 s |
-| Limite lluvia | 100 % | 71,0 s |
-| Pista angosta | 100 % | 70,8 s |
-| Pista angosta lluvia | 100 % | 91,9 s |
-| Pista ancha | 100 % | 65,9 s |
-| Pista ancha lluvia | 100 % | 87,4 s |
-| Sensores cortos | 100 % | 72,4 s |
-| Sensores cortos lluvia | 100 % | 94,3 s |
-| Sensores largos | 100 % | 69,1 s |
-| Sensores largos lluvia | 100 % | 84,9 s |
-| Carro lento | 100 % | 78,5 s |
-| Carro rapido lluvia | 100 % | 89,5 s |
+| Seco | 100 % | 80,4 s |
+| Mojado | 100 % | 104,8 s |
+| Llovizna | 100 % | 105,2 s |
+| Casi seco | 100 % | 105,7 s |
+| Más agarre | 100 % | 79,5 s |
+| Salida torcida | 100 % | 80,5 s |
+| Salida torcida con lluvia | 100 % | 104,8 s |
+| Sensores con ruido | 100 % | 81,0 s |
+| Sensores con ruido y lluvia | 100 % | 105,8 s |
+| Diluvio | 100 % | 105,5 s |
+| Límite de lluvia | 100 % | 80,9 s |
+| Pista angosta | 100 % | 80,8 s |
+| Pista angosta con lluvia | 100 % | 106,1 s |
+| Pista ancha | 100 % | 80,9 s |
+| Pista ancha con lluvia | 100 % | 104,2 s |
+| Sensores cortos | 100 % | 81,6 s |
+| Sensores cortos con lluvia | 100 % | 104,4 s |
+| Sensores largos | 100 % | 81,5 s |
+| Sensores largos con lluvia | 100 % | 105,2 s |
+| Coche lento | 100 % | 92,5 s |
+| Coche rápido con lluvia | 100 % | 103,8 s |
 
-No se han publicado en la información disponible resultados de benchmarks frente a otros agentes de RL ni comparaciones con políticas alternativas sobre el mismo entorno.
+Comparación interna declarada: la v6 semilla 1 es 11,8 s más lenta en seco que la v5 semilla 1 (80,4 s frente a 68,6 s), a cambio de robustez y de generalización a pistas nuevas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el artefacto `modelo.zip` ocupa 0,0 GB según el tamaño del repositorio, por lo que la política es de tamaño reducido y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; por el tamaño del artefacto, cualquier GPU con al menos unos pocos GB de VRAM es suficiente. La inferencia también es viable en CPU.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier RTX o equivalente, e incluso en CPU, dado el tamaño del repositorio y la observación de 24 valores.
-- Opciones de despliegue: inferencia directa con `stable_baselines3.PPO.load()` sobre el entorno Gymnasium registrado por el paquete `rally`; descarga de pesos vía `huggingface_hub.hf_hub_download` con `revision="v5-s1"`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: no disponibles de forma explícita; los tiempos medianos por vuelta reportados (65,9 s a 94,3 s según condición) corresponden a la simulación, no a la latencia de inferencia.
+- VRAM estimada para inferencia: no disponible con precisión; al tratarse de una política MLP sobre 24 entradas, el artefacto `modelo.zip` es de tamaño reducido y cabe holgadamente en cualquier GPU consumer, e incluso en CPU.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte de PyTorch sirve, y para inferencia en tiempo real de un solo agente una RTX 3060 o superior es más que suficiente.
+- Cabe en GPU consumer: sí, con amplio margen; también en CPU para evaluación por lotes.
+- Opciones de despliegue: Stable-Baselines3 con PyTorch, carga vía `hf_hub_download` fijando la revisión (`v5-s1` en el ejemplo de la model card), y el paquete `rally` del repositorio para registrar el entorno Gymnasium. No hay soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput estimados: no disponibles de forma oficial; los tiempos de vuelta reportados (80,4 s en seco) corresponden a la simulación, no a la latencia de inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros agentes de RL comparables sobre `AutonomousRally-v0` ni sobre entornos de conducción autónoma equivalentes, ni datos de parámetros, contexto o licencia de alternativas.
+No se dispone de información sobre modelos comparables de otros autores en la información proporcionada. La única comparación posible es interna, con la versión anterior del mismo autor:
+
+| Modelo | Algoritmo | Pistas de entrenamiento | Vueltas en seco | Tiempo mediano en seco | Robustez ante lluvia y ruido | Licencia |
+|---|---|---|---|---|---|---|
+| `ppo-modelo-v6-pistas-s1` | PPO + DAgger | Mónaco, Bosque y Puerto | 100 % | 80,4 s | 100 % en las 19 pruebas extremas | no disponible |
+| `ppo-modelo-v5-s1` | PPO + DAgger | no disponible | no disponible | 68,6 s | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser una política entrenada con un piloto maestro (DAgger), puede heredar los sesgos de comportamiento de dicho piloto.
-- Riesgo de sobreajuste al entorno: los resultados del 100 % corresponden al entorno `AutonomousRally-v0` versión `0.4-monaco-configurable`; no hay evidencia de transferencia a otros simuladores, circuitos o dinámicas de vehículo distintas.
-- Métricas no verificadas: los valores del `model-index` están marcados como `verified: false`; proceden del autor y no de una evaluación independiente.
-- Caso degradado documentado: en la condición de diluvio la tasa de vueltas completas baja al 98 %, el único escenario por debajo del 100 %.
-- Dependencia del paquete `rally`: el modelo no funciona sin el entorno que registra `AutonomousRally-v0`; el código está en un repositorio externo de GitHub.
-- Licencia no disponible: no se declara licencia en Hugging Face, por lo que el uso comercial queda sin autorización explícita y requiere contactar con el autor.
-- Idiomas no aplicables: no es un modelo de lenguaje; no procesa ni genera texto.
-- Sin datos de arquitectura interna: se desconoce el tamaño de la red, el número de parámetros y la topología, lo que limita la reproducibilidad exacta más allá del hash del artefacto.
-- Proyecto académico: el alcance es un trabajo de fin de curso de MLOps, no un producto mantenido con garantías de soporte.
+- La licencia no está declarada: no hay autorización explícita para uso comercial ni para redistribución, por lo que en producción habría que contactar con el autor.
+- Los resultados del test reservado los declara el propio autor y figuran como no verificados en el model-index; no hay evaluación independiente.
+- La pista reservada (la Sierra) ya se usó con la semilla 0 de la v6; esta semilla no se ha probado en un trazado que el modelo no haya visto nunca, lo que limita las conclusiones sobre generalización real.
+- El modelo es sensible al entorno: requiere la versión `0.4-monaco-configurable` de `AutonomousRally-v0` y el paquete `rally` del repositorio; cambios en el simulador pueden invalidar el comportamiento.
+- La observación es de solo 24 valores y el dominio es un simulador propio, no un coche real ni un benchmark estándar de conducción autónoma; la transferencia a otros simuladores o a hardware físico no está demostrada.
+- No procesa lenguaje natural ni soporta tool calling, por lo que no encaja en arquitecturas de agentes basadas en LLM.
+- El equilibrio velocidad-robustez es explícito: la v6 es 11,8 s más lenta en seco que la v5, de modo que no es la opción adecuada si el objetivo es minimizar tiempo de vuelta.
+- Riesgo de sobreajuste a las condiciones de dominio aleatorio usadas en entrenamiento (ruido de sensores, anchuras de pista y agarre); no hay datos sobre comportamientos fuera de ese rango.
+- No se documentan sesgos en el sentido de modelos de lenguaje, pero sí un sesgo de diseño hacia el circuito de Mónaco y sus variantes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Kevinnieto0001/autonomous-rally-ppo
-- Código del proyecto: https://github.com/melo11miguel/defiende-el-servidor
-- Stable-Baselines3: https://github.com/DLR-RM/stable-baselines3
-- Gymnasium: https://gymnasium.farama.org/
-- MLflow (run `8635b75241cb471ca5aa5ee142e4bcf5`, sin URL pública en la información disponible)
+- Código y paquete `rally`: https://github.com/melo11miguel/defiende-el-servidor
+- Stable-Baselines3: no disponible en la información proporcionada
+- Gymnasium: no disponible en la información proporcionada
+- Run de MLflow: `65771e5dc18146f9ac59caaf44214212` (identificador, sin URL pública en la información disponible)
+- Paper o blog del autor: no disponible

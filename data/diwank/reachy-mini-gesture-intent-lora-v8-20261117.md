@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Reachy Mini Gesture Intent LoRA v8 es un adaptador PEFT (LoRA) publicado por el usuario diwank sobre el modelo base `binhpham/reachy-mini-motion-planner-4b`, un planificador de movimiento de 4.000 millones de parámetros orientado al robot Reachy Mini. El adaptador no es un modelo generativo de propósito general, sino un componente especializado que transforma intenciones de gesto en representaciones que el planificador base puede compilar y ejecutar como trayectorias de movimiento.
+El modelo `diwank/reachy-mini-gesture-intent-lora-v8-20261117` es un adaptador LoRA (PEFT) construido sobre el modelo base `binhpham/reachy-mini-motion-planner-4b`, un planificador de movimiento de 4.000 millones de parametros orientado al robot humanoide Reachy Mini. El adaptador, desarrollado por el usuario diwank (creatorrr), resuelve un problema muy concreto: transformar una instruccion en lenguaje natural y una pose de reposo en una "intencion de gesto" que despues se compila en una receta relativa y se ejecuta como una trayectoria a 25 Hz. No es un modelo de proposito general, sino un componente especializado dentro de un pipeline de generacion de movimiento robotico.
 
-El problema que aborda es la brecha entre una instrucción de alto nivel ("saluda", "señala hacia la izquierda") y las secuencias de articulaciones que el robot debe ejecutar de forma segura. Según la model card, el adaptador seleccionado (step-20) eleva la tasa conjunta de tarea y seguridad del 28,25% al 90,38% frente al paquete por defecto, con una diferencia pareada de +62,12 puntos porcentuales.
+La relevancia de esta version (v8, paso 20 del entrenamiento) radica en la mejora sustancial frente al planificador anterior de receta directa: en la evaluacion numerica sobre 200 tareas reservadas de diez familias de gestos, el pipeline v8 alcanzo un 90,38 % de exito conjunto de tarea y seguridad, frente al 28,25 % del planificador por defecto del paquete. El adaptador tiene un tamano de repositorio de 0,1 GB, lo que es coherente con un LoRA de rango bajo sobre un modelo de 4B.
 
-Es relevante porque documenta un flujo experimental completo de ajuste fino para robótica: dataset de intenciones, extractor y compilador asociados, criterios de promoción sobre desarrollo y test, y métricas de latencia. El repositorio es pequeño (0,1 GB) y no registra descargas ni valoraciones en el momento de la consulta, lo que sugiere un artefacto de investigación más que un modelo listo para producción.
+Conviene subrayar que todas las metricas publicadas corresponden a replay numerico, no a validacion fisica en el robot. El propio autor indica que la aceptacion fisica requiere una evaluacion presencial. La model card no proporciona informacion sobre licencia, idiomas soportados ni pipeline de Hugging Face, lo que limita su uso en produccion sin contacto previo con el autor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer `binhpham/reachy-mini-motion-planner-4b` |
-| Parámetros totales | No disponible (el adaptador LoRA no declara recuento; el modelo base tiene 4B según su identificador) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | LoRA (PEFT) sobre transformer `binhpham/reachy-mini-motion-planner-4b`; rango y alpha no disponibles |
+| Parametros totales | No disponibles para el adaptador; modelo base de 4.000 millones de parametros |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | No disponibles (repo en safetensors, sin GGUF publicado) |
+| Idiomas soportados | No disponibles |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (librería `peft`) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, es decir, matrices de bajo rango inyectadas en las capas del modelo base `reachy-mini-motion-planner-4b`, que permanece congelado. El adaptador se distribuye en formato safetensors y se carga mediante la librería `peft`. La model card no detalla en qué módulos se aplica el LoRA, el rango utilizado, el alpha ni la tasa de aprendizaje.
+El adaptador es un LoRA de tipo PEFT que se aplica sobre el planificador `reachy-mini-motion-planner-4b`. El pipeline completo, segun la model card, tiene tres etapas: (1) el modelo lee una instruccion y una pose asentada y extrae una intencion de gesto; (2) un compilador convierte esa intencion en una receta relativa; (3) un generador de residuos produce la trayectoria final a 25 Hz. El adaptador v8 corresponde al paso 20 del entrenamiento, seleccionado por criterios de promocion sobre desarrollo y test.
 
-El entrenamiento se enmarca en un experimento denominado "state-aware gesture intent" (v8), con selección de checkpoint sobre desarrollo y validación posterior en test. La selección de desarrollo eligió el step-20 y el candidato superó los criterios de promoción. La evaluación se realizó sobre 200 tareas agrupadas en 50 grupos completos mediante bootstrap, comparando el paquete por defecto con el planificador de intenciones seleccionado. La model card indica explícitamente que las métricas miden replay numérico de diez gestos familiares y que la calidad física del movimiento requiere una evaluación con supervisión presencial. No se especifican el volumen de tokens, la composición del dataset ni si hubo RLHF o DPO.
+La innovacion principal no es arquitectonica sino de descomposicion de la tarea: en lugar de pedir al modelo que genere directamente la receta (planificador "direct-recipe"), se le pide que extraiga una intencion de gesto abstracta y que sea el compilador quien la materialice. Esa separacion explica la mejora de +62,12 puntos porcentuales en exito conjunto (intervalo de confianza del 95 %: +53,00 a +70,88), calculada con bootstrap sobre 50 grupos completos de 200 tareas. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. La latencia media del planificador y compilador fue de 1,801 s para el candidato seleccionado, frente a 2,834 s del planificador por defecto.
 
 ## Capacidades
 
-- Extracción de intención de gesto a partir de instrucciones, mediante el extractor incluido en el dataset del experimento.
-- Compilación de la intención a un plan de movimiento ejecutable por el planificador base de 4B.
-- Planificación de movimiento con conciencia de estado ("state-aware"), según la denominación del experimento.
-- Cumplimiento de restricciones de seguridad: la métrica de seguridad en reproducción alcanza el 99,00% en el candidato seleccionado.
-- Cobertura de recetas de gestos: 99,00% en el candidato frente al 100,00% del paquete por defecto.
-- Reproducción numérica de diez gestos familiares.
-- No se documentan capacidades de tool calling, agentes multi-paso, multilingüismo, visión, audio ni modo de razonamiento extendido.
+- Extraccion de intencion de gesto a partir de instrucciones en lenguaje natural y una pose de reposo ("settled pose").
+- Generacion de recetas relativas de movimiento que un compilador externo traduce a trayectorias.
+- Produccion de trayectorias a 25 Hz mediante el generador de residuos del pipeline.
+- Cobertura de diez familias de gestos individuales evaluadas (las familias concretas no se detallan en la informacion disponible).
+- Razonamiento de estado: el modelo es "state-aware", es decir, condiciona la intencion a la pose actual del robot.
+- Integracion mediante API y CLI documentadas en el repositorio del paquete (`USAGE.md`).
+- No hay evidencia de soporte de tool calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Control gestual de un robot social: el adaptador traduce una orden de alto nivel en una intención estructurada que el planificador compila en trayectorias articulares, lo que permite programar gestos sin escribir cinemática a mano.
-- Evaluación de seguridad en robótica: la métrica de seguridad en reproducción (99,00%) permite usar el adaptador en pruebas de conformidad donde un gesto mal planificado podría dañar el robot o su entorno.
-- Investigación en planificación de movimiento: el par adaptador más dataset más compilador sirve como banco de pruebas reproducible para comparar estrategias de ajuste fino sobre un planificador de 4B.
-- Prototipado rápido de interacciones: con una latencia media de planificador y compilador de 1,801 s en el candidato, es viable en bucles de demostración interactiva donde el paquete por defecto tardaba 2,834 s.
-- Generación de recetas de gestos para bibliotecas de animación: la cobertura de recetas del 99,00% permite derivar variantes de gestos a partir de especificaciones textuales.
-- Validación de pipelines de ajuste fino: el flujo con criterios de promoción sobre desarrollo y test y con intervalos de confianza bootstrap (+53,00 a +70,88 puntos) es reutilizable como plantilla metodológica en otros proyectos de robótica.
+- Control gestual de Reachy Mini en demostraciones: el adaptador traduce ordenes como "saluda" o "senala a la izquierda" en intenciones que el compilador convierte en trayectorias a 25 Hz, lo que permite prototipar interacciones sin escribir cinematica a mano.
+- Investigacion en HRI (interaccion humano-robot): sirve como modulo de intencion reproducible en experimentos que comparan planificadores directos frente a planificadores con compilador intermedio, gracias a sus metricas de exito conjunto y seguridad.
+- Generacion de gestos condicionada al estado: al ser state-aware, puede usarse en secuencias donde la pose de partida cambia entre gestos, evitando transiciones fisicamente invalidas.
+- Evaluacion de seguridad en replay numerico: el pipeline reporta violaciones de amplitud y errores de endpoint, lo que permite filtrar recetas peligrosas antes de ejecutarlas en hardware.
+- Prototipado rapido de nuevas familias de gestos: el flujo instruccion → intencion → receta → trayectoria reduce el ciclo de iteracion frente a la programacion manual de keyframes.
+- Docencia y divulgacion en robotica: el paquete con API y CLI facilita demostraciones reproducibles de generacion de movimiento con modelos de lenguaje, sin necesidad de GPU de gama alta para el adaptador.
+- Integracion en pipelines de prueba automatizada: el replay numerico sobre tareas reservadas permite regresionar cambios del planificador en CI antes de la validacion fisica.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card sobre el conjunto de test retenido (200 tareas, 50 grupos en bootstrap):
+Resultados de replay numerico sobre 200 tareas reservadas en diez familias de gestos individuales, segun la model card:
 
-| Métrica | Paquete por defecto | Planificador de intención seleccionado |
+| Metrica | Planificador por defecto | Planificador de intencion seleccionado (v8, paso 20) |
 |---|---:|---:|
-| Tarea y seguridad conjuntas | 28,25% | 90,38% |
-| Seguridad bruta | 88,00% | 90,38% |
-| Seguridad en reproducción | 100,00% | 99,00% |
-| Conjunción natural | 38,00% | 81,00% |
-| Conjunción explícita | 18,50% | 99,75% |
-| Cobertura de recetas | 100,00% | 99,00% |
+| Exito conjunto de tarea y seguridad | 28,25 % | 90,38 % |
+| Seguridad bruta | 88,00 % | 90,38 % |
+| Seguridad en reproduccion | 100,00 % | 99,00 % |
+| Conjunto natural | 38,00 % | 81,00 % |
+| Conjunto explicito | 18,50 % | 99,75 % |
+| Cobertura de recetas | 100,00 % | 99,00 % |
 | Latencia media planificador + compilador | 2,834 s | 1,801 s |
 
-La diferencia pareada en la métrica conjunta fue de +62,12 puntos porcentuales, con intervalo del 95% de +53,00 a +70,88. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La diferencia pareada en exito conjunto fue de +62,12 puntos porcentuales (IC 95 %: +53,00 a +70,88), con bootstrap sobre 50 grupos completos de 200 tareas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, y no tendrian sentido para este modelo especializado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia, el modelo base declara 4B parámetros; en fp16 requeriría del orden de 8 GB solo para pesos, más overhead de activaciones y del adaptador.
-- GPU recomendadas: no disponibles. Por tamaño del modelo base, una RTX 4090 (24 GB) sería suficiente en fp16; A100 o H100 no serían necesarias para este tamaño.
-- Cabe en GPU de consumo: previsiblemente sí, en tarjetas con 12-16 GB o más, aunque el dato no está confirmado por el autor.
-- Opciones de despliegue: carga mediante `peft` sobre el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 1,801 s de media para planificador y compilador en el candidato seleccionado, frente a 2,834 s del paquete por defecto. No se publica throughput.
+- VRAM estimada: no disponible de forma explicita. El adaptador ocupa 0,1 GB; el modelo base de 4B requiere aproximadamente 8 GB en fp16 y en torno a 2,5-3 GB en cuantizacion de 4 bits, aunque no se publican pesos cuantizados.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano del modelo base, una RTX 4090 (24 GB) o una A100/H100 son suficientes para fp16; una GPU consumer de 8-12 GB podria servir con cuantizacion, pero no hay artefactos GGUF publicados.
+- Cabe en GPU consumer: probablemente si para el modelo base en cuantizacion, pero el adaptador no incluye pesos cuantizados y no se confirma compatibilidad con llama.cpp u Ollama.
+- Opciones de despliegue: PEFT sobre el modelo base; el paquete de referencia ofrece API y CLI propias (`reachy-motion-generator`). No se documenta soporte de vLLM ni TGI.
+- Latencia: 1,801 s de media para planificador y compilador en la configuracion evaluada. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| diwank/reachy-mini-gesture-intent-lora-v8-20261117 | Adaptador LoRA sobre base de 4B | No disponible | Intención de gesto para Reachy Mini | No disponible | Hugging Face, 0 descargas |
-| binhpham/reachy-mini-motion-planner-4b (base) | 4B | No disponible | Planificación de movimiento | No disponible | Hugging Face |
-| Paquete por defecto del experimento | No disponible | No disponible | Línea base de planificación | No disponible | Referenciado en la model card |
+No se dispone de informacion sobre modelos comparables en la busqueda realizada. La comparativa mas relevante es interna al propio proyecto:
 
-No se dispone de información sobre otros adaptadores o planificadores de gestos comparables en la documentación proporcionada.
+| Alternativa | Enfoque | Exito conjunto | Latencia media | Licencia |
+|---|---|---:|---:|---|
+| Planificador direct-recipe (paquete por defecto) | Instruccion → receta directa | 28,25 % | 2,834 s | No disponible |
+| Este adaptador v8 (paso 20) | Instruccion → intencion → receta → trayectoria | 90,38 % | 1,801 s | No disponible |
+
+Otros planificadores de movimiento robotico de codigo abierto no estan documentados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor.
-- Riesgo de alucinación: no evaluado; el modelo produce planes de movimiento, no texto libre, por lo que el fallo se manifiesta como gestos incorrectos o inseguros.
-- La evaluación mide replay numérico de diez gestos familiares; la calidad física del movimiento requiere evaluación presencial, según advierte la propia model card.
-- La cobertura de recetas baja del 100,00% al 99,00% y la seguridad en reproducción del 100,00% al 99,00% respecto al paquete por defecto: el candidato no domina en todas las métricas.
-- Licencia no disponible: no puede confirmarse el uso comercial.
-- Idiomas no disponibles: no se puede garantizar el comportamiento en castellano u otras lenguas.
-- Contexto no disponible: se desconoce la longitud máxima de instrucción admitida.
-- Repositorio sin descargas ni valoraciones: no hay evidencia de uso externo ni de validación independiente.
-- Dependencia estricta del extractor y compilador del dataset del experimento; sin ellos el adaptador no es utilizable.
-- Artefacto de investigación con fecha de creación 2026-11-17: posible falta de mantenimiento.
+- Todas las metricas son de replay numerico; la calidad fisica del movimiento requiere una evaluacion presencial en el robot, segun el propio autor.
+- La evaluacion cubre diez familias de gestos "familiares"; el comportamiento en gestos no vistos no esta documentado.
+- La seguridad en reproduccion baja del 100,00 % al 99,00 % y la cobertura de recetas del 100,00 % al 99,00 %: el nuevo planificador no domina en todas las metricas.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- Idiomas soportados no disponibles; el modelo esta orientado a instrucciones de gestos y no a conversacion general.
+- No hay informacion sobre sesgos, riesgo de alucinacion en el sentido generativo ni comportamiento fuera de dominio.
+- El adaptador depende de un modelo base concreto (`binhpham/reachy-mini-motion-planner-4b`) y de un compilador y generador de residuos especificos del paquete; no es portable a otros pipelines sin adaptacion.
+- Solo 46 descargas y 0 likes en el momento de la consulta: proyecto de investigacion con validacion externa limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/diwank/reachy-mini-gesture-intent-lora-v8-20261117
 - Modelo base: https://huggingface.co/binhpham/reachy-mini-motion-planner-4b
-- Dataset del experimento: https://huggingface.co/datasets/diwank/reachy-mini-gesture-intent-v8-20261117
+- Dataset y experimento: https://huggingface.co/datasets/diwank/reachy-mini-gesture-intent-v8-20261117
+- Informe de evaluacion: https://huggingface.co/datasets/diwank/reachy-mini-gesture-intent-v8-20261117/blob/1fd034f9bab46daf65b7b938f0f4f9bbaaa0c18e/report.md
+- Repositorio del paquete (revision fijada): https://github.com/creatorrr/reachy-motion-generator/tree/ac7fce7192b77686bd4ed0038f7d4a369fc926a1
+- Uso de API y CLI: https://github.com/creatorrr/reachy-motion-generator/blob/ac7fce7192b77686bd4ed0038f7d4a369fc926a1/USAGE.md
+- Configuracion fijada del pipeline: https://github.com/creatorrr/reachy-motion-generator/blob/ac7fce7192b77686bd4ed0038f7d4a369fc926a1/default_pipeline.json
+- Model card original (revision anterior): https://huggingface.co/diwank/reachy-mini-gesture-intent-lora-v8-20261117/blob/a2614e5ba490e4353854b604d7da6237dbe03552/README.md

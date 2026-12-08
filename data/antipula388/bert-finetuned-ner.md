@@ -2,110 +2,106 @@
 
 ## Resumen
 
-bert-finetuned-ner es un modelo de clasificación de tokens (reconocimiento de entidades nombradas, NER) publicado por el usuario antipula388 en Hugging Face. Se trata de un ajuste fino del modelo de embeddings BAAI/bge-small-en-v1.5, un encoder tipo BERT de 33.215.625 parámetros, sobre un conjunto de datos que el autor no identifica en la model card. El resultado es un modelo denso, pequeño y de propósito específico, orientado a etiquetar secuencias de texto en inglés, no a generar texto.
+bert-finetuned-ner es un modelo de clasificación de tokens (token classification) obtenido mediante fine-tuning supervisado del modelo de embeddings BAAI/bge-small-en-v1.5, un transformer encoder de la familia BERT con 33,2 millones de parámetros. Lo publica el usuario antipula388 en Hugging Face y su propósito declarado es el reconocimiento de entidades nombradas (NER), aunque la model card no especifica el dataset de entrenamiento ni el esquema de etiquetas utilizado.
 
-El ajuste se realizó con el Trainer de Hugging Face durante 3 épocas, con una tasa de aprendizaje de 2e-05, tamaño de lote de 16 y semilla 42, alcanzando en el conjunto de evaluación una F1 de 0,8996, una precisión de 0,8811, un recall de 0,9189 y una exactitud de 0,9801. El repositorio ocupa 1,2 GB e incluye pesos en formato safetensors bajo licencia MIT, lo que permite uso comercial sin restricciones adicionales.
+El modelo parte de un backbone orientado a recuperación de información y similitud semántica (bge-small-en-v1.5), no de un encoder de propósito general como bert-base, lo que condiciona su comportamiento: el punto de partida ya está ajustado para representaciones densas de frases en inglés, y el fine-tuning posterior lo reorienta hacia etiquetado secuencial. Con 33 millones de parámetros y un repositorio de 1,2 GB (que incluye checkpoints intermedios del Trainer), es un modelo ligero, desplegable en CPU y en cualquier GPU de consumo.
 
-Su relevancia práctica no viene del rendimiento bruto, sino del coste: con 33 millones de parámetros cabe en CPU y en cualquier GPU de consumo, y sirve como componente de extracción de entidades dentro de pipelines mayores de búsqueda, RAG o análisis documental. Ahora bien, la ausencia de documentación sobre el dataset de entrenamiento, el esquema de etiquetas y los idiomas soportados limita seriamente su uso directo en producción sin una validación previa por parte del equipo que lo adopte. El modelo registra 0 descargas y 0 likes en el momento de redactar esta ficha.
+Su relevancia práctica es la de un artefacto de referencia para tareas de extracción de entidades de bajo coste computacional. No obstante, la información publicada es mínima: no hay idiomas declarados, no hay dataset documentado, no hay resultados en el model-index y la model card conserva el texto autogenerado por el Trainer. Cualquier evaluación seria de su calidad debe hacerse contra un conjunto de validación propio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (heredada de BAAI/bge-small-en-v1.5): 12 capas, dimensión oculta 384, 12 cabezas de atención |
+| Arquitectura | Transformer encoder tipo BERT (base: BAAI/bge-small-en-v1.5) |
 | Parametros totales | 33.215.625 |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 512 tokens (heredada del modelo base; no declarada explícitamente en la model card) |
-| Tipos de cuantizacion | no disponible. Solo se publican pesos en precisión completa (safetensors); no hay versiones GGUF, ONNX ni cuantizadas publicadas |
-| Idiomas soportados | no disponible. El modelo base es monolingüe en inglés, pero el autor no declara idiomas |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el backbone bge-small-en-v1.5 admite 512 tokens, dato no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion INT8/GGUF no publicada por el autor) |
+| Idiomas soportados | no disponible (el backbone base es de inglés; la model card no declara idiomas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (compatible con transformers); el repositorio también incluye artefactos de TensorBoard |
-| Pipeline | token-classification |
-| Modelo base | BAAI/bge-small-en-v1.5 |
-| Dataset de entrenamiento | no disponible ("unknown dataset" en la model card) |
-| Fecha de creacion | 2026-09-25 |
-| Ultima actualizacion | 2026-09-25 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde íntegramente al modelo base BAAI/bge-small-en-v1.5, un encoder transformer de tipo BERT con 12 capas, dimensión oculta de 384 y 12 cabezas de atención, del que se conserva el cuerpo del encoder y se sustituye la cabeza por una capa de clasificación de tokens. El modelo base fue entrenado originalmente para generar embeddings de frases, por lo que el ajuste lo reorienta hacia una tarea discriminativa secuencia a secuencia. El resultado tiene 33.215.625 parámetros, coherente con un encoder de la familia small.
+El modelo es un encoder transformer de la familia BERT con 33,2 millones de parámetros, inicializado desde BAAI/bge-small-en-v1.5 y adaptado a clasificación de tokens mediante una cabeza de token classification. El fine-tuning se realizó con la librería Transformers 4.50.0 sobre PyTorch 2.10.0+cu128, con AdamW (betas 0,9/0,999, epsilon 1e-8), learning rate de 2e-5, scheduler lineal, batch size de 16 en entrenamiento y evaluación, semilla 42 y 3 épocas completas (1878 pasos totales, 626 por época). No se documenta el dataset de entrenamiento, el esquema de etiquetas (BIO, BIOES u otro), el número de tokens de entrenamiento ni si hubo etapas de RLHF o DPO, algo esperable en un modelo de este tipo pero no confirmado.
 
-El entrenamiento se realizó con 3 épocas completas, learning rate lineal de 2e-05, tamaño de lote de 16 tanto en entrenamiento como en evaluación, optimizador AdamW (betas 0,9 y 0,999, epsilon 1e-08), semilla 42 y scheduler lineal. Se completaron 1.878 pasos (626 por época), lo que con lotes de 16 implica del orden de 10.000 ejemplos por época y unas 30.000 muestras procesadas en total, aunque esta cifra es una estimación derivada del número de pasos y no un dato declarado por el autor. No se documenta ninguna técnica de RLHF, DPO ni decodificación especulativa: es un ajuste supervisado clásico de clasificación de tokens. Las versiones de framework empleadas fueron Transformers 4.50.0, PyTorch 2.10.0+cu128, Datasets 5.0.0 y Tokenizers 0.21.4.
+La innovación técnica relevante no está en el fine-tuning, que es convencional, sino en el punto de partida: bge-small-en-v1.5 es un encoder entrenado para embeddings de recuperación, con representaciones optimizadas para similitud semántica a nivel de frase. Reutilizarlo para NER implica que las capas inferiores ya capturan semántica léxica densa, lo que puede favorecer la generalización en entidades poco frecuentes, pero también que la cabeza de clasificación debe aprender el etiquetado secuencial desde cero sobre unas representaciones no especializadas en morfosintaxis fina. No se declara decodificación especulativa, atención lineal ni otras optimizaciones de inferencia.
 
 ## Capacidades
 
-- Clasificación de tokens para reconocimiento de entidades nombradas (NER) en texto, devolviendo etiquetas BIO por token.
-- Procesamiento de secuencias de hasta 512 tokens por pasada, sin ventana deslizante nativa.
-- Extracción de entidades a partir de las etiquetas aprendidas durante el ajuste; el conjunto concreto de etiquetas (por ejemplo, PER, ORG, LOC, MISC) no está documentado en la model card.
-- Compatible con la infraestructura estándar de transformers: `pipeline("token-classification")` y `AutoModelForTokenClassification`.
-- Marcado como `endpoints_compatible`, por lo que puede desplegarse en Inference Endpoints de Hugging Face.
-- No soporta generación de texto, ya que es un encoder de clasificación.
-- No soporta tool calling, function calling ni uso como agente.
-- No dispone de modo de razonamiento (thinking mode), visión, audio ni multimodalidad.
-- Capacidades multilingües: no acreditadas. El modelo base es monolingüe en inglés y no hay evidencia de entrenamiento en otros idiomas.
+- Clasificación de tokens para reconocimiento de entidades nombradas (NER), con salida por token según el esquema de etiquetas usado en el entrenamiento (no documentado).
+- Extracción de entidades en texto plano en una sola pasada del encoder, sin generación autoregresiva.
+- Pipeline `token-classification` de Transformers, con integración directa en `pipeline()` y en endpoints compatibles.
+- Compatibilidad con `generated_from_trainer`, lo que permite reentrenamiento y ajuste fino adicional con el Trainer estándar.
+- No se declaran capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento.
+- Capacidad multilingüe no declarada; el backbone base es de inglés, por lo que el uso en castellano requiere validación empírica previa.
 
 ## Casos de uso
 
-- Extracción de entidades en documentos en inglés: el modelo puede etiquetar nombres de personas, organizaciones y lugares en artículos, contratos o informes, integrándose en un pipeline de `transformers` con lotes de 16 ejemplos y secuencias de hasta 512 tokens.
-- Anonimización de datos personales: si el esquema de etiquetas aprendido incluye personas u organizaciones, el modelo puede usarse como primera pasada para localizar y enmascarar información identificativa antes de almacenar logs o textos.
-- Enriquecimiento de índices de búsqueda: las entidades detectadas pueden añadirse como metadatos filtrables en un motor de búsqueda o en una base vectorial, mejorando la precisión de las consultas estructuradas.
-- Construcción de grafos de conocimiento: las entidades extraídas sirven como nodos iniciales que después se enlazan mediante un modelo de extracción de relaciones, en un flujo de dos etapas típico de NLP industrial.
-- Clasificación y enrutado de tickets de soporte: las entidades de cada incidencia (producto, cliente, ubicación) permiten asignar automáticamente el ticket al equipo correspondiente.
-- Etiquetado asistido y anotación semiautomática: el modelo puede preanotar corpus para que anotadores humanos corrijan, reduciendo el coste de creación de datasets propios siempre que el esquema de etiquetas coincida con el aprendido.
-- Procesamiento por lotes a gran escala: al requerir menos de 1 GB de memoria en inferencia, permite procesar millones de documentos en CPU o en GPU de gama baja con un coste por documento muy reducido.
-- Componente de preprocesado en sistemas RAG: la extracción de entidades antes de la fase de recuperación permite aplicar filtros por entidad y mejorar la precisión del contexto recuperado.
+- Extracción de entidades en pipelines de procesamiento documental: dado un texto (contratos, facturas, informes), el modelo etiqueta tokens como personas, organizaciones o lugares según el esquema entrenado; su tamaño de 33 millones de parámetros permite procesar lotes grandes en CPU sin coste de GPU.
+- Preanotación en flujos de etiquetado humano: se usa como primer paso para generar candidatos de entidades que un anotador revisa, reduciendo el tiempo de anotación manual; el F1 de 0,8996 en validación lo hace razonable como generador de borradores, no como verdad final.
+- Enriquecimiento de índices de búsqueda: extraer entidades de un corpus para construir campos estructurados (autor, organización, ubicación) que complementen la búsqueda por embeddings del propio backbone bge.
+- Moderación y análisis de contenido: detección de menciones a personas u organizaciones en textos de usuario para señalización o filtrado, con la advertencia de que el modelo no está documentado para este dominio.
+- Servicio de inferencia de bajo coste: desplegado con `transformers` o convertido a ONNX para servir NER en un microservicio con latencia de milisegundos por frase en CPU moderna.
+- Base para fine-tuning específico de dominio: al ser un checkpoint pequeño con licencia MIT, sirve como inicialización para adaptar NER a un esquema de etiquetas propio (por ejemplo, entidades clínicas o financieras) con pocos datos y una sola GPU.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los resultados del conjunto de evaluación declarados por el autor durante el entrenamiento. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, CoNLL-2003 u otros) en la información disponible, ni el model-index contiene entradas.
+El model-index oficial no contiene resultados (`results: []`). La model card sí reporta métricas de validación del propio entrenamiento, que se reproducen a continuación tal cual las declara el autor:
+
+| Metrica | Valor (epoca 3, paso 1878) |
+|---|---|
+| Loss de validacion | 0,0814 |
+| Precision | 0,8811 |
+| Recall | 0,9189 |
+| F1 | 0,8996 |
+| Accuracy | 0,9801 |
+
+Evolución por época según la model card:
 
 | Epoca | Paso | Validation loss | Precision | Recall | F1 | Accuracy |
 |---|---|---|---|---|---|---|
-| 1,0 | 626 | 0,0899 | 0,8697 | 0,9106 | 0,8897 | 0,9791 |
-| 2,0 | 1252 | 0,0834 | 0,8775 | 0,9123 | 0,8946 | 0,9798 |
-| 3,0 | 1878 | 0,0814 | 0,8811 | 0,9189 | 0,8996 | 0,9801 |
+| 1 | 626 | 0,0899 | 0,8697 | 0,9106 | 0,8897 | 0,9791 |
+| 2 | 1252 | 0,0834 | 0,8775 | 0,9123 | 0,8946 | 0,9798 |
+| 3 | 1878 | 0,0814 | 0,8811 | 0,9189 | 0,8996 | 0,9801 |
 
-La progresión es monotónica en todas las métricas a lo largo de las tres épocas, sin señales de sobreajuste dentro del rango evaluado. La exactitud de 0,9801 está inflada por el desbalance habitual de las tareas NER, donde la mayoría de tokens pertenecen a la clase "O"; la métrica relevante es la F1 de 0,8996. Estos valores no son comparables con los de otros modelos porque el autor no especifica el dataset de evaluación.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni CoNLL-2003) en la información disponible, ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,13 GB en FP32, 0,07 GB en FP16/BF16 y 0,03 GB en INT8 para los pesos. Con activaciones y lotes pequeños, el consumo real se mantiene por debajo de 1 GB.
-- GPU recomendadas: no requiere GPU de datacenter. Una NVIDIA T4, L4 o cualquier RTX moderna es más que suficiente. A100 y H100 están sobredimensionadas para este modelo.
-- GPU de consumo: cabe sin problema en cualquier GPU con 2 GB o más de VRAM (GTX 1650, RTX 3060, RTX 4090). También funciona en CPU con latencias aceptables para uso por lotes.
-- Opciones de despliegue: `transformers` con `pipeline("token-classification")`, ONNX Runtime tras exportación manual, Text Generation Inference (TGI, con soporte para modelos de clasificación), TorchServe o FastAPI con PyTorch. vLLM no es la vía habitual para un encoder de 33 M de parámetros. No hay GGUF publicado, por lo que llama.cpp y Ollama requerirían una conversión previa y la definición manual de la cabeza de clasificación.
-- Latencia y throughput: no disponible. No se han publicado mediciones en la información proporcionada.
+- VRAM estimada para inferencia en FP32: aproximadamente 130 MB de pesos (33,2 M parámetros × 4 bytes), más activaciones y overhead del runtime; en la práctica cabe holgadamente en menos de 1 GB.
+- En FP16: unos 66 MB de pesos; en INT8: unos 33 MB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 y H100 son sobredimensionadas para este modelo y solo se justifican por volumen de peticiones concurrentes.
+- Cabe en GPU de consumo y en CPU: es viable servir en un portátil o en un contenedor sin GPU.
+- Opciones de despliegue: `transformers` con `pipeline("token-classification")`, exportación a ONNX Runtime, TorchScript o integración en FastAPI/Triton; llama.cpp y Ollama no son la vía natural para un encoder de clasificación, aunque es posible convertirlo a GGUF para inferencia en CPU.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; con 33 M de parámetros y secuencias de hasta 512 tokens, se espera latencia de pocos milisegundos por frase en CPU y throughput de cientos a miles de frases por segundo en GPU, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks comparables, ya que el autor no documenta el conjunto de evaluación. La comparación se limita a características objetivas y verificables.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | F1 declarada |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| antipula388/bert-finetuned-ner | 33,2 M | 512 | NER (token-classification) | MIT | 0,8996 (conjunto de evaluación no especificado) |
-| dslim/bert-base-NER | ~110 M | 512 | NER (token-classification) | MIT | no disponible en esta ficha |
-| BAAI/bge-small-en-v1.5 | 33,2 M | 512 | Embeddings de frases | MIT | no aplica (no es un modelo NER) |
+| antipula388/bert-finetuned-ner | 33,2 M | no disponible | NER (token classification) | MIT | Hugging Face, 46 descargas |
+| dslim/bert-base-NER | ~110 M | 512 tokens | NER (CoNLL-2003, 4 clases) | MIT | Hugging Face, ampliamente usado |
+| BAAI/bge-small-en-v1.5 (base) | 33,4 M | 512 tokens | Embeddings de frases | MIT | Hugging Face |
+| Jean-Baptiste/roberta-large-ner-english | ~355 M | 512 tokens | NER (CoNLL-2003) | MIT | Hugging Face |
 
-Frente a alternativas como dslim/bert-base-NER, este modelo triplica menos parámetros y por tanto es más barato de servir, pero carece de la documentación de dataset y esquema de etiquetas que sí acompaña a los modelos NER de referencia. Frente a su modelo base, la diferencia es de propósito: bge-small-en-v1.5 genera representaciones vectoriales, mientras que este ajuste produce etiquetas por token.
+La comparación con dslim/bert-base-NER y roberta-large-ner-english es pertinente por tarea, pero no se dispone de métricas comparables en el mismo conjunto de evaluación para este modelo, por lo que no es posible afirmar superioridad o inferioridad. Frente al backbone bge-small-en-v1.5, la diferencia es de propósito: el base genera embeddings, este clasifica tokens.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento desconocido: la model card indica explícitamente "unknown dataset", por lo que no se puede saber qué entidades reconoce ni con qué distribución de dominios.
-- Esquema de etiquetas no documentado: se desconoce el conjunto exacto de etiquetas (BIO/BILOU, tipos de entidad) que el modelo predice, lo que impide usarlo a ciegas en producción.
-- Idiomas no especificados: el modelo base es monolingüe en inglés, por lo que el rendimiento en castellano u otros idiomas es, como mínimo, dudoso y no está acreditado.
-- Riesgo de alucinación de entidades: como todo modelo NER, puede etiquetar como entidad fragmentos que no lo son, especialmente en fronteras de tokens y en textos fuera de dominio.
-- Límite de contexto de 512 tokens: los documentos más largos deben trocearse, con el riesgo de partir entidades en los bordes de cada fragmento.
-- Métricas no verificables: los valores de F1, precisión y recall proceden de un conjunto de evaluación cuyo origen no se detalla, y no se han validado de forma independiente.
-- Señal de adopción nula: 0 descargas y 0 likes. No hay evidencia de que el modelo haya sido probado por terceros.
-- Metadatos con fechas no convencionales: la fecha de creación declarada (2026-09-25) es posterior a la de la mayoría de los modelos publicados, lo que conviene verificar antes de integrarlo en cualquier catálogo automatizado.
-- Licencia MIT: permite uso comercial, modificación y redistribución sin restricciones, siempre que se conserve el aviso de copyright y la licencia. No hay cláusulas de uso aceptable adicionales.
-- Ausencia de cuantizaciones publicadas: cualquier despliegue en formatos ligeros (GGUF, ONNX, INT8) requiere conversión y validación por parte del usuario.
-- Cabeza de clasificación sin garantías de calibración: las probabilidades devueltas por el modelo no se han evaluado, por lo que no conviene fijar umbrales de confianza sin un análisis previo.
+- Dataset de entrenamiento no documentado: se desconoce el dominio, el esquema de etiquetas y la distribución de clases, lo que impide saber qué entidades reconoce realmente.
+- Idiomas no declarados: el backbone base es de inglés; el rendimiento en castellano u otros idiomas no está validado y probablemente sea inferior.
+- Métricas de validación sin contexto: el F1 de 0,8996 corresponde a un conjunto de validación no descrito, por lo que no es extrapolable a producción.
+- Riesgo de alucinación de entidades: como todo modelo de clasificación de tokens, puede etiquetar fragmentos sin entidad real o fragmentar entidades compuestas de forma incorrecta.
+- Sesgos desconocidos: no se ha publicado ningún análisis de sesgo demográfico, geográfico o de dominio.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; conviene conservar el aviso de copyright.
+- Model card autogenerada: conserva el texto por defecto del Trainer y no incluye usos previstos ni limitaciones redactadas por el autor.
+- Sin resultados en el model-index: las herramientas que consumen benchmarks automáticamente no encontrarán datos.
+- Fecha de creación futura en los metadatos (2026): conviene verificar la procedencia y el estado del repositorio antes de integrarlo en un sistema en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/antipula388/bert-finetuned-ner
 - Modelo base: https://huggingface.co/BAAI/bge-small-en-v1.5
-- Paper o blog del modelo: no disponible
-- Repositorio de código: no disponible
-- Demo: no disponible
+- Documentación del pipeline token-classification: https://huggingface.co/docs/transformers/main/en/tasks/token_classification
+- Documentación de Trainer: https://huggingface.co/docs/transformers/main/en/main_classes/trainer

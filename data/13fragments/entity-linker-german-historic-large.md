@@ -2,116 +2,106 @@
 
 ## Resumen
 
-`entity-linker-german-historic-large` es un modelo de enlazado de entidades (entity linking) especializado en alemán histórico, desarrollado por el usuario 13fragments. Resuelve el problema de vincular menciones de nombres propios en textos alemanes antiguos —incluidos documentos con tipografía fraktur— a identificadores canónicos de Wikidata (QID) y, cuando existe registro en la Wikipedia alemana, al fichero de autoridad GND (Gemeinsame Normdatei). Se trata de un cross-encoder basado en XLM-R large con 559,9 millones de parámetros, pensado para recibir un texto y los spans de caracteres de las menciones y devolver para cada una el QID y el GND correspondientes, o NIL si no hay enlace fiable.
+El entity linker para alemán histórico de 13fragments es un modelo de cross-encoder basado en XLM-RoBERTa-large (559,9 millones de parámetros) que resuelve la tarea de enlazado de entidades (entity linking) en textos alemanes históricos, incluyendo documentos impresos en tipografía fraktur. El modelo recibe un texto y los spans de caracteres de los nombres detectados previamente y devuelve el identificador QID de Wikidata y, cuando existe, el identificador GND (Gemeinsame Normdatei) correspondiente, o indica que no hay enlace (NIL). Está pensado para archivos y proyectos de humanidades digitales que necesitan una licencia permisiva para uso comercial.
 
-El modelo se apoya en un índice de entidades construido a partir de la Wikipedia alemana (`13fragments/entity-index-german-wikipedia`), del que recupera hasta 16 candidatos por mención y los reordena mediante el cross-encoder; la decisión final incorpora un prior de frecuencia de nombre y un umbral calibrado sobre datos de validación para decidir cuándo devolver NIL. La relevancia actual radica en que cubre un hueco poco atendido: el enlazado de entidades en corpus históricos alemanes con licencia permisiva (CC BY-SA 4.0), frente a alternativas como `impresso-project/nel-mgenre-multilingual`, que es más precisa pero con licencia CC BY-NC 4.0 no comercial.
+La relevancia del modelo reside en su licencia CC BY-SA 4.0, que lo distingue de alternativas más precisas pero restringidas a uso no comercial, como impresso-project/nel-mgenre-multilingual (CC BY-NC 4.0). El autor reconoce explícitamente que impresso es más preciso en todos los conjuntos medidos, pero ofrece esta alternativa para proyectos que no pueden asumir las restricciones de la licencia no comercial.
 
-El modelo se publica con pesos en safetensors (fp32), exportaciones ONNX (fp32, cuantizada e int8) y una implementación en transformers.js para ejecución en navegador vía WASM y WebGPU. Está diseñado para integrarse en pipelines de humanidades digitales junto a un NER histórico como `13fragments/ner-german-historic-large`.
+El modelo se distribuye en formato safetensors y ONNX, con soporte para transformers.js y text-embeddings-inference, lo que permite despliegues tanto en servidor como en navegador. Su pipeline es text-ranking y está especializado exclusivamente en alemán.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder transformer (XLM-R large) |
+| Arquitectura | Cross-encoder basado en XLM-RoBERTa-large (transformer) |
 | Parametros totales | 559.891.457 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 (safetensors, ONNX), ONNX quantized, ONNX int8 |
-| Idiomas soportados | de (alemán, incluido histórico y fraktur) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors, ONNX (`model.onnx`, `model_quantized.onnx`, `model_int8.onnx`) |
+| Tipos de cuantizacion | ONNX quantized (model_quantized.onnx); no se detallan mas variantes |
+| Idiomas soportados | aleman (de), incluyendo aleman historico y fraktur |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder construido sobre `FacebookAI/xlm-roberta-large` (559,9 M de parámetros). El pipeline completo consta de tres piezas: un índice de entidades en SQLite (2,0 GB) construido a partir de la Wikipedia alemana, un recuperador de candidatos que devuelve hasta 16 entidades por mención, y el cross-encoder que puntúa cada par (texto, candidato). La decisión final combina la puntuación del cross-encoder con un prior de frecuencia de nombre y aplica un umbral elegido sobre datos de validación para determinar cuándo la mención debe quedar sin enlazar (NIL). El código del pipeline se distribuye en el repositorio (`linker.py`, `el_link.py`, `roles.py`).
+El modelo es un cross-encoder construido sobre FacebookAI/xlm-roberta-large (MIT), una arquitectura transformer con 559,9 millones de parámetros. La tarea de text-ranking implica que el modelo puntúa pares (mención, candidato) para seleccionar el enlace correcto entre un conjunto de candidatos. Los candidatos provienen exclusivamente de la Wikipedia alemana, con un máximo de 16 candidatos por mención; según la model card, la entidad correcta se encuentra entre esos 16 candidatos para el 78 % de los nombres enlazados en validación.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo se entrenó para el par de tareas de enlazado a Wikidata y a GND, y se evaluó con un criterio de release gate: debía superar al baseline permisivo más fuerte por al menos dos errores estándar (considerando ruido de semilla y bootstrap de documentos), requisito que cumplió (F1 agrupado de 0,540 frente a 0,399, margen requerido 0,047, margen medido 0,141).
+Los datos de entrenamiento incluyen contextos de enlace de Wikipedia alemana (dump del 2026-11-06, CC BY-SA 4.0) y datos de entrenamiento de NewsEye en alemán (CC BY 4.0). El modelo base XLM-RoBERTa-large tiene licencia MIT, y las atribuciones se detallan en el fichero NOTICE. No se especifica en la información disponible el número total de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Enlazado de entidades en alemán histórico: dado un texto y los spans de caracteres de las menciones, devuelve para cada una el QID de Wikidata y el identificador GND, o NIL.
+- Enlazado de entidades (entity linking) en textos alemanes históricos: asigna QID de Wikidata y, cuando existe, identificador GND a nombres detectados previamente.
 - Manejo de tipografía fraktur y ortografía histórica alemana.
-- Recuperación y reordenación de hasta 16 candidatos por mención a partir del índice de la Wikipedia alemana.
-- Decisión calibrada de NIL mediante umbral sobre validación y prior de frecuencia de nombre.
-- Integración con NER histórico: pensado para consumir los spans producidos por `13fragments/ner-german-historic-large`.
-- Ejecución en CPU sin PyTorch mediante ONNX Runtime (`backend="onnx"`, `onnx/model_quantized.onnx`).
-- Ejecución en navegador mediante transformers.js (WASM y WebGPU) con `onnx/model_int8.onnx`.
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio; es un modelo de ranking/clasificación, no generativo.
+- Detección de menciones sin entidad correspondiente (clase NIL), con una precisión NIL de 0.717 en el conjunto de cartas de 1800.
+- Integración con el modelo NER complementario ner-german-historic-large para la detección previa de spans de nombres.
+- Soporte de inferencia en navegador mediante transformers.js y ONNX.
+- Soporte de despliegue en servidor mediante text-embeddings-inference y endpoints compatibles.
+- Capacidad de enlazar personas, organizaciones y lugares, aunque con rendimiento desigual según el tipo de entidad.
+- No se mencionan capacidades de generación de texto, razonamiento general, código, matemáticas, visión, tool calling ni agentes; es un modelo especializado exclusivamente en ranking/enlazado.
 
 ## Casos de uso
 
-- Ediciones críticas de correspondencia histórica: enlazar automáticamente los nombres de personas citados en cartas del siglo XIX a Wikidata y GND, como en el corpus de "Briefe und Texte aus dem intellektuellen Berlin um 1800", para generar índices de personas navegables.
-- Digitalización de prensa histórica: procesar colecciones de periódicos alemanes (tipo NewsEye o SoNAR) junto a un NER para poblar bases de datos de entidades enlazadas con identificadores normalizados.
-- Enriquecimiento de catálogos bibliotecarios y archivos: mapear menciones de autores y lugares en registros históricos a GND, facilitando la interoperabilidad con sistemas de authority control.
-- Investigación en humanidades digitales: construir grafos de conocimiento de personajes históricos a partir de corpus textuales, aprovechando la salida QID/GND para cruzar con otras fuentes.
-- Procesamiento en navegador o en el cliente: usar la versión ONNX int8 con transformers.js para demos interactivas o herramientas de anotación que funcionan sin backend de GPU.
-- Pipelines de bajo coste en CPU: desplegar el modelo con ONNX Runtime quantized en servidores sin GPU para anotación por lotes de grandes volúmenes de texto histórico.
-- Anotación asistida para investigadores: preenlazar menciones y dejar que un humano valide, reduciendo el trabajo manual en proyectos de marcado de entidades.
+- Digitalización de archivos históricos: procesar colecciones de documentos alemanes de los siglos XVIII y XIX en fraktur, enlazando nombres de personas y lugares a Wikidata y GND para facilitar la búsqueda y la interoperabilidad con catálogos bibliotecarios.
+- Proyectos de humanidades digitales con requisitos de licencia permisiva: instituciones que necesitan uso comercial o redistribución bajo CC BY-SA 4.0 pueden integrar este modelo donde impresso (CC BY-NC 4.0) no sería viable.
+- Enriquecimiento de corpus de prensa histórica: combinado con el NER histórico, permite construir grafos de entidades sobre colecciones de periódicos alemanes (NewsEye, SoNAR) para análisis prosopográfico y de redes.
+- Catalogación bibliotecaria automatizada: enlazar nombres de autores y personas citadas en registros históricos con identificadores GND, facilitando la reconciliación con sistemas de bibliotecas.
+- Investigación genealógica y biográfica: enlazar menciones de personas en cartas y documentos personales a entidades de Wikidata para reconstruir trayectorias biográficas.
+- Despliegue en navegador para investigadores: la demo con transformers.js permite a investigadores sin infraestructura GPU probar el enlazado sobre sus propios textos directamente en el navegador, aunque con latencia alta (~43 s por nombre sin GPU).
+- Preprocesamiento para pipelines de búsqueda semántica en archivos: normalizar entidades a QID antes de indexar, mejorando la recuperación cross-lingüe y la desambiguación en catálogos digitales.
 
 ## Benchmarks y rendimiento
 
-Cartas de hacia 1800 (66 documentos, 1.655 nombres de persona; ninguno de los modelos comparados fue entrenado en este conjunto):
+Conjunto de 66 cartas de alrededor de 1800 no vistas por ningún modelo comparado, 1.655 nombres de persona, una ejecución del modelo publicado:
 
-| Sistema | F1 | Precision | Linked accuracy | NIL accuracy |
-|---|---|---|---|---|
-| Este modelo (semilla 1) | 0,409 | 0,536 | 0,331 | 0,717 |
-| Name prior (entidad más frecuente) | 0,206 | 0,193 | 0,222 | 0,104 |
-| `dell-research-harvard/lt-wikidata-comp-de` (MIT) | 0,056 | 0,055 | 0,056 | 0,238 |
-| `impresso-project/nel-mgenre-multilingual` (CC BY-NC 4.0) | 0,473 | 0,701 | 0,357 | 0,911 |
+| Sistema | F1 | Linked accuracy | NIL accuracy |
+|---|---|---|---|
+| Este modelo | 0.409 | 0.331 | 0.717 |
+| impresso (CC BY-NC 4.0) | 0.473 | 0.357 | 0.911 |
+| Name prior | 0.206 | 0.222 | 0.104 |
 
-Diferencia frente a impresso (bootstrap pareado sobre 66 documentos, intervalo del 95 %): F1 −0,064 (−0,106 a −0,009); linked accuracy −0,027 (−0,060 a +0,021).
+Puerta de release (periódicos históricos, test NewsEye y SoNAR, 4 semillas): F1 0.540 ± 0.010 frente a 0.399 del name prior; superada. impresso obtiene 0.808 en ese conjunto, pero fue entrenado con esas fuentes.
 
-Periódicos históricos (fuentes HIPE-2022: NewsEye test y SoNAR test; 1.350 nombres, 718 con ítem de Wikidata):
-
-| Sistema | Pooled F1 | NewsEye F1 | SoNAR F1 | NIL accuracy |
-|---|---|---|---|---|
-| Este modelo, media de 4 semillas (± sd) | 0,540 ± 0,010 | 0,576 ± 0,012 | 0,485 ± 0,016 | 0,656 |
-| Este modelo, semilla 1 publicada | 0,551 | 0,593 | 0,486 | 0,671 |
-| Name prior | 0,399 | 0,371 | 0,444 | 0,245 |
-| `lt-wikidata-comp-de` (MIT) | 0,271 | 0,241 | 0,320 | 0,511 |
-| `nel-mgenre-multilingual` (CC BY-NC 4.0)* | 0,808 | 0,771 | 0,862 | 0,703 |
-
-\* La model card de impresso lista los datasets HIPE-2022 (incluidos NewsEye y SoNAR) como datos de fine-tuning, por lo que sus puntuaciones en estos conjuntos probablemente estén infladas.
-
-Por tipo de entidad (semilla publicada, F1): lugares 0,662 (NewsEye) y 0,624 (SoNAR); personas 0,512 y 0,351; organizaciones 0,321 y 0,310.
+Rendimiento por tipo de entidad y longitud (según la model card):
+- Nombres de persona de una sola palabra enlazados: 32 % de QID correcto (1.012 casos).
+- Nombres de persona más largos: 38 % de QID correcto.
+- Organizaciones: F1 0.321 en el test de NewsEye.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos fp32 en safetensors ocupan aproximadamente 2,24 GB (el ONNX fp32 con `model.onnx_data` mide 2,24 GB); la versión quantized e int8 reducen sustancialmente el consumo.
-- GPU recomendadas: no se especifican; cualquier GPU con al menos unos pocos GB de VRAM puede alojar la versión fp32. Una RTX 4090, A100 o H100 ejecutarían el modelo sin problema, pero no hay datos publicados de latencia ni throughput.
-- Cabe en GPU de consumo: sí, dado el tamaño del modelo (559,9 M de parámetros); la versión ONNX int8 permite incluso ejecución en CPU o navegador.
-- Opciones de despliegue: transformers (PyTorch), ONNX Runtime en CPU, transformers.js (WASM y WebGPU). El tag `text-embeddings-inference` y `endpoints_compatible` sugiere compatibilidad con TEI y endpoints de Hugging Face, aunque no se detalla la configuración.
-- Latencia y throughput: no disponibles en la información proporcionada. El índice SQLite (2,0 GB) requiere poca memoria adicional.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 559,9 millones de parámetros en fp16 se estiman aproximadamente 1,1 GB de pesos, más overhead de activaciones y del índice SQLite de candidatos.
+- GPU recomendadas: no especificadas por el autor; por tamaño, cabe en GPUs consumer como RTX 3060/4060/4090 y en A100/H100 para despliegues de alto throughput.
+- Cabe en GPU consumer: sí, por el tamaño del modelo (menos de 600 M de parámetros).
+- Opciones de despliegue: transformers (Python), ONNX Runtime (backend="onnx", ), transformers.js en navegador, text-embeddings-inference y endpoints compatibles.
+- Latencia: en navegador sin GPU, aproximadamente 43 s por nombre (Chromium headless, 4 hilos). No se proporcionan cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | F1 cartas 1800 | F1 periódicos (pooled) | Licencia |
+| Modelo | Parametros | Contexto | F1 (cartas 1800) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo | 559,9 M | no disponible | 0,409 | 0,540 | CC BY-SA 4.0 |
-| `impresso-project/nel-mgenre-multilingual` | no disponible | no disponible | 0,473 | 0,808* | CC BY-NC 4.0 |
-| `dell-research-harvard/lt-wikidata-comp-de` | no disponible | no disponible | 0,056 | 0,271 | MIT |
-| Name prior (baseline) | — | — | 0,206 | 0,399 | — |
+| Este modelo (13fragments) | 559,9 M | no disponible | 0.409 | CC BY-SA 4.0 | Hugging Face |
+| impresso-project/nel-mgenre-multilingual | no disponible | no disponible | 0.473 | CC BY-NC 4.0 (no comercial) | Hugging Face |
+| Name prior (baseline) | n/a | n/a | 0.206 | n/a | baseline interno |
 
-\* Probablemente inflado por inclusión de HIPE-2022 en su entrenamiento. Este modelo es la opción más precisa entre las de licencia permisiva y la única que devuelve identificadores GND; impresso es más preciso pero no comercial.
+El modelo se posiciona como alternativa con licencia permisiva frente a impresso, que es más preciso pero restringido a uso no comercial. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Precisión inferior a `impresso-project/nel-mgenre-multilingual` en todos los conjuntos medidos; la diferencia principal es de precisión (impresso devuelve NIL con más frecuencia y acierta más).
-- Rendimiento desigual por tipo de entidad: las organizaciones obtienen F1 muy bajo (0,321 y 0,310), frente a lugares (0,662 y 0,624) y personas (0,512 y 0,351).
-- Depende de un índice externo de 2,0 GB construido a partir de la Wikipedia alemana; entidades ausentes del índice no podrán enlazarse.
-- Solo soporta alemán; no se documentan otros idiomas.
-- Riesgo de error en la decisión NIL: la NIL accuracy en cartas es 0,717 y en periódicos 0,656, lo que implica que una fracción relevante de menciones sin ítem se enlazan incorrectamente o viceversa.
-- Licencia CC BY-SA 4.0: permite uso comercial pero impone compartir bajo la misma licencia las obras derivadas y atribuir; conviene revisar las obligaciones antes de integrarlo en productos propietarios.
-- No se documentan sesgos específicos ni tasas de alucinación (no es un modelo generativo), pero el enlazado puede amplificar sesgos presentes en la Wikipedia alemana y en el prior de frecuencia de nombre.
-- El modelo no es generativo: no debe esperarse de él generación de texto, razonamiento libre ni tool calling.
-- No se especifican la longitud de contexto máxima ni los detalles del dataset de entrenamiento, lo que dificulta evaluar su robustez fuera de los dominios históricos medidos.
+- Los candidatos provienen exclusivamente de la Wikipedia alemana: la entidad correcta está entre los 16 candidatos solo para el 78 % de los nombres enlazados en validación, lo que impone un techo estructural de rendimiento.
+- Los nombres de persona en cartas son difíciles: solo el 32 % de los nombres de una palabra y el 38 % de los más largos reciben el QID correcto.
+- Las organizaciones son un punto débil: F1 de 0.321 en el test de NewsEye.
+- impresso-project/nel-mgenre-multilingual es más preciso en todos los conjuntos medidos; este modelo es una alternativa por licencia, no por rendimiento.
+- La licencia CC BY-SA 4.0 exige compartir bajo la misma licencia las obras derivadas y atribuir al autor; verificar compatibilidad con el uso previsto en producción.
+- Latencia muy alta en navegador sin GPU (~43 s por nombre), lo que limita su uso interactivo en cliente.
+- Especializado exclusivamente en alemán; no soporta otros idiomas.
+- No se especifica la longitud de contexto soportada, lo que dificulta planificar el procesamiento de documentos largos.
+- Riesgo de alucinación de enlaces: el modelo puede asignar un QID incorrecto en lugar de NIL cuando la entidad no está en el índice; la precisión NIL de 0.717 implica que aproximadamente el 28 % de los casos sin entidad no se detectan correctamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/13fragments/entity-linker-german-historic-large
-- Dataset del índice de entidades: https://huggingface.co/datasets/13fragments/entity-index-german-wikipedia
-- Modelo NER histórico complementario: https://huggingface.co/13fragments/ner-german-historic-large
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/13fragments/historical-german-entity-linking-demo
+- Modelo NER complementario: https://huggingface.co/13fragments/ner-german-historic-large
+- Demo en navegador: https://huggingface.co/spaces/13fragments/historical-german-entity-linking-demo
+- Dataset de índice de entidades: https://huggingface.co/datasets/13fragments/entity-index-german-wikipedia
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large
-- Alternativa impresso: https://huggingface.co/impresso-project/nel-mgenre-multilingual
-- Baseline `lt-wikidata-comp-de`: https://huggingface.co/dell-research-harvard/lt-wikidata-comp-de
+- Modelo comparado impresso: impresso-project/nel-mgenre-multilingual (en Hugging Face)
+- Datos HIPE-2022 (SoNAR test): https://github.com/hipe-eval/HIPE-2022-data
+- Resultados detallados de evaluación: eval/RESULTS.md (dentro del repositorio del modelo)

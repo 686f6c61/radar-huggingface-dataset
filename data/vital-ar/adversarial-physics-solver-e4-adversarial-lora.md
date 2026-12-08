@@ -2,82 +2,100 @@
 
 ## Resumen
 
-`vital-ar/adversarial-physics-solver-e4-adversarial-lora` es un repositorio publicado en Hugging Face por el usuario `vital-ar` el 11 de noviembre de 2026. Por el identificador se deduce que se trata de un adaptador LoRA (Low-Rank Adaptation) orientado a un modelo base denominado `adversarial-physics-solver`, en su variante `e4`, y entrenado con una estrategia adversarial. Sin embargo, la model card es la plantilla automática de Hugging Face sin rellenar: no contiene descripción, autores, datos de entrenamiento ni resultados de evaluación.
+E4a Solver LoRA es un adaptador LoRA de tipo SFT (supervised fine-tuning) construido sobre el modelo base CohereLabs/tiny-aya-global, un transformer denso de 3,35B parametros en FP16. Lo desarrolla el usuario vital-ar dentro del proyecto Adversarial Physics Solver–Verifier (Track 1: Data-Scarce University Physics), un marco de trabajo que empareja un Solver con un Verifier para resolver problemas de fisica universitaria en contextos de escasez de datos. El adaptador esta disenado para resolver problemas de fisica en el turno 0 y para revisar derivaciones cuando recibe directivas autocontenidas de tipo challenge procedentes del Verifier E4b, sin repetir errores previos.
 
-El repositorio ocupa 0,1 GB y declara la librería `transformers` y formato `safetensors`, lo que es coherente con un adaptador LoRA de pequeño tamano (no con un modelo completo). No se declara pipeline, licencia, idiomas ni parámetros. El tag `arxiv:1910.09700` corresponde al artículo de Lacoste et al. (2019) sobre estimación de emisiones de carbono, citado en la plantilla por defecto, no a un paper del modelo.
+El modelo aborda un problema concreto: la resolucion multi-turno de problemas de fisica con pistas correctivas, en dominios como electromagnetismo, mecanica, fisica moderna, optica, relatividad y termodinamica. Se entrena con 1444 ejemplos que incluyen 763 turnos 0, 340 turnos 1 con una pista y 341 turnos 2 con dos pistas, mayoritariamente de literatura curada (1418) y en menor medida de PhysGym (26). La relevancia actual es metodologica: documenta de forma transparente un caso de fallo (0% de acierto en los splits limpios) y sirve como referencia para investigadores que trabajan en evaluacion adversarial y verificacion de razonamiento fisico.
 
-En el momento de redactar esta ficha el modelo acumula 0 descargas y 0 likes, y no hay información pública verificable sobre su arquitectura, entrenamiento o rendimiento. Cualquier evaluación práctica requiere inspeccionar directamente los pesos y la configuración del repositorio.
+El adaptador se publica bajo licencia CC-BY-NC-4.0 y solo admite ingles segun la model card. El repositorio ocupa 0,1 GB y acumula 47 descargas en el momento de la consulta. El checkpoint seleccionado es el final, con una perdida de entrenamiento de 0,4349 tras 364 pasos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere adaptador LoRA sobre un modelo base no identificado) |
-| Parametros totales | no disponible (tamano del repo: 0,1 GB) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer denso (modelo base CohereLabs/tiny-aya-global) con adaptador LoRA |
+| Parametros totales | 3,35B (modelo base en FP16); adaptador LoRA con r=16, alpha=32 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones habituales de transformers) |
+| Idiomas soportados | ingles (segun model card) |
+| Licencia | CC-BY-NC-4.0 |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura. El sufijo `lora` del identificador y el tamano del repositorio (0,1 GB) apuntan a un adaptador de bajo rango que debe cargarse junto a un modelo base (`adversarial-physics-solver-e4`) que no se referencia explícitamente en la model card. El término `adversarial` sugiere entrenamiento adversarial (posiblemente generación de ejemplos adversarios o robustez frente a perturbaciones), pero se trata de una inferencia a partir del nombre, no de un dato confirmado.
+El adaptador se aplica sobre CohereLabs/tiny-aya-global, un transformer denso de 3,35B parametros en FP16. El entrenamiento usa LoRA con rango 16 y alpha 32, con `completion_only_loss=true`, semilla 42 y 364 pasos. La configuracion reportada en la model card incluye una tasa de aprendizaje de 0,0002, entre 4 y 10 epocas segun la version, y una perdida final de entrenamiento de 0,4349. El framework empleado es AlignTune 0.1.32, con utilidades de CuratorKIT y AuditKIT para filtrado y auditoria de datos.
 
-Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas. La model card es la plantilla estándar autogenerada, con todos los campos marcados como `[More Information Needed]`.
+Los datos de entrenamiento provienen del dataset vital-ar/physics-solver-e4-adversarial, con 1444 ejemplos filtrados por separacion estricta (MiniLM < 0,80) frente a los splits limpios de validacion y test. La composicion por turnos es 763 de turno 0, 340 de turno 1 y 341 de turno 2. Por dominio: mecanica 770, electromagnetismo 300, fisica moderna 128, relatividad 108, optica 72 y termodinamica 66. La generacion y filtrado de datos se hizo exclusivamente con CohereForAI/aya-expanse-8b, mientras que el entrenamiento y la recoleccion de fallos usaron tiny-aya-global. El adaptador extiende las derivaciones de turno 0 de la version E3 con intentos validos cosechados de tiny-aya-global, soluciones alternativas de aya-expanse-8b y trayectorias correctivas de turnos 1 y 2.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad específica.
-- Por el identificador, se espera que herede las capacidades del modelo base `adversarial-physics-solver-e4`, pero dicho modelo base no está descrito en la información disponible.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Generacion de texto y razonamiento paso a paso en problemas de fisica universitaria, con instruccion explicita de gobernar ecuaciones, sustituciones algebraicas y unidades SI.
+- Resolucion multi-turno condicionada por pistas: acepta directivas challenge autocontenidas del Verifier y revisa la derivacion sin repetir errores previos.
+- Cobertura de seis dominios fisicos: mecanica, electromagnetismo, fisica moderna, relatividad, optica y termodinamica.
+- Formato de respuesta estructurado con linea final prefijada por ANSWER:.
+- Capacidad de correccion iterativa en turnos 1 y 2 a partir de pistas correctivas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: parcial, limitado al bucle Solver–Verifier del proyecto.
+- Capacidades multilingues: solo ingles segun la model card.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer el modelo base, el dominio de entrenamiento ni las capacidades efectivas. Los siguientes escenarios son hipotéticos y deben validarse empíricamente antes de cualquier uso en producción:
-
-- Investigación sobre robustez adversarial: si el adaptador se entrena para resistir perturbaciones, podría emplearse en experimentos de evaluación de robustez de modelos de física o simulación, comparando el comportamiento con y sin el adaptador.
-- Reproducción de experimentos académicos: útil para replicar resultados de un paper o blog que referencie este adaptador, siempre que se localice la fuente original.
-- Ajuste fino sobre un dominio físico: si el modelo base resuelve problemas de física, el adaptador podría especializarlo en un subconjunto de tareas, previa verificación de su calidad.
-- Pruebas de integración con `transformers` y `safetensors`: sirve como ejemplo mínimo de carga de un adaptador LoRA en pipelines de la librería.
-- Auditoría de seguridad de modelos: el carácter adversarial permite estudiar cómo se comporta el modelo ante entradas manipuladas.
-- Docencia sobre LoRA: por su reducido tamano (0,1 GB), puede usarse como ejemplo didáctico de adaptadores de bajo rango.
-
-En cualquier caso, se recomienda no desplegar este repositorio en producción sin una evaluación previa y sin confirmar la licencia y el modelo base.
+- Investigacion en evaluacion adversarial de razonamiento fisico: el adaptador sirve como Solver de referencia en experimentos que miden la capacidad de un Verifier para corregir derivaciones erroneas mediante pistas autocontenidas.
+- Generacion de trayectorias sinteticas de fisica para aumentacion de datos: dado que produce derivaciones paso a paso en seis dominios, puede usarse para poblar datasets de entrenamiento, siempre que se filtre la calidad con un Verifier.
+- Estudio de fallos y degeneracion en modelos pequenos: la model card documenta tasas de sentinel y degeneracion del 63,16% y 36,84% en validacion, lo que convierte al modelo en un caso de analisis de modos de fallo.
+- Reproduccion de experimentos del proyecto Adversarial Physics Solver–Verifier: util para replicar las tablas del repositorio GitHub y comparar configuraciones de entrenamiento.
+- Prototipado de pipelines Solver–Verifier en entornos academicos con presupuesto de computo limitado: el modelo base de 3,35B permite iterar en una sola GPU consumer.
+- Docencia e investigacion sobre alineacion y SFT: el adaptador ilustra el efecto de hiperparametros y composicion de datos en tareas de razonamiento con escasez de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los resultados publicados en la model card corresponden a los splits limpios (separacion coseno < 0,80) y muestran un rendimiento nulo en acierto global:
+
+| Split limpio | Acierto global | Acierto textbook | Sentinel % | Degenerado % | SHA-256 AuditKIT |
+|---|---|---|---|---|---|
+| validation (n=38) | 0,00% (0/38) | N/A (solo PhysGym) | 63,16% | 36,84% | ae55f7a7347cf5f7 |
+| test (n=37) | 0,00% (0/37) | N/A (solo PhysGym) | 59,46% | 40,54% | fc8d4ca448a6440c |
+
+El conjunto duro de evaluacion YimengChen/PhysGym (38 problemas) se mantiene en 0/38 en todas las ejecuciones. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks comparables en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de un adaptador LoRA de 0,1 GB, la VRAM vendrá determinada por el modelo base, que no se identifica.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del modelo base.
-- Opciones de despliegue: al declarar `transformers` y `safetensors`, es compatible con la carga vía `PeftModel`/`transformers`. No se confirma soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 7 GB para el modelo base en FP16 (3,35B parametros); el adaptador LoRA anade una cantidad marginal.
+- Con cuantizacion a 4 bits, la VRAM puede reducirse a unos 2-3 GB, aunque la model card no documenta cuantizaciones probadas.
+- GPU recomendadas: A100, H100 o L40S para produccion; RTX 4090, RTX 3090 o RTX 4080 para desarrollo.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas de VRAM en FP16, y en tarjetas de 4-6 GB con cuantizacion.
+- Opciones de despliegue: transformers con PEFT (documentado en la model card), vLLM con soporte LoRA, TGI y llama.cpp tras conversion a GGUF (no documentado por el autor).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen adaptadores comparables del mismo autor ni del mismo dominio, y el modelo base no está identificado.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| vital-ar/adversarial-physics-solver-e4-adversarial-lora | 3,35B + LoRA r=16 | no disponible | SFT multi-turno con pistas para fisica | CC-BY-NC-4.0 | Hugging Face |
+| CohereLabs/tiny-aya-global (base) | 3,35B | no disponible | Modelo generalista multilingue | no disponible en la informacion | Hugging Face |
+| CohereForAI/aya-expanse-8b | 8B | no disponible | Modelo generalista usado para generacion de datos | no disponible en la informacion | Hugging Face |
+
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros y enfoque.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía: no hay información sobre sesgos, datos de entrenamiento ni evaluación.
-- Riesgo elevado de alucinación y comportamiento impredecible al no existir documentación ni benchmarks.
-- Licencia no declarada: no se puede garantizar el uso comercial; conviene contactar con el autor antes de cualquier despliegue.
-- Idiomas soportados no declarados.
-- El tag `arxiv:1910.09700` es una cita genérica de la plantilla (cálculo de emisiones de CO2), no un paper del modelo; no debe interpretarse como referencia técnica.
-- El repositorio tiene 0 descargas y 0 likes: no hay evidencia de uso ni validación por la comunidad.
-- El identificador sugiere un adaptador LoRA, pero no se especifica el modelo base requerido ni la forma de cargarlo; sin esa información el adaptador es inutilizable.
-- No se debe asumir que el término `adversarial` implique robustez garantizada: requiere verificación empírica.
+- Rendimiento nulo en los splits limpios: 0,00% de acierto global en validacion (0/38) y test (0/37), y 0/38 en PhysGym.
+- Alta tasa de respuestas degeneradas (36,84% en validacion, 40,54% en test) y de sentinel (63,16% y 59,46% respectivamente), lo que indica inestabilidad en la generacion.
+- Riesgo elevado de alucinacion en derivaciones fisicas, dado que el modelo no supera ninguna evaluacion limpia.
+- Sesgos conocidos: no documentados en la model card.
+- Limitaciones de idioma: solo ingles segun la model card, a pesar de que el modelo base tiny-aya-global es multilingue.
+- Restriccion de licencia: CC-BY-NC-4.0 prohibe el uso comercial.
+- No apto para produccion en tareas de fisica sin un Verifier externo y validacion humana.
+- El adaptador depende del modelo base CohereLabs/tiny-aya-global; cambios en el base pueden alterar el comportamiento.
+- La model card no documenta cuantizaciones probadas ni latencias, lo que limita la planificacion de despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vital-ar/adversarial-physics-solver-e4-adversarial-lora
-- Paper citado en la plantilla (Lacoste et al., 2019, sobre emisiones de carbono): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental citada en la plantilla: https://mlco2.github.io/impact#compute
+- Hugging Face del adaptador: https://huggingface.co/vital-ar/adversarial-physics-solver-e4-adversarial-lora
+- Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
+- Dataset de entrenamiento: https://huggingface.co/datasets/vital-ar/physics-solver-e4-adversarial
+- Dataset PhysGym: https://huggingface.co/YimengChen/PhysGym
+- Repositorio GitHub del proyecto: https://github.com/vital-ar/adversarial_physics_problems_solver
+- Coleccion de modelos: https://huggingface.co/collections/vital-ar/adversarial-physics-solver-verifier-models-track-1-6af21ed6fe3d3d356ac11bc9
+- Coleccion de datasets y trazas: https://huggingface.co/collections/vital-ar/adversarial-physics-solver-verifier-datasets-and-traces-6af9bd217256661d47a74225

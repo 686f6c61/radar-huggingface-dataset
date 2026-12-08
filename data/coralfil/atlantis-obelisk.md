@@ -2,104 +2,109 @@
 
 ## Resumen
 
-Atlantis-Obelisk es un adaptador LoRA de tipo Rank-Stabilized (r=16, alpha=32) entrenado por Coralfil Marine Intelligence sobre el modelo base Qwen2.5-14B-Instruct en su variante cuantizada a 4 bits (unsloth/Qwen2.5-14B-Instruct-bnb-4bit). El modelo se presenta como un "coprocesador" de dominio especializado en oceanografía física, formulación en maricultura, restauración bentónica y cumplimiento normativo marítimo canadiense (DFO, Transport Canada, IMO). No se trata por tanto de un modelo entrenado desde cero, sino de una especialización por ajuste supervisado (SFT) sobre un transformer denso ya existente.
+Atlantis-Obelisk es un adaptador LoRA (PEFT) publicado por Coralfil sobre el modelo base Qwen2.5-14B-Instruct en cuantización de 4 bits de Unsloth. Está especializado en oceanografía física, formulación en maricultura, restauración bentónica y cumplimiento normativo marítimo canadiense (DFO, Transport Canada, IMO). El objetivo declarado es servir como coprocesador de dominio para despliegues en embarcaciones, nodos de sensores autónomos y estaciones de trabajo en el borde (edge).
 
-El repositorio pesa 0,3 GB, coherente con un adaptador PEFT y no con pesos completos de 14B. La longitud de contexto declarada es de 32 768 tokens, ampliable hasta 128k mediante escalado YaRN. El autor indica que el modelo está optimizado para despliegues de baja latencia a bordo de embarcaciones, nodos de sensores autónomos y estaciones de trabajo, lo que lo sitúa en el segmento de inferencia local en el borde (edge).
+Técnicamente es un fine-tuning SFT con LoRA de rango estabilizado (r=16, alpha=32) aplicado sobre las siete proyecciones de atención y MLP del transformer Qwen2.5, con una longitud de contexto de 32.768 tokens ampliable a 128k mediante escalado YaRN. El repositorio ocupa 0,6 GB porque solo contiene los pesos del adaptador, no el modelo completo.
 
-La relevancia actual del modelo es limitada pero concreta: cubre un nicho vertical (ciencia marina y cumplimiento normativo pesquero) con muy poca competencia open source, y lo hace sobre una arquitectura probada. Sin embargo, el repositorio registra 0 descargas y 0 likes en el momento de la ficha, y el único benchmark reportado es interno y autodeclarado, sin metodología publicada ni validación independiente.
+Su relevancia actual es doble: por un lado, demuestra un flujo de especialización vertical sobre un modelo abierto de 14B con un coste de entrenamiento bajo; por otro, la model card incluye una divulgación inusualmente honesta sobre la debilidad de su benchmark de dominio (el 82% de las respuestas correctas del set AboveBoard-52 son la opción A), lo que lo convierte en un caso interesante para discutir prácticas de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2.5) con adaptador PEFT LoRA de rango estabilizado (RS-LoRA) |
-| Parametros totales | 14 000 millones en el modelo base Qwen2.5-14B-Instruct; el adaptador ocupa 0,3 GB |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32 768 tokens; hasta 128k mediante escalado YaRN |
-| Tipos de cuantizacion | Base entrenado y distribuido en 4 bits (bitsandbytes, bnb-4bit); adaptador en safetensors (precision no declarada, tipicamente fp16/bf16). No se publican cuantizaciones GGUF ni AWQ/GPTQ |
-| Idiomas soportados | no disponible (no declarado por el autor; el modelo base Qwen2.5 es multilingue, pero el adaptador solo declara dominio tecnico en ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA/PEFT); requiere el modelo base por separado |
-| Capas objetivo del LoRA | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
-| Hiperparametros LoRA | r=16, alpha=32 |
-| Libreria | peft (compatible con transformers, trl, unsloth) |
-| Fecha de publicacion | 2026-10-09 |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA de rango estabilizado |
+| Parametros totales | 14B en el modelo base; adaptador LoRA de r=16 sobre 7 proyecciones (tamano de repo 0,6 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens; hasta 128k mediante escalado YaRN |
+| Tipos de cuantizacion | Base en 4-bit (bnb) via Unsloth; merge completo en bf16; el autor advierte que una carga 4-bit estandar con BitsAndBytesConfig puede fallar en GPUs de 12 GB |
+| Idiomas soportados | No disponible (la model card no declara lista de idiomas; hereda los del base Qwen2.5, no confirmado) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen2.5-14B-Instruct: un transformer decoder-only denso, con atención completa, normalización RMSNorm y RoPE, y una ventana nativa de 32 768 tokens. Sobre esa base, Coralfil aplica un adaptador LoRA de rango estabilizado (RS-LoRA) con r=16 y alpha=32, cubriendo las siete proyecciones declaradas en la model card: las cuatro de atención (q_proj, k_proj, v_proj, o_proj) y las tres del bloque MLP (gate_proj, up_proj, down_proj). El entrenamiento se realizó mediante supervisión (SFT) usando el stack unsloth/trl sobre la versión del modelo base ya cuantizada a 4 bits, lo que reduce el coste de ajuste pero implica que el adaptador se ha entrenado contra pesos cuantizados.
+El modelo es un adaptador PEFT sobre Qwen2.5-14B-Instruct, un transformer decoder-only con atención completa. El fine-tuning emplea LoRA de rango estabilizado con r=16 y alpha=32, cubriendo las siete proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento es SFT (supervised fine-tuning) realizado con TRL y Unsloth sobre dos datasets propios: Coralfil/AboveBoard-Marine-52 y Coralfil/AboveBoard-Marine-200.
 
-No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases posteriores de RLHF o DPO. Tampoco se detalla el proceso de escalado YaRN para alcanzar los 128k tokens de contexto, ni si dicho escalado se aplicó durante el entrenamiento o es solo una capacidad heredada del modelo base. La innovacion declarada se limita a la especializacion de dominio y a la optimizacion para despliegue en el borde; no se anuncia ninguna tecnica novedosa de atención, decodificacion especulativa ni arquitectura híbrida.
+La model card documenta un historial de versiones: la v1.0 es el adaptador inicial y la v1.2 (actual, 2026-10-20) es un parche correctivo de segunda ronda que continúa el SFT de la v1.0 sobre un dataset correctivo de 28 registros durante 36 pasos. No se especifican el número total de tokens de entrenamiento ni la composición detallada del dataset. Tampoco se documenta uso de RLHF o DPO; el pipeline declarado es exclusivamente SFT. No hay innovaciones arquitectónicas propias: el valor está en la especialización de dominio y en el empaquetado para despliegue en el borde.
 
 ## Capacidades
 
-- Generacion de texto tecnico en el dominio marino: oceanografía física, maricultura, restauración bentónica y normativa marítima canadiense.
-- Razonamiento sobre cumplimiento normativo (DFO, Transport Canada, IMO), segun los casos declarados por el autor.
-- Capacidades de instruccion y conversacion heredadas de Qwen2.5-14B-Instruct, incluyendo formato de chat con tokens especiales `im_start`/`im_end`.
-- Soporte de tool calling / function calling: no declarado explicitamente en la informacion disponible, aunque el modelo base Qwen2.5-Instruct sí lo soporta.
-- Capacidades de agente y razonamiento multi-paso: no declaradas en la informacion disponible.
-- Capacidades multilingues: no disponibles; el adaptador solo describe contenido en ingles.
-- Capacidad especial de dominio: el autor la describe como "coprocesador fundacional soberano para el borde", orientado a inferencia local en entornos maritimos.
-- No se declaran capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
+- Generación de texto conversacional multi-turno en el dominio marino y oceanográfico.
+- Razonamiento técnico sobre oceanografía física, maricultura y restauración bentónica.
+- Cumplimiento normativo marítimo: consultas sobre regulación de DFO, Transport Canada e IMO.
+- Seguimiento de instrucciones verificable mediante IFEval (resultados en la sección de benchmarks).
+- Razonamiento complejo declarado por el autor con BBH en modo 3-shot CoT (dato interno no verificado).
+- Herencia de las capacidades del base Qwen2.5-14B-Instruct (código, matemáticas, multilingüismo), aunque no hay evaluación específica publicada tras el fine-tuning.
+- Soporte de tool calling y function calling: no documentado en la model card.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia a bordo en embarcaciones: el modelo puede responder consultas tecnicas y normativas sin conexion a internet, con un adaptador de 0,3 GB sobre una base de 14B que cabe en GPUs de consumo si se cuantiza, lo que encaja con el escenario de baja latencia en el borde descrito por el autor.
-- Verificacion de cumplimiento pesquero: dado su ajuste declarado en normativa DFO, Transport Canada e IMO, puede usarse para redactar o revisar listas de comprobacion regulatorias antes de una inspeccion, siempre con revision humana por el riesgo de alucinacion normativa.
-- Monitorizacion de sensores costeros: integrado en nodos autonomos, puede resumir lecturas de telemetria (salinidad, temperatura, saturación de aragonito) y generar alertas textuales, enlazando con la red de telemetria del autor.
-- Formulacion en maricultura: apoyo en la redaccion de protocolos de cultivo (por ejemplo, condiciones de asentamiento larvario de Crassostrea gigas) y en la interpretacion de parametros quimicos del agua.
-- Formacion y divulgacion marina: generacion de material explicativo para tecnicos y estudiantes de ciencias del mar, aprovechando el vocabulario especializado del adaptador.
-- Procesamiento de documentacion tecnica larga: con 32 768 tokens de contexto, puede resumir informes oceanograficos o expedientes administrativos extensos en una sola pasada.
-- Punto de partida para ajuste adicional: al ser un adaptador PEFT, un equipo puede fusionarlo con la base o combinarlo con otros adaptadores para dominios adyacentes (por ejemplo, biologia pesquera o ingenieria naval).
+- Asistente de a bordo para tripulación de embarcaciones: despliegue en una RTX 3060 de 12 GB con 10,6 GB de VRAM pico y unos 9,4 tokens/s permite responder consultas operativas sin conexión, con contexto de 32k suficiente para manuales de procedimiento embarcados.
+- Consultoría de cumplimiento normativo pesquero: el modelo puede responder preguntas sobre requisitos de DFO, Transport Canada e IMO, útil como primera línea de filtrado antes de la revisión de un especialista humano.
+- Soporte a la formulación en maricultura: consultas sobre parámetros de cultivo, calidad del agua y fisiología de especies (por ejemplo, el impacto del déficit de saturación de aragonito en la fijación larvaria de *Crassostrea gigas*), que es el ejemplo canónico de la model card.
+- Nodos de sensores autónomos con inferencia local: el footprint de 10,6 GB en 4-bit permite ejecutar el modelo en estaciones de trabajo de borde junto a la telemetría oceánica, sin dependencia de la nube.
+- Restauración bentónica y planificación de hábitats: apoyo a la redacción de informes técnicos y resúmenes de literatura especializada con contexto largo para incorporar múltiples estudios en una sola consulta.
+- Prototipado de asistentes verticales: al ser un adaptador PEFT sobre un base abierto con licencia Apache 2.0, sirve como plantilla para equipos que quieran reproducir el flujo de especialización de dominio con Unsloth y TRL.
+- Monitorización oceánica asistida: integración en el pipeline del Pacific Ocean Monitor de Coralfil para generar resúmenes y alertas en lenguaje natural.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| AboveBoard (52 escenarios, dominio marino) | 96,15 % de precision de dominio marino | Benchmark interno autodeclarado por el autor; sin metodologia, conjunto de evaluacion ni replicacion independiente publicados |
+| Benchmark | Metrica | Resultado | Notas |
+|---|---|---|---|
+| IFEval | Prompt-level strict accuracy | 52,31 (± 2,15) | Verificado 2026-10-21, lm-eval-harness 0.4.13, 0-shot, set completo de 541 prompts |
+| IFEval | Prompt-level loose accuracy | 55,27 | Verificado 2026-10-21 |
+| IFEval | Instruction-level strict accuracy | 62,83 | Verificado 2026-10-21 |
+| IFEval | Instruction-level loose accuracy | 65,83 | Verificado 2026-10-21 |
+| BBH | 3-shot CoT accuracy | 81,0 | Interno, no verificado |
+| AboveBoard-Marine-52 | Multiple-choice accuracy (adaptador v1.2) | 90,9 (20/22) | Verificado 2026-10-20; el autor advierte que el 82% de la clave es opción A |
+| AboveBoard-Marine-52 | Multiple-choice accuracy (adaptador v1.0) | 100,0 (22/22) | Verificado 2026-10-20; misma advertencia sobre la clave |
+| AboveBoard-Marine-52 | Multiple-choice accuracy (base Qwen2.5-14B-Instruct) | 90,9 (20/22) | Referencia del base sin adaptador |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Tampoco se aportan cifras de latencia o throughput.
+El propio autor señala que un baseline constante que responda siempre la opción A obtiene un 81,8% en AboveBoard-52, por lo que ese subconjunto ya no discrimina bien y está previsto un rebalanceo de la clave en la v2. Las cifras anteriores de 91,2% y 93,5% quedan sustituidas por estas ejecuciones verificadas.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 0,3 GB, pero requiere cargar el modelo base Qwen2.5-14B-Instruct completo para funcionar.
-- Inferencia en bf16/fp16: aproximadamente 28 GB de VRAM solo para pesos, mas la cache KV (que crece con los 32 768 tokens de contexto). Requiere A100 40GB, H100 o dos RTX 4090.
-- Inferencia en 8 bits: aproximadamente 16 GB de VRAM; cabe en una RTX 4090 (24 GB) o una A100 40GB con margen para contexto largo.
-- Inferencia en 4 bits (NF4, coherente con la base declarada bnb-4bit): aproximadamente 9-10 GB de pesos, lo que permite ejecutarlo en GPUs de consumo como RTX 3080 10GB, RTX 4060 Ti 16GB o RTX 4090 con contexto amplio.
-- Contexto completo de 128k tokens: la cache KV puede superar con holgura la VRAM de una GPU de consumo; se recomienda cuantizacion de cache KV o GPUs de 40-80 GB.
-- Opciones de despliegue: transformers + PEFT (el metodo documentado por el autor), vLLM (previa fusion del adaptador), TGI, y llama.cpp/Ollama si se convierte a GGUF, conversion que no se distribuye en el repositorio.
-- Latencia y throughput estimados: no disponibles; el autor afirma optimizacion para baja latencia pero no publica cifras.
+- VRAM en inferencia 4-bit: 10,6 GB pico medidos con la ruta Unsloth, verificado el 2026-10-20 en una NVIDIA RTX 3060 de 12 GB.
+- VRAM con merge completo en bf16: aproximadamente 30 GB.
+- GPU consumer: cabe en RTX 3060 12 GB, RTX 4070 Ti, RTX 4080 y RTX 4090. En GPUs de 8 GB no es viable sin offload a CPU.
+- GPU de datacenter: A100, H100 y L40S sin problema, con margen para contextos largos y mayor paralelismo.
+- Despliegue: Unsloth es la ruta recomendada y verificada; Transformers + PEFT en bf16 como alternativa. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, aunque al ser un adaptador PEFT sobre Qwen2.5 podrían adaptarse.
+- Advertencia de carga: una carga 4-bit estándar con BitsAndBytesConfig del base puede fallar la validación en tarjetas de 12 GB porque el repo base incluye su propia configuración de cuantización.
+- Rendimiento medido: aproximadamente 9,4 tokens/s en RTX 3060 12 GB con 4-bit.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Atlantis-Obelisk | 14B (base) + LoRA r=16 | 32 768 (128k con YaRN) | Marina y cumplimiento normativo canadiense | apache-2.0 | Adaptador PEFT, 0 descargas, sin cuantizaciones GGUF |
-| Qwen2.5-14B-Instruct | 14B | 32 768 (128k con YaRN) | Generalista multilingue | apache-2.0 | Modelo completo, ampliamente distribuido y validado |
-| Qwen2.5-7B-Instruct | 7B | 32 768 (128k con YaRN) | Generalista multilingue | apache-2.0 | Modelo completo, menor coste de inferencia |
-| Otros modelos de dominio marino open source | no disponible | no disponible | no disponible | no disponible | No se han identificado alternativas comparables en la informacion proporcionada |
+| Atlantis-Obelisk (este) | 14B base + LoRA | 32k (128k con YaRN) | Marino y normativa canadiense | Apache 2.0 | Hugging Face, 45 descargas |
+| Qwen2.5-14B-Instruct | 14B | 32k (128k con YaRN) | Generalista | Apache 2.0 | Hugging Face, ampliamente adoptado |
+| Qwen2.5-7B-Instruct | 7B | 32k (128k con YaRN) | Generalista | Apache 2.0 | Hugging Face |
+| Llama 3.1 8B Instruct | 8B | 128k | Generalista | Llama 3.1 Community License | Hugging Face |
 
-La comparacion directa con el modelo base es la mas informativa: Atlantis-Obelisk anade especializacion de dominio pero hereda todas las limitaciones de Qwen2.5-14B-Instruct, y no aporta datos publicos que demuestren mejora sobre la base en tareas generales.
+No hay datos publicados que comparen Atlantis-Obelisk con otros adaptadores de dominio marino, por lo que la comparativa se limita al base y a alternativas generalistas de tamano similar. En rendimiento, el unico punto de comparacion directo es IFEval y AboveBoard-52 frente al base Qwen2.5-14B-Instruct, con resultados iguales o ligeramente inferiores en el benchmark de dominio segun la propia divulgacion del autor.
 
 ## Limitaciones y advertencias
 
-- El unico benchmark reportado (96,15 % en AboveBoard) es interno y autodeclarado, sin conjunto de evaluacion publico, sin metodologia detallada ni replicacion independiente. No debe tomarse como evidencia solida de rendimiento.
-- Riesgo elevado de alucinacion en un dominio normativo: una respuesta incorrecta sobre cumplimiento DFO, Transport Canada o IMO puede tener consecuencias legales o de seguridad. Se exige revision humana en cualquier flujo de compliance.
-- El adaptador se entreno contra una base cuantizada a 4 bits (bnb-4bit) y, sin embargo, el ejemplo de uso de la model card carga la base en bfloat16. Este desajuste entre el regimen de entrenamiento y el de inferencia puede degradar el comportamiento y deberia verificarse empiricamente.
-- No se declaran los idiomas soportados; el adaptador parece orientado a ingles tecnico. El castellano o el frances (relevantes en el contexto canadiense) no estan confirmados.
-- El repositorio registra 0 descargas y 0 likes, y se publico sin actualizaciones posteriores en la informacion disponible: no hay senal de uso real ni de mantenimiento.
-- No se distribuyen pesos fusionados ni cuantizaciones GGUF/AWQ/GPTQ, lo que obliga al usuario a montar el pipeline transformers + PEFT o a convertir el modelo por su cuenta.
-- Los enlaces `atlantis-llm.io` y `coralfil.com/monitor` aparecen en la model card pero no se ha verificado su contenido ni su disponibilidad.
-- La licencia del adaptador es apache-2.0, pero conviene comprobar los terminos del modelo base y del dataset de ajuste antes de un uso comercial, especialmente si el adaptador se fusiona y redistribuye.
-- La fecha de publicacion indicada (2026-10-09) y las referencias a un "coprocesador soberano" son afirmaciones del autor; no se dispone de informacion independiente que las respalde.
+- El benchmark de dominio AboveBoard-52 esta sesgado: el 82% de las respuestas correctas son la opcion A, y un baseline constante obtiene 81,8%. No debe usarse como evidencia de calidad en produccion.
+- El resultado de BBH (81,0) es interno y no verificado; no hay artefactos publicados para ese numero.
+- La v1.2 obtiene peor resultado que la v1.0 en AboveBoard-52 (90,9 frente a 100), lo que sugiere que el parche correctivo no mejoro la metrica de dominio, aunque la clave del test no es fiable.
+- No se declara lista de idiomas; el soporte multilingue se hereda del base Qwen2.5 pero no esta evaluado tras el fine-tuning.
+- No hay documentacion sobre tool calling, function calling ni comportamiento agente, lo que limita su uso en pipelines automatizados complejos.
+- Riesgo de alucinacion en citas normativas: al especializarse en regulacion (DFO, Transport Canada, IMO), puede generar referencias a articulos o requisitos inexistentes. Requiere validacion humana en cualquier uso de cumplimiento.
+- El dataset de entrenamiento es pequeno (52 y 200 registros, mas 28 correctivos), lo que aumenta el riesgo de sobreajuste al estilo y a los temas concretos del corpus.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-14B-Instruct tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- El repo solo contiene el adaptador (0,6 GB); es necesario descargar el base por separado, y la ruta de carga 4-bit esta limitada a Unsloth o a GPUs de 16 GB o mas.
+- La model card incluye enlaces a sitios propios (atlantis-llm.io, coralfil.com) sin evidencia independiente de su funcionamiento; conviene tratarlos con cautela.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Coralfil/Atlantis-Obelisk
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-14B-Instruct-bnb-4bit
 - Modelo base original: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
-- Consola web declarada por el autor: https://atlantis-llm.io
-- Red de telemetria costera declarada por el autor: https://coralfil.com/monitor
-- Organizacion en Hugging Face: https://huggingface.co/Coralfil-Atlantis
-- Sitio de Coralfil OS: https://os.coralfil.com/start
-- Perfil de GitHub de Coralfil: https://github.com/Coralfil
+- Dataset AboveBoard-Marine-52: https://huggingface.co/datasets/Coralfil/AboveBoard-Marine-52
+- Dataset AboveBoard-Marine-200: https://huggingface.co/datasets/Coralfil/AboveBoard-Marine-200
+- Playground interactivo: https://atlantis-llm.io
+- Pacific Ocean Monitor: https://coralfil.com/monitor
+- Paper de referencia citado (LoRA): https://arxiv.org/abs/2312.03732

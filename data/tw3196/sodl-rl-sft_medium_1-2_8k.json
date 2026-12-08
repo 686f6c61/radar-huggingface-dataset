@@ -5,7 +5,7 @@
   "author": "TW3196",
   "url": "https://huggingface.co/TW3196/sodl-rl-sft_medium_1-2_8k",
   "created_at": "2026-12-07T20:28:57.000Z",
-  "updated_at": "2026-12-07T20:29:02.000Z",
+  "updated_at": "2026-12-07T20:30:34.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "transformers",
+    "safetensors",
     "generated_from_trainer",
     "trl",
     "grpo",
@@ -25,11 +26,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 61060843,
-  "storage_human": "61 MB",
+  "storage_bytes": 20719497110,
+  "storage_human": "20.7 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

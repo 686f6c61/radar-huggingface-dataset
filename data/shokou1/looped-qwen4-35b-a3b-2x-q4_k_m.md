@@ -2,111 +2,111 @@
 
 ## Resumen
 
-LOOPED Qwen4-35B-A3B 2× Q4_K_M es una modificación de inferencia, no un modelo entrenado desde cero, construida sobre el modelo base Qwen/Qwen4-35B-A3B. El autor, Shokou1, publica un parche de runtime para llama.cpp que hace que el bloque de cuatro capas intermedias (índices 20 a 23, numeración desde cero) se ejecute dos veces en total, reutilizando los mismos pesos originales y manteniendo cachés de atención y estados recurrentes independientes por pasada. El resultado es un grafo que ejecuta 44 pasos de capa sobre 40 capas de parámetros almacenadas.
+Looped Qwen4-35B-A3B 2x-q4 es una compilación experimental en formato GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario independiente Shokou1. No se trata de un modelo nuevo entrenado desde cero, sino de un parche de ejecución para llama.cpp que hace que el bloque de capas 20 a 23 (indexadas desde cero) se ejecute dos veces en cada pasada hacia delante, compartiendo los pesos originales pero manteniendo cachés de atención y estados recurrentes separados. El grafo resultante ejecuta 44 pasos de capa sobre los 40 conjuntos de pesos originales.
 
-La propuesta se inscribe en la línea de investigación de "looped transformers" o recurrent-depth, inspirada en el informe de GLM-5.4 de Z.ai, que describe la repetición de 28 capas intermedias con entrenamiento continuado y compuertas de escritura aprendidas por token. La diferencia clave es que aquí no hay entrenamiento adicional: el bucle se aplica en tiempo de inferencia sobre pesos congelados, y el objetivo declarado es mejorar la eficiencia de tokens (menos tokens de salida para el mismo resultado) más que la precisión bruta.
+El modelo base es un transformer híbrido con mezcla de expertos (MoE) que combina atención QSA con capas Gated DeltaNet, e incluye una cabeza MTP para decodificación especulativa. La compilación cuantizada Q4_K_M ocupa unos 37,3 GB en el repositorio y está pensada para inferencia local en GPUs de 24 GB de VRAM, según indica la propia model card.
 
-El paquete se distribuye como GGUF cuantizado en Q4_K_M con un tamaño de repositorio de 37,3 GB y 55.518.065.792 parámetros totales según los safetensors del modelo base. Está pensado para inferencia local en configuraciones de 24 GB de VRAM y se etiqueta como investigación. La evidencia publicada por el propio autor es mixta: una mejora del 3,7% en tokens de salida en una tarea de reparación de código, pero un descenso de precisión en GPQA Diamond con el modo de razonamiento desactivado.
+La relevancia de esta ficha es doble: por un lado documenta una técnica de "looping" o profundidad recurrente aplicada a un MoE grande; por otro, los resultados publicados por el autor son honestos y muestran que el doble paso degrada la precisión en GPQA Diamond cuando se desactiva el modo thinking (65/198 frente a 81/198 del modelo de una sola pasada), aunque mejora en algunos escenarios con razonamiento largo. Es material de investigación, no un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con mezcla de expertos (MoE), atención QSA y capas Gated DeltaNet; modificado con bucle de profundidad recurrente sobre las capas 20-23 |
-| Parametros totales | 55.518.065.792 (modelo base, safetensors); el paquete GGUF Q4_K_M ocupa 37,3 GB |
-| Parametros activos | No disponible (el modelo base se denomina 35B-A3B, lo que sugiere aproximadamente 3B activos, pero no se confirma en la información proporcionada) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (esta variante); existen variantes Q3 en el mismo proyecto (2× Q3 y 3× Q3) |
+| Arquitectura | Transformer híbrido MoE con atención QSA y capas Gated DeltaNet; parche de profundidad recurrente (looping) sobre capas 20-23 |
+| Parametros totales | 55.518.065.792 (55,5 mil millones) |
+| Parametros activos | 35B-A3B indica aproximadamente 3 mil millones activos por token (dato del nombre del modelo base, no confirmado en la model card) |
+| Longitud de contexto | No disponible (el ejemplo de arranque usa `--context 2048`) |
+| Tipos de cuantizacion | Q4_K_M (esta variante); existen variantes 2x-q3, 3x-q3 y 3x-q4 en la misma colección |
 | Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); incluye cabecera MTP auxiliar |
+| Formato de pesos | GGUF (llama.cpp), con cabeza MTP auxiliar y proyector de visión separado en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos que combina atención QSA (con caché de claves/valores e índice propios) y capas Gated DeltaNet con estado recurrente y de convolución. Sobre esta arquitectura, el parche del autor introduce un bucle de profundidad: las capas 20 a 23 se ejecutan dos veces en total, compartiendo los pesos originales pero con cachés de atención y estados recurrentes separados para cada pasada. El grafo resultante ejecuta 44 pasos de capa manteniendo almacenadas las 40 capas de parámetros originales. El paquete incluye además una cabecera MTP (multi-token prediction) para decodificación especulativa, aunque la prueba de humo inicial la desactivó.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos que intercala capas de atención QSA (con caché de clave/valor e indexador propios) y capas Gated DeltaNet con estado recurrente y convolucional. Esta compilación no reentrena pesos: aplica un parche de runtime en llama.cpp que ejecuta el bloque de cuatro capas (índices 20 a 23) dos veces en total, de modo que el grafo realiza 44 pasos de capa mientras conserva los 40 conjuntos de parámetros originales. Cada pasada adicional mantiene su propia caché QSA y su propio estado Gated DeltaNet, lo que evita contaminación entre iteraciones.
 
-No hay entrenamiento adicional ni ajuste fino en esta variante: los pesos son los del Qwen4-35B-A3B original, cuantizados a Q4_K_M, y la modificación es puramente de runtime mediante un parche a llama.cpp. El autor cita como referencia el informe de GLM-5.4, que repite 28 capas intermedias con entrenamiento continuado y aprende una compuerta de escritura independiente por token y pasada para evitar la amplificación de normas de activación; el parche de Shokou1 aplica un bucle de pesos compartidos sin esa compuerta aprendida, lo que constituye una diferencia técnica relevante. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si el modelo base usó RLHF o DPO.
+El paquete incluye los pesos de texto cuantizados, el parche de runtime, scripts de arranque y las trazas de las pruebas realizadas. La descarga verifica el GGUF Q4_K_M original del repositorio ggml-org. El autor documenta un estudio de entrenamiento previo sobre un modelo de 4B ("Sparse-Loop Hybrid") que sirve de base metodológica para esta aplicación a escala 35B. No se detallan en la información disponible el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento de múltiples pasos con modo de pensamiento (etiquetas think) y niveles de esfuerzo configurables, incluido el nivel `xhigh` con presupuestos de hasta 16.384 o 32.768 tokens de salida.
-- Generación de código: el autor documenta un caso de reparación de código con seis pruebas superadas en ambas configuraciones (una y varias pasadas).
-- Generación de SVG: el repositorio incluye un ejemplo de ilustración vectorial de 800 × 600 generada por el modelo.
-- Soporte de decodificación especulativa mediante cabecera MTP incluida en el paquete, aunque desactivada en las pruebas publicadas.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y con llama.cpp.
-- Capacidad de visión a nivel de arquitectura del modelo base, pero no operativa en este paquete (ver limitaciones).
-- No se documenta soporte explícito de tool calling ni de uso como agente autónomo en la información disponible.
+- Generación de texto y razonamiento en inglés y chino.
+- Entrada de imágenes y texto (pipeline image-text-to-text); el proyector de visión oficial se descarga por separado y se carga con `--mmproj`.
+- Modo thinking con niveles de esfuerzo (la model card menciona `xhigh` con hasta 16.384 tokens de salida por pregunta).
+- Decodificación especulativa mediante cabeza MTP incluida en el paquete (desactivada en las pruebas de humo publicadas).
+- Lectura de imágenes renderizadas: los builds 2x y 3x identificaron el número 42 y nombraron formas y colores en pruebas cualitativas.
+- Soporte de conversación multi-turno (tag `conversational`).
+- No se documenta soporte explícito de tool calling ni de flujos de agentes en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre eficiencia de tokens: comparar el número de tokens de salida generados por la variante con bucle frente al modelo de una sola pasada en tareas de código o razonamiento, usando las trazas de prueba incluidas en el repositorio como punto de partida.
-- Reparación de código asistida en local: el caso documentado de seis pruebas superadas con un 3,7% menos de tokens de salida sugiere su uso en pipelines de corrección de errores donde el coste por token importa, aunque conviene validar la tasa de acierto en el dominio propio.
-- Experimentación con decodificación especulativa: la cabecera MTP incluida permite probar configuraciones de speculative decoding en llama.cpp sobre un modelo MoE cuantizado.
-- Evaluación de técnicas de profundidad recurrente: el parche sirve como banco de pruebas para estudiar el efecto del bucle en modelos MoE sin reentrenar, comparando con las variantes 3× del mismo autor.
-- Generación de gráficos vectoriales: el ejemplo del pelícano en bicicleta indica utilidad para producir SVG directamente, aprovechable en prototipado de ilustraciones técnicas.
-- Despliegue local en estaciones de trabajo con 24 GB de VRAM: el etiquetado `24gb-vram` y el formato GGUF Q4_K_M apuntan a inferencia en una sola GPU de gama alta de consumo.
-- Estudio de calibración y razonamiento: los datos de GPQA Diamond con y sin modo de pensamiento permiten analizar cómo interactúa el bucle con el esfuerzo de razonamiento.
+- Investigación sobre profundidad recurrente: el modelo permite reproducir y extender los experimentos del autor sobre looping de capas en un MoE grande, comparando 2x y 3x con el modelo de una sola pasada en tareas controladas.
+- Reparación de código asistida: la model card reporta un ejemplo de reparación de código MSW donde el build 3x pasó 6/6 tests con un 3,7% menos de tokens generados (8.557 frente a 8.888) que el modelo de una pasada; útil para evaluar eficiencia de tokens en pipelines de generación de parches.
+- Evaluación comparativa de razonamiento: el conjunto de resultados en GPQA Diamond (198 preguntas, opciones fijas, temperatura 0) sirve como banco de pruebas reproducible para estudiar el efecto del looping con y sin thinking.
+- Inferencia local en 24 GB de VRAM: la cuantización Q4_K_M y el tag `24gb-vram` apuntan a despliegues en una sola GPU de consumo alta, adecuado para prototipado en estación de trabajo.
+- Procesamiento de documentos con imagen y texto: gracias al proyector de visión oficial, puede transcribir texto renderizado en imágenes (la model card cita "QWEN4 37" transcrito exactamente) y responder preguntas sobre figuras simples.
+- Estudio de eficiencia de decodificación especulativa: la cabeza MTP incluida permite medir el impacto de la decodificación especulativa en latencia y tokens por segundo en un modelo MoE cuantizado.
+- Docencia y divulgación técnica: como ejemplo didáctico de parcheo de runtime en llama.cpp sin reentrenamiento, con trazas y hashes de verificación publicados.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados por el autor son los siguientes, y deben interpretarse con cautela porque las condiciones de decodificación difieren entre configuraciones.
+Los únicos datos publicados en la información disponible son de GPQA Diamond (198 preguntas, orden de opciones fijo, temperatura 0, respuesta limitada a A-D, thinking desactivado):
 
-| Prueba | Configuración | Resultado |
-|---|---|---|
-| GPQA Diamond (198 preguntas, sin pensamiento, temperatura 0, máximo 3 tokens, opciones en orden original) | Una pasada Q4 | 81/198 |
-| GPQA Diamond (misma prueba) | Doble pasada a intensidad completa Q4 | 65/198 |
-| GPQA Diamond (misma prueba) | Doble pasada a media intensidad Q4 | 73/198 |
-| GPQA Diamond (12 preguntas seleccionadas, sin pensamiento) | Una pasada Q4 | 5/12 |
-| GPQA Diamond (12 preguntas seleccionadas, sin pensamiento) | Doble pasada a media intensidad Q4 | 8/12 |
-| GPQA Diamond (12 preguntas, `xhigh`, 16.384 tokens) | Una pasada Q4 | 8/12 |
-| GPQA Diamond (12 preguntas, `xhigh`, 16.384 tokens) | Doble pasada a media intensidad Q4 | 9/12 |
-| GPQA Diamond (12 preguntas, con recuento a 32.768 tokens en 3 casos limitados) | Una pasada Q4 | 11/12 |
-| GPQA Diamond (12 preguntas, mismo recuento) | Doble pasada a media intensidad Q4 | 10/12 |
-| Reparación de código (6 pruebas) | Una pasada frente a 3× Q4 | 6/6 en ambas; 8.557 frente a 8.888 tokens de salida (−3,7%) |
+| Configuracion | Aciertos | Notas |
+|---|---:|---|
+| Single-pass Q4 | 81/198 | Referencia de una sola pasada |
+| Doble paso, intensidad completa, sin thinking | 65/198 | 19 preguntas pasan de fallo a acierto y 35 de acierto a fallo; McNemar bilateral sin corregir p = 0,040 |
+| Doble paso, media intensidad, sin thinking | 73/198 | Mismo protocolo |
 
-En la prueba completa de 198 preguntas, el análisis pareado del autor indica 19 preguntas que pasan de incorrectas a correctas y 35 que hacen lo contrario, con un valor p de McNemar bilateral sin corregir de 0,040 en dirección de pérdida de precisión. El autor señala que la comparación de 198 preguntas con pensamiento `xhigh` a intensidad completa sigue sin medirse.
+Subconjunto de 12 preguntas de GPQA Diamond con y sin thinking:
+
+| Configuracion | Sin thinking | xhigh (máx. 16.384 tokens) | Recuento tras reejecutar 3 ítems a 32.768 tokens |
+|---|---:|---:|---:|
+| Single-pass Q4 | 5/12 | 8/12 | 11/12 |
+| Doble paso, media intensidad | 8/12 | 9/12 | 10/12 |
+
+No se han publicado resultados de MMLU, HumanEval u otros benchmarks estándar en la información disponible. El autor advierte que los protocolos de decodificación difieren entre las dos tablas y que la comparación completa de las 198 preguntas con thinking sigue sin medirse.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete está etiquetado para 24 GB de VRAM; el repositorio ocupa 37,3 GB, por lo que se requiere espacio en disco suficiente además de la memoria de GPU para cargar los pesos cuantizados.
-- GPU recomendadas: no se especifican modelos concretos en la información disponible; por el etiquetado de 24 GB encaja en tarjetas de gama alta de consumo como la RTX 4090 y en GPUs profesionales de 24 GB o más (A100 40/80 GB, H100).
-- Cabe en GPU de consumo: sí, según la etiqueta `24gb-vram`, en tarjetas con 24 GB.
-- Opciones de despliegue: llama.cpp con el parche de runtime incluido y el script `serve.py 2x-q4`; el paquete incluye lanzadores y comandos de construcción propios. No se documenta compatibilidad con vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles. El bucle añade 4 pasos de capa al grafo (44 frente a 40), lo que implica un coste de cómputo adicional no cuantificado en la información proporcionada.
+- VRAM estimada: el tag `24gb-vram` y el tamaño del repositorio (37,3 GB) sugieren que el modelo Q4_K_M requiere alrededor de 24 GB de VRAM para los pesos de texto, más el proyector de visión si se usa (BF16, descarga aparte).
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para el build Q4_K_M; A100 40/80 GB y H100 para mayor contexto o para mantener el proyector en GPU.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB con la cuantización Q4_K_M, según la propia model card.
+- Despliegue: llama.cpp con el parche incluido; el script `serve.py 2x-q4` arranca el servidor. Opción `--mmproj-cpu` para mantener el proyector en CPU si la GPU está llena. No se mencionan integraciones con vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles. La cabeza MTP está incluida pero desactivada en las pruebas de humo publicadas, por lo que no hay cifras de decodificación especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LOOPED Qwen4-35B-A3B 2× Q4_K_M | 55.518.065.792 (base); Q4_K_M de 37,3 GB | No disponible | MoE con bucle de profundidad en runtime | Apache 2.0 | GGUF en Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 55.518.065.792 | No disponible | MoE híbrido QSA + Gated DeltaNet, una pasada | Apache 2.0 | Pesos originales en Hugging Face |
-| LOOPED Qwen4-35B-A3B 3× Q4 (mismo autor) | Igual base; tres pasadas | No disponible | Bucle de profundidad triple | Apache 2.0 | GGUF en Hugging Face |
-| GLM-5.4 (referencia citada) | No disponible | No disponible | Repetición de 28 capas intermedias con entrenamiento y compuertas de escritura | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Looped Qwen4-35B-A3B 2x-q4 | 55,5B totales | No disponible | Apache 2.0 | Parche de runtime con doble paso en capas 20-23; GGUF Q4_K_M |
+| Qwen4-35B-A3B (base) | 55,5B totales | No disponible | Apache 2.0 | Modelo original sin looping; referencia de una sola pasada en GPQA |
+| Looped Qwen4-35B-A3B 3x-q4 | 55,5B totales | No disponible | Apache 2.0 | Variante de la misma colección con tres pasos; reporta 3,7% menos tokens en un caso de reparación de código |
+| Looped Qwen4-35B-A3B 2x-q3 | 55,5B totales | No disponible | Apache 2.0 | Variante con cuantización Q3, menor huella de VRAM |
 
-La comparación con GLM-5.4 es solo conceptual: el informe de Z.ai describe un enfoque entrenado con compuertas por token, mientras que este paquete aplica el bucle sin entrenamiento ni compuertas. No se dispone de datos de benchmarks del modelo base Qwen4-35B-A3B en la información proporcionada para comparar rendimiento de forma directa.
+No se dispone de comparaciones con modelos de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La evidencia publicada por el autor muestra una pérdida de precisión en GPQA Diamond sin modo de pensamiento (65/198 frente a 81/198), con un valor p sin corregir de 0,040; el bucle no mejora de forma uniforme el razonamiento.
-- El beneficio de eficiencia de tokens documentado es pequeño (3,7%) y proviene de un único ejemplo de reparación de código, no de una evaluación sistemática.
-- La comparación completa de 198 preguntas con pensamiento `xhigh` a intensidad completa no se ha medido, según el propio autor.
-- El paquete no incluye el proyector de visión (`mmproj`); la etiqueta `image-text-to-text` describe la arquitectura del modelo base, no una capacidad operativa de este repositorio. La inferencia con imágenes no se ha probado en esta variante.
-- Solo se declaran inglés y chino como idiomas soportados; el rendimiento en castellano no está documentado.
-- No se especifican la longitud de contexto ni los parámetros activos del MoE en la información disponible.
-- El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- Al ser un parche de runtime sobre pesos congelados sin compuertas de escritura aprendidas, existe riesgo de amplificación de normas de activación entre pasadas, problema que el informe de GLM-5.4 aborda explícitamente y que este paquete no documenta haber resuelto.
-- Riesgo de alucinación y sesgos: no documentados específicamente para esta variante; heredados del modelo base Qwen4-35B-A3B, sobre el que no se aportan datos en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero al tratarse de una modificación de investigación sin evaluación independiente, no se recomienda su uso en producción sin validación propia.
+- El doble paso degrada la precisión en GPQA Diamond sin thinking (65/198 frente a 81/198), con un cambio de dirección estadísticamente significativo al nivel p = 0,040 sin corrección; no debe asumirse una mejora general de razonamiento.
+- Los resultados de las 12 preguntas con thinking usan protocolos de decodificación distintos entre filas, por lo que no son directamente comparables; el autor lo advierte explícitamente.
+- El modelo solo declara soporte de inglés y chino; el rendimiento en castellano no está evaluado.
+- La lectura de imágenes es cualitativa: dígitos de siete segmentos en baja resolución se leyeron mal (una imagen devolvió "31" en todos los builds); no es una herramienta de OCR fiable.
+- Es material de investigación: requiere aplicar un parche a llama.cpp y usar los scripts incluidos; no es un despliegue estándar de un GGUF corriente.
+- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de sesgo ni de seguridad en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el parche y los scripts del autor deben revisarse por separado antes de integrarlos en producción.
+- El contexto máximo no está documentado; el ejemplo de arranque usa solo 2.048 tokens, muy por debajo de lo habitual en modelos de este tamaño.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/Shokou1/LOOPED-Qwen4-35B-A3B-2X-Q4_K_M
-- Variante 2× Q4: https://huggingface.co/Shokou1/looped-qwen4-35b
-- Variante 3× Q4: https://huggingface.co/Shokou1/looped-qwen4-35b-3x-q4
-- Variante 2× Q3: https://huggingface.co/Shokou1/looped-qwen4-35b-2x-q3
-- Variante 3× Q3: https://huggingface.co/Shokou1/looped-qwen4-35b-3x-q3
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo en Hugging Face: https://huggingface.co/Shokou1/LOOPED-Qwen4-35B-A3B-2X-Q4_K_M
+- Variante 3x-q4: https://huggingface.co/Shokou1/Looped-Qwen4-35B-A3B-3x-q4
+- Variante 2x-q3: https://huggingface.co/Shokou1/Looped-Qwen4-35B-A3B-2x-q3
+- Variante 3x-q3: https://huggingface.co/Shokou1/Looped-Qwen4-35B-A3B-3x-q3
+- Informe técnico: https://huggingface.co/Shokou1/looped-qwen4-report
+- PDF del informe: https://huggingface.co/Shokou1/looped-qwen4-report/blob/main/paper.pdf
+- Repositorio GitHub: https://github.com/ShokouP/looped-qwen4
+- Colección: https://huggingface.co/collections/Shokou1/looped-qwen4-35b-a3b-6b14dcff7612721c640595b9
+- Página del proyecto (Space): https://huggingface.co/spaces/Shokou1/Looped-Qwen4
 - GGUF original Q4_K_M: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF-old/tree/139730111990ae9f6dee8c4660d15a3b7a127c95
-- Proyector de visión del modelo base: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF-old/blob/139730111990ae9f6dee8c4660d15a3b7a127c95/mmproj-Qwen4-35B-A3B-BF16.gguf
-- Referencia arXiv citada en las etiquetas: arxiv:2611.05724
+- Proyector de visión oficial: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF-old/blob/139730111990ae9f6dee8c4660d15a3b7a127c95/mmproj-Qwen4-35B-A3B-BF16.gguf
+- Referencia arXiv citada en los tags: arxiv:2611.05724

@@ -5,7 +5,7 @@
   "author": "nvidia",
   "url": "https://huggingface.co/nvidia/Qwen3.5-4B-Qwen3.8-27B-Draft",
   "created_at": "2026-11-11T20:23:07.000Z",
-  "updated_at": "2026-11-17T15:52:50.000Z",
+  "updated_at": "2026-12-08T10:16:53.000Z",
   "license": "nvidia-open-model-agreement",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 98,
-  "downloads_30d": 4072,
+  "downloads_30d": 4230,
   "trending_score": 10.5,
   "parameters": 4205751296,
   "parameters_human": "4.21B",
@@ -55,19 +55,14 @@
       "snippet": "Téléchargez les pilotes NVIDIA officiels les plus récents pour optimiser votre expérience de jeu sur PC et faire tourner vos …"
     },
     {
-      "title": "Qwen3.8-27B | NVIDIA NGC",
-      "url": "https://catalog.ngc.nvidia.com/orgs/nim/qwen/models/qwen3.8-27b/-",
-      "snippet": "Qwen3.8-27B is a 27-billion-parameter dense vision-language model for text, image, and video understanding, coding, multimodal reasoning, long-context processing, tool calling, and agentic tasks."
-    },
-    {
       "title": "World Leader in Artificial Intelligence Computing | NVIDIA",
       "url": "https://www.nvidia.com/",
-      "snippet": "NVIDIA invents the GPU and drives advances in AI, HPC, gaming, creative design, autonomous vehicles, and robotics."
+      "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …"
     },
     {
-      "title": "Qwen3.8-27B - NGC Catalog - NVIDIA",
-      "url": "https://catalog.ngc.nvidia.com/orgs/nim/qwen/models/qwen3.8-27b/fp8-1.0",
-      "snippet": "Qwen3.8-27B has 64 layers, a hidden dimension of 5,120, and a hybrid layout with 16 repeated groups. Each group contains three Gated DeltaNet and feed-forward units followed by one Gated Attention and feed-forward unit. Gated DeltaNet uses 48 value heads and 16 query/key heads with head dimension ..."
+      "title": "Nvidia - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Nvidia",
+      "snippet": "Founded in 1993 by Jensen Huang, Chris Malachowsky, and Curtis Priem, Nvidia is among the largest companies by market …"
     },
     {
       "title": "Nvidia — Wikipédia",

@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Nimbus Icon LoRA es un adaptador de bajo rango (LoRA) para Stable Diffusion XL Base 1.0, publicado por el usuario TUaxhuiax, que especializa el modelo base en la generación de iconos monocromos de trazo consistente dentro de un lenguaje visual denominado "Nimbus". El adaptador fija un estilo concreto: glifos de 24x24 con trazo de 1,75 px, uniones redondeadas y terminaciones de trazo uniformes, activado mediante la palabra clave `nimbus_icon`.
+Nimbus Customer-Support Router Adapter es un adaptador LoRA publicado por el usuario TUaxhuiax sobre el encoder base `nimbus/asr-encoder-base`. Su funcion declarada es enrutar enunciados de atencion al cliente hacia el pipeline de gestion correcto, es decir, actua como clasificador de intencion y componente de enrutamiento dentro de un sistema de soporte, no como modelo generativo. Se distribuye como adaptador PEFT (libreria `peft`), con licencia Apache 2.0 y entrenado sobre el corpus de soporte de Nimbus.
 
-Técnicamente es un LoRA de rango 8 sobre el UNet de SDXL, distribuido en formato `safetensors` y consumible desde la librería `diffusers` con `load_lora_weights`. No es un modelo de lenguaje: no procesa texto de forma autorregresiva ni tiene ventana de contexto, sino que actúa como un módulo de difusión texto-a-imagen. Su relevancia práctica está en la estandarización de iconografía para sistemas de diseño: en lugar de dibujar cada glifo a mano o de reentrenar un modelo completo, se obtiene un generador de iconos coherente con un coste de inferencia prácticamente idéntico al de SDXL.
+La model card lo vincula explicitamente al paper de BERT (arXiv:1810.04805) como referencia del encoder base, lo que situa la arquitectura en la familia de transformers bidireccionales tipo encoder. El autor reporta evaluacion sobre doce tareas retenidas con una puntuacion ponderada global de 0.823, y una decision de promocion a partir del candidato `cycle_60`.
 
-El modelo se entrenó a partir de 9.400 glifos SVG rasterizados a tres grosores de trazo y aumentados con rotaciones, redondeos y variaciones de remate. La ficha pública es muy escueta: no se documentan hiperparámetros de entrenamiento, número de pasos, composición exacta de los prompts de captions ni resultados de evaluación. La licencia es MIT, lo que facilita su integración comercial, y el único idioma declarado es el inglés.
+Es relevante como ejemplo de adaptador pequeno y especializado para enrutamiento en produccion: no requiere un LLM generativo, se apoya en un encoder y resuelve tareas discretas de clasificacion (intencion, entidades, sentimiento, PII, riesgo de escalado) con pesos de benchmark declarados por el autor. La informacion publica es escasa en cuanto a tamano de parametros, contexto y datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (low-rank adaptation) sobre el UNet de Stable Diffusion XL Base 1.0, modelo de difusión latente texto-a-imagen |
-| Parametros totales | No disponible (el LoRA es un adaptador; no se publica su recuento). El modelo base SDXL ronda los 3.500 millones de parametros en total (UNet ~2.600 M + text encoders) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de difusion; no hay ventana de contexto). El limite practico lo impone el tokenizador de texto del prompt: 77 tokens por fragmento en SDXL |
-| Tipos de cuantizacion | No disponible en la model card. El adaptador se distribuye en `safetensors`; el modelo base admite fp16, fp32 y cuantizaciones de la comunidad (por ejemplo 8-bit o GGUF en ComfyUI) |
-| Idiomas soportados | Ingles (`en`), unico idioma declarado |
-| Licencia | MIT |
-| Formato de pesos | `safetensors` (`nimbus_icon_lora.safetensors`) |
-| Rank del LoRA | 8 |
-| Alpha del LoRA | No disponible |
-| Palabra de activacion | `nimbus_icon` |
-| Modelo base | `stabilityai/stable-diffusion-xl-base-1.0` |
-| Resolucion de entrenamiento | No disponible (SDXL nativo: 1024x1024) |
-| Libreria y pipeline | `diffusers`, `text-to-image` |
+| Arquitectura | Adaptador LoRA (PEFT) sobre encoder transformer; referencia BERT (arXiv:1810.04805) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (repo de 0.0 GB; libreria `peft`, pesos del adaptador) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador implementa la formulacion classica de LoRA: se congelan los pesos del UNet de SDXL y se insertan matrices de descomposicion de bajo rango en determinadas capas (habitualmente las proyecciones de atencion), con rango 8. Esto implica un numero muy reducido de parametros entrenables en comparacion con el modelo base, lo que explica que el entrenamiento sea asequible en una sola GPU y que el artefacto resultante se cargue y descargue dinamicamente sin duplicar el modelo completo. La model card no especifica en que modulos exactos se aplicaron las matrices ni el valor de alpha, datos que condicionan la fuerza del efecto del adaptador y que el usuario debera calibrar empiricamente.
+El modelo es un adaptador LoRA, tecnica de ajuste eficiente por parametros que congela los pesos del modelo base e inserta matrices de bajo rango entrenables en las capas del transformer. El base declarado es `nimbus/asr-encoder-base`, un encoder de la familia BERT segun la referencia al paper arXiv:1810.04805. Al tratarse de un encoder bidireccional, el modelo esta orientado a comprension y clasificacion, no a generacion autoregresiva, pese a que el pipeline registrado en Hugging Face figure como `text-to-image`, dato que no concuerda con la model card y que conviene tratar con cautela.
 
-El corpus de entrenamiento se genero de forma sintetica a partir de 9.400 glifos SVG, rasterizados a tres grosores de trazo distintos y aumentados con rotacion, redondeo de esquinas y variaciones de remate de trazo. Este enfoque de datos sinteticos controlados es el adecuado para un adaptador de estilo tan restringido: garantiza coherencia geometrica y evita depender de iconos con licencias heterogeneas. No se documentan el numero de pasos de entrenamiento, el optimizador, la tasa de aprendizaje, el hardware empleado, el proceso de captioning ni si hubo etapas de refinamiento (por ejemplo, preferencias o filtrado de muestras). Tampoco se describe ninguna innovacion tecnica adicional mas alla del propio ajuste de bajo rango.
+El autor indica entrenamiento sobre el corpus de soporte de Nimbus y evaluacion en doce tareas retenidas, con una seleccion de modelo a partir del candidato `cycle_60` y decision de promocion. No se especifican numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni hiperparametros del adaptador (rango, alpha, capas objetivo). Tampoco se detalla si el ajuste se hizo sobre tareas multitarea con cabezas separadas o con un unico clasificador.
 
 ## Capacidades
 
-- Generacion de iconos monocromos de trazo (outline) en un estilo consistente, activados por la palabra `nimbus_icon`.
-- Reproduccion de un grosor de trazo concreto (1,75 px) y de uniones redondeadas, lo que aporta uniformidad visual entre series de glifos.
-- Generacion texto-a-imagen condicionada por prompt en ingles, heredando las capacidades del SDXL base.
-- Control estilistico mediante el prompt (tipo de glifo, remates, uniones), segun el ejemplo de uso de la model card.
-- Compatibilidad con el ecosistema `diffusers` y con herramientas que cargan LoRA de SDXL (ComfyUI, AUTOMATIC1111, Forge, Replicate).
-- No soporta tool calling ni function calling: no es un modelo de lenguaje.
-- No dispone de modo de razonamiento, agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al ingles declarado; prompts en castellano no estan garantizados.
-- No cubre ilustracion a color ni composiciones de gran formato, por alcance explicito del autor.
+- Clasificacion de intencion en enunciados de atencion al cliente (accuracy reportada 0.860).
+- Desambiguacion de intenciones solapadas (0.840).
+- Etiquetado de tipos de entidad (0.820).
+- Analisis de polaridad de sentimiento (0.800).
+- Identificacion de idioma (0.760).
+- Enrutamiento de respuestas hacia el pipeline adecuado (0.820).
+- Estimacion de riesgo de escalado (0.840).
+- Deteccion de PII (0.800).
+- Manejo de code-switching (0.820).
+- Robustez frente a ruido (0.840) y frente a acentos (0.820).
+- Guardarrailes de seguridad (0.820).
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni generacion de texto.
 
 ## Casos de uso
 
-- **Generacion de sets de iconos para sistemas de diseno**: dado un listado de conceptos (calendario, ajustes, busqueda, usuario), se lanzan prompts con `nimbus_icon` y se obtiene una familia homogenea de glifos con el mismo grosor y remates, lista para revision y vectorizacion posterior.
-- **Prototipado rapido de interfaces**: en fases tempranas de diseno de producto, el LoRA permite rellenar toolbars y rails de navegacion con iconos coherentes sin esperar al disenador grafico, manteniendo la estetica del sistema.
-- **Aumento de datasets de iconografia**: los glifos generados pueden servir como material de arranque para entrenar o afinar otros modelos de iconos, o para ampliar un catalogo existente con variantes de un mismo concepto.
-- **Pruebas A/B de estilos visuales**: al ser un adaptador ligero, se puede cargar y descargar en el mismo pipeline para comparar la variante Nimbus frente a otros estilos sin recompilar ni reinstanciar el modelo base.
-- **Generacion por lotes en pipelines de CI**: la licencia MIT y el formato `safetensors` permiten integrar el adaptador en un job automatizado que regenere la libreria de iconos cuando cambie el sistema de diseno, con validacion humana antes de publicar.
-- **Herramientas internas de documentacion**: generar iconos ilustrativos para manuales, guias de producto o documentacion tecnica donde se requiere un estilo sobrio y monocromo, sin recurrir a bancos de imagenes con atribucion.
-- **Investigacion sobre adaptacion de bajo rango**: por su rango 8 y su dominio acotado, sirve como caso de estudio reproducible de como un LoRA moldea un estilo muy especifico sin degradar el modelo base (combinandolo con otras LoRAs mediante pesos controlados).
+- Enrutamiento de tickets en mesa de ayuda: el adaptador clasifica el enunciado del cliente y lo dirige al equipo o pipeline correcto (facturacion, soporte tecnico, reclamaciones), usando la tarea `response_routing` con accuracy reportada de 0.820.
+- Triaje previo a un LLM generativo: se usa como primer filtro para decidir que consultas requieren un modelo grande y cuales puede resolver un flujo automatizado, reduciendo coste de inferencia.
+- Deteccion de PII en conversaciones: la tarea `pii_detection` (0.800) permite marcar mensajes con datos personales antes de almacenarlos o enviarlos a sistemas externos.
+- Prediccion de escalado: con `escalation_risk` (0.840), el sistema puede anticipar conversaciones con riesgo de escalar a supervisor y priorizarlas.
+- Analisis de sentimiento en encuestas y transcripciones: la tarea `sentiment_polarity` (0.800) permite agregar la percepcion del cliente por canal o producto.
+- Atencion en entornos con ruido o acentos: las tareas `noise_robustness` (0.840) y `accent_robustness` (0.820) lo hacen util para transcripciones de call center o audio ASR imperfecto.
+- Enrutamiento multilingue limitado: la tarea `code_switching` (0.820) y `language_identification` (0.760) permiten derivar mensajes mezclados de ingles con otros idiomas al flujo correcto, con la cautela de que el modelo solo declara soporte de ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, similitud perceptual, consistencia de trazo) ni evaluaciones comparativas frente a otros adaptadores de iconografia. Tampoco se documentan mediciones de tiempo de inferencia ni de consumo de VRAM especificas para este LoRA.
+Resultados reportados por el autor en la model card:
+
+| Benchmark | Peso | Accuracy |
+|---|---|---|
+| intent_classification | 1.25 | 0.860 |
+| intent_disambiguation | 1.15 | 0.840 |
+| entity_type_tagging | 1.1 | 0.820 |
+| sentiment_polarity | 0.95 | 0.800 |
+| language_identification | 0.8 | 0.760 |
+| response_routing | 1.05 | 0.820 |
+| escalation_risk | 1.1 | 0.840 |
+| pii_detection | 1.0 | 0.800 |
+| code_switching | 1.15 | 0.820 |
+| noise_robustness | 1.25 | 0.840 |
+| accent_robustness | 1.2 | 0.820 |
+| safety_guardrails | 1.1 | 0.820 |
+| **Puntuacion ponderada global** | — | **0.823** |
+
+No se aportan resultados comparativos con otros modelos ni metricas adicionales (F1, precision, recall) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el adaptador en si anade un consumo despreciable; el coste lo determina SDXL Base 1.0, que en fp16 requiere del orden de 7 a 10 GB de VRAM para generar a 1024x1024. Con cuantizacion del UNet o con `enable_model_cpu_offload` puede reducirse por debajo de esos margenes, a costa de velocidad.
-- **GPU recomendadas**: NVIDIA A100 o H100 para generacion por lotes de alta concurrencia; RTX 4090 o 4080 para uso profesional en estacion de trabajo; RTX 3090 o 3060 de 12 GB como minimo razonable en consumo.
-- **Cabe en GPU de consumo**: si, en tarjetas con 8-12 GB o mas (RTX 3060 12 GB, 4060 Ti 16 GB, 4070, 3080, 4090). Por debajo de 8 GB es necesario cuantizar u offloading parcial.
-- **Opciones de despliegue**: `diffusers` (referencia oficial en la model card), ComfyUI, AUTOMATIC1111/Forge, Replicate o cualquier servidor que cargue LoRA de SDXL. No aplica vLLM, llama.cpp, Ollama ni TGI, que son runtimes de modelos de lenguaje.
-- **Latencia y throughput**: no hay mediciones publicadas para este adaptador. Como referencia orientativa del modelo base, una imagen de 1024x1024 con 25-30 pasos suele completarse en el orden de segundos en GPUs de gama alta, pero la cifra exacta depende de la GPU, del sampler, del scheduler y de los pasos configurados.
-- **Nota de resolucion**: la model card no especifica resolucion de entrenamiento; el objetivo declarado son glifos pequenos (24x24), por lo que en la practica conviene generar a la resolucion nativa de SDXL y reducir posteriormente, o bien validar empiricamente que la generacion directa a 24x24 produce resultados utilizables.
+- VRAM estimada: no disponible; al ser un adaptador LoRA sobre un encoder BERT, el consumo depende del modelo base, cuyo tamano no se especifica.
+- GPU recomendadas: no disponible; por la naturaleza del base (encoder tipo BERT), cabria esperar despliegue en GPU consumer, pero no se confirma en la informacion.
+- Cabe en GPU consumer: no confirmado.
+- Opciones de despliegue: al ser un adaptador `peft`, requiere cargar el base `nimbus/asr-encoder-base` y aplicar el adaptador mediante la libreria PEFT; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nimbus Icon LoRA (este) | LoRA rango 8 sobre SDXL; recuento no disponible | No aplica contexto; iconos 24x24, trazo 1,75 px | Sin benchmarks publicados | MIT | Hugging Face, diffusers |
-| stabilityai/stable-diffusion-xl-base-1.0 (sin LoRA) | ~3.500 M (UNet + text encoders) | 1024x1024 nativo | Benchmark publico del modelo base; no comparable en estilo de icono | CreativeML Open RAIL++-M | Hugging Face, diffusers |
-| Otros LoRA de iconografia para SDXL | No disponible | No disponible | No disponible | Variable | No verificado en la informacion disponible |
-| Generacion vectorial mediante modelos de codigo (SVG) | No disponible | No disponible | No disponible | Variable | No verificado en la informacion disponible |
-
-La comparacion directa con otros adaptadores de iconos no puede establecerse con rigor: no se dispone de sus fichas, rankings ni metricas en la informacion proporcionada. La diferencia funcional clave frente al SDXL base es la consistencia de estilo y el grosor de trazo fijo; frente a un enfoque de generacion de SVG por codigo, la ventaja es la produccion de raster rapidamente, y la desventaja es que no se obtiene un vector editable de forma nativa.
+No disponible. La informacion proporcionada no incluye resultados de otros adaptadores o clasificadores comparables, ni especifica el tamano del modelo base, lo que impide una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- **Alcance restringido por diseno**: el autor indica explicitamente que el modelo esta pensado para glifos monocromos pequenos en toolbars y rails de navegacion, y que no debe usarse para ilustraciones multicolor ni para artwork principal de gran formato.
-- **Riesgo de alucinacion visual**: como todo modelo de difusion, puede producir formas sin sentido, trazos incompletos o glifos que no representan el concepto pedido, especialmente con conceptos abstractos o poco frecuentes en el corpus.
-- **Ausencia de garantias de consistencia**: no se publican metricas de similitud entre glifos del mismo set; la uniformidad de trazo debe validarse manualmente o con un pipeline de comprobacion.
-- **Idioma**: solo se declara ingles. Los prompts en castellano no estan soportados oficialmente y pueden degradar el resultado.
-- **Falta de documentacion de entrenamiento**: sin alpha, pasos, tasa de aprendizaje ni captions, la reproducibilidad es limitada y el ajuste fino del peso del LoRA en la inferencia es puramente empirico.
-- **Riesgo de sobreajuste al dataset sintetico**: al provenir de 9.400 SVG rasterizados, el vocabulario visual puede ser limitado; iconos muy especificos de dominio (medicos, industriales) pueden no estar cubiertos.
-- **Licencia**: MIT, permisiva y compatible con uso comercial. Conviene revisar igualmente la licencia del modelo base (CreativeML Open RAIL++-M en SDXL), que impone restricciones adicionales de uso sobre el resultado combinado.
-- **Madurez**: el repositorio no registra descargas ni valoraciones en la fecha de publicacion (23 de octubre de 2026), por lo que no existe evidencia comunitaria de calidad ni de estabilidad en produccion.
-- **Produccion**: no se recomienda usarlo como unico origen de un sistema de iconos sin revision humana, dado que la salida es raster y requiere vectorizacion y normalizacion geometrica posteriores.
+- Solo declara soporte de ingles; el rendimiento en castellano no esta documentado.
+- No se especifican sesgos conocidos ni composicion del corpus de entrenamiento, por lo que no puede evaluarse el sesgo demografico o de dominio.
+- Riesgo de alucinacion no aplicable en sentido generativo, pero si de clasificacion erronea en intenciones ambiguas o fuera de distribucion.
+- El pipeline registrado en Hugging Face (`text-to-image`) contradice la model card (clasificacion de intenciones); conviene verificar la configuracion antes de integrarlo.
+- El repo aparece con tamano 0.0 GB, lo que puede indicar que los pesos no estan subidos o que el dato de tamano no es fiable.
+- No se documentan limites de longitud de contexto, hiperparametros del adaptador ni procedimiento de evaluacion, lo que dificulta reproducir los resultados.
+- Licencia Apache 2.0 permite uso comercial, pero al depender del modelo base `nimbus/asr-encoder-base` deben revisarse las condiciones de este ultimo.
+- Las metricas son unicamente accuracy reportada por el autor; no hay validacion independiente.
 
 ## Enlaces
 
-- [Modelo en Hugging Face: TUaxhuiax/nimbus-icon-lora](https://huggingface.co/TUaxhuiax/nimbus-icon-lora)
-- [Modelo base: stabilityai/stable-diffusion-xl-base-1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0)
-- [Documentacion de diffusers para carga de LoRA](https://huggingface.co/docs/diffusers/using-diffusers/loading_adapters)
-- Paper, blog, repositorio o demo especificos de este adaptador: no disponibles en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/TUaxhuiax/nimbus-icon-lora
+- Paper de referencia del encoder: https://arxiv.org/abs/1810.04805

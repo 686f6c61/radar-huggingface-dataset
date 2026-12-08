@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-GGUF",
   "created_at": "2026-12-05T01:59:17.000Z",
-  "updated_at": "2026-12-07T09:49:12.000Z",
+  "updated_at": "2026-12-08T04:07:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,6 +35,9 @@
     "moe",
     "35b-a3b",
     "lm-studio",
+    "post-trained",
+    "sft",
+    "rl",
     "text-generation",
     "en",
     "zh",
@@ -51,8 +54,8 @@
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",
-  "storage_bytes": 282562637446,
-  "storage_human": "282.6 GB",
+  "storage_bytes": 595330319733,
+  "storage_human": "595.3 GB",
   "context_length": 1048576,
   "base_model": "Qwen/Qwen4-35B-A3B, master-is-six/Web-Qwen4-35B-A3B-Uncensored",
   "formats": [
@@ -66,31 +69,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "Parent frontend_eval_50 (Live Chromium)",
-      "value": 98
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "Parent web_hard_30 (Live Chromium)",
-      "value": 93.3
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "Parent HTML Closure Anti-Truncation",
-      "value": 80
-    },
-    {
-      "task": "Verified Reasoning, Code, Visual & Safety Audit",
-      "dataset": "Frozen Public & Live Chromium Audit Suite",
-      "metric": "Parent Macro Average (260)",
-      "value": 94.33
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

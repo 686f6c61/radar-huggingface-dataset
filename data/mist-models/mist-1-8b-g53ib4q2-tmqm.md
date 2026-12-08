@@ -2,115 +2,95 @@
 
 ## Resumen
 
-MIST (Molecular Insight SMILES Transformers) es una familia de modelos fundacionales para predicción de propiedades moleculares desarrollada por el Electrochemical Energy Group de la Universidad de Michigan (Ann Arbor). El modelo aquí descrito, `mist-1.8B-g53ib4q2-tmQM`, es una variante afinada del encoder MIST-1.8B sobre el conjunto de datos tmQM, un corpus de 108.000 compuestos organometálicos de transición con propiedades mecanocuánticas calculadas mediante DFT. No es un modelo generativo de texto: es un encoder de representaciones de moléculas en formato SMILES con una cabeza de regresión multi-tarea.
+MIST (Molecular Insight SMILES Transformers) es una familia de modelos fundacionales de quimica para la prediccion de propiedades moleculares. Esta variante concreta, `mist-1.8B-g53ib4q2-tmQM`, es un encoder MIST-1.8B afinado de forma supervisada sobre el conjunto de datos tmQM para predecir ocho propiedades cuanticas de compuestos organometalicos de transicion. Lo desarrolla el Electrochemical Energy Group de la Universidad de Michigan (Ann Arbor).
 
-La relevancia del modelo reside en su enfoque: en lugar de entrenar modelos específicos por propiedad, MIST pre-entrena un encoder tipo RoBERTa-PreLayerNorm sobre el espacio químico de Enamine REAL (la mayor base de compuestos comercialmente disponibles) mediante Masked Language Modeling, y después lo adapta a tareas de regresión concretas. Esto permite obtener predicciones de ocho propiedades cuánticas (energías electrónica y de dispersión, momento dipolar, carga metálica, gap HOMO-LUMO, energías HOMO y LUMO, y polarizabilidad) a partir de una única pasada del encoder.
+El modelo parte de un preentrenamiento con objetivo de modelado de lenguaje enmascarado (MLM) sobre cadenas SMILES del conjunto Enamine REAL Space, el mayor catalogo de compuestos comercialmente disponibles en el momento del entrenamiento. Sobre esa base se anade una red de tarea (un MLP de dos capas) que produce predicciones de regresion multitarea a partir del embedding del primer token de la secuencia.
 
-Con 1.800 millones de parámetros, 28 capas, dimensión oculta de 2304 y una longitud máxima de secuencia de 2048 tokens, el modelo se posiciona en la gama alta de los encoders químicos. Su licencia es Apache 2.0 según los metadatos de Hugging Face, aunque la model card restringe explícitamente el uso a investigación y prohíbe la redistribución y el uso comercial sin acuerdo de licencia, lo que constituye una discrepancia importante que el usuario debe resolver antes de desplegarlo en producción.
+Es relevante porque traslada el paradigma de los modelos fundacionales de texto al dominio quimico con un encoder de 1.800 millones de parametros y una ventana de 2048 tokens, lo que permite representar moleculas complejas de forma directa a partir de su notacion SMILES sin ingenieria de descriptores manual. La licencia Apache 2.0 facilita su adopcion tanto en investigacion como en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa-PreLayerNorm (encoder transformer), 28 capas, hidden size 2304, intermediate size 9216, 18 cabezas de atención |
+| Arquitectura | Transformer encoder RoBERTa-PreLayerNorm + red de tarea MLP de dos capas (GELU y dropout) |
 | Parametros totales | 1.800.218.904 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens (longitud máxima de secuencia) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés; el input real son cadenas SMILES, no texto natural) |
-| Licencia | apache-2.0 en metadatos; la model card indica "research use only" y prohíbe uso comercial sin acuerdo |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, sin variantes GGUF/AWQ/GPTQ documentadas) |
+| Idiomas soportados | en (la entrada real son cadenas SMILES, no texto natural) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Pipeline | feature-extraction |
-| Objetivo de pre-entrenamiento | Masked Language Modeling (MLM) |
-| Objetivo de afinado | regresión multi-tarea (8 propiedades) |
-| Función de pérdida (afinado) | MSE |
-| Optimizador (pre-entrenamiento) | deepspeed.ops.lamb.FusedLAMB |
-| Optimizador (afinado) | torch.optim.AdamW |
-| Tokenizador | SmirkTokenizerFast (requiere Rust) |
-| Tamaño del repo | 7,2 GB |
-| Dataset de pre-entrenamiento | Enamine REAL Space |
-| Dataset de afinado | tmQM (108.000 compuestos organometálicos de transición) |
-| Hardware de entrenamiento | 32 × NVIDIA A100-SXM4-80GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de encoder transformer RoBERTa-PreLayerNorm con normalización previa a la capa de atención. Consta de 28 capas, dimensión oculta de 2304, tamaño intermedio de 9216 y 18 cabezas de atención, con una longitud máxima de secuencia de 2048 tokens. Sobre el encoder se añade una red de tarea consistente en un MLP de dos capas con activaciones GELU y dropout. La representación de la molécula se obtiene mediante pooling del hidden state del primer token, siguiendo la convención habitual en modelos tipo BERT/RoBERTa.
+El encoder es un RoBERTa-PreLayerNorm de 28 capas, tamano oculto 2304, tamano intermedio 9216 y 18 cabezas de atencion, con una longitud maxima de secuencia de 2048. El preentrenamiento se realizo con el objetivo MLM (perdida de entropia cruzada) sobre SMILES kekulizados de Enamine REAL Space, usando el optimizador `deepspeed.ops.lamb.FusedLAMB` sobre 32 GPU NVIDIA A100-SXM4-80GB durante aproximadamente 7 dias.
 
-El pre-entrenamiento se realizó sobre cadenas SMILES del dataset Enamine REAL Space, la mayor base de compuestos comercialmente disponibles en el momento del entrenamiento, construida mediante análisis sintético directo a partir de bloques de construcción validados experimentalmente. El objetivo fue MLM con pérdida de entropía cruzada y optimizador FusedLAMB. El afinado se llevó a cabo sobre tmQM, un corpus de 108.000 compuestos organometálicos de transición extraídos de la Cambridge Structural Database, con propiedades calculadas mediante DFT a nivel TPSSh-D3BJ/def2-SVP sobre geometrías optimizadas con GFN2-xTB. El split fue 80/10/10 aleatorio y la pérdida de afinado fue MSE multi-tarea. El entrenamiento se ejecutó sobre 32 GPUs A100-SXM4-80GB durante aproximadamente 7 (unidad no especificada en la información disponible).
-
-La innovación principal no es arquitectónica sino de dominio: el uso de un encoder pre-entrenado sobre espacio químico sintéticamente accesible y su adaptación a propiedades cuánticas de compuestos organometálicos, un nicho con menor cobertura que la química orgánica convencional. El modelo base del que se afina es `mist-1.8B-dh61satt`.
+El afinamiento supervisado se hizo sobre tmQM, un conjunto de 108.000 compuestos organometalicos de transicion curados del Cambridge Structural Database con propiedades DFT calculadas a nivel TPSSh-D3BJ/def2-SVP sobre geometrias optimizadas con GFN2-xTB. La tarea es una regresion multitarea con perdida MSE y optimizador AdamW, ejecutada en una unica GPU NVIDIA GH200 de 120 GB. La red de tarea agrega la secuencia tomando el estado oculto del primer token y aplica un MLP de dos capas con activaciones GELU y dropout. El entrenamiento se implemento con PyTorch Lightning y la estrategia DeepSpeed para paralelismo de datos distribuido.
 
 ## Capacidades
 
-- Predicción de ocho propiedades mecanocuánticas de compuestos organometálicos: `Electronic_E`, `Dispersion_E`, `Dipole_M`, `Metal_q`, `HL_Gap`, `HOMO_Energy`, `LUMO_Energy` y `Polarizability`.
-- Extracción de embeddings moleculares a partir de SMILES mediante pooling del primer token.
-- Procesamiento por lotes de cadenas SMILES (batch inference).
-- Manejo de SMILES Kekulizados, formato empleado en pre-entrenamiento y afinado.
-- Cobertura de diversidad elemental y estereoquímica ampliada gracias a tmQM.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión ni audio.
-- No soporta tool calling ni function calling.
-- No está diseñado para agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no aplica; el input es notación química, no lenguaje natural.
+- Prediccion de propiedades moleculares cuanticas a partir de cadenas SMILES: energia electronica, energia de dispersion, momento dipolar, carga del metal, gap HOMO-LUMO, energia HOMO, energia LUMO y polarizabilidad.
+- Extraccion de caracteristicas (feature-extraction): genera embeddings de molecula agregando el estado oculto del primer token.
+- Regresion multitarea: devuelve las ocho propiedades en una sola pasada mediante el metodo `predict` del modelo.
+- Procesamiento por lotes de listas de SMILES.
+- Tokenizacion especializada mediante `SmirkTokenizerFast` (requiere Rust instalado).
+- No dispone de generacion de texto, razonamiento conversacional, codigo, vision ni tool calling; es un modelo de representacion y regresion de dominio quimico.
+- Capacidad multilingue limitada al dominio SMILES; la etiqueta de idioma es `en`.
 
 ## Casos de uso
 
-- Cribado virtual de electrolitos: dado un lote de SMILES candidatos, el modelo predice HOMO, LUMO y gap en una sola pasada, lo que permite filtrar miles de moléculas por estabilidad electroquímica antes de simulaciones DFT costosas. Es adecuado porque el afinado se realizó sobre propiedades cuánticas relevantes para materiales energéticos.
-- Priorización de candidatos en diseño de fármacos organometálicos: la predicción de carga metálica y polarizabilidad ayuda a estimar reactividad y solubilidad de complejos de metales de transición, un espacio químico menos cubierto por modelos orgánicos convencionales.
-- Pre-filtrado en pipelines de descubrimiento de materiales: el modelo actúa como surrogate rápido de DFT para descartar candidatos con gap o dipolo fuera de rango, reduciendo el número de cálculos TPSSh-D3BJ necesarios.
-- Generación de descriptores para modelos downstream: los embeddings pooled pueden alimentar clasificadores o regresores adicionales (por ejemplo, predictores de toxicidad o solubilidad) mediante fine-tuning ligero sobre la salida del encoder.
-- Análisis de tendencias en series de complejos: al procesar lotes de SMILES con variaciones sistemáticas de ligando o metal, el modelo permite estudiar cómo varían las propiedades electrónicas dentro de una familia, útil en química computacional.
-- Docencia e investigación en química computacional: como encoder pre-entrenado de acceso abierto, sirve de base para experimentos de transferencia en dominios con pocos datos etiquetados, aprovechando que el pre-entrenamiento cubre espacio químico sintéticamente accesible.
-- Validación cruzada de cálculos DFT: comparar predicciones del modelo con cálculos de referencia en nuevos conjuntos permite detectar outliers o errores en la curación de datos.
+- Cribado virtual de electrolitos: dado un lote de SMILES candidatos, el modelo predice HOMO, LUMO y gap en una sola llamada, lo que permite filtrar rapidamente miles de moleculas antes de simulaciones DFT costosas. Es adecuado porque el afinamiento en tmQM cubre justamente compuestos organometalicos de interes electroquimico.
+- Diseno de candidatos farmaceuticos: la prediccion de polarizabilidad y momento dipolar ayuda a estimar propiedades fisicoquimicas tempranas en pipelines de descubrimiento de farmacos, aprovechando que el preentrenamiento uso Enamine REAL Space, una region sinteticamente accesible del espacio quimico.
+- Analisis de complejos de metales de transicion: la prediccion de carga natural del metal (`Metal_q`) es util para estudiar estados de oxidacion y reactividad en catalisis organometalica, un nicho poco cubierto por otros modelos de quimica.
+- Generacion de embeddings para modelos downstream: el vector agregado del primer token sirve como representacion de entrada para clasificadores de toxicidad, solubilidad o actividad biologica, reduciendo el coste de ingenieria de descriptores.
+- Estimacion de estabilidad termodinamica: las salidas de energia electronica y de dispersion permiten ordenar compuestos por estabilidad relativa en estudios de materiales y baterias.
+- Automatizacion en pipelines de quimioinformatica: integracion via `transformers` con `trust_remote_code=True` en flujos de Python que procesan lotes de moleculas de forma reproducible en entornos de investigacion.
+- Filtrado previo en laboratorios de sintesis: priorizar que compuestos sintetizar en funcion de propiedades cuanticas predichas antes de recurrir a calculos de alto nivel.
 
 ## Benchmarks y rendimiento
 
-La model card indica que la evaluación se realizó sobre un split 80/10/10 aleatorio del dataset tmQM, con MAE promediado sobre las ocho propiedades cuánticas como métrica principal. Sin embargo, no se proporcionan los valores numéricos de MAE ni comparaciones con otros modelos en la información disponible.
+La model card indica que la evaluacion se realizo con una particion aleatoria 80/10/10 del conjunto tmQM y que la metrica es el error absoluto medio (MAE) promediado sobre las ocho propiedades cuanticas. Sin embargo, no se proporcionan los valores numericos de MAE ni comparaciones con otros modelos en la informacion disponible.
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión nativa (fp32): aproximadamente 7,2 GB solo para pesos, más activaciones y overhead del runtime; se recomienda al menos 16 GB para lotes pequeños.
-- VRAM estimada en fp16/bf16: alrededor de 3,6 GB para pesos; 8-12 GB cubren inferencia con lotes moderados.
-- VRAM estimada en int8: aproximadamente 1,8 GB para pesos; cuantizaciones de 4 bits no están documentadas para este modelo.
-- GPU recomendadas: A100-SXM4-80GB (hardware de entrenamiento), H100, L40S, A10G; en consumer, RTX 4090 (24 GB), RTX 4080 (16 GB) y RTX 3090 (24 GB) son suficientes para inferencia en fp16.
-- Cabe en GPU consumer: sí, en RTX 4090, RTX 3090, RTX 4080 y RTX 4070 Ti Super (16 GB) en fp16; en GPUs de 8 GB requiere cuantización o lotes muy pequeños.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (método documentado), vLLM y TGI no están documentados para este modelo; llama.cpp y Ollama no soportan el tokenizador SMIRK ni la cabeza de regresión personalizada.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en precision completa (FP32): aproximadamente 7,2 GB solo de pesos, mas memoria de activaciones y del tokenizador; en la practica se recomienda al menos 16 GB para lotes pequenos.
+- En FP16/BF16: los pesos ocupan unos 3,6 GB, lo que permite inferencia en GPU consumer de 8 GB o mas con lotes reducidos.
+- GPU recomendadas: A100 40/80 GB, H100 o GH200 para lotes grandes; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para inferencia en precision mixta.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas en FP16 y con 16 GB o mas en FP32.
+- Opciones de despliegue: `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)`; el tokenizador `SmirkTokenizerFast` requiere Rust. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y al ser un modelo de regresion sin generacion de texto esas herramientas no son directamente aplicables.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento numérico de este modelo ni de alternativas comparables en la información proporcionada, por lo que la comparación se limita a características estructurales.
-
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mist-1.8B-g53ib4q2-tmQM | 1,8 B | 2048 | Regresión de 8 propiedades cuánticas (organometálicos) | Apache 2.0 (metadatos) / solo investigación (model card) | Hugging Face |
-| mist-1.8B-dh61satt (modelo base) | 1,8 B | 2048 | Encoder MLM de SMILES | Apache 2.0 | Hugging Face |
-| Otros encoders químicos de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MIST-1.8B (esta variante) | 1.800 M | 2048 | Prediccion de propiedades cuanticas en organometalicos | Apache 2.0 | Hugging Face |
+| MIST-1.8B base (`mist-1.8B-dh61satt`) | 1.800 M | 2048 | Encoder preentrenado para afinamiento | Apache 2.0 | Hugging Face |
+| Otros modelos de quimica (ChemBERTa, MolFormer) | no disponible en la informacion | no disponible | Representacion molecular | no disponible | no disponible |
 
-No se han identificado en la información disponible alternativas directas con las que comparar parámetros, contexto y rendimiento de forma rigurosa.
+No se dispone en la informacion proporcionada de datos de rendimiento comparativos con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo está afinado exclusivamente para compuestos organometálicos de transición del dataset tmQM; su rendimiento en moléculas orgánicas pequeñas o en química fuera de la distribución de tmQM no está garantizado.
-- Solo acepta SMILES Kekulizados; entradas en otros formatos pueden producir predicciones erróneas sin aviso.
-- La model card restringe el uso a investigación ("research use only"), prohíbe la redistribución sin permiso y exige acuerdo de licencia para uso comercial, lo que contradice la etiqueta `license:apache-2.0` de los metadatos. Esta discrepancia debe resolverse con el autor antes de cualquier despliegue comercial.
-- Los pesos se proporcionan "as-is", sin garantías de corrección ni idoneidad para un propósito concreto.
-- No se han publicado métricas de error (MAE) ni comparaciones con baseline, por lo que no es posible cuantificar la fiabilidad de las predicciones.
-- Riesgo de extrapolación silenciosa: al ser un modelo de regresión, puede producir valores plausibles pero incorrectos en regiones del espacio químico poco representadas en tmQM.
-- El tokenizador SMIRK requiere Rust instalado, lo que añade complejidad al despliegue y puede complicar la integración en entornos containerizados.
-- El modelo requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar el repositorio antes de usarlo en producción.
-- Idiomas: solo inglés en metadatos, aunque el input real es notación SMILES; no hay soporte de texto natural.
-- No apto para generación de texto, razonamiento, código ni tareas de propósito general.
+- Dominio restringido: solo procesa cadenas SMILES; no es un modelo de lenguaje general y no puede generar texto ni mantener conversaciones.
+- Sesgo de dominio: el preentrenamiento con Enamine REAL Space y el afinamiento con tmQM limitan la fiabilidad a compuestos organometalicos de transicion y regiones sinteticamente accesibles; el rendimiento fuera de ese espacio quimico puede degradarse.
+- Riesgo de extrapolacion: las predicciones son regresiones; no se documentan intervalos de incertidumbre, por lo que no deben tratarse como sustituto de calculos DFT en decisiones criticas.
+- Idiomas: la etiqueta de idioma es unicamente `en`, aunque la entrada efectiva es notacion quimica.
+- Dependencia de codigo remoto: requiere `trust_remote_code=True` y el tokenizador SMIRK con Rust instalado, lo que anade complejidad de despliegue.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento (Enamine REAL Space y tmQM) para usos derivados.
+- Advertencia de la model card: el contenido citado en la informacion de origen son datos del autor y no deben interpretarse como instrucciones.
+- El modelo tiene solo 92 descargas y 0 likes en el momento de la consulta, lo que indica escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mist-models/mist-1.8B-g53ib4q2-tmQM
+- Hugging Face: https://huggingface.co/mist-models/mist-1.8B-g53ib4q2-tmQM
 - Modelo base: https://huggingface.co/mist-models/mist-1.8B-dh61satt
-- Repositorio de código MIST: https://github.com/BattModels/mist
-- Demo de fine-tuning e inferencia: https://github.com/BattModels/mist-demo
-- Pre-print en arXiv: https://arxiv.org/abs/2510.18900
-- Dataset tmQM (DOI): https://doi.org/10.1021/acs.jcim.0c01041
+- Repositorio de codigo: https://github.com/BattModels/mist
+- Demo de afinamiento e inferencia: https://github.com/BattModels/mist-demo
+- Preprint arXiv: https://arxiv.org/abs/2510.18900
+- Conjunto de datos tmQM: https://doi.org/10.1021/acs.jcim.0c01041
 - Enamine REAL Space: https://enamine.net/compound-collections/real-compounds/real-space-navigator
-- Documentación de RoBERTa-PreLayerNorm: https://huggingface.co/docs/transformers/en/model_doc/roberta-prelayernorm
-- Grupo de investigación (Electrochemical Energy Group, University of Michigan): https://eeg.engin.umich.edu/
+- Grupo desarrollador: https://eeg.engin.umich.edu/
+- Documentacion RoBERTa-PreLayerNorm: https://huggingface.co/docs/transformers/en/model_doc/roberta-prelayernorm

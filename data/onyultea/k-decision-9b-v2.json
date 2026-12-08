@@ -55,13 +55,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "LocalLLaMA/typed-decisions (test, 400 cases / 2,000 decisions)",
-      "metric": "accuracy (fitted)",
-      "value": 0.8295
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

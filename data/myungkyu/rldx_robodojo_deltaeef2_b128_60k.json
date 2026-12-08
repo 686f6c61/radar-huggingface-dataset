@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Myungkyu/rldx_robodojo_deltaeef2_b128_60k · Hugging Face",
-      "url": "https://huggingface.co/Myungkyu/rldx_robodojo_deltaeef2_b128_60k",
-      "snippet": "Delta end-effector action-space variant (second delta-EEF run: RoboDojo delta roots rebuilt with the next-state label fix): RoboDojo Sim co-train setting (35 tasks x 100 episodes, dual ARX X5, official LeRobot export). Architecture: RLDX-1-PT (video length 4 / stride 2, three camera views, action ..."
-    },
-    {
-      "title": "Myungkyu/pi05_robodojo_deltaeef2_b128_60k · Hugging Face",
-      "url": "https://huggingface.co/Myungkyu/pi05_robodojo_deltaeef2_b128_60k",
-      "snippet": "pi05_robodojo_deltaeef2_b128_60k Delta end-effector action-space variant (second delta-EEF run: RoboDojo delta roots rebuilt with the next-state label fix): RoboDojo Sim co-train setting (35 tasks x 100 episodes, dual ARX X5, official LeRobot export)."
-    }
-  ]
+  "sources": []
 }

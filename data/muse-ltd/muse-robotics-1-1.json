@@ -62,29 +62,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Muse Official Website",
-      "url": "https://www.muse.mu/",
-      "snippet": "The new album 'The Wow! Signal' is out now | The official Muse website. Home of tour dates, music, discography, store"
+      "title": "Muse — Your Personal AI Agent from Meta",
+      "url": "https://muse.ai/",
+      "snippet": "Muse takes on real tasks, and it does them better because it knows you. Chat with your agent using the Muse app on mobile, …Read more"
+    },
+    {
+      "title": "Sign In | Muse",
+      "url": "https://auth.muse.io/login",
+      "snippet": "Muse is your home for everything. Our mission: give every human the tools to unleash their creativity. Our no-code web pages are …Read more"
+    },
+    {
+      "title": "Muse Platform",
+      "url": "https://platform.muse.ai/",
+      "snippet": "Reach new customers and give existing ones more ways to use your product. A connector brings what you’ve built into the everyday …Read more"
     },
     {
       "title": "Muse (band) - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Muse_(band)",
-      "snippet": "In 2002, Muse threatened Celine Dion with legal action when she planned to name her Las Vegas show \"Muse\", as Muse had …"
+      "snippet": "Muse are an English rock band from Teignmouth, Devon, formed in 1994. The band consists of Matt Bellamy (lead vocals, guitar, …Read more"
     },
     {
-      "title": "Muse (groupe) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Muse_(groupe)",
-      "snippet": "Muse (prononcé en anglais : [mjuːz]) est un groupe de rock britannique, originaire de Teignmouth, dans le Devon, en Angleterre. …"
-    },
-    {
-      "title": "Muse - YouTube",
-      "url": "https://www.youtube.com/channel/UCGGhM6XCSJFQ6DTRffnKRIw",
-      "snippet": "Blurring the lines between narrative and concert film, virtual and reality, Muse’s most theatrical tour to date launches the viewer …"
-    },
-    {
-      "title": "Muse Official Website homepage updated",
-      "url": "https://www.muse.mu/homepage-updated",
-      "snippet": "The new album 'The Wow! Signal' is out now | The official Muse website. Home of tour dates, music, discography, store"
+      "title": "Download Muse: Free AI Agent for Mac & Mobile | AI at Meta",
+      "url": "https://ai.meta.com/muse/download/",
+      "snippet": "Download Muse and get your free personal AI agent on your device. Organize files, handle tasks and connect Messages, Calendar …Read more"
     }
   ]
 }

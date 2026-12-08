@@ -5,7 +5,7 @@
   "author": "SonoJot",
   "url": "https://huggingface.co/SonoJot/sonojot-ultra-multi-v1",
   "created_at": "2026-12-03T17:10:57.000Z",
-  "updated_at": "2026-12-03T17:32:17.000Z",
+  "updated_at": "2026-12-07T05:47:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 23,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 1421863936,
   "parameters_human": "1.42B",

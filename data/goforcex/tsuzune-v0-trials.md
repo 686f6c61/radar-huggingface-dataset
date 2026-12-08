@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Tsuzune-V0-Trials es un repositorio de archivo de pesos GGUF para un modelo especializado en la reescritura de novelas web chinas, orientado a eliminar el estilo formulaico generado por IA (denominado "八股" en la model card) y el tono de traduccion automatica. Lo desarrolla el usuario GoForceX y se distribuye bajo licencia MIT. No se trata de un modelo unico, sino de una coleccion de cuatro variantes experimentales derivadas de modelos base distintos (Qwen3.5-4B, MiniCPM5-2B y dos tamanos de Gemma-4), cada una con su propio proceso de ajuste fino.
+Tsuzune-V0-Trials es un repositorio de archivo de pesos en formato GGUF publicado por el desarrollador GoForceX bajo licencia MIT. No se trata de un modelo único, sino de una colección de cinco subdirectorios que recogen las mejores variantes experimentales de la familia Tsuzune V0, una línea de modelos orientada a la reescritura de novelas web chinas para eliminar el llamado "estilo AI" (八股) y el "tono de traducción" (翻译腔). El modelo principal, qwen3.5-4b-v5, se construye sobre el checkpoint Qwen/Qwen3.5-4B-Base y cuenta con 4.628.569.635 parámetros totales según los safetensors del repositorio.
 
-El objetivo del proyecto es la reescritura de texto narrativo chino manteniendo la trama original pero sustituyendo expresiones cliche y estructuras rigidas por prosa mas natural. Para ello emplea un pipeline de SFT seguido de DPO con una variante denominada RPO-DPO y un mecanismo de control de margen en 35 pasos. Los modelos generan una estructura intermedia con etiquetas thought y plan antes del texto final, lo que permite auditar el contrato de edicion aplicado.
+El objetivo del modelo es concreto: recibir un fragmento de ficción en chino y devolver una versión reescrita que conserve la trama y los personajes, pero que elimine fórmulas repetitivas, microacciones redundantes, construcciones de negación-afirmación y calcos del inglés. La variante V5 emplea una ruta de entrenamiento que combina SFT con WSD (decaimiento 1-sqrt), NEFTune, perturbación de entrada con un 10% de datos "sucios", Decay Model Soup y una etapa RPO-DPO con máscara de Levenshtein y tres puertas de control (HARPO). El resultado declarado es una tasa de copia literal de frases de alto cliché (HCR) de 0.000 y un error de edición medio (mean_jev) de 0.3097, por debajo del 0.3202 de la respuesta de referencia.
 
-La relevancia actual del repositorio es limitada: se trata de un archivo de pruebas en fase de investigacion (V0), sin descargas ni interacciones registradas, y con un unico idioma soportado (chino). Su interes es principalmente tecnico, como referencia de un pipeline de alineacion DPO aplicado a un dominio muy especifico y con metriques de calidad propias (tasa de copia de cliches, puntuacion `val_dirty`).
+La relevancia actual del proyecto reside en su enfoque de despliegue en dispositivo (端侧): todos los pesos publicados son GGUF cuantizados, con variantes calibradas mediante imatrix que van de 2,6 GB a 4,3 GB, pensadas para ejecutarse en GPUs de consumo. La variante V5 conserva además los 15 tensores nativos de decodificación especulativa MTP (blk.32) del modelo base, lo que permite acelerar la inferencia con llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de los modelos base Qwen3.5, MiniCPM5 y Gemma-4; detalles no disponibles) |
-| Parametros totales | 4B (variante Qwen3.5), 2B (variante MiniCPM5), E4B y E2B (variantes Gemma-4) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 8192 tokens (valor recomendado de `-c` en llama.cpp; maximo nativo no disponible) |
-| Tipos de cuantizacion | Q8_0 (Qwen3.5 y MiniCPM5), Q5_K_M (Gemma-4 E4B y E2B) |
-| Idiomas soportados | chino (zh) |
+| Arquitectura | Transformer denso (base Qwen3.5-4B-Base); variantes secundarias sobre MiniCPM5-2B-Base y Gemma-4 E4B/E2B |
+| Parametros totales | 4.628.569.635 (variante principal qwen3.5-4b-v5) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8192 tokens (contexto de inferencia recomendado en llama-server) |
+| Tipos de cuantizacion | Q8_0, Q6_K (imatrix), Q5_K_M (imatrix), IQ4_NL (imatrix); Q5_K_M en variantes Gemma |
+| Idiomas soportados | Chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (safetensors en el repositorio base según metadatos) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa cuatro variantes con procesos de entrenamiento diferenciados. La variante principal, `qwen3.5-4b-v3.1`, parte de `Qwen/Qwen3.5-4B-Base` y aplica una ruta V3.1 descrita como "puramente SFW" con anclaje de estado mediante etiquetas thought y plan en formato IR (representacion intermedia), seguida de un ajuste DPO con control de margen en 35 pasos. La model card indica que esta version corrige problemas de generacion infinita tras frases cortas de 60 caracteres, inyeccion de plantillas think y conflictos de estado en los detalles.
+La variante principal se apoya en Qwen3.5-4B-Base, un transformer denso de aproximadamente 4,6 mil millones de parámetros. El autor declara haber conservado y ajustado conjuntamente los 15 tensores nativos de decodificación especulativa MTP (blk.32) del modelo base, lo que habilita el modo draft-mtp en llama.cpp. La ruta de entrenamiento V5 combina varias técnicas: SFT con decaimiento WSD (1-sqrt), NEFTune para regularizar embeddings, un 10% de perturbación con entradas "sucias", Decay Model Soup para promediar checkpoints y una etapa final de RPO-DPO con máscara de Levenshtein y tres puertas de control (HARPO), seleccionando ckpt-20 como punto de Pareto. El objetivo es un modelo de 0-CoT que genere directamente el texto reescrito sin pasos intermedios de razonamiento.
 
-La variante `minicpm5-2b-v3` se basa en `OpenBMB/MiniCPM5-2B-Base` y sigue una ruta en dos etapas: SFT y despues RPO-DPO con fusion LoRA a escala 0.30. Segun el autor, este proceso reduce la tasa de copia literal de cliches del 66 % al 28 % manteniendo la trama, y obtiene la mejor puntuacion media `val_dirty` (0.330) del conjunto. Las dos variantes Gemma-4 (E4B y E2B) corresponden a la ruta V2 y se archivan como mejores versiones de precision en cuantizacion Q5_K_M. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni detalles sobre la arquitectura interna mas alla de los modelos base.
+Las variantes secundarias siguen rutas distintas. La V3.1 introduce un formato de representación intermedia con etiquetas thought y plan como anclas de estado, más un DPO con margen controlado en 35 pasos. La variante minicpm5-2b-v3 usa MiniCPM5-2B-Base con SFT en etapa 1 y RPO-DPO en etapa 2, fusionando el LoRA con escala 0.30. Las variantes gemma4-e4b-v2 y gemma4-e2b-v2 son archivos de prueba sobre Gemma-4 E4B y E2B respectivamente. No se especifican en la información disponible el número exacto de tokens de entrenamiento ni la composición detallada del dataset.
 
 ## Capacidades
 
-- Reescritura de texto narrativo en chino con preservacion de la trama original.
-- Eliminacion de estilo formulaico de IA y de tono de traduccion automatica ("anti-cliche", "anti-translationese").
-- Generacion de una estructura intermedia explicita con etiquetas thought (contrato global de edicion) y plan (esqueleto por segmentos).
-- En la variante V3.1, el contrato de edicion se organiza en cuatro campos (nivel, perspectiva, estructura, linea roja) y el plan en tres campos (escena, hechos, metodo de reescritura).
-- Soporte de plantilla de chat ChatML, con inyeccion forzada de etiquetas think eliminada.
-- Salida filtrable en streaming mediante maquina de estados sobre los delimitadores thought y plan, para mostrar solo el texto reescrito.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni razonamiento general fuera del dominio de reescritura.
+- Reescritura de ficción en chino: transforma fragmentos de novela web eliminando clichés, redundancias, microacciones vacías, calcos del inglés y construcciones de negación-afirmación.
+- Generación directa sin cadena de pensamiento en la variante V5: produce el texto final sin etiquetas think, thought ni plan, lo que reduce la latencia y simplifica el filtrado en streaming.
+- Preservación de contenido: mantiene trama, personajes y escenario; conserva etiquetas HTML/frontend, dialectos y diálogos en lenguas extranjeras presentes en el original.
+- Decodificación especulativa nativa: los tensores MTP permiten acelerar la generación con llama.cpp mediante draft-mtp.
+- Formato conversacional: plantilla ChatML estándar con un mensaje de usuario que prefija la instrucción de edición y el texto a reescribir.
+- Modo con anclas de estado (variantes V3/V3.1): emite primero un contrato de edición global y un esqueleto por segmentos antes del texto reescrito.
+- No se declaran capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni matemáticas avanzadas.
 
 ## Casos de uso
 
-- Reescritura de capitulos de novela web: el modelo recibe un fragmento con estilo formulaico y devuelve una version con prosa mas natural, usando el bloque thought como contrato de edicion auditable y el bloque plan para segmentar escenas.
-- Pipelina de publicacion editorial automatizada: integrado en un flujo por lotes con llama.cpp, permite procesar manuscritos completos por capitulos manteniendo coherencia de hechos entre segmentos gracias al anclaje de estado de la variante V3.1.
-- Control de calidad estilistico en plataformas de ficcion: la metrica `val_dirty` y la tasa de copia de cliches permiten monitorizar la deriva estilistica de los textos generados antes de publicarlos.
-- Despliegue en dispositivo final (edge): las variantes de 2B y E2B en Q8_0 y Q5_K_M caben en equipos con recursos limitados y alcanzan entre 78 y 86 tok/s (MiniCPM5-2B) y unos 44 tok/s (Qwen3.5-4B) en pruebas locales con llama.cpp.
-- Filtrado en tiempo real en interfaces de escritura: la salida por streaming con filtrado de etiquetas permite mostrar solo el texto limpio al usuario mientras el modelo razona internamente la edicion.
-- Investigacion sobre alineacion DPO en dominios creativos: el repositorio sirve como referencia reproducible de un pipeline SFT + RPO-DPO con fusion LoRA a escala 0.30 aplicado a un problema estilistico concreto.
-- Adaptacion de traducciones automaticas al chino: el objetivo anti-translationese lo hace util para pulir textos traducidos que suenan poco naturales antes de su publicacion.
+- Reescritura editorial de novelas web: el modelo recibe un capítulo y devuelve una versión pulida que elimina fórmulas repetitivas; su entrenamiento específico en anti-cliché lo hace adecuado para editoriales digitales y plataformas de serialización.
+- Preprocesado de manuscritos antes de publicación: integrado en un pipeline previo al editor humano, reduce el trabajo de corrección de estilo en textos generados o traducidos automáticamente.
+- Despliegue en dispositivo para escritores: con la cuantización IQ4_NL (2,6 GB) o Q5_K_M (3,0 GB) cabe en GPUs de consumo de 8 GB, permitiendo reescritura local sin enviar manuscritos a servicios en la nube.
+- Servicio de edición por lotes: con llama-server y los parámetros recomendados (-ngl 99 -fa on -c 8192) se puede procesar grandes volúmenes de fragmentos con un throughput declarado de ~65,8 tok/s en una RTX 4070 Laptop con MTP activado.
+- Limpieza de traducciones automáticas: el modelo está entrenado para eliminar el tono de traducción, por lo que encaja en flujos de postedición de textos traducidos del inglés al chino.
+- Filtrado y control de calidad: la métrica HCR (tasa de copia de frases de alto cliché) permite usar el modelo como reescritor de control en sistemas que detectan y corrigen salida estereotipada de otros LLM.
+- Prototipado rápido de asistentes de escritura: la licencia MIT y el formato GGUF facilitan la integración en herramientas de escritorio y plugins de editores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo aporta metricas internas del autor:
-
-| Metrica | Variante | Valor |
+| Metrica | Resultado declarado | Referencia |
 |---|---|---|
-| Tasa de copia literal de cliches (antes) | minicpm5-2b-v3 | 66 % |
-| Tasa de copia literal de cliches (despues) | minicpm5-2b-v3 | 28 % |
-| Puntuacion media `val_dirty` | minicpm5-2b-v3 | 0.330 (la mas baja del conjunto) |
-| Throughput local (llama.cpp) | qwen3.5-4b-v3.1 | ~44 tok/s |
-| Throughput local (llama.cpp) | minicpm5-2b-v3 | ~78-86 tok/s |
+| mean_jev (12 fragmentos de máximo cliché) | 0.3097 | Respuesta de referencia: 0.3202 |
+| HCR (tasa de copia de frases de alto cliché) | 0.000 | — |
+| Throughput V5 Q8_0 con MTP (RTX 4070 Laptop) | ~65,8 tok/s | — |
+| Throughput V3.1 (llama.cpp local) | ~44–50 tok/s | — |
+| Throughput minicpm5-2b-v3 | ~78–86 tok/s | — |
+| HCR minicpm5-2b-v3 (antes/después) | 66% → 28% | — |
+| val_dirty medio minicpm5-2b-v3 | 0.330 | — |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4.2 GB para el Q8_0 de 4B, 2.5 GB para el Q8_0 de 2B, 5.4 GB para el Q5_K_M de E4B y 3.4 GB para el Q5_K_M de E2B (tamanos de fichero indicados en la model card).
-- GPU recomendadas: cualquier GPU consumer con al menos 6-8 GB de VRAM para las variantes de 2B y E2B; 8 GB o mas para la variante de 4B en Q8_0. Para despliegue de mayor concurrencia, A100 o H100 no son necesarias dado el tamano, pero permitirian servir varias instancias.
-- Cabe en GPU consumer: si, en todas las variantes con cuantizacion Q8_0 o Q5_K_M; el modelo de 2B puede ejecutarse incluso en CPU con velocidades aceptables.
-- Opciones de despliegue: llama.cpp y llama-server (configuracion recomendada `-ngl 99 -fa on -c 8192`), y cualquier runtime compatible con GGUF. No se documenta soporte para vLLM o TGI.
-- Parametros de muestreo recomendados: temperatura 0.5, top_p 0.9, repeat_penalty 1.05.
-- Latencia y throughput: los valores aportados por el autor son de 44 tok/s para el 4B y de 78 a 86 tok/s para el 2B en pruebas locales; no se especifica el hardware empleado.
+- VRAM estimada para inferencia: ~4,5–5 GB para Q8_0 (4,3 GB de pesos), ~3,5–4 GB para Q6_K (3,4 GB), ~3,2–3,8 GB para Q5_K_M (3,0 GB) y ~2,8–3,2 GB para IQ4_NL (2,6 GB), asumiendo contexto de 8192 tokens y overhead de KV cache.
+- GPU recomendadas: RTX 4070 Laptop (medición declarada), RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090; para servidor, A100 o H100 si se requiere mayor concurrencia.
+- Cabe en GPU de consumo: sí, desde 8 GB de VRAM con las cuantizaciones Q5_K_M o IQ4_NL; Q8_0 requiere al menos 6 GB libres.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama y cualquier runtime compatible con GGUF; el repositorio declara endpoints_compatible.
+- Parámetros de lanzamiento recomendados: -ngl 99 -fa on -c 8192 --spec-type draft-mtp --spec-draft-n-max 2.
+- Muestreo recomendado V5: temperature 0.70, dynatemp_range 0.25, min_p 0.06, top_p 1.00, repeat_penalty 1.00.
+- Latencia y throughput: ~65,8 tok/s en RTX 4070 Laptop para V5 Q8_0 con MTP; ~44–50 tok/s para V3.1; ~78–86 tok/s para MiniCPM5-2B V3.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables publicados para estos pesos, por lo que la comparacion se limita a caracteristicas estructurales frente a los modelos base de los que derivan.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+|---|---|---|---|---|---|
+| Tsuzune-V0 qwen3.5-4b-v5 | ~4,6 B | 8192 | Reescritura anti-cliché en chino | MIT | GGUF |
+| Tsuzune-V0 minicpm5-2b-v3 | ~2 B | 8192 | Reescritura anti-cliché en chino | MIT | GGUF |
+| Qwen3.5-4B-Base | ~4 B | no disponible | Modelo base generalista | no disponible | safetensors |
+| MiniCPM5-2B-Base | ~2 B | no disponible | Modelo base generalista | no disponible | safetensors |
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Tsuzune-V0 qwen3.5-4b-v3.1 | 4B | 8192 (recomendado) | MIT | Reescritura de novela china, anti-cliche |
-| Tsuzune-V0 minicpm5-2b-v3 | 2B | 8192 (recomendado) | MIT | Reescritura de novela china, anti-cliche |
-| Qwen3.5-4B-Base | 4B | no disponible | no disponible | Modelo base generalista |
-| MiniCPM5-2B-Base | 2B | no disponible | no disponible | Modelo base generalista |
-
-No se conocen modelos publicos equivalentes especializados en reescritura anti-cliche de novela web china con los que comparar rendimiento de forma directa; los datos de la model card no permiten establecer una comparacion cuantitativa fiable.
+La comparación con modelos generalistas de la misma categoría no está disponible en la información proporcionada; los datos de rendimiento de los modelos base no se incluyen en la model card.
 
 ## Limitaciones y advertencias
 
-- Repositorio en fase de investigacion (V0) con cero descargas y cero interacciones en el momento de la consulta; no hay validacion externa de los resultados.
-- Unico idioma soportado: chino. No se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- Las metricas de calidad (`val_dirty`, tasa de copia de cliches) son internas del autor y no han sido verificadas de forma independiente.
-- Riesgo de alucinacion en la reescritura: al modificar hechos y detalles para eliminar cliches, el modelo puede alterar elementos de la trama; el bloque plan y el anclaje de estado mitigan pero no eliminan este riesgo.
-- La variante V3.1 se describe como "puramente SFW", lo que implica una restriccion de contenido que puede limitar su uso en generos con violencia o contenido adulto.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre los derechos de los textos de entrenamiento, que no se detallan.
-- El contexto de 8192 tokens es una recomendacion de ejecucion, no necesariamente el maximo nativo; para documentos largos sera necesario segmentar por capitulos.
-- El formato de salida con etiquetas thought y plan requiere un filtrado en el frontend; sin el, el texto final incluira los bloques de razonamiento.
-- Se desconoce el hardware exacto con el que se midieron las velocidades de 44 y 78-86 tok/s, por lo que no son extrapolables a cualquier equipo.
+- Especialización estrecha: el modelo está entrenado exclusivamente para reescritura de ficción en chino; su rendimiento en otras tareas (código, matemáticas, razonamiento general) no está documentado y probablemente sea deficiente.
+- Monolingüe: solo declara soporte de chino (zh); no se garantiza calidad en otros idiomas.
+- Riesgo de alucinación y deriva argumental: aunque la instrucción prohíbe añadir o alterar la trama, un modelo de este tamaño puede introducir detalles inconsistentes o inventar escenarios no presentes en el original.
+- Contexto limitado a 8192 tokens: fragmentos largos deben dividirse, lo que puede romper la coherencia entre segmentos.
+- Repositorio de pruebas: el nombre "Trials" y la estructura de archivo indican que son pesos experimentales, no una versión estable de producción.
+- Sin datos de sesgos: no se documentan evaluaciones de sesgo de género, político o cultural.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
+- Dependencia de llama.cpp: el aprovechamiento de MTP y de las cuantizaciones imatrix requiere versiones recientes de llama.cpp; otros runtimes pueden no soportar estas optimizaciones.
+- Fecha de creación futura (2026-12-05) en los metadatos: conviene verificar la procedencia y el estado real del repositorio antes de usarlo en producción.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/GoForceX/Tsuzune-V0-Trials
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Modelo base MiniCPM5-2B: https://huggingface.co/OpenBMB/MiniCPM5-2B-Base
-- No se han encontrado en la informacion disponible papers, blogs, repositorios de codigo ni demos adicionales asociados al proyecto.
+- Modelo base principal: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Modelo base de la variante 2B: https://huggingface.co/OpenBMB/MiniCPM5-2B-Base
+- llama.cpp (runtime recomendado): https://github.com/ggml-org/llama.cpp
+- No se han encontrado en la información proporcionada papers, blogs, demos ni repositorios adicionales del autor.

@@ -2,111 +2,99 @@
 
 ## Resumen
 
-Lucia 4B v1.2 es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-4B, publicado por AbstractPowered bajo licencia Apache 2.0. No es un modelo independiente, sino un ajuste fino que especializa al base en una tarea concreta: la lectura simbólica de imágenes. Dada una fotografía o ilustración, el adaptador produce una cadena de pensamiento en lenguaje llano (con pasos nombrados como `see`, `relate`, `mood`, etc.), seguida de formulaciones concretas —caption, prompt, tags, crítica por profundidad— y de un conjunto de preguntas que un observador cuidadoso se plantearía, cada una con su respuesta y su justificación.
+Lucia 4B v1.2 es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, publicado por AbstractPowered bajo licencia Apache 2.0. Su funcion es mirar una imagen y escribir una "lectura" estructurada de la misma: una cadena de pensamientos en lenguaje natural (chain-of-thought), seguida de formulaciones concretas (caption, prompt, tags, critica) y de las preguntas que un observador cuidadoso aun se haria, cada una con su respuesta y la justificacion del tipo de respuesta. Es, por tanto, un modelo de vision-lenguaje especializado en image captioning y analisis visual reflexivo.
 
-La relevancia de esta versión radica en el volumen de entrenamiento: se ha entrenado con 91.138 filas, casi diez veces más que la versión 1.1 (9.261 filas), en una sola pasada (10.137 pasos). El conjunto de datos procede de la parte Apache 2.0 del dataset `AbstractPhil/thought-symbolic-image-recaptioned` (release 5), con lecturas de fotografías DOCCI y COCO 2017, obras de la National Gallery of Art y especificaciones dibujadas, generadas por modelos de OpenAI, Google y DeepSeek y filtradas por revisión ciega.
+El adaptador se entrena sobre 91.138 filas (frente a las 9.261 de la version 1.1), todas ellas lecturas de fotografias de DOCCI y COCO 2017, obras de la National Gallery of Art y especificaciones dibujadas, generadas por modelos de OpenAI, Google y DeepSeek y admitidas mediante revision ciega. El modelo base Qwen3.5-4B se mantiene practicamente intacto en sus respuestas ante peticiones ordinarias gracias a un segundo objetivo de entrenamiento que ancla las elecciones de siguiente token a las del base.
 
-El adaptador conserva el comportamiento del modelo base mediante un segundo objetivo de entrenamiento que mantiene sus elecciones de siguiente palabra cerca de las de Qwen3.5-4B en peticiones ordinarias. Es, por tanto, una utilidad especializada: cambia cómo responde cuando se le pide una lectura de imagen y poco más. El repositorio ocupa 0,3 GB e incluye los ficheros del procesador del modelo base.
+La relevancia actual del modelo reside en su enfoque: no se limita a describir una imagen, sino que produce un razonamiento visual explicito y estructurado por pasos (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say), lo que lo hace util para aplicaciones donde la trazabilidad del analisis visual importa. La version 1.2 esta publicada en el tag `lucia-v1.2` del repositorio, con versiones anteriores conservadas en los tags `lucia-v1.1` y `lucia-v1`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer multimodal Qwen3.5-4B |
-| Parametros totales | no disponible (adaptador LoRA; el base tiene 4B) |
+| Arquitectura | LoRA adapter sobre transformer multimodal Qwen3.5-4B (vision-lenguaje) |
+| Parametros totales | no disponible (el adaptador LoRA; el base Qwen3.5-4B tiene 4B) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del base Qwen3.5-4B) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Libreria | peft |
-| Tamano del repositorio | 0,3 GB |
-| Pipeline | image-text-to-text |
-| Dataset de entrenamiento | AbstractPhil/thought-symbolic-image-recaptioned (release 5, parte Apache 2.0) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-4B, un transformer multimodal de 4.000 millones de parámetros que acepta entradas de imagen y texto. La arquitectura interna del base no se detalla en la información disponible; el adaptador en sí es un LoRA estándar gestionado con PEFT, que modifica un subconjunto de pesos del base sin alterar su estructura.
+El adaptador se aplica sobre Qwen3.5-4B, un modelo multimodal de 4.000 millones de parametros que acepta imagen y texto como entrada. La LoRA modifica el comportamiento del base para que, ante una peticion de lectura de imagen, produzca una cadena de pensamientos estructurada por pasos nombrados, seguida de las formulaciones (caption, prompt, tags, critica por profundidad) y de las preguntas con sus respuestas clasificadas como `[record]`, `[chain]` o `[unknown]`. El entrenamiento se realizo en un solo pase sobre 91.138 filas (10.137 pasos), frente a los dos pases de la version 1.1.
 
-El entrenamiento usó 91.138 filas en una sola pasada (10.137 pasos). Las filas provienen de la release 5 del dataset `thought-symbolic-image-recaptioned` (95.481 filas en total), de las que se excluyeron 3.718 filas de fotografías COCO 2017 con otras licencias, 609 filas correspondientes a imágenes retenidas para evaluación y 16 filas cuyas imágenes no están disponibles en ningún repositorio. Las lecturas fueron escritas por modelos de OpenAI, Google y DeepSeek y admitidas mediante revisión ciega; 30.250 son "long looks". Ninguna fila fue escrita por un modelo Claude ni por modelos del proyecto entrenados con filas de Claude. El entrenamiento muestra al modelo la imagen de cada fila, por lo que las fotografías COCO 2017 incluidas son solo aquellas con licencia Attribution de sus autores de Flickr o sin restricciones de copyright conocidas.
-
-La innovación técnica principal es el segundo objetivo de entrenamiento que ancla las elecciones de siguiente palabra del adaptador a las del modelo base en peticiones ordinarias, preservando así el comportamiento general de Qwen3.5-4B. El formato de salida es aprendido: cadena de pensamiento con pasos nombrados, líneas de caption/prompt/tags/crítica y preguntas etiquetadas como `[record]`, `[chain]` o `[unknown]`.
+Los datos de entrenamiento proceden de la parte Apache 2.0 de la release 5 del dataset `thought-symbolic-image-recaptioned` (95.481 filas en total), menos 3.718 filas de fotografias COCO 2017 bajo otras licencias, 609 filas de imagenes retenidas para evaluacion y 16 filas cuyas imagenes no estan disponibles en ningun almacen. Ninguna fila fue escrita por un modelo Claude ni por modelos del proyecto entrenados sobre filas de Claude. El modelo ve la imagen de cada fila durante el entrenamiento. Se aplico un segundo objetivo que mantiene las elecciones de siguiente token cerca de las del base en peticiones ordinarias, de modo que el adaptador cambia principalmente la respuesta cuando se solicita una lectura. La decodificacion recomendada es greedy, con thinking desactivado y sin system prompt, y requiere transformers 5 y peft.
 
 ## Capacidades
 
-- Lectura simbólica de imágenes: genera una cadena de pensamiento en lenguaje llano con pasos nombrados (`see`, `name`, `place`, `count`, `relate`, `form`, `light`, `colour`, `mood`, `mean`, `intend`, `story`, `compare`, `change`, `check`, `say`).
-- Producción de formulaciones derivadas: caption, prompt de generación, tags y crítica por profundidad.
-- Generación de preguntas y respuestas sobre la imagen, clasificadas por origen de la respuesta (`[record]`, `[chain]`, `[unknown]`).
-- Longitud variable de la cadena según profundidad de la mirada: 1-2 pensamientos (quick look), 3-5 (closer look), 6-10 (long look).
-- Conversación multi-turno (tag `conversational`).
-- Capacidades heredadas del base Qwen3.5-4B en peticiones ordinarias, con comportamiento próximo al original.
-- No soporta tool calling ni function calling de forma específica (no documentado).
-- Capacidades multilingües limitadas al inglés.
-- Sin soporte de audio ni otras modalidades más allá de imagen y texto.
+- Generacion de cadenas de pensamiento visuales estructuradas por pasos nombrados (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say).
+- Image captioning: produce caption, prompt y tags a partir de una imagen.
+- Critica visual por niveles de profundidad (lectura rapida de 1-2 pensamientos, cercana de 3-5, larga de 6-10).
+- Generacion de preguntas y respuestas sobre la imagen, clasificando cada respuesta como hecho de la imagen, inferencia de la cadena o desconocida.
+- Analisis de escena: conteo de objetos, colores, estados, relaciones espaciales, iluminacion, composicion y estado de animo.
+- Capacidad de nombrar texto visible en la imagen cuando se le pregunta directamente (0,92 de las imagenes frente a 0,91 del base), aunque tiende a omitirlo en descripciones libres (56 de 245 imagenes frente a 227 del base).
+- Mantiene el comportamiento conversacional y de texto del modelo base en peticiones ordinarias.
+- No se documenta soporte de tool calling, function calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Catalogación y descripción de fondos fotográficos: el modelo genera caption, tags y prompt de forma estructurada para cada imagen, lo que facilita la indexación automática de archivos y colecciones con metadatos consistentes.
-- Generación de prompts para modelos texto-a-imagen: la línea `prompt` produce descripciones compactas y reutilizables (por ejemplo, "yellow truck parked on a road, traffic cones, grassy field, centered composition") que pueden alimentar pipelines de difusión.
-- Análisis visual asistido con trazabilidad: la cadena de pensamiento con pasos nombrados permite auditar cómo se llegó a una conclusión sobre la imagen, útil en entornos donde se exige explicabilidad.
-- Etiquetado de datasets de visión: las líneas `tags` y las preguntas con respuesta `[record]` permiten extraer atributos verificables (nombre de objeto, cantidad, color, estado) para anotación semiautomática.
-- Evaluación de calidad de imágenes generadas: la sección de crítica por profundidad y las preguntas `[unknown]` ayudan a identificar información ausente o ambigua en una imagen sintética.
-- Asistentes de accesibilidad descriptiva: la lectura estructurada (see, relate, mood, caption) ofrece descripciones ricas para personas con discapacidad visual, con niveles de detalle ajustables.
-- Investigación en cadenas de pensamiento visuales: el formato fijo y los pasos definidos lo convierten en un banco de pruebas para estudiar razonamiento simbólico sobre imágenes.
+- Generacion de metadatos para bancos de imagenes: el modelo produce caption, prompt y tags en una sola pasada estructurada, lo que permite poblar catalogos fotograficos con descripciones consistentes y etiquetas reutilizables.
+- Accesibilidad visual: convertir una imagen en una descripcion detallada y razonada para lectores de pantalla o sistemas de asistencia, con la ventaja de que la cadena de pensamientos explicita el razonamiento seguido.
+- Curaduria de colecciones de arte: analisis de obras de la National Gallery of Art con pasos de composicion, luz, color y significado, util para fichas museisticas o catalogos academicos.
+- Generacion de prompts para modelos de difusion: la salida incluye una linea de prompt optimizada (tipo de plano, sujeto, localizacion, composicion) que puede alimentar directamente un pipeline de generacion de imagenes.
+- Control de calidad de descripciones: el formato de preguntas con respuesta clasificada permite auditar si una descripcion se basa en hechos observables, en inferencias o en informacion desconocida, lo que facilita la deteccion de alucinaciones.
+- Analisis de imagenes tecnicas o especificaciones dibujadas: el modelo fue entrenado con especificaciones dibujadas, por lo que puede leer diagramas y describir sus componentes y relaciones.
+- Investigacion en razonamiento visual: la estructura por pasos nombrados y la separacion entre hechos, inferencias y desconocidos lo hace adecuado para estudiar como los modelos multimodales justifican sus descripciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye dos métricas cualitativas internas:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card reporta metricas cualitativas internas:
 
-| Metrica | Resultado |
-|---|---|
-| Imágenes retenidas con lettering legible en las que el "closer look" nombra una palabra visible | 56 de 245 |
-| Imágenes retenidas con lettering legible en las que la descripción libre del modelo base nombra una palabra visible | 227 de 245 |
-| Precisión al nombrar el lettering cuando se pregunta directamente (adaptador) | 0,92 |
-| Precisión al nombrar el lettering cuando se pregunta directamente (base) | 0,91 |
-| Filas de entrenamiento | 91.138 (frente a 9.261 en v1.1) |
-| Pasos de entrenamiento | 10.137 (una pasada) |
+| Metrica | Lucia 4B v1.2 | Modelo base Qwen3.5-4B |
+|---|---|---|
+| Nombra texto visible en descripcion libre (245 imagenes con texto legible) | 56 | 227 |
+| Nombra texto visible al preguntar directamente (proporcion de imagenes) | 0,92 | 0,91 |
+| Filas de entrenamiento | 91.138 | no aplica |
+| Pasos de entrenamiento | 10.137 (un pase) | no aplica |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma específica. Al ser un adaptador LoRA sobre un modelo de 4B, los requisitos son los del base Qwen3.5-4B más una sobrecarga mínima del adaptador (0,3 GB en disco).
-- GPU recomendadas: no especificadas en la información disponible. Por el tamaño del base (4B), es razonable esperar que quepa en GPUs de consumo, aunque el dato no está confirmado.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del base, pero no confirmado en la documentación.
-- Opciones de despliegue: la model card indica ejecución con `transformers` 5 o superior y `peft` 0.18 o superior, cargando el adaptador con `PeftModel` sobre el base. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Configuración de inferencia recomendada: thinking desactivado, decodificación greedy y sin system prompt (un turno de sistema no visto en entrenamiento provoca sobreescritura del formato).
+- VRAM estimada para inferencia: no disponible de forma especifica; al tratarse de un adaptador sobre un modelo de 4B, la VRAM depende de la cuantizacion del base (orientativamente entre 8 y 16 GB en precision reducida, aunque este dato no se confirma en la informacion proporcionada).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: probable al tratarse de un modelo de 4B, pero no confirmado en la documentacion.
+- Opciones de despliegue: la model card indica ejecucion con transformers 5 y peft, decodificacion greedy, thinking desactivado y sin system prompt. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Tipo | Notas |
-|---|---|---|---|---|---|
-| Lucia 4B v1.2 (este) | 4B (base) + LoRA | no disponible | apache-2.0 | Adaptador LoRA multimodal | Especializado en lectura simbólica de imágenes; 91.138 filas de entrenamiento |
-| Qwen/Qwen3.5-4B | 4B | no disponible | no disponible en la información | Modelo base multimodal | Modelo generalista sobre el que se aplica el adaptador |
-| qwen3.5-4b-think-symbolic-image-nc | 4B (base) + LoRA | no disponible | CC BY-NC-SA 4.0 | Adaptador LoRA multimodal | Versión no comercial del mismo proyecto, entrenada con filas adicionales (COCO, FFHQ, DeepFashion-MultiModal) |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Lucia 4B v1.2 (este) | 4B (base) + LoRA | no disponible | Apache 2.0 | Lectura visual estructurada con chain-of-thought |
+| Qwen3.5-4B (base) | 4B | no disponible | no disponible | Vision-lenguaje generalista |
+| qwen3.5-4b-think-symbolic-image-nc (hermano no comercial) | 4B (base) + LoRA | no disponible | CC BY-NC-SA 4.0 | Misma tarea, entrenado con filas COCO 2017, FFHQ y DeepFashion-MultiModal |
 
-No se dispone de información sobre otros adaptadores o modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo apenas escribe el lettering visible en las imágenes dentro de su lectura: solo lo nombra en 56 de 245 imágenes retenidas con texto legible, frente a 227 del modelo base. Solo responde con precisión al lettering si se le pregunta directamente.
-- Requiere configuración estricta de inferencia: thinking desactivado, greedy decoding y sin system prompt. Un system prompt no visto en entrenamiento degrada el formato de salida.
-- Solo soporta inglés; no hay capacidades multilingües documentadas.
-- Riesgo de alucinación inherente a los modelos generativos: las respuestas marcadas como `[record]` pretenden ser hechos de la imagen, pero no hay garantía de verificación automática.
-- Sesgos: no documentados explícitamente, pero el dataset de entrenamiento está compuesto por lecturas generadas por modelos de OpenAI, Google y DeepSeek sobre fotografías de COCO, DOCCI y la National Gallery of Art, lo que puede introducir sesgos de composición y de estilo descriptivo.
-- Restricciones de licencia: el adaptador es Apache 2.0, pero el modelo base Qwen3.5-4B tiene su propia licencia que debe respetarse. La versión no comercial (nc) está bajo CC BY-NC-SA 4.0 y no debe usarse comercialmente.
-- El adaptador está diseñado para preservar el comportamiento del base en peticiones ordinarias, pero no se garantiza una paridad perfecta; puede haber deriva en tareas generales.
-- El repositorio es de tamaño reducido (0,3 GB) e incluye los ficheros del procesador del base; no incluye los pesos completos del modelo base.
+- El modelo solo soporta ingles; no se documenta soporte multilingue.
+- Tiende a omitir el texto visible en las imagenes en sus descripciones libres (solo lo nombra en 56 de 245 imagenes con texto legible, frente a 227 del base), aunque acierta al preguntarle directamente.
+- Requiere un modo de ejecucion especifico (transformers 5, peft, greedy, thinking off, sin system prompt); un system prompt no entrenado provoca sobreescritura del formato.
+- El adaptador esta disenado para cambiar el comportamiento solo ante peticiones de lectura de imagen; en peticiones ordinarias se mantiene cerca del base, pero no se garantiza paridad total.
+- Riesgo de alucinacion en las inferencias marcadas como `[chain]`: la cadena de pensamientos puede derivar conclusiones no sustentadas por la imagen.
+- Restricciones de licencia: la version publicada en este repositorio es Apache 2.0, pero existe una version hermana no comercial (CC BY-NC-SA 4.0) entrenada con datos adicionales; verificar que se usa la version adecuada para uso comercial.
+- El dataset de entrenamiento excluye filas de COCO 2017 bajo licencias distintas de Attribution, lo que puede limitar la diversidad de escenas.
+- No se documentan sesgos especificos, pero al entrenarse sobre obras de la National Gallery of Art y fotografias COCO/DOCCI, puede heredar sesgos de composicion y tematica de esas fuentes.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/AbstractPowered/lora-qwen3.5-4b-think-symbolic-image
+- Repositorio Hugging Face: https://huggingface.co/AbstractPowered/lora-qwen3.5-4b-think-symbolic-image
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Registro de investigación del proyecto: https://huggingface.co/AbstractPhil/qwen3.5-4b-think-symbolic-image
+- Registro de investigacion: https://huggingface.co/AbstractPhil/qwen3.5-4b-think-symbolic-image
+- Manifiestos y hashes: https://huggingface.co/datasets/AbstractPowered/manifests
+- Coleccion Think symbolic image: https://huggingface.co/collections/AbstractPowered/think-symbolic-image-6b0a6900a4b91c8cf5d4f3b4
 - Dataset de entrenamiento: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-recaptioned
-- Release 5 del dataset: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-recaptioned/tree/cac40b93d7b063aafd0cb70d3c1b1a7a100562ef
-- Manifiestos (hashes y licencia): https://huggingface.co/datasets/AbstractPowered/manifests
-- Versión no comercial: https://huggingface.co/AbstractPhil/qwen3.5-4b-think-symbolic-image-nc
-- Organización AbstractPowered: https://huggingface.co/AbstractPowered
-- Imagen de ejemplo COCO 2017 (376084): https://cocodataset.org/#explore?id=376084
+- Version hermana no comercial: https://huggingface.co/AbstractPhil/qwen3.5-4b-think-symbolic-image-nc
+- Perfil del autor: https://huggingface.co/AbstractPowered

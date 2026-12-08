@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MiniMax-M3.1-Flash · EXL3 · EAQ v1 · 3.06 bpw - Hugging Face",
-      "url": "https://huggingface.co/Mia-AiLab/MiniMax-M3.1-Flash-EXL3-EAQ-v1-3.06-bpw",
-      "snippet": "Size about 167 GB text model in 20 shards, plus 2.3 GB dspark and 1.7 GB vision Layers 60 (3 dense-MLP layers, then 57 MoE layers with 128 routed experts, top-4, plus a shared expert) Declared context 1,048,576 tokens (from the base config; long context is NOT TESTED here ..."
-    },
-    {
-      "title": "MiniMax-M3.1-Flash-EXL3-EAQ-v1-3.06-bpw - Hugging Face",
-      "url": "https://huggingface.co/Mia-AiLab/MiniMax-M3.1-Flash-EXL3-EAQ-v1-3.06-bpw/commit/c33e7a6619f0f12ac99098e07ec5e56acb7eeda9",
-      "snippet": "The `dspark` draft reads the target&#x27;s hidden states at layers 3, 17, 31, 45 and 59. With 3-bit experts everywhere those states are expected to sit further from the original&#x27;s than in the 3.55 bpw pack, so acceptance may be lower than with the original model."
-    },
-    {
-      "title": "MiniMax M3.1 Flash is Now Generally Available",
-      "url": "https://agent.minimax.io/tools/m3.1-flash",
-      "snippet": "MiniMax M3.1 Flash for agentic tasks, coding and cybersecurity. Explore benchmarks, API pricing and workflows in MiniMax Code."
-    },
-    {
-      "title": "MiniMax M3.1 Flash: Redefining Agent Performance and Cost",
-      "url": "https://www.minimax.io/blog/minimax-m31f",
-      "snippet": "Today, we officially roll out MiniMax M3.1 Flash. As a next-generation Flash model, M3.1 Flash delivers a generational leap in agentic tasks, coding, Computer Use and cybersecurity, while making online inference nearly three times faster and reducing usage costs by 70%."
-    },
-    {
-      "title": "MiniMax M3.1 Flash model | NanoGPT",
-      "url": "https://nano-gpt.com/models/text/minimax/minimax-m3.1-flash",
-      "snippet": "MiniMax M3.1 Flash is a multimodal model for coding, tool use, and long-context work. It accepts text, images, and video and produces text, with a 1,000,000-token context window and up to 524,288 output tokens within the remaining context."
-    }
-  ]
+  "sources": []
 }

@@ -34,16 +34,5 @@
   "renamed_to": "VeriklarNexus/QuantVex",
   "renamed_at": "2026-11-11T02:38:24.185Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "QuantVex — Quantitative AI Intelligence",
-      "url": "https://quant-vex.com/index.html",
-      "snippet": "QuantVex — AI-powered quantitative market intelligence. Price prediction, risk analysis and bubble detection for serious traders."
-    },
-    {
-      "title": "About Quantvex | Quantvex",
-      "url": "https://quantvex.dev/about",
-      "snippet": "High-confidence AI trading signals, automated execution, and risk-first controls."
-    }
-  ]
+  "sources": []
 }

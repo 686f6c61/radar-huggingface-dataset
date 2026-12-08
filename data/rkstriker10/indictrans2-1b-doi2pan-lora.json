@@ -51,6 +51,31 @@
   "removal_pattern": null,
   "renamed_to": "rishitkar/SetuNLP-indictrans2-1B-doi-pun-LoRA",
   "renamed_at": "2026-11-25T14:04:10.485Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Dogri to Punjabi",
+      "dataset": null,
+      "metric": "BLEU (held-out test)",
+      "value": 52.93
+    },
+    {
+      "task": "Dogri to Punjabi",
+      "dataset": null,
+      "metric": "chrF++ (held-out test)",
+      "value": 65.15
+    },
+    {
+      "task": "Punjabi to Dogri",
+      "dataset": null,
+      "metric": "BLEU (held-out test)",
+      "value": 46.38
+    },
+    {
+      "task": "Punjabi to Dogri",
+      "dataset": null,
+      "metric": "chrF++ (held-out test)",
+      "value": 58.75
+    }
+  ],
   "sources": []
 }

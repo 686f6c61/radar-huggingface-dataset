@@ -2,106 +2,99 @@
 
 ## Resumen
 
-AIWriter-V1-4B-Typeset-Preview es un modelo de lenguaje especializado en convertir intenciones de maquetación en código Typst compilable, desarrollado por 42ailab. Se trata de un fine-tuning del modelo base Qwen3-4B (Apache-2.0) orientado específicamente a la composición tipográfica de libros y artículos académicos en chino, cubriendo elementos como sangría de primera línea, marcas de título, puntos de énfasis, mezcla CJK/latino, ecuaciones numeradas, booktabs, referencias a figuras y bibliografías.
+AIWriter-V1-4B-Typeset-Preview es un modelo de lenguaje especializado en composición tipográfica (typesetting) desarrollado por 42ailab. Su función concreta es transformar la intención de maquetación de un documento en código fuente Typst compilable, cubriendo tanto libros como artículos académicos en chino simplificado. Se trata de un fine-tuning del modelo base Qwen3-4B, con 4.022.468.096 parámetros y una ventana de contexto de 16.384 tokens.
 
-La propuesta diferencial del modelo es que optimiza la tasa de renderizado (si el código Typst generado compila correctamente) como métrica principal, en lugar de limitarse a la puntuación de maquetación. Según la model card, el modelo base sin entrenar compila un 0% de sus salidas, mientras que este fine-tuning alcanza un 94% de render rate. Con 4.022 millones de parámetros y una ventana de contexto de 16.384 tokens, está diseñado para ejecutarse localmente en un portátil convencional, sin conexión y sin enviar el manuscrito a servidores externos.
+La relevancia del modelo reside en su enfoque de evaluación: el autor optimiza la tasa de renderizado (que el código generado compile correctamente) como métrica principal, en lugar de limitarse a una puntuación de maquetación. Según la model card, alcanza un 94% de render rate y 76,12 de puntuación global en el benchmark StructEval-Typst. La lógica es razonable: una salida tipográfica que no compila carece de utilidad práctica, independientemente de su elegancia estructural.
 
-Es relevante ahora porque los modelos generalistas han visto poco TeX en su entrenamiento y aún menos Typst, un lenguaje de maquetación más reciente, y los modelos públicos especializados en maquetación compleja siguen siendo escasos. Esta es una versión preview: la versión estable se publicará en `42ailab/AIWriter-V1-4B-Typeset` tras el evento de lanzamiento de AIWriter.
+El modelo se distribuye en formato GGUF con cuantización Q8_0 (4,28 GB) y está empaquetado para el motor de inferencia local 42model, lo que permite ejecutarlo en un portátil convencional y sin conexión. La licencia AIWriter Model License 1.0 permite uso académico y personal gratuito, pero exige permiso escrito previo para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer (fine-tuning de Qwen3-4B) |
-| Parámetros totales | 4.022.468.096 (4B) |
-| Parámetros activos | no disponible (no es MoE) |
+| Parametros totales | 4.022.468.096 (4B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 16.384 tokens |
-| Tipos de cuantización | GGUF Q8_0 (4,28 GB) |
-| Idiomas soportados | chino (zh) |
-| Licencia | AIWriter Model License 1.0 (gratuita para uso académico y personal; uso comercial requiere licencia) |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | GGUF Q8_0 (unica publicada) |
+| Idiomas soportados | chino (zh); simplificado segun la model card |
+| Licencia | AIWriter Model License 1.0 (uso academico y personal gratuito; comercial con permiso) |
+| Formato de pesos | GGUF (`AIWriter-V1-4B-Typeset-Q8_0.gguf`, 4,28 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning del transformer Qwen3-4B de Qwen Team (licencia Apache-2.0). No se dispone de detalles sobre la composición exacta del dataset de entrenamiento, el número de tokens utilizados ni si se emplearon técnicas de RLHF o DPO. La model card indica que el entrenamiento combina el éxito de compilación como señal de entrenamiento junto con aprendizaje por refuerzo (reinforcement learning), y que el informe técnico completo, la receta de entrenamiento y las ablaciones se publicarán en un futuro technical report.
+El modelo parte de Qwen3-4B, un transformer denso de 4B parámetros bajo licencia Apache-2.0, sobre el que 42ailab aplica un fine-tuning orientado a la generación de código Typst. La model card no detalla la composición del dataset de entrenamiento ni el número de tokens utilizados, aunque sí indica que el proceso combina una señal de entrenamiento basada en el éxito de compilación con aprendizaje por refuerzo (reinforcement learning). Los detalles completos del recetario de entrenamiento y las ablaciones se remitirán a un informe técnico y papers acompañantes que aún no se han publicado.
 
-La innovación técnica destacable es el enfoque en la tasa de renderizado como métrica primaria: el modelo se optimiza para producir código Typst que compile, no solo que sea estructuralmente elegante. La model card señala explícitamente que "la salida de maquetación que no compila no vale nada, por elegante que sea su estructura". La salida recomendada es de 900 tokens en formato Typst source.
+La innovación metodológica declarada es el uso de la compilación como señal de recompensa: el modelo se optimiza para producir Typst que renderice, no solo para generar estructuras plausibles. La salida recomendada es de 900 tokens, lo que condiciona el diseño de la aplicación que lo integra, ya que un libro completo debe segmentarse en fragmentos. No se especifica si el entrenamiento incluyó RLHF o DPO en el sentido convencional, ni la composición lingüística exacta del corpus.
 
 ## Capacidades
 
 - Generación de código Typst compilable para maquetación de libros y artículos académicos.
-- Maquetación de libros en chino: sangría de primera línea, marcas de título, puntos de énfasis y mezcla de caracteres CJK y latinos.
-- Maquetación académica: ecuaciones numeradas, tablas booktabs, referencias a figuras y bibliografías.
-- Generación de código (tag `code-generation` en el repositorio).
-- Escritura y generación de texto (tags `writing` y `text-generation`).
-- Ejecución completamente local y offline: el manuscrito no sale de la máquina del usuario.
-- Integración con el motor de inferencia 42model y la aplicación de escritorio AIWriter, que compila el resultado antes de mostrarlo al usuario.
-- No se dispone de información sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión o audio.
+- Composición de libros en chino: sangría de primera línea, marcas de título, puntos de énfasis y mezcla de caracteres CJK con latinos.
+- Composición académica: ecuaciones numeradas, tablas con booktabs, referencias a figuras y bibliografías.
+- Generación de código en sentido amplio (etiqueta `code-generation` en el repositorio).
+- Escritura y generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Ejecución totalmente local y offline mediante el motor 42model.
+- No soporta tool calling ni function calling según la información disponible.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe limitada: el entrenamiento se dirige a chino simplificado y no se han evaluado otras lenguas.
 
 ## Casos de uso
 
-- Maquetación de libros en chino: el modelo genera código Typst con sangría de primera línea, marcas de título y puntos de énfasis, adecuado para editoriales y autores que necesitan producir libros con convenciones tipográficas chinas sin dominar Typst.
-- Composición de artículos académicos: genera ecuaciones numeradas, tablas booktabs, referencias a figuras y bibliografías en Typst, lo que permite a investigadores producir documentos académicos listos para compilar desde una descripción de intención.
-- Edición local de manuscritos confidenciales: al ejecutarse completamente offline en un portátil, el modelo es adecuado para manuscritos que no pueden enviarse a servicios en la nube por motivos de confidencialidad o propiedad intelectual.
-- Automatización de pipelines editoriales: la salida en Typst compilable (94% de render rate) permite integrar el modelo en flujos de producción donde el código generado debe compilar sin intervención manual, reduciendo el trabajo de corrección posterior.
-- Asistencia a autores que migran de LaTeX a Typst: el modelo traduce intenciones de maquetación a Typst, un lenguaje más reciente con menos ejemplos públicos disponibles, facilitando la transición a autores familiarizados con flujos LaTeX.
-- Prototipado rápido de plantillas de maquetación: con una ventana de contexto de 16.384 tokens y salidas recomendadas de 900 tokens, el modelo permite iterar rápidamente sobre fragmentos de maquetación (capítulos, secciones, tablas) antes de ensamblar el documento completo.
-- Generación de código Typst en entornos de escritorio: integrado en la aplicación AIWriter, que descubre automáticamente el motor local y compila el resultado antes de mostrarlo, adecuado para usuarios no técnicos que necesitan maquetar documentos sin configurar endpoints ni claves de API.
+- Maquetación de libros en chino: el modelo convierte instrucciones de estructura (capítulos, sangrías, títulos) en fuente Typst que compila, adecuado para editoriales que trabajan con manuscritos en chino simplificado y necesitan automatizar la primera pasada de composición.
+- Preparación de artículos académicos: genera ecuaciones numeradas, tablas booktabs y bibliografías en Typst, lo que permite a investigadores producir plantillas conformes sin dominar el lenguaje de marcado.
+- Integración en el escritorio AIWriter: la aplicación descubre el motor local automáticamente y compila el resultado antes de mostrarlo, de modo que la salida defectuosa no llega al usuario; el modelo actúa como backend de generación de maquetación.
+- Flujos de trabajo con datos sensibles: al ejecutarse offline en un portátil, el manuscrito no abandona la máquina, lo que encaja en entornos con requisitos de confidencialidad documental.
+- Prototipado de plantillas Typst: un desarrollador puede pedir variantes de maquetación para un mismo contenido y comparar el código generado antes de fijar una plantilla definitiva.
+- Automatización de pipelines editoriales: al producir código compilable, la salida puede encadenarse con el compilador Typst en un pipeline de CI para validar maquetaciones de forma masiva.
+- Docencia y evaluación de herramientas tipográficas: el modelo sirve como referencia para comparar la calidad de generación de Typst frente a modelos generalistas, dado su benchmark público StructEval-Typst.
 
 ## Benchmarks y rendimiento
 
-Resultados en el benchmark público StructEval-Typst, ordenados por puntuación global. La model card advierte que esta lista recoge los modelos que ejecutaron, no un leaderboard completo, y que los modelos externos no se llamaron todos bajo un mismo protocolo.
+Resultados publicados en la model card sobre el benchmark público StructEval-Typst:
 
-| Modelo | Tamaño | Overall | render (tasa de compilación) |
+| Modelo | Tamano | Overall | render |
 |---|---:|---:|---:|
-| Kimi-k2.7-code | 1T | 78,99 | 92% |
-| **Este modelo** | **4B** | **76,12** | **94%** |
-| DeepSeek-V4.1-Flash | 552B | 75,57 | 84% |
-| GLM-5.2 | ~753B | 64,55 | 72% |
-| qwen3.8-flash | 125B | 60,88 | 68% |
-| Qwen3.5-397B | 397B | 57,37 | 62% |
-| Modelo base (sin entrenar) | 4B | 9,94 | 0% |
+| AIWriter-V1-4B-Typeset-Preview | 4B | 76,12 | 94% |
 
-Nota de alcance de la model card: la puntuación de maquetación utiliza un modelo multimodal abierto como aproximación (el protocolo oficial emplea jueces de clase GPT-4o); las puntuaciones de render y keywords siguen exactamente la lógica oficial. Kimi-k2.7-code, GLM-5.2, Qwen3.5-397B y el modelo base sin entrenar provienen de una ejecución de 2026-07 bajo el mismo juez; DeepSeek-V4.1-Flash y qwen3.8-flash se midieron en 2026-09, por lo que los dos lotes de modelos externos no se llamaron bajo protocolos idénticos. Se reserva un conjunto de test held-out para la evaluación cerrada de la versión estable.
+El autor advierte que la puntuación de maquetación utiliza un modelo multimodal abierto como aproximación, mientras que el protocolo oficial emplea jueces de la clase GPT-4o; las puntuaciones de render y de palabras clave siguen la lógica oficial exacta. Se reserva un conjunto de test retenido para la evaluación cerrada de la versión estable. No se publican resultados comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el único archivo publicado es GGUF Q8_0 de 4,28 GB, por lo que se necesita aproximadamente esa cantidad de memoria más el overhead del runtime; no se dispone de estimaciones para otras cuantizaciones.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: la model card indica que el modelo de 4B parámetros "se ejecuta en un portátil convencional" y funciona offline; no se especifican modelos concretos de GPU.
-- Opciones de despliegue: el modelo está empaquetado para 42model, el motor de inferencia local de 42ailab, que es la vía recomendada. La aplicación de escritorio AIWriter descubre automáticamente el motor local sin configurar endpoints ni claves. Al ser un GGUF, es compatible con runtimes de inferencia GGUF en general, aunque la model card no detalla otras opciones.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: aproximadamente 4,3 GB para el único archivo publicado (Q8_0, 4,28 GB), más overhead de contexto; no se dispone de estimaciones oficiales por cuantización inferior.
+- GPU recomendadas: no se especifican; por tamaño, cabe en GPUs de consumo con 6-8 GB de VRAM o más (por ejemplo, RTX 3060, RTX 4060, RTX 4090).
+- Cabe en GPU de consumo: sí, según el tamaño del archivo y la afirmación de la model card de que funciona en un portátil convencional.
+- Opciones de despliegue: motor local 42model (recomendado por el autor) y, por el formato GGUF, llama.cpp y otras herramientas compatibles con GGUF; no se documenta soporte explícito de vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Overall (StructEval-Typst) | render | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| **AIWriter-V1-4B-Typeset-Preview** | 4B | 16.384 | 76,12 | 94% | AIWriter Model License 1.0 (comercial requiere licencia) | Hugging Face, ModelScope, 42model |
-| Kimi-k2.7-code | 1T | no disponible | 78,99 | 92% | no disponible | no disponible |
-| DeepSeek-V4.1-Flash | 552B | no disponible | 75,57 | 84% | no disponible | no disponible |
-| Qwen3.5-397B | 397B | no disponible | 57,37 | 62% | no disponible | no disponible |
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. La model card señala que los modelos públicos especializados en composición tipográfica compleja son escasos y que los modelos generalistas ven poco TeX en entrenamiento y aún menos Typst, pero no ofrece cifras frente a alternativas concretas.
 
-El modelo se posiciona 2,87 puntos por debajo de Kimi-k2.7-code (1T) y supera a DeepSeek-V4.1-Flash (552B) y GLM-5.2 (~753B), con 18,75 puntos de ventaja sobre Qwen3.5-397B, con solo 4B de parámetros. No se dispone de datos de contexto, licencia ni disponibilidad de los modelos comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AIWriter-V1-4B-Typeset-Preview | 4B | 16.384 | AIWriter Model License 1.0 | GGUF en Hugging Face y ModelScope |
+| Qwen3-4B (base) | 4B | no disponible | Apache-2.0 | Hugging Face |
+| Alternativas especializadas en Typst | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
+- Lanzamiento preview: la versión V1 no es definitiva; la estable se publicará como `42ailab/AIWriter-V1-4B-Typeset` tras el evento de lanzamiento y este repositorio quedará marcado como superado, aunque se conserva por reproducibilidad.
 - Contexto de 16.384 tokens con salida recomendada de 900 tokens: un libro completo debe segmentarse desde la aplicación.
-- Compilar no es lo mismo que ser fiel: el código Typst que compila puede haber eliminado o alterado texto, por lo que la aplicación debe verificar la fidelidad del contenido.
-- La model card está marcada como preview release: V1 no está finalizada y la versión estable se publicará tras el evento de lanzamiento de AIWriter. El repositorio se conservará, no se eliminará, y se marcará como superado.
-- El modelo solo soporta chino (zh) según los metadatos del repositorio, lo que limita su uso en otros idiomas.
-- La licencia AIWriter Model License 1.0 es gratuita para uso académico y personal, pero el uso comercial requiere una licencia específica.
-- Los resultados de benchmarks tienen limitaciones de alcance: la puntuación de maquetación usa un modelo multimodal abierto como aproximación en lugar de jueces de clase GPT-4o, y los dos lotes de modelos externos no se llamaron bajo protocolos idénticos.
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación específico ni otras limitaciones de producción más allá de las indicadas.
-- El modelo está empaquetado principalmente para el motor 42model y la aplicación AIWriter; el despliegue en otros runtimes no está documentado en la model card.
+- Compilar no equivale a ser fiel: el código Typst puede compilar y aun así haber omitido o alterado texto, por lo que la aplicación debe verificar la fidelidad del contenido.
+- El entrenamiento se dirige a libros y artículos académicos en chino simplificado; otras lenguas y tradiciones de maquetación no se han evaluado sistemáticamente.
+- El modelo no escribe contenido, solo maquetación.
+- Licencia restrictiva para producción: el uso comercial requiere permiso escrito previo de 42ailab; la licencia no concede derechos de patente y la metodología, construcción de datos y diseño de evaluación siguen siendo propiedad de 42ailab.
+- Riesgo de sesgos y alucinación: no documentado en la información disponible.
+- La evaluación de maquetación usa un modelo multimodal abierto como aproximación, no el protocolo oficial con jueces GPT-4o, lo que limita la comparabilidad directa de la puntuación overall.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/42ailab/AIWriter-V1-4B-Typeset-Preview
-- Modelo en ModelScope: https://modelscope.cn/models/42ailab/AIWriter-V1-4B-Typeset-Preview
-- Sitio web de 42ailab: https://42ailab.com
-- Plataforma 42model: https://42model.com
+- Hugging Face: https://huggingface.co/42ailab/AIWriter-V1-4B-Typeset-Preview
+- ModelScope: https://modelscope.cn/models/42ailab/AIWriter-V1-4B-Typeset-Preview
+- Web de 42ailab: https://42ailab.com
+- Motor de inferencia 42model: https://42model.com
 - Aplicación AIWriter: https://aiwriter.cn
 - Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Benchmark StructEval: https://github.com/Leezekun/StructEval
 - Typst: https://typst.app
-- Licencia (AIWriter Model License 1.0): https://huggingface.co/42ailab/AIWriter-V1-4B-Typeset-Preview/blob/main/LICENSE
-- README en chino: https://huggingface.co/42ailab/AIWriter-V1-4B-Typeset-Preview/blob/main/README_zh.md

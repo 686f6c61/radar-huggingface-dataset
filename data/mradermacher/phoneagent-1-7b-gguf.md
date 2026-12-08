@@ -2,50 +2,50 @@
 
 ## Resumen
 
-PhoneAgent-1.7B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo PhoneAgent-1.7B, desarrollado originalmente por el usuario alexc09 y convertido a GGUF por mradermacher. El nombre sugiere un modelo orientado a tareas de agente telefonico o control de dispositivos moviles, aunque la model card del repositorio no incluye informacion sustantiva sobre el proposito, el entrenamiento o las capacidades del modelo original.
+PhoneAgent-1.7B es un modelo de lenguaje de 1.728 millones de parametros (1,7B) desarrollado por alexc09 y especializado en tool calling y function calling para agentes telefonicos y despliegue on-device. La version aqui descrita es la cuantizacion GGUF realizada por mradermacher, que permite ejecutar el modelo en CPU y dispositivos con recursos limitados mediante llama.cpp. El modelo esta disenado especificamente para tareas de agente telefonico, lo que lo hace adecuado para automatizacion de llamadas, gestion de citas y flujos conversacionales estructurados.
 
-El repositorio es unicamente un artefacto de conversion: no aporta documentacion adicional, licencia declarada ni idiomas soportados. La unica informacion tecnica disponible proviene de los metadatos de la herramienta de cuantizacion, que indica una conversion desde pesos en formato Hugging Face (convert_type: hf) y una lista de cuantizaciones generadas.
+El modelo base parte de una arquitectura transformer densa (no MoE) con 1.728.801.600 parametros totales y esta entrenado sobre el dataset alexc09/PhoneAgent-data. Su licencia es lfm1.0 (LFM Open License), lo que impone restricciones para uso comercial que deben revisarse antes de desplegarlo en produccion. La relevancia actual del modelo radica en su tamano reducido, que permite inferencia en dispositivos moviles y entornos edge, combinado con capacidad de tool calling, una combinacion poco frecuente en modelos de menos de 2B parametros.
 
-Con 1.700 millones de parametros, el modelo se situa en el rango de modelos pequenos aptos para inferencia en hardware de consumo. Sin embargo, al no publicarse resultados de benchmarks, licencia ni detalles de arquitectura, cualquier evaluacion rigurosa requiere consultar el repositorio original del autor.
+La cuantizacion GGUF facilita el despliegue en llama.cpp y Ollama, con opciones que van desde 0,9 GB (Q2_K) hasta 3,6 GB (f16), lo que permite ajustar el equilibrio entre calidad y consumo de memoria segun el hardware disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1,7 mil millones (segun el nombre del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer densa (no MoE) |
+| Parametros totales | 1.728.801.600 (1,7B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (original presumiblemente safetensors en el repo de alexc09) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | ingles (en) |
+| Licencia | lfm1.0 (LFM Open License) |
+| Formato de pesos | GGUF (cuantizado), safetensors (modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo original (transformer, MoE, SSM u otra), el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card del repositorio GGUF no incluye ningun detalle al respecto.
+El modelo es un transformer denso de 1,7B parametros, sin mezcla de expertos. No se dispone de informacion detallada sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni numero de tokens de entrenamiento en la informacion proporcionada. El modelo base fue entrenado por alexc09 sobre el dataset alexc09/PhoneAgent-data, orientado a tareas de agente telefonico y tool calling. No se especifica si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion.
 
-La unica informacion tecnica procede de los metadatos de la herramienta de cuantizacion de mradermacher: se trata de una conversion desde el formato Hugging Face (convert_type: hf) con cuantizacion de tensores de salida (output_tensor_quantised: 1) y version de cuantizacion 2. No se indica si se preservo el modulo multimodal (skip_mmproj no especificado), lo que impide confirmar si el modelo original tiene capacidades de vision.
+La cuantizacion GGUF realizada por mradermacher utiliza cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf). El repositorio incluye tanto cuantizaciones estaticas como una version con imatrix (pesos ponderados) disponible en un repositorio separado. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- El nombre "PhoneAgent" sugiere orientacion a tareas de agente para telefonia o dispositivos moviles, pero no hay confirmacion tecnica.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional en ingles, orientada a dialogos de agente telefonico.
+- Tool calling y function calling: el modelo esta especializado en invocar funciones y herramientas externas, lo que permite integrarlo en flujos de automatizacion.
+- Soporte para agentes y razonamiento multi-paso, segun los tags del modelo (tool-calling, function-calling).
+- Capacidad on-device: el tamano reducido y las cuantizaciones GGUF permiten ejecucion en dispositivos moviles y edge.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su integracion en servicios de inferencia.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
 
 ## Casos de uso
 
-- Prototipado de agentes telefonicos: si el modelo cumple lo que su nombre indica, podria emplearse para gestionar interacciones automatizadas por voz o texto en centralitas, aunque no hay documentacion que lo respalde.
-- Experimentacion en hardware de consumo: con 1,7B parametros y cuantizaciones Q4_K_M o Q5_K_M, es viable ejecutarlo en GPUs de gama media para pruebas exploratorias.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce variantes GGUF, lo que permite medir el impacto de la cuantizacion en calidad y velocidad sobre el mismo modelo base.
-- Integracion en pipelines locales con llama.cpp u Ollama: el formato GGUF facilita el despliegue en entornos sin GPU dedicada.
-- Fine-tuning posterior sobre tareas de agente: al ser un modelo pequeno, es candidato a ajuste fino con LoRA en una sola GPU.
-- Investigacion sobre modelos compactos para control de dispositivos: util como linea base en estudios de agentes ligeros, siempre que se valide su comportamiento real.
-
-En todos los casos, la ausencia de benchmarks y de licencia obliga a validar el modelo antes de cualquier uso en produccion.
+- Atencion al cliente telefonica automatizada: el modelo puede gestionar conversaciones multi-turno en ingles e invocar funciones para consultar datos de clientes, abrir tickets o transferir a un agente humano, gracias a su soporte de tool calling y su tamano reducido para despliegue on-premise.
+- Gestion de citas y reservas por telefono: el modelo puede interpretar la intencion del usuario, consultar disponibilidad mediante function calling y confirmar la cita, integrandose con un backend de calendario.
+- Automatizacion de llamadas de verificacion: en escenarios de confirmacion de identidad o datos, el modelo puede estructurar el dialogo y llamar a APIs de validacion, reduciendo la carga de agentes humanos.
+- Despliegue on-device en dispositivos moviles: gracias a las cuantizaciones Q4_K_S y Q4_K_M (1,2 GB), el modelo puede ejecutarse en telefonos y dispositivos edge con llama.cpp, sin depender de la nube.
+- Integracion en pipelines de agentes de voz: el modelo puede actuar como capa de razonamiento y tool calling dentro de un sistema de voice bot, donde transcribe audio, decide la accion y genera la respuesta.
+- Prototipado rapido de asistentes telefonicos: su licencia y formato GGUF permiten a desarrolladores experimentar con agentes conversacionales en local antes de escalar a modelos mayores.
+- Enrutamiento de llamadas y clasificacion de intenciones: el modelo puede clasificar la solicitud del usuario y decidir la herramienta o el departamento adecuado mediante function calling.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GB en Q4_K_M, 1,4 GB en Q8_0 y 3,4 GB en F16 (calculado a partir del numero de parametros; no confirmado por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060, RTX 4090 o A100 para las variantes de mayor precision.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 4 GB o mas para cuantizaciones Q4 y Q5.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1 GB para Q2_K, 1,2 GB para Q4_K_S/Q4_K_M, 1,5 GB para Q6_K y 1,9 GB para Q8_0. La version f16 requiere unos 3,6 GB.
+- GPU recomendadas: al ser un modelo de 1,7B, cabe en GPUs consumer como RTX 3060, RTX 4060, RTX 4090, e incluso en GPUs integradas y dispositivos moviles con cuantizaciones bajas.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU con al menos 2 GB de VRAM para cuantizaciones Q4 o superiores.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF. El modelo base es compatible con transformers. El tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| PhoneAgent-1.7B-GGUF | 1,7B | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32k | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| SmolLM2-1.7B-Instruct | 1,7B | 8k | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Llama-3.2-1B-Instruct | 1,2B | 128k | Llama 3.2 Community | safetensors, GGUF | Hugging Face |
+| PhoneAgent-1.7B (este) | 1,7B | no disponible | lfm1.0 | GGUF, safetensors | Especializado en tool calling telefonico |
+| Modelos 1-2B genericos (p. ej. Qwen2.5-1.5B, Llama-3.2-1B) | 1-2B | 32K-128K (segun modelo) | Apache 2.0 / Llama | GGUF, safetensors | Proposito general, no especializados en telefonia |
+| Modelos de tool calling de mayor tamano (p. ej. 7B-8B) | 7-8B | 32K+ | variable | GGUF, safetensors | Mayor calidad pero requieren mas VRAM |
 
-La comparativa se ofrece a titulo orientativo por tamano; no hay datos de rendimiento del modelo PhoneAgent que permitan una comparacion cuantitativa.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada. La comparativa con modelos genericos es orientativa y se basa en categorias de tamano, no en mediciones directas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: no se documentan sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido; contactar con el autor original antes de cualquier despliegue productivo.
-- Riesgo de alucinacion: desconocido, pero inherente a modelos de este tamano sin documentacion de alineacion.
-- Idiomas soportados no especificados: no se puede garantizar un rendimiento aceptable en castellano.
-- Contexto maximo desconocido: limita el diseno de aplicaciones multi-turno o con documentos largos.
-- El repositorio es una conversion de terceros; la responsabilidad sobre el modelo base recae en alexc09, no en mradermacher.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad en un modelo de solo 1,7B parametros.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse en ingles y en un dominio especifico (telefonia), puede presentar sesgos de dominio y de idioma.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar respuestas incorrectas o inventar datos, especialmente en tool calling si las herramientas no estan bien definidas.
+- Limitaciones de contexto o idioma: el modelo solo soporta ingles segun la model card; la longitud de contexto no esta documentada, lo que limita la planificacion de conversaciones largas.
+- Restricciones de licencia: la licencia lfm1.0 (LFM Open License) impone condiciones para uso comercial; debe revisarse el archivo LICENSE antes de desplegar en produccion.
+- Caveat para produccion: el modelo tiene solo 1,7B parametros, por lo que su capacidad de razonamiento complejo es limitada en comparacion con modelos mayores; se recomienda validar el tool calling con pruebas exhaustivas.
+- La cuantizacion Q3_K_M se marca como de menor calidad en la model card; para produccion se recomiendan Q4_K_M o superiores.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/PhoneAgent-1.7B-GGUF
-- Modelo original: https://huggingface.co/alexc09/PhoneAgent-1.7B
+- Hugging Face (GGUF): https://huggingface.co/mradermacher/PhoneAgent-1.7B-GGUF
+- Modelo base: https://huggingface.co/alexc09/PhoneAgent-1.7B
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/PhoneAgent-1.7B-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#PhoneAgent-1.7B-GGUF
+- Dataset: https://huggingface.co/datasets/alexc09/PhoneAgent-data
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

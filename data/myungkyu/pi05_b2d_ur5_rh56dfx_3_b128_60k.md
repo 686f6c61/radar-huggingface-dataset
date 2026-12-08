@@ -2,53 +2,54 @@
 
 ## Resumen
 
-pi05_b2d_ur5_rh56dfx_3_b128_60k es un modelo de visión-lenguaje-acción (VLA) para robótica, publicado por el usuario Myungkyu en Hugging Face. Se trata de un ajuste fino (fine-tuning) del modelo base lerobot/pi05_base (Pi0.5), entrenado sobre demostraciones de teleoperación del benchmark Bench2Dex para tres configuraciones concretas de manipulación con un robot UR5 equipado con manos RH56DFX. El modelo no es un LLM conversacional, sino una política robótica que transforma observaciones visuales multicámara, el estado articular y una instrucción en lenguaje natural en objetivos de posición articular absolutos.
+pi05_b2d_ur5_rh56dfx_3_b128_60k es un ajuste fino (fine-tuning) del modelo base lerobot/pi05_base, publicado por el usuario Myungkyu en Hugging Face. Se trata de un modelo de vision-lenguaje-accion (VLA) orientado a robotica manipulativa, entrenado como baseline "vanilla" de Pi0.5 sobre tres configuraciones del benchmark Bench2Dex: carga de frutero (06), caja de destornillador y martillo (12) y eliminacion de basura (42), sobre un robot UR5 equipado con manos RH56DFX de 24 articulaciones activas.
 
-El problema que resuelve es el de servir como baseline reproducible ("vanilla Pi0.5") para el benchmark Bench2Dex, un conjunto de tareas de manipulación diestra con protocolo de doble entorno (servidor de política + cliente Isaac Sim). Su relevancia es metodológica: permite comparar variantes de Pi0.5 y de otros VLA sobre las mismas tareas, canales de evaluación y semillas, con checkpoints intermedios publicados para estudiar la evolución del entrenamiento.
+El modelo resuelve el problema de generar acciones motoras de 24 dimensiones (objetivos articulares absolutos) a partir de cuatro vistas de camara de 480x640, el estado articular de 24 dimensiones y una instruccion de tarea en lenguaje natural. Es relevante porque sirve como referencia reproducible para evaluar tecnicas de generalizacion en Bench2Dex (canales none, cov_only, inv_only e inv_cov) y porque demuestra el flujo completo de LeRobot 0.5.2 para politicas Pi0.5 con flow matching.
 
-Arquitectura Pi0.5 (transformer VLA con flow matching), 4.143.404.816 parámetros totales, ventana de acción de 50 pasos, 10 pasos de flow matching, entrenamiento en bf16 con batch 128 durante 60.000 pasos. El repositorio ocupa 112,2 GB e incluye el checkpoint final y once checkpoints intermedios.
+El checkpoint final corresponde a 60.000 pasos de entrenamiento con batch 128, sin estado del optimizador. El repositorio incluye checkpoints intermedios en los pasos 15.000, 30.000 y 45.000, lo que permite analizar la evolucion del rendimiento. El modelo tiene 4.143.404.816 parametros en formato safetensors y ocupa 37,4 GB en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pi0.5 (VLA transformer con flow matching), chunk 50, n_action_steps 50, max_state_dim 32 |
+| Arquitectura | Pi0.5 (vision-lenguaje-accion, transformer con flow matching; chunk 50, n_action_steps 50, 10 pasos de flow matching, max_state_dim 32) |
 | Parametros totales | 4.143.404.816 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenamiento e inferencia en bf16) |
-| Idiomas soportados | no disponible (instrucciones en lenguaje natural; idioma no especificado) |
+| Tipos de cuantizacion | no disponible (entrenamiento y checkpoint en bf16) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (libreria lerobot) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de lerobot/pi05_base, la implementación pública de Pi0.5 en lerobot 0.5.2 (commit 09808183). La arquitectura es un VLA que combina un backbone vision-lenguaje con un cabezal de acciones basado en flow matching: recibe cuatro vistas de 480x640 (`observation.images.cam_stereo_left`, `cam_stereo_right`, `cam_wrist_left`, `cam_wrist_right`), un vector de estado de 24 dimensiones (`observation.state`, articulaciones activas en el orden del registro de robots de Bench2Dex) y una instrucción de tarea que es la descripción de la escena. La salida son 24 objetivos de posición articular absolutos en el mismo orden, generados en chunks de 50 acciones con 10 pasos de flow matching y `max_state_dim` de 32.
+El modelo se basa en Pi0.5, una politica VLA que combina un backbone vision-lenguaje (referenciado por hub id, con tokenizer google/paligemma-3b-pt-224) con un cabezal de accion entrenado mediante flow matching. La configuracion declara chunk de 50 acciones, n_action_steps 50, 10 pasos de flow matching, max_state_dim 32 y entrenamiento en bf16. Las entradas son cuatro vistas de 480x640 (cam_stereo_left, cam_stereo_right, cam_wrist_left, cam_wrist_right), el vector observation.state de 24 dimensiones (articulaciones activas en el orden del registro de robots de Bench2Dex) y una instruccion de tarea que consiste en la descripcion de la escena. La salida son 24 objetivos articulares absolutos en el mismo orden.
 
-El entrenamiento se realizó con batch 128 durante 60.000 pasos en bf16, sobre los datos de `Myungkyu/bench2dex_ur5_rh56dfx_3_lerobot_v30` (exportación a LeRobot v3.0 de Bench2Dex/teleopdata), concretamente sobre las demostraciones de "replay-generalization" de tres ajustes: 06, 12 y 42. No se detalla el número total de tokens ni si hubo RLHF o DPO; al tratarse de una política de imitación, el objetivo es flow matching sobre acciones, no preferencias. Los configs referencian el backbone y el tokenizer por identificador de Hub (`google/paligemma-3b-pt-224`, que está restringido y requiere aceptar licencia y autenticarse). El paquete de despliegue descarta claves de `config.json` desconocidas por la versión instalada de lerobot y carga los pesos desde el directorio del checkpoint, no desde `lerobot/pi05_base`.
+El entrenamiento se realizo con optimizador de batch 128 durante 60.000 pasos, usando los datos de replay-generalization de Bench2Dex (dataset Bench2Dex/teleopdata, exportado a LeRobot v3.0 como Myungkyu/bench2dex_ur5_rh56dfx_3_lerobot_v30). No se menciona en la informacion disponible el uso de RLHF, DPO ni el numero total de tokens o episodios de entrenamiento. El checkpoint final no incluye el estado del optimizador; los checkpoints intermedios (15k, 30k, 45k) se distribuyen como subconjuntos de inferencia con su propio SHA256SUMS.
 
 ## Capacidades
 
-- Política de manipulación robótica: genera 24 objetivos de posición articular absolutos para un UR5 con manos RH56DFX a partir de imágenes y estado.
-- Percepción visual multicámara: procesa simultáneamente cuatro vistas (estéreo de escena y estéreo de muñeca).
-- Condicionamiento por instrucción en lenguaje natural: la tarea se especifica mediante una descripción de la escena.
-- Ejecución de chunks de acciones: produce 50 acciones por inferencia, con posibilidad de ejecutar solo un subconjunto (por ejemplo, `PI05_EXEC_STEPS=25`).
-- Control a 20 Hz en el protocolo de evaluación de Bench2Dex.
-- No se documentan capacidades de tool calling, agentes multi-paso, matemáticas, código ni visión general fuera del contexto robótico.
-- No se documentan capacidades multilingües específicas.
+- Generacion de acciones motoras de 24 dimensiones (objetivos articulares absolutos) para un robot UR5 con manos RH56DFX.
+- Percepcion visual multi-camara: procesa cuatro vistas simultaneas de 480x640 (estereo y munecas).
+- Condicionamiento por instruccion en lenguaje natural: la tarea se especifica mediante una descripcion de escena.
+- Control a 20 Hz en el protocolo de evaluacion de Bench2Dex.
+- Ejecucion parcial de chunks: permite ejecutar 25 de las 50 acciones de cada chunk (PI05_EXEC_STEPS=25).
+- Soporte de evaluacion con distintos canales de generalizacion (none, cov_only, inv_only, inv_cov).
+- No se dispone de informacion sobre tool calling, function calling, agentes multi-paso, capacidades multilingues, modo thinking, vision general o audio.
 
 ## Casos de uso
 
-- Baseline de referencia en Bench2Dex: sirve para comparar nuevas políticas VLA sobre las tareas 06, 12 y 42 con el protocolo de doble entorno, canales none/cov_only/inv_only/inv_cov y semilla 100000000, garantizando comparaciones reproducibles.
-- Estudio de la dinámica de entrenamiento: los once checkpoints intermedios (step-5000 a step-55000) permiten analizar cómo evoluciona la tasa de éxito y el LSCR a lo largo del entrenamiento y detectar sobreajuste o mesetas.
-- Investigación sobre ejecución parcial de chunks: la diferencia entre ejecutar 50 de 50 acciones y 25 de 50 (SR 47,0 frente a 51,7 en el checkpoint final) permite estudiar el compromiso entre reactividad y coherencia temporal en control a 20 Hz.
-- Evaluación de robustez a cambios de cámara y de estado: los canales Equi., Inv. y Full de Bench2Dex miden la degradación cuando se alteran las observaciones, un caso de uso directo para validar políticas antes de desplegarlas en un robot real.
-- Punto de partida para fine-tuning en un UR5 + RH56DFX propio: al estar entrenado sobre una morfología concreta de 24 articulaciones, es un inicializador razonable para tareas de manipulación diestra con el mismo hardware.
-- Reproducción de experimentos en laboratorio: el paquete `bench2dex/` incluye `deploy_policy.py`, `deploy_policy.yml`, `bench2dex_settings.py` y `eval_setting.sh`, lo que facilita montar el servidor de política y el cliente Isaac Sim en una GPU por ajuste.
+- Evaluacion de referencia en Bench2Dex: el modelo sirve como baseline vanilla de Pi0.5 para comparar tecnicas de generalizacion en los canales none, Equi., Inv. y Full sobre las tres configuraciones (06, 12, 42), con protocolo reproducible de 50 episodios por canal.
+- Investigacion en generalizacion visual: los cuatro canales de evaluacion permiten medir la robustez ante cambios de apariencia (cov_only), de disposicion (inv_only) o ambos (inv_cov), usando el mismo checkpoint y el mismo entorno Isaac Sim.
+- Analisis de curvas de entrenamiento: los checkpoints intermedios en 15k, 30k y 45k permiten estudiar la evolucion del exito por etapa (LSCR) y por canal sin reentrenar.
+- Desarrollo de pipelines de robotica con LeRobot: el paquete bench2dex/ (deploy_policy.py, deploy_policy.yml, bench2dex_settings.py) sirve como plantilla para desplegar politicas Pi0.5 en un servidor de politica separado del simulador.
+- Estudio de ejecucion parcial de chunks: comparar 50 de 50 frente a 25 de 50 acciones ejecutadas muestra el efecto del horizonte de ejecucion en la tasa de exito (47,0 frente a 51,7 de SR en el checkpoint final).
+- Reproduccion de experimentos en Isaac Sim: el modelo se integra con Isaac Sim 5.1 e Isaac Lab 2.3.2 mediante el protocolo de doble entorno de Bench2Dex, util para validar configuraciones de simulacion antes de transferir a hardware.
+- Base para fine-tuning en tareas de manipulacion bimanual: al partir de lerobot/pi05_base y estar ajustado a 24 articulaciones, puede servir de inicializacion para tareas similares con manos RH56DFX.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Tasa de éxito (%) por canal sobre 150 episodios (3 ajustes x 50), split no visto, semilla 100000000, presupuesto de rollout de Bench2Dex (1,5x los pasos del experto), política a 20 Hz, medidos en NVIDIA L40S. SR = media de los cuatro canales; LSCR = latched stage completion rate.
+Resultados de exito (%) por canal sobre 150 episodios (3 configuraciones x 50), medidos en NVIDIA L40S. SR es la media de los cuatro canales; LSCR es la tasa de completado de etapas con latch.
 
 | Checkpoint | Acciones ejecutadas | None | Equi. | Inv. | Full | SR | LSCR |
 |---|---|---|---|---|---|---|---|
@@ -57,47 +58,46 @@ Resultados publicados en la model card. Tasa de éxito (%) por canal sobre 150 e
 | checkpoints/step-30000 | 50 de 50 | 59,33 | 32,00 | 34,00 | 41,33 | 41,7 | 65,8 |
 | checkpoints/step-30000 | 25 de 50 | 68,00 | 42,67 | 52,00 | 48,67 | 52,8 | 73,6 |
 
-Versiones del entorno de evaluación: Bench2Dex `fd90dcc`, Isaac Sim 5.1 / Isaac Lab 2.3.2, lerobot 0.5.2 en `09808183`. No se han publicado comparaciones con otros modelos en la información disponible.
+Versiones de referencia: Bench2Dex fd90dcc, Isaac Sim 5.1 / Isaac Lab 2.3.2, lerobot 0.5.2 en 09808183. No se han publicado en la informacion disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 4.143.404.816 parámetros en bf16, el peso de los parámetros ronda los 8,3 GB, a lo que hay que sumar el backbone de visión-lenguaje, el tokenizer y las activaciones de cuatro vistas de 480x640.
-- GPU recomendadas: la evaluación oficial se realizó en NVIDIA L40S, con una GPU por ajuste ejecutando simultáneamente el servidor de política y el simulador Isaac Sim.
-- GPU de consumo: no se documenta compatibilidad con GPU de consumo; el requisito de Isaac Sim 5.1 e Isaac Lab 2.3.2 condiciona el despliegue.
-- Opciones de despliegue: servidor de política con lerobot 0.5.2 (commit 09808183) en un entorno Python 3.12, y cliente de simulación con Isaac Sim 5.1 / Isaac Lab 2.3.2. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se indica que la política opera a 20 Hz en evaluación.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 4.143.404.816 parametros en bf16 el peso ronda los 8,3 GB, mas el backbone visual y el tokenizer referenciados por hub id, por lo que se requiere margen adicional no cuantificado en la informacion.
+- GPU recomendadas: la evaluacion publicada se realizo en NVIDIA L40S, una GPU por configuracion ejecutando el servidor de politica y el simulador.
+- Cabe en GPU de consumo: no disponible en la informacion proporcionada.
+- Opciones de despliegue: servidor de politica con lerobot 0.5.2 (commit 09808183) en un entorno uv con Python 3.12; el cliente es Isaac Sim 5.1 con Isaac Lab 2.3.2. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de politica VLA.
+- Latencia y throughput: politica ejecutada a 20 Hz en el protocolo de Bench2Dex; no se publican cifras de latencia por inferencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Bench2Dex (SR) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pi05_b2d_ur5_rh56dfx_3_b128_60k | 4.143.404.816 | no disponible | 47,0 (final, 50/50); 51,7 (final, 25/50) | no disponible | Hugging Face, repo de 112,2 GB |
+| pi05_b2d_ur5_rh56dfx_3_b128_60k | 4.143.404.816 | no disponible | SR 47,0 (50/50) y 51,7 (25/50) en Bench2Dex | no disponible | Hugging Face, 28 descargas |
 | lerobot/pi05_base | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
-| Otros VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Bench2Dex baseline (paper) | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible | GitHub Bench2Dex/Bench2Dex |
 
-No se dispone en la información proporcionada de resultados de otros modelos sobre Bench2Dex ni de especificaciones detalladas de alternativas, por lo que la comparación cuantitativa no es posible.
+No se dispone de datos suficientes en la informacion proporcionada para comparar con otras politicas VLA de la misma categoria (por ejemplo, variantes de Pi0 o de OpenVLA) en parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: entrenado solo sobre tres ajustes de Bench2Dex (06, 12, 42) y una morfología concreta (UR5 + RH56DFX, 24 articulaciones activas); no es un modelo general.
-- Degradación notable bajo perturbaciones: el SR cae de 68,67 (canal None) a 34,67 (Equi.) en el checkpoint final con 50/50 acciones, lo que indica sensibilidad a cambios en las observaciones.
-- Dependencia de versiones exactas: requiere lerobot 0.5.2 en el commit 09808183, Bench2Dex en `fd90dcc` e Isaac Sim 5.1 / Isaac Lab 2.3.2; otras versiones no han sido probadas.
-- Tokenizer restringido: `google/paligemma-3b-pt-224` está sujeto a aceptación de licencia y autenticación en Hugging Face.
-- Licencia no disponible: no se especifica licencia, por lo que el uso comercial no está claramente autorizado y debe consultarse con el autor.
-- Idiomas no especificados: no se documenta el idioma de las instrucciones de tarea.
-- Riesgo de alucinación en el sentido robótico: como política de imitación, puede generar trayectorias plausibles pero incorrectas fuera de la distribución de entrenamiento; no hay mecanismo de verificación interno.
-- Sesgos: no documentados; al derivar de teleoperación humana, puede heredar sesgos de las demostraciones (estilos de agarre, velocidades, posiciones iniciales).
-- Tamaño del repositorio: 112,2 GB con todos los checkpoints; conviene descargar solo el final con `ignore_patterns="checkpoints/*"` o un paso concreto con `allow_patterns`.
-- Estado del optimizador no incluido: no es posible reanudar el entrenamiento exactamente desde estos checkpoints.
+- El modelo esta ajustado especificamente a tres configuraciones de Bench2Dex (06, 12, 42) y al robot UR5 con manos RH56DFX de 24 articulaciones; no se garantiza su transferencia a otras morfologias, tareas o entornos.
+- El rendimiento cae de forma notable en los canales de generalizacion: del 68,67 % en None al 34,67 % en Equi. con el checkpoint final y 50 de 50 acciones, lo que indica sensibilidad a cambios de apariencia y disposicion.
+- La licencia no esta disponible, por lo que no puede confirmarse el uso comercial ni las condiciones de redistribucion.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion en el sentido linguistico ni limitaciones de idioma; el modelo no es un modelo de lenguaje general.
+- El checkpoint final no incluye el estado del optimizador, lo que impide reanudar el entrenamiento exactamente desde ese punto.
+- El tokenizer google/paligemma-3b-pt-224 esta restringido (gated): es necesario aceptar su licencia y autenticarse con hf auth login antes de la primera ejecucion.
+- La version de lerobot esta fijada a 0.5.2 en el commit 09808183; otras versiones no han sido probadas y pueden romper la carga del checkpoint.
+- El paquete de despliegue elimina claves de config.json que la version instalada de lerobot no reconoce y carga los pesos desde el directorio del checkpoint, no desde lerobot/pi05_base.
+- No se han publicado cifras de latencia, throughput ni consumo de VRAM detalladas, lo que dificulta planificar despliegues en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Myungkyu/pi05_b2d_ur5_rh56dfx_3_b128_60k
 - Modelo base: https://huggingface.co/lerobot/pi05_base
-- Dataset de entrenamiento exportado: https://huggingface.co/datasets/Myungkyu/bench2dex_ur5_rh56dfx_3_lerobot_v30
-- Dataset original: https://huggingface.co/datasets/Bench2Dex/teleopdata
+- Dataset de entrenamiento (export LeRobot v3.0): https://huggingface.co/datasets/Myungkyu/bench2dex_ur5_rh56dfx_3_lerobot_v30
+- Dataset original Bench2Dex: https://huggingface.co/datasets/Bench2Dex/teleopdata
 - Assets de Bench2Dex: https://huggingface.co/datasets/Bench2Dex/Assets
 - Repositorio Bench2Dex: https://github.com/Bench2Dex/Bench2Dex
-- Paper Bench2Dex: arXiv 2609.15726
-- Lerobot (commit de referencia): https://github.com/huggingface/lerobot/tree/09808183ca72c30cbb41b653586f6d0632a4bcca
-- Tokenizer: https://huggingface.co/google/paligemma-3b-pt-224
+- Paper Bench2Dex (arXiv 2609.15726): no disponible como enlace directo en la informacion proporcionada
+- LeRobot (commit de referencia): https://github.com/huggingface/lerobot/tree/09808183ca72c30cbb41b653586f6d0632a4bcca
+- Tokenizer PaliGemma: https://huggingface.co/google/paligemma-3b-pt-224

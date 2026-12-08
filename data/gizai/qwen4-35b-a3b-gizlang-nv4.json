@@ -5,7 +5,7 @@
   "author": "gizai",
   "url": "https://huggingface.co/gizai/Qwen4-35B-A3B-Gizlang-NV4",
   "created_at": "2026-12-07T13:38:49.000Z",
-  "updated_at": "2026-12-07T15:55:58.000Z",
+  "updated_at": "2026-12-07T17:42:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -43,7 +43,7 @@
     "8-bit",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 20212075520,

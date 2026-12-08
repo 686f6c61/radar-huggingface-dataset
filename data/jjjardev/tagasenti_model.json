@@ -75,31 +75,5 @@
       "value": 0.848
     }
   ],
-  "sources": [
-    {
-      "title": "GitHub - jjjardev/tagasenti: Multi-domain Tagalog/Taglish sentiment ...",
-      "url": "https://github.com/jjjardev/tagasenti",
-      "snippet": "TagaSenti A multi‑domain sentiment analysis dataset and model for Tagalog and Taglish."
-    },
-    {
-      "title": "tagasenti/model at master · jjjardev/tagasenti · GitHub",
-      "url": "https://github.com/jjjardev/tagasenti/tree/master/model",
-      "snippet": "Multi-domain Tagalog/Taglish sentiment dataset (35K sentences) + XLM-RoBERTa-large model - tagasenti/model at master · jjjardev/tagasenti"
-    },
-    {
-      "title": "jjjardev/tagasenti · Datasets at Hugging Face",
-      "url": "https://huggingface.co/datasets/jjjardev/tagasenti",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "jjjardev (Jessie James Jarder) - Hugging Face",
-      "url": "https://huggingface.co/jjjardev/models",
-      "snippet": "jjjardev&#x27;s models1 Sort: Recently updated jjjardev/hilisenti-v1-model Text Classification • 0.6B•Updated 3 days ago• 36"
-    },
-    {
-      "title": "jjjardev/tagasenti — GitHub trending stats & insights | Trendshift",
-      "url": "https://trendshift.io/repositories/85178",
-      "snippet": "jjjardev/tagasenti # NLP Multi-domain Tagalog/Taglish sentiment dataset (35K sentences) + XLM-RoBERTa-large model Visit GitHub 0 Python"
-    }
-  ]
+  "sources": []
 }

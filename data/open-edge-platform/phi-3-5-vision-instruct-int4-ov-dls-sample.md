@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Phi-3.5-vision-instruct INT4 (OpenVINO) es un artefacto de despliegue publicado por open-edge-platform (Intel) que empaqueta el modelo vision-lenguaje Phi-3.5-vision-instruct de Microsoft en formato OpenVINO IR ya cuantizado a INT4 (CPU/GPU) y NF4 (NPU), listo para ejecutarse sin exportación ni cuantización local. El objetivo no es un modelo nuevo, sino una receta reproducible para llevar un VLM de 4.200 millones de parámetros a hardware Intel de borde, con ejemplos funcionales de OpenVINO GenAI y de Intel DLStreamer aplicados a descripción de vídeo en ciudades inteligentes.
+Phi-3.5-vision-instruct INT4 (OpenVINO) es un artefacto de inferencia pre-exportado y cuantizado del modelo vision-lenguaje Phi-3.5-vision-instruct de Microsoft, publicado por open-edge-platform (Intel) bajo licencia MIT. No se trata de un modelo entrenado desde cero, sino de una conversión a formato OpenVINO IR en precisión INT4 (y una variante NF4 para NPU) que elimina la necesidad de exportar o cuantizar localmente, permitiendo ejecutar el VLM original en CPU, GPU y NPU de Intel mediante OpenVINO GenAI y en CPU/GPU mediante DLStreamer.
 
-El caso de uso que motiva el repositorio es la videovigilancia urbana: dado un flujo de una cámara de tráfico y un prompt en lenguaje natural, el modelo genera leyendas continuas sobre vehículos, peatones y flujo circulatorio. El artefacto incluye un vídeo de muestra de 10 segundos, scripts de descarga y un ejemplo de inferencia que superpone el texto generado sobre los fotogramas.
+El caso de uso que motiva este artefacto es la descripción automática de vídeo en entornos de ciudad inteligente: dada una secuencia de vídeo de una cámara de tráfico y un prompt en lenguaje natural, el modelo genera subtítulos continuos que describen vehículos, peatones y flujo de tráfico. El paquete incluye scripts de descarga, una muestra de inferencia con OpenVINO GenAI y una integración con el pipeline de Intel DLStreamer, junto con un vídeo de ejemplo de 10 segundos.
 
-Es relevante porque demuestra un VLM multimodal capaz de comprensión multi-fotograma nativa ejecutándose en CPU, GPU integrada y NPU de Intel con precisión de 4 bits, lo que habilita despliegues de borde sin GPU dedicada. La licencia MIT del artefacto y la del modelo base facilitan su uso comercial.
+La relevancia actual reside en que demuestra el despliegue de un VLM multimodal de tamaño medio en hardware de borde (edge) sin GPU de datacenter, con soporte nativo de comprensión multi-frame de vídeo, razonamiento sobre gráficos y comprensión de documentos. El repositorio tiene un tamaño de 0,0 GB (solo metadatos y scripts; los pesos se descargan desde los repositorios OpenVINO referenciados) y 43 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only multimodal (vision encoder + proyector + LLM), base Phi-3.5-vision-instruct |
-| Parametros totales | 4.200 millones (modelo base Phi-3.5-vision-instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de DLStreamer usa `MAX_PROMPT_LEN=4096`) |
+| Arquitectura | Transformer vision-lenguaje (modelo base Phi-3.5-vision-instruct de Microsoft), exportado a OpenVINO IR |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | INT4 (CPU/GPU), NF4 (NPU) |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | OpenVINO IR (pre-exportado y pre-cuantizado) |
+| Formato de pesos | OpenVINO IR (pre-exportado); variantes INT4 y NF4 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena nada: redistribuye el modelo Phi-3.5-vision-instruct de Microsoft convertido a OpenVINO IR y cuantizado. La arquitectura subyacente es un VLM compuesto por un codificador visual, un proyector que alinea las representaciones visuales con el espacio del lenguaje y un LLM decoder-only de 4.200 millones de parámetros. El modelo base se caracteriza por comprensión multi-fotograma nativa de vídeo, razonamiento sobre gráficos y comprensión de documentos.
+El artefacto no entrena ningun modelo: es una exportacion del Phi-3.5-vision-instruct de Microsoft a formato OpenVINO IR, con cuantizacion INT4 para CPU/GPU y NF4 para NPU. La arquitectura subyacente es la del modelo original de Microsoft, un transformer multimodal que combina un codificador visual con un modelo de lenguaje para tareas de image-text-to-text. La model card no detalla el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card del modelo base, no incluida en la informacion proporcionada.
 
-Sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no se aporta información en la documentación disponible. La innovación técnica del artefacto es el pipeline de despliegue: exportación a OpenVINO IR con dos variantes de precisión (INT4 para CPU/GPU y NF4 optimizado para NPU), integración con OpenVINO GenAI para inferencia generativa y con Intel DLStreamer para pipelines de vídeo, y un script `export_and_quantize.sh` que descarga el artefacto y el vídeo de muestra con confirmación previa.
+La innovacion tecnica de este repositorio es el propio pipeline de despliegue: los artefactos vienen pre-exportados y pre-cuantizados, de modo que el usuario no necesita ejecutar conversion ni calibracion. La inferencia se realiza con OpenVINO GenAI (dispositivos GPU, CPU y NPU) o con Intel DLStreamer (solo GPU y CPU). La muestra procesa el vídeo con un `FRAME_STRIDE` configurable (15 por defecto) y genera descripciones periódicas con `max_new_tokens` ajustable, dibujando un banner de subtítulos sobre los fotogramas. Para NPU se requiere el artefacto NF4 y, en el caso de DLStreamer, un tokenizer IR reconvertido para la version 2026.2 y `MAX_PROMPT_LEN=4096`.
 
 ## Capacidades
 
-- Generación de descripciones en lenguaje natural de contenido de vídeo a partir de un prompt libre.
-- Comprensión multi-fotograma nativa: procesa secuencias de vídeo, no solo imágenes sueltas.
-- Razonamiento sobre gráficos (chart reasoning) y comprensión de documentos, heredado del modelo base.
-- Respuesta a preguntas visuales (VQA) sobre fotogramas de cámara en directo.
-- Detección y descripción de eventos anómalos en escenas de calle.
-- Ejecución en CPU, GPU integrada y NPU de Intel mediante OpenVINO GenAI; en DLStreamer, solo CPU y GPU.
-- Soporte de dos artefactos separados según el dispositivo objetivo (INT4 para CPU/GPU, NF4 para NPU).
-- No se documenta soporte de tool calling, function calling ni modo thinking en la información disponible.
-- Capacidad multilingüe limitada al inglés según la etiqueta de idioma del repositorio.
+- Generacion de descripciones de vídeo multi-frame nativas: el modelo procesa varias imagenes de una secuencia y produce texto continuo sobre la escena.
+- Comprension de imagenes y texto (image-text-to-text) con prompts en lenguaje natural.
+- Razonamiento sobre graficos (chart reasoning) y comprension de documentos, segun la model card.
+- Descripcion de escenas urbanas: vehiculos, peatones, flujo de trafico y actividades en intersecciones.
+- Respuesta a preguntas visuales (visual question answering) sobre fotogramas o secuencias.
+- Inferencia en CPU, GPU y NPU de Intel mediante OpenVINO GenAI; CPU y GPU mediante DLStreamer.
+- Soporte de integracion en pipelines de videovigilancia con superposicion de subtitulos sobre el flujo de vídeo.
+- No se documenta en la informacion disponible soporte de tool calling, function calling, agentes multi-paso, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Videovigilancia urbana en tiempo real: el ejemplo incluido procesa un vídeo de cámara de tráfico con `FRAME_STRIDE = 15` y genera leyendas periódicas sobre vehículos, peatones y flujo circulatorio, superponiendo el texto sobre los fotogramas.
-- Triaje y monitorización de incidentes: el modelo describe escenas anómalas en la vía pública en lenguaje natural, lo que permite a un operador revisar alertas textuales en lugar de visionar horas de grabación.
-- Análisis de tráfico multimodal: registro continuo de densidad de vehículos, flujo de peatones y actividad en pasos de cebra, integrable en sistemas de conteo y planificación urbana.
-- Asistencia a operadores: preguntas y respuestas conversacionales sobre un feed de cámara en directo, usando el prompt en lenguaje natural para interrogar al modelo sobre lo que ocurre en la escena.
-- Despliegue en borde sin GPU dedicada: al ejecutarse en CPU y NPU de Intel con cuantización de 4 bits, encaja en equipos de campo, cámaras inteligentes y pasarelas de borde con presupuesto térmico y energético limitado.
-- Pipelines de vídeo con DLStreamer: integración del VLM como etapa de descripción dentro de un grafo GStreamer/DLStreamer sobre CPU o GPU, con el límite de prompt de 4096 tokens documentado en las pruebas de humo.
-- Prototipado rápido de aplicaciones VLM: el script de descarga y los ejemplos de OpenVINO GenAI permiten tener un pipeline funcional sin exportar ni cuantizar el modelo localmente.
+- Vigilancia de ciudad inteligente: el modelo recibe fotogramas de una camara de trafico y genera descripciones en tiempo real de vehiculos, peatones y cruces, adecuado por su comprension multi-frame y su despliegue en hardware de borde sin GPU de datacenter.
+- Triaje y monitorizacion de incidentes: ante escenas anómalas en la calle, el modelo produce una descripcion textual que permite priorizar la revision por parte de operadores, reduciendo el volumen de video que debe revisarse manualmente.
+- Analisis de trafico multimodal: registro continuo en lenguaje natural de la densidad de vehiculos, flujo de peatones y actividad en pasos de cebra, util para informes y auditorias de movilidad.
+- Asistencia a operadores: preguntas y respuestas conversacionales sobre feeds de camara en directo, usando el modelo como capa de comprension visual sobre el pipeline de DLStreamer.
+- Procesamiento de video en el borde: despliegue en equipos con CPU o NPU Intel gracias a las variantes INT4 y NF4, sin necesidad de exportar ni cuantizar el modelo localmente.
+- Prototipado de pipelines de vision-lenguaje: la muestra incluida (`openvino_sample.py`) y el script `export_and_quantize.sh` permiten validar rapidamente un flujo completo de descarga, inferencia y superposicion de subtitulos sobre un vídeo de ejemplo.
+- Analisis de documentos y graficos en flujos de trabajo con OpenVINO: el modelo base soporta comprension de documentos y graficos, por lo que puede reutilizarse en tareas de extraccion y descripcion de contenido visual estructurado.
 
 ## Benchmarks y rendimiento
 
@@ -55,43 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: no disponible de forma explícita; al tratarse de pesos INT4/NF4 de un modelo de 4.200 millones de parámetros, el peso de los pesos ronda los 2-3 GB, aunque el consumo real depende del runtime y de la longitud de contexto.
-- Hardware soportado: OpenVINO GenAI sobre GPU, CPU y NPU de Intel; DLStreamer sobre GPU y CPU (sin soporte NPU en el ejemplo de DLStreamer).
-- GPU recomendadas: no se especifican modelos concretos; el artefacto está orientado a GPU integradas Intel y aceleradores NPU, no a GPU discretas de datacenter.
-- Cabe en hardware de consumo: sí, al estar diseñado para CPU y NPU de Intel; no se documentan requisitos para RTX 4090, A100 o H100.
-- Opciones de despliegue: OpenVINO GenAI (`openvino_genai.VLMPipeline`) e Intel DLStreamer; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El ejemplo fija `max_new_tokens = 40` y `FRAME_STRIDE = 15` para generar descripciones periódicas, pero no se publican cifras de rendimiento.
-- Requisitos de entorno: Python 3.11 o superior y FFmpeg para transcodificar el vídeo de muestra.
+- VRAM estimada para inferencia: no disponible en la model card; al ser cuantizacion INT4/NF4 y ejecutarse en CPU, GPU y NPU de Intel, el requisito de memoria dedicada no se especifica.
+- GPU recomendadas: no se listan modelos concretos; el artefacto soporta GPU Intel a traves de OpenVINO GenAI y DLStreamer.
+- Soporte en NPU: requiere el artefacto NF4 (`OpenVINO/Phi-3.5-vision-instruct-nf4-ov`) y OpenVINO GenAI; DLStreamer no soporta NPU en este ejemplo.
+- Cabe en GPU de consumo: no disponible (no se especifican modelos de GPU de consumo validados).
+- Opciones de despliegue: OpenVINO GenAI (GPU, CPU, NPU) y Intel DLStreamer (GPU, CPU); se ha validado con la imagen oficial DLStreamer 2026.2.0 y una build nativa con OpenVINO 2026.4.1.
+- Requisitos de software: Python 3.11+, FFmpeg para transcodificar el vídeo de ejemplo, y el stack de runtime indicado en la matriz de soporte de dispositivos del repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| Phi-3.5-vision-instruct INT4 (OpenVINO) | 4.200 M | no disponible | OpenVINO IR, OpenVINO GenAI / DLStreamer | MIT | Objetivo: borde Intel (CPU/GPU/NPU), vídeo multi-fotograma |
-| Phi-3.5-vision-instruct (Microsoft) | 4.200 M | no disponible | PyTorch / Transformers | MIT | Modelo base original, sin cuantizar |
-| OpenVINO/Phi-3.5-vision-instruct-int4-ov | 4.200 M | no disponible | OpenVINO IR INT4 | MIT | Artefacto upstream del que depende este repositorio |
-| OpenVINO/Phi-3.5-vision-instruct-nf4-ov | 4.200 M | no disponible | OpenVINO IR NF4 | MIT | Variante optimizada para NPU |
-
-No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas de otros fabricantes.
+| Phi-3.5-vision-instruct INT4 (OpenVINO, este artefacto) | no disponible | no disponible | MIT | OpenVINO IR INT4/NF4; GenAI y DLStreamer | Pre-exportado, orientado a CPU/GPU/NPU Intel y a descripcion de vídeo |
+| Phi-3.5-vision-instruct (Microsoft) | no disponible | no disponible | MIT | PyTorch/Transformers | Modelo base original; requiere exportacion y cuantizacion propias |
+| OpenVINO/Phi-3.5-vision-instruct-int4-ov | no disponible | no disponible | no disponible | OpenVINO IR INT4 | Artefacto INT4 de referencia para CPU/GPU del que depende este repositorio |
+| OpenVINO/Phi-3.5-vision-instruct-nf4-ov | no disponible | no disponible | no disponible | OpenVINO IR NF4 | Variante optimizada para NPU |
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB: el artefacto real se descarga desde los repositorios OpenVINO referenciados, no desde este repo.
-- Idioma limitado al inglés según la etiqueta `language: en`; no se garantiza calidad en castellano.
-- El ejemplo de DLStreamer no soporta NPU; solo el pipeline de OpenVINO GenAI puede usar la variante NF4 en NPU.
-- El script de descarga requiere aprobación explícita antes de bajar modelo y vídeo, y depende de una pila de runtime concreta (se menciona una validación previa con el stack RC1).
-- Las pruebas de humo en NPU con DLStreamer 2026.2.0 requirieron reconvertir el tokenizer IR y fijar `MAX_PROMPT_LEN=4096`, lo que indica fragilidad en la integración de versiones.
-- Riesgo de alucinación inherente a los VLM: las descripciones generadas pueden inventar objetos, matrículas o comportamientos no presentes en la escena; no debe usarse como única fuente para decisiones de seguridad.
-- Sesgos del modelo base no documentados en la información disponible.
-- La licencia MIT se aplica al artefacto; conviene verificar por separado los términos del modelo base de Microsoft antes de un despliegue comercial.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no es adecuado para flujos que dependan de invocación de funciones.
+- El modelo solo declara soporte de ingles; las descripciones y prompts en otros idiomas no estan garantizados.
+- Es un artefacto de despliegue, no un modelo nuevo: sus capacidades y sesgos son los del Phi-3.5-vision-instruct de Microsoft, cuyos detalles no se recogen en esta model card.
+- Riesgo de alucinacion inherente a los modelos vision-lenguaje: las descripciones de escenas pueden incluir objetos o acciones no presentes en el vídeo, algo critico en vigilancia.
+- La descripcion se genera por muestreo de fotogramas (`FRAME_STRIDE`), por lo que eventos entre fotogramas pueden no detectarse.
+- El soporte de NPU esta limitado a OpenVINO GenAI con el artefacto NF4; DLStreamer no soporta NPU en este ejemplo.
+- La validacion con DLStreamer 2026.2.0 requirio un tokenizer IR reconvertido y `MAX_PROMPT_LEN=4096`; otras combinaciones de versiones pueden no funcionar.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar los terminos del modelo base de Microsoft y de los artefactos OpenVINO referenciados.
+- El repositorio no incluye los pesos (tamano 0,0 GB); la descarga se realiza desde repositorios externos mediante el script incluido.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/open-edge-platform/phi-3.5-vision-instruct-int4-ov-dls-sample
 - Modelo base: https://huggingface.co/microsoft/Phi-3.5-vision-instruct
-- Artefacto INT4 CPU/GPU: https://huggingface.co/OpenVINO/Phi-3.5-vision-instruct-int4-ov
+- Artefacto INT4 para CPU/GPU: https://huggingface.co/OpenVINO/Phi-3.5-vision-instruct-int4-ov
 - Artefacto NF4 para NPU: https://huggingface.co/OpenVINO/Phi-3.5-vision-instruct-nf4-ov
-- Documentación de OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
+- Documentacion de OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
 - FFmpeg: https://ffmpeg.org/
-- Matriz de soporte de dispositivos y pruebas de humo NPU: referenciada en el README como `../DEVICE_SUPPORT_MATRIX.md` (no se proporciona URL absoluta)

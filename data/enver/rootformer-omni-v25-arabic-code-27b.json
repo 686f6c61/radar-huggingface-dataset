@@ -5,7 +5,7 @@
   "author": "enver",
   "url": "https://huggingface.co/enver/rootformer-omni-v25-arabic-code-27b",
   "created_at": "2026-12-05T17:03:27.000Z",
-  "updated_at": "2026-12-07T05:44:21.000Z",
+  "updated_at": "2026-12-07T21:15:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -49,7 +49,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 369,
+  "downloads_30d": 570,
   "trending_score": 0,
   "parameters": 27781427952,
   "parameters_human": "27.78B",

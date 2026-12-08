@@ -2,98 +2,98 @@
 
 ## Resumen
 
-`tibaf/embeddinggemma-300m-litert` es un espejo (mirror) del repositorio `litert-community/embeddinggemma-300m`, publicado por el usuario `tibaf` para que la aplicacion Memoyad disponga de una fuente de descarga estable. No se trata de un modelo nuevo: el autor indica explicitamente que aloja copias sin modificar de los ficheros originales y que no se han alterado pesos, grafos ni datos del tokenizador. El modelo subyacente es `google/embeddinggemma-300m`, un modelo de embeddings de frases desarrollado por Google DeepMind y convertido a formato LiteRT (TFLite) por la comunidad LiteRT de Google AI Edge.
+Este repositorio es un espejo de distribucion de los ficheros LiteRT de la familia EmbeddingGemma, desarrollada por Google DeepMind y convertida a LiteRT por la comunidad Google AI Edge. No se trata de un modelo nuevo ni de un fine-tuning: los ficheros son copias byte a byte de los originales, alojadas por el autor (tibaf) para que la aplicacion Memoyad tenga una fuente de descarga estable y verificable mediante SHA-256. El valor practico del repo es, por tanto, la disponibilidad y la integridad de los artefactos, no una aportacion tecnica sobre los pesos.
 
-La relevancia de esta ficha esta en el formato, no en los pesos. Frente a la distribucion habitual en safetensors, aqui se entregan artefactos TFLite pensados para inferencia en dispositivo (on-device), con un fichero de precision mixta de 179.131.736 bytes (unos 170,8 MB) y un tokenizador SentencePiece de 4.683.319 bytes (unos 4,5 MB). El repositorio completo ocupa 0,2 GB y la tarea declarada es similitud entre frases (sentence-similarity).
+Contiene dos artefactos: EmbeddingGemma 2 Text Vision 440M en formato `.litertlm` (un unico fichero que proyecta imagenes y texto a un mismo espacio de 768 dimensiones, ejecutable en CPU y GPU mediante LiteRT-LM) y EmbeddingGemma 300M en formato `.tflite` con cuantizacion de precision mixta y secuencia de 256 tokens, junto a su tokenizador SentencePiece. Ambos estan pensados para inferencia on-device en moviles y dispositivos de borde.
 
-El caso de uso natural es la generacion de embeddings local en aplicaciones moviles o de escritorio, sin depender de una API externa. El artefacto publicado esta limitado a secuencias de 256 tokens, lo que condiciona el tamano maximo de los fragmentos a indexar. El repositorio no registra descargas ni "likes" en el momento de la consulta.
+La relevancia actual es la de un modelo de embeddings pequeno y ligero que permite busqueda semantica, RAG y similitud de frases sin salir del dispositivo, con la ventaja de privacidad y latencia que ello implica. Conviene advertir que la model card no documenta parametros, contexto, idiomas ni resultados de benchmarks; los datos de esta ficha proceden de los metadatos del repo y de la propia model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de embeddings derivado de `google/embeddinggemma-300m` (familia Gemma); detalle exacto de capas no disponible en la informacion proporcionada |
-| Parametros totales | 300 M por denominacion del modelo base; recuento exacto no disponible en la informacion proporcionada |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 256 tokens en este artefacto (sufijo `seq256` del fichero TFLite); el modelo base admite ventanas mayores segun su documentacion publica |
-| Tipos de cuantizacion | Precision mixta (`mixed-precision`) en TFLite; no se detalla la asignacion de bits por tensor |
-| Idiomas soportados | No disponible en la informacion proporcionada para este repositorio; el modelo base esta documentado como multilingue |
-| Licencia | Gemma Terms of Use (`license: gemma`), con Gemma Prohibited Use Policy asociada |
-| Formato de pesos | TFLite / LiteRT (`embeddinggemma-300M_seq256_mixed-precision.tflite`) mas tokenizador SentencePiece (`sentencepiece_for_embeddinggemma.model`) |
-| Tamano del artefacto | 179.131.736 bytes el modelo TFLite; 4.683.319 bytes el tokenizador; repositorio de 0,2 GB |
-| Tarea declarada | `sentence-similarity` |
-| Libreria | `litert` |
+| Arquitectura | no disponible (modelo de embeddings; la model card no describe la arquitectura interna) |
+| Parametros totales | 440M en el artefacto text-vision; 300M en el artefacto tflite (segun nomenclatura de los ficheros) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible; el fichero 300M se etiqueta como `seq256`, lo que sugiere secuencia de 256 tokens |
+| Tipos de cuantizacion | precision mixta en el artefacto 300M (`mixed-precision.tflite`); no disponible para el 440M |
+| Idiomas soportados | no disponible |
+| Licencia | EmbeddingGemma 2: Apache 2.0. EmbeddingGemma 300M: Gemma Terms of Use (con Gemma Prohibited Use Policy). El repo agrega ambas como `gemma-terms-and-apache-2.0` |
+| Formato de pesos | LiteRT: `.litertlm` (LiteRT-LM) y `.tflite`; tokenizador SentencePiece (`.model`) |
+| Dimension del embedding | 768 (espacio compartido texto-imagen en EmbeddingGemma 2 Text Vision 440M) |
+| Tamano del repo | 0,6 GB |
+| Libreria | litert |
+| Pipeline | sentence-similarity |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no aporta informacion sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. Lo unico verificable por los metadatos es la cadena de procedencia: los pesos originales son de `google/embeddinggemma-300m`, entrenados por Google DeepMind, y la conversion a LiteRT la realizo la comunidad LiteRT (Google AI Edge). El autor del mirror declara que no modifico pesos, grafos ni tokenizador, por lo que el comportamiento funcional deberia ser identico al del artefacto TFLite original.
+La model card del espejo no aporta informacion sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. Lo unico documentado es el resultado funcional: EmbeddingGemma 2 Text Vision 440M produce embeddings de 768 dimensiones en un espacio compartido para imagen y texto, y EmbeddingGemma 300M opera con una secuencia de 256 tokens en un grafico TFLite de precision mixta.
 
-La innovacion tecnica relevante en esta publicacion es la propia conversion a LiteRT con precision mixta, que empaqueta el modelo en un unico fichero TFLite de ~170,8 MB apto para ejecucion en CPU o acelerador NPU de dispositivos moviles. El sufijo `seq256` indica que el grafo exportado tiene fijada una ventana de 256 tokens, muy inferior a la que soporta el modelo base, un compromiso habitual para reducir memoria y latencia en inferencia on-device. No se documenta el esquema concreto de cuantizacion (que capas quedan en coma flotante y cuales en entero), ni si se aplico entrenamiento consciente de cuantizacion.
+La innovacion tecnica relevante no esta en el modelo sino en el empaquetado: la conversion a LiteRT y LiteRT-LM permite ejecutar los embeddings en CPU y GPU de dispositivos moviles. El repositorio incluye builds especificos para chips con NPU en el repositorio de origen (no espejados aqui). El autor declara explicitamente que no se han modificado pesos, grafos ni tokenizador, y publica los SHA-256 de cada fichero para verificar la integridad de la descarga.
 
 ## Capacidades
 
-- Generacion de embeddings de frases para tareas de similitud semantica, recuperacion y agrupamiento (segun la etiqueta `pipeline_tag: sentence-similarity`).
-- Inferencia local en dispositivo mediante el runtime LiteRT, sin llamadas a red ni coste por token.
-- Soporte multilingue heredado del modelo base, aunque la lista concreta de idiomas no se detalla en este repositorio.
-- Ejecucion sobre un unico fichero TFLite con tokenizador SentencePiece adjunto, lo que simplifica el empaquetado en aplicaciones moviles.
-- Capacidad de servir como componente de recuperacion en pipelines RAG locales.
-- No se documentan en este repositorio capacidades de generacion de texto, razonamiento, codigo, vision, audio, tool calling, function calling ni modo de pensamiento; se trata de un modelo de representaciones, no de un modelo generativo de proposito general.
+- Generacion de embeddings de texto para similitud de frases y busqueda semantica.
+- Embeddings multimodales de imagen y texto en un mismo espacio de 768 dimensiones (solo el artefacto EmbeddingGemma 2 Text Vision 440M).
+- Ejecucion on-device en CPU y GPU mediante LiteRT-LM.
+- Compatible con el pipeline `sentence-similarity` de Hugging Face.
+- Soporte de tool calling / function calling: no disponible (no es un modelo generativo de instrucciones).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (la model card no lista idiomas).
+- Modo thinking, vision o audio: vision unicamente en el artefacto 440M; sin modo thinking ni audio documentados.
 
 ## Casos de uso
 
-- Busqueda semantica on-device: la aplicacion indexa documentos locales y calcula embeddings de la consulta con el fichero TFLite; al ejecutarse en el propio dispositivo, los datos del usuario no salen del terminal.
-- RAG local en aplicaciones moviles: se trocean notas o articulos en fragmentos de como maximo 256 tokens, se vectorizan con este modelo y se recuperan los fragmentos relevantes antes de pasarlos a un LLM, tambien local, para redactar la respuesta.
-- Deduplicacion y agrupamiento de contenido: calcular embeddings de titulares, tickets de soporte o entradas de un CMS y aplicar clustering para agrupar elementos redundantes sin enviar datos a un servicio externo.
-- Clasificacion zero-shot y enrutado: comparar el embedding de un texto entrante contra embeddings de etiquetas predefinidas (por ejemplo, categorias de incidencia) y asignar la mas cercana, con un umbral de similitud.
-- Cache semantica de respuestas: almacenar pares pregunta-respuesta y, ante una consulta nueva, recuperar la respuesta previa mas similar, reduciendo llamadas a modelos generativos y coste de inferencia.
-- Recomendacion de contenido: representar articulos, productos o publicaciones como vectores y calcular recomendaciones por similitud coseno dentro del dispositivo, sin construir un indice en servidor.
-- Moderacion o filtrado por similitud: comparar texto de usuario contra una lista de patrones problematicos previamente vectorizada; al ser una tarea de similitud, sirve como primer filtro, no como clasificador definitivo.
-- Deteccion de duplicados en corpus academicos o legales: indexar resumenes y detectar solapamiento entre documentos largos troceados en fragmentos de hasta 256 tokens.
+- Busqueda semantica local en aplicaciones moviles: el artefacto 300M, con 179 MB en disco, permite indexar y consultar documentos en el propio dispositivo sin enviar texto a un servidor, lo que reduce latencia y preserva la privacidad.
+- RAG on-device: EmbeddingGemma 2 Text Vision 440M puede vectorizar tanto capturas o fotos como texto de la base de conocimiento, de modo que una app puede recuperar informacion relevante a partir de una imagen tomada por el usuario.
+- Deduplicacion y agrupacion de contenido: calculando similitud coseno entre embeddings de titulares, resenas o mensajes se pueden agrupar elementos casi identicos en pipelines de moderacion o analitica.
+- Clasificacion zero-shot por prototipos: comparar el embedding de un texto con embeddings de etiquetas predefinidas permite clasificar tickets de soporte o correos sin entrenar un clasificador especifico.
+- Recomendacion de contenido: los embeddings de 768 dimensiones sirven para construir indices vectoriales ligeros que alimenten un motor de recomendaciones en apps de lectura o catalogo.
+- Verificacion de integridad en despliegues: el repo publica SHA-256 por fichero, de modo que un pipeline de CI puede fijar el commit y comprobar el hash antes de empaquetar el modelo en una build movil.
+- Filtrado previo en el borde: usar el modelo pequeno para descartar candidatos irrelevantes antes de invocar un modelo mayor en la nube reduce coste y consumo de red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio es un espejo de ficheros y su model card no incluye metricas (MTEB, MIRACL, BEIR, recuperacion o clasificacion). Tampoco se aportan mediciones de latencia o throughput del artefacto TFLite.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: aproximadamente 175 MB para el modelo TFLite y el tokenizador juntos; 0,2 GB para el repositorio completo.
-- Memoria en inferencia: no se especifica en la informacion disponible; como referencia de orden de magnitud, un grafo de 170,8 MB en precision mixta suele requerir del orden de 250-400 MB de RAM durante la ejecucion, cifra no confirmada por el autor.
-- GPU: no requiere GPU dedicada; esta pensado para CPU movil y aceleradores NPU a traves de LiteRT. No hay datos de rendimiento en A100, H100 o RTX 4090.
-- Cabe en cualquier dispositivo movil moderno (Android o iOS) con suficiente memoria libre; no esta pensado para ejecutarse en GPU de escritorio, aunque el runtime LiteRT tambien puede correr en CPU de escritorio.
-- Opciones de despliegue: runtime LiteRT / TensorFlow Lite (interpretador C++ o Java/Kotlin, y enlace para iOS), con soporte opcional de delegados para GPU o NPU. No aplican aqui vLLM, TGI ni llama.cpp, ya que el formato no es safetensors ni GGUF.
+- VRAM: no aplica en el caso habitual, ya que el objetivo es inferencia en CPU/GPU movil; los ficheros ocupan 179 MB (300M tflite) y 388 MB (440M litertlm) en disco.
+- GPU recomendadas: no disponibles; la model card solo indica ejecucion en CPU y GPU mediante LiteRT-LM.
+- Cabe en GPU de consumo: si, por tamano (300M y 440M de parametros), aunque la via soportada documentada es LiteRT en dispositivos moviles, no CUDA.
+- Opciones de despliegue: LiteRT-LM (repositorio google-ai-edge/LiteRT-LM) y el runtime TFLite; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Dimension embedding | Licencia | Formato / despliegue |
 |---|---|---|---|---|---|
-| `tibaf/embeddinggemma-300m-litert` (este repo) | 300 M (modelo base) | 256 tokens en el artefacto TFLite | TFLite / LiteRT, precision mixta | Gemma Terms of Use | Espejo no oficial de ficheros de `litert-community/embeddinggemma-300m` |
-| `google/embeddinggemma-300m` | 300 M (modelo base) | Segun documentacion del modelo base (ventana mayor que 256) | safetensors / biblioteca de transformadores | Gemma Terms of Use | Fuente original de los pesos; sin conversion LiteRT |
-| `litert-community/embeddinggemma-300m` | 300 M (modelo base) | 256 tokens en la variante `seq256` | TFLite / LiteRT | Gemma Terms of Use | Origen directo de los ficheros copiados en este repositorio |
-| Alternativas de embeddings compactos | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la informacion proporcionada para establecer una comparacion con `all-MiniLM`, `bge-small` o `multilingual-e5-small` |
+| EmbeddingGemma 2 Text Vision 440M (este repo) | 440M | no disponible | 768 | Apache 2.0 | LiteRT-LM, CPU/GPU movil |
+| EmbeddingGemma 300M (este repo) | 300M | 256 tokens (segun nombre del fichero) | no disponible | Gemma Terms of Use | TFLite, precision mixta |
+| Alternativas de embeddings on-device | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica diferencia sustantiva entre este repositorio y `litert-community/embeddinggemma-300m` es la disponibilidad y la estabilidad del alojamiento; los ficheros son los mismos.
+No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada, por lo que no se incluye una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Repositorio no oficial: se trata de un espejo publicado por un tercero (`tibaf`), no afiliado ni respaldado por Google. El mantenimiento y las actualizaciones dependen del autor del mirror.
-- La model card original esta redactada en ingles, pero apenas aporta informacion tecnica: no describe datos de entrenamiento, sesgos ni evaluaciones.
-- Ventana de contexto reducida: el artefacto publicado esta fijado a 256 tokens, por lo que textos mas largos deben trocearse, con la consiguiente perdida de contexto global.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y negativos en similitud: umbrales mal calibrados producen recuperaciones irrelevantes.
-- Sesgos: no hay informacion sobre sesgos en la informacion proporcionada; al ser un modelo entrenado por Google sobre corpus web, cabe esperar sesgos propios de esos datos, no documentados aqui.
-- Licencia Gemma: el uso comercial esta permitido bajo las Gemma Terms of Use, pero sujeto a la Gemma Prohibited Use Policy. Es obligatorio revisar ambas antes de integrar el modelo en un producto y conservar los avisos de atribucion.
-- Cobertura de idiomas no verificada en este repositorio; las capacidades multilingues deben validarse con datos propios antes de asumirlas en produccion.
-- Sin garantias de integridad: el mirror publica hashes SHA-256 en la model card pero aparecen como marcadores de posicion (`<sha256>`), por lo que no es posible verificar la correspondencia bit a bit con los ficheros originales usando esa tabla.
-- Fecha de creacion y actualizacion del repositorio: 27 de septiembre de 2026, con 0 descargas y 0 "likes" en el momento de la consulta, lo que indica que no ha pasado por un proceso de revision de la comunidad.
-- En produccion conviene descargar los ficheros desde `litert-community/embeddinggemma-300m` o desde el repositorio del modelo base para evitar dependencias de un espejo no oficial.
+- El repositorio es un espejo no oficial: no esta afiliado ni respaldado por Google, y el autor no garantiza soporte ni actualizaciones mas alla de la sincronizacion con los repositorios de origen.
+- No es un modelo generativo: no produce texto, no soporta instrucciones, tool calling ni razonamiento multi-paso; solo genera embeddings.
+- La model card no documenta idiomas, sesgos, tasas de alucinacion ni evaluaciones de calidad; cualquier uso en produccion requiere evaluacion propia.
+- Licencias distintas por artefacto: el 440M es Apache 2.0, pero el 300M esta sujeto a los Gemma Terms of Use y a la Gemma Prohibited Use Policy, con restricciones adicionales para uso comercial que deben revisarse antes de desplegar.
+- El artefacto 300M esta limitado a secuencias de 256 tokens, lo que restringe la longitud de los textos a vectorizar en una sola pasada.
+- Los builds para NPU de chips moviles especificos no estan espejados; solo esta disponible la build generica CPU/GPU.
+- La fecha de creacion del repo (2026-09-27) y la referencia a EmbeddingGemma 2 deben tratarse con cautela; verificar siempre contra los repositorios de origen antes de fijar una version.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/tibaf/embeddinggemma-300m-litert
-- Repositorio original en LiteRT: https://huggingface.co/litert-community/embeddinggemma-300m
-- Modelo base (pesos originales de Google DeepMind): https://huggingface.co/google/embeddinggemma-300m
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
-- Copia de los terminos incluida en el repositorio: `GEMMA_TERMS_OF_USE.md`
-- Aplicacion Memoyad, destinataria del espejo: https://memoyad.com
-- Nota sobre la busqueda web: los resultados recuperados no guardan relacion con el modelo (listados de escorts en Paris) y se han descartado por no aportar informacion tecnica. No se han localizado papers, blogs ni demos adicionales en la busqueda realizada.
+- Repositorio espejo: https://huggingface.co/tibaf/embeddinggemma-300m-litert
+- Repositorio de licencias del autor: https://huggingface.co/tibaf/embeddinggemma/blob/main/README.md#licenses
+- Origen EmbeddingGemma 2 Text Vision 440M LiteRT: https://huggingface.co/litert-community/embeddinggemma-2-text-vision-440m-litert-lm
+- Origen EmbeddingGemma 300M LiteRT: https://huggingface.co/litert-community/embeddinggemma-300m
+- Model card de EmbeddingGemma 2: https://huggingface.co/google/embeddinggemma-2
+- LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Licencia Apache 2.0: https://huggingface.co/tibaf/embeddinggemma/blob/main/LICENSE-APACHE-2.0.txt
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
+- Pagina de licencia citada por el autor: https://ai.google.dev/gemma/docs/gemma_4_license
+- Aplicacion Memoyad: https://memoyad.com

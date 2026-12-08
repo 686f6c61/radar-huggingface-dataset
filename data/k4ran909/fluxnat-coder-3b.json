@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 44,
+  "downloads_30d": 49,
   "trending_score": 0,
   "parameters": 3085938688,
   "parameters_human": "3.09B",
@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Yahoo Mail | Email with smart features and top-notch security",
-      "url": "https://de.mail.yahoo.com/",
-      "snippet": "Yahoo Mail: Your smarter, faster, free email solution. Organize your inbox, protect your privacy, and tackle tasks efficiently with AI …"
-    },
-    {
-      "title": "Yahoo Mail",
-      "url": "https://de.mail.yahoo.com/d",
-      "snippet": "Es ist an der Zeit, Dinge mit Yahoo Mail zu erledigen. Fügen Sie einfach Ihren Gmail-, Outlook-, AOL- oder Yahoo Mail-Account …"
-    },
-    {
-      "title": "Anmelden – Bei Yahoo anmelden - Yahoo Mail",
-      "url": "https://de.mail.yahoo.com/a",
-      "snippet": "Melden Sie sich an und erhalten Sie Zugang zu den besten Yahoo Mail-Diensten sowie zu aktuellen Nachrichten aus Ihrer Region, …"
-    },
-    {
-      "title": "Say goodbye to - Yahoo Mail",
-      "url": "https://de.mail.yahoo.com/overview/organize-smarter",
-      "snippet": "Download the Mail app Organize smarter Say goodbye to inbox chaos Discover Yahoo Mail, now with tools that make your inbox …"
-    },
-    {
-      "title": "Communicate - Yahoo Mail",
-      "url": "https://de.mail.yahoo.com/overview/elevate-emails",
-      "snippet": "Elevate emails Communicate more confidently Yahoo Mail takes the stress out of emailing with tools to help you write better and …"
-    }
-  ]
+  "sources": []
 }

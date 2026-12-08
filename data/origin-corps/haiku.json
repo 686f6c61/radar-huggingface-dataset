@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "origin-corps/claude-haiku-5",
+  "renamed_at": "2026-12-08T11:33:03.417Z",
   "benchmarks": [],
   "sources": []
 }

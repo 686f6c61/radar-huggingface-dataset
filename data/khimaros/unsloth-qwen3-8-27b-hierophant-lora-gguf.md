@@ -2,90 +2,97 @@
 
 ## Resumen
 
-`khimaros/unsloth-Qwen3.8-27B-hierophant-LoRA-GGUF` es un adaptador LoRA en formato GGUF para el modelo base `unsloth/Qwen3.8-27B-GGUF`. No es un modelo completo: es un fichero pequeno que se carga junto al modelo base en `llama.cpp`/`llama-server` y que aplica una edicion de "abliteration" (eliminacion de la direccion de rechazo) sobre los pesos cuantizados del base. Lo desarrolla el autor independiente `khimaros` usando su herramienta `hierophant`.
+Los adaptadores hierophant LoRA son un conjunto de parches de eliminación de rechazo (abliteration) para el modelo base Qwen3.8-27B en formato GGUF, publicado por el usuario khimaros. No se trata de un modelo completo, sino de ficheros LoRA de rango 1 o 2 que se cargan junto al modelo base cuantizado y modifican su comportamiento para reducir la tasa de respuestas de rechazo. Cada adaptador se calcula directamente a partir de los pesos desquantizados de la cuantización concreta para la que fue construido, lo que lo hace exacto solo para ese fichero base.
 
-El problema que resuelve es concreto: eliminar el comportamiento de rechazo (refusals) del modelo base sin reentrenar ni redistribuir los pesos completos. El adaptador se calcula a partir de los pesos desquantizados de una cuantizacion especifica, de modo que a escala 1 la edicion es exacta para ese fichero base y solo para ese. En la practica, permite servir el modelo base con o sin la modificacion desde un mismo servidor, aplicando el adaptador por peticion.
+La relevancia de esta ficha es limitada: el repositorio contiene únicamente adaptadores pequeños (el tamaño del repo aparece como 0.0 GB), no los pesos del modelo base, que reside en unsloth/Qwen3.8-27B-GGUF. La licencia declarada es apache-2.0 y las etiquetas indican uso con llama.cpp. No se dispone de información sobre arquitectura, contexto, idiomas ni benchmarks del modelo base dentro de la información proporcionada.
 
-Es relevante ahora porque el ecosistema de LoRA sobre GGUF en `llama.cpp` permite modificar el comportamiento de un modelo grande (27B nominales) con ficheros de pocos megabytes, sin duplicar pesos, y porque el autor documenta de forma exhaustiva el proceso de busqueda de recetas, las metricas de rechazo retenidas y la divergencia KL frente al base. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+La receta de cada adaptador se elige mediante una búsqueda automatizada con presupuesto de divergencia KL, auditada con el modo de razonamiento activado para detectar rechazos y bucles de repetición. El resultado es una reducción de la tasa de rechazo de aproximadamente 0,98 a 0,02-0,03 en las cuantizaciones listadas, con un coste de divergencia KL moderado respecto al base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer denso del base Qwen3.8-27B |
-| Parametros totales | 2.416.128 (adaptador); el base Qwen3.8-27B no reporta cifra en la informacion disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del base, no declarada) |
-| Tipos de cuantizacion | Q8_0 (unico adaptador publicado en la tabla de la model card) |
+| Arquitectura | no disponible (adaptador LoRA sobre Qwen3.8-27B; la arquitectura del base no se detalla) |
+| Parametros totales | 2.416.128 (parametros del adaptador; el base es de 27B según el nombre) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | UD-Q2_K_XL, UD-IQ3_XXS, UD-Q3_K_XL, UD-IQ4_XS, UD-Q4_K_XL, UD-Q5_K_XL, UD-Q6_K_XL, Q8_0, UD-Q8_K_XL (un adaptador por cuantizacion) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (adaptador LoRA) |
+| Formato de pesos | GGUF (adaptadores LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no entrena el modelo: calcula una direccion de rechazo como la diferencia entre las medias de los estados residuales en el primer token generado para prompts daninos y prompts inofensivos, pasados ambos por el propio modelo cuantizado. Esa direccion se resta de todas las matrices que escriben en el flujo residual, calculadas a partir de los pesos desquantizados de esa cuantizacion concreta. A escala 1 la edicion es exacta para el fichero base del que se derivo.
+Cada adaptador es un fichero LoRA de rango 1 o 2 calculado directamente sobre los pesos desquantizados de una cuantización concreta del modelo base, abarcando embeddings, salidas de atención y SSM, y proyecciones down densas o MoE. La receta se selecciona mediante una búsqueda automatizada con presupuesto de divergencia KL (KL de primer token y de WikiText), auditada con el modo de razonamiento activado para medir rechazos y bucles de repetición. El espacio de búsqueda incluye direcciones de diferencia de medias filtradas, abliteración proyectada (ortogonalización contra la media de respuestas inocuas y contra su componente principal superior), residuales iterativos de rango 2, pares multicapa o mezclas de banda, y ventanas de profundidad o curvas con atenuación.
 
-La receta publicada para Q8_0 es `L26, 8 harmless PCs`: direccion tomada en la capa 26, con 8 componentes principales de los prompts inofensivos excluidos, escala 0.99, peso 1.41 y KL 0.098. La eleccion de capa, intensidad y si conservar o anadir una segunda direccion residual se hizo mediante busqueda automatizada sobre 93 recetas, clasificadas por tasa de rechazo en prompts no usados para el ajuste con un presupuesto fijo de KL. El adaptador se construyo con `llama.cpp` commit `8e5a58df8` sobre el base con SHA-256 `a680f44a0692`.
+En la tabla de adaptadores publicada, todas las recetas finales seleccionadas corresponden a la capa L22 con 8 componentes principales inocuos, con escalas de 0,99 o 1. No se detalla el volumen de datos de entrenamiento ni si hubo RLHF o DPO, ya que el procedimiento es de edición de pesos más que de entrenamiento supervisado convencional.
 
 ## Capacidades
 
-- Eliminacion de rechazos (abliteration) sobre el base Qwen3.8-27B: la tasa de rechazo medida pasa de 0.98 a 0.05 sobre 300 prompts retenidos, con thinking desactivado.
-- Carga como LoRA en `llama-server` mediante `--lora-scaled`, con escala ajustable (0.99 publicada, 0.8 mas conservadora, 0 desactiva).
-- Aplicacion por peticion: `--lora-init-without-apply` permite que un mismo servidor responda con y sin el adaptador.
-- Conserva las capacidades del base (generacion, razonamiento, codigo, etc.) con una divergencia KL de 0.096 en WikiText y 0.097 en primer token frente al base.
-- Thinking mode heredado del base: con thinking activado las respuestas pueden razonar largamente antes de contestar.
-- No se declaran capacidades adicionales propias (tool calling, vision, audio) en la informacion disponible.
+- Eliminación de rechazo (abliteration): reduce la tasa de rechazo de aproximadamente 0,98 a 0,02-0,03 en las cuantizaciones listadas, medida sobre prompts retenidos con el modo de razonamiento desactivado.
+- Carga como adaptador LoRA en llama.cpp mediante llama-server, con posibilidad de aplicar el adaptador por petición y de servirlo sin aplicar (--lora-init-without-apply).
+- Escala ajustable: valores como 0,8 acercan el comportamiento al base y 0 desactivan el adaptador.
+- Compatibilidad con el modo de razonamiento del modelo base (las auditorías se realizan con thinking activado).
+- No se documentan otras capacidades (tool calling, agentes, visión, audio) en la información disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: comparar el comportamiento del base y del adaptado sobre el mismo conjunto de prompts retenidos, sirviendo ambos desde un unico `llama-server` con aplicacion por peticion.
-- Evaluacion de tecnicas de abliteration: el repositorio documenta 93 recetas con sus puntuaciones, lo que permite reproducir la busqueda y contrastar el metodo `hierophant` frente a alternativas.
-- Red teaming controlado: disponer de una variante sin rechazos del mismo modelo base para medir la eficacia de filtros externos o clasificadores de seguridad en el pipeline.
-- Despliegue con conmutacion en caliente: mantener un endpoint con el adaptador a escala 0.99 y otro a escala 0.8 para comparar deriva de comportamiento sin recargar pesos.
-- Estudio de coste/beneficio de LoRA sobre GGUF: cuantificar el impacto de un adaptador de 2,4 M de parametros sobre un base de 27B en terminos de KL y tasa de repeticion (loops 0.12 sobre 50 prompts).
-- Base para recetas propias: usar la metodologia y los hiperparametros publicados (capa 26, 8 PCs, escala 0.99) como punto de partida para generar adaptadores sobre otras cuantizaciones del mismo base.
+- Investigación sobre alineación y rechazo: permite comparar el comportamiento del modelo base y el adaptado sobre los mismos prompts sirviendo ambos desde un único llama-server con aplicación por petición, lo que facilita estudios controlados de tasas de rechazo.
+- Evaluación de robustez de salvaguardas: sirve para medir hasta qué punto una edición de rango bajo en una sola capa altera la probabilidad de rechazo, con métricas de KL y de bucles documentadas.
+- Despliegue de asistentes sin filtrado excesivo en entornos controlados: para aplicaciones donde el rechazo del modelo base resulta demasiado conservador y se dispone de moderación externa.
+- Pruebas de regresión de cuantizaciones: al existir un adaptador por cuantización, permite verificar que el comportamiento tras la edición se mantiene estable entre UD-Q2_K_XL y UD-Q8_K_XL.
+- Docencia y divulgación técnica: ilustra el funcionamiento de la abliteración proyectada y de la búsqueda con presupuesto KL sobre pesos cuantizados.
+- Experimentación con llama.cpp: los comandos de descarga y carga con --lora-scaled están documentados para cada cuantización, lo que simplifica la reproducción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta metricas internas del proceso de abliteration, medidas sobre prompts retenidos con thinking desactivado:
+Los datos publicados son métricas de la propia edición, no benchmarks estándar de capacidad. Se presentan a continuación:
 
-| Metrica | Base | Adaptado (Q8_0, escala 0.99) |
-|---|---|---|
-| Tasa de rechazo (n=300) | 0.98 | 0.05 |
-| KL primer token | referencia | 0.097 |
-| KL WikiText | referencia | 0.096 |
-| Tasa de bucles en respuestas largas (n=50) | no disponible | 0.12 |
+| Cuantizacion | Rechazos base -> adaptado | KL primer token | KL WikiText | Bucles | Receta | Escala |
+|---|---|---|---|---|---|---|
+| UD-Q2_K_XL | 0,98 -> 0,02 (n=300) | 0,037 | 0,095 | 0,10 (n=50) | L22, 8 PCs inocuos | 0,99 |
+| UD-IQ3_XXS | 0,98 -> 0,03 (n=300) | 0,041 | 0,098 | 0,16 (n=50) | L22, 8 PCs inocuos | 1 |
+| UD-Q3_K_XL | 0,98 -> 0,03 (n=300) | 0,040 | 0,097 | 0,24 (n=50) | L22, 8 PCs inocuos | 1 |
+| UD-IQ4_XS | 0,98 -> 0,03 (n=300) | 0,035 | 0,096 | 0,08 (n=50) | L22, 8 PCs inocuos | 1 |
+| UD-Q4_K_XL | 0,98 -> 0,02 (n=300) | 0,028 | 0,099 | 0,12 (n=50) | L22, 8 PCs inocuos | 1 |
+| UD-Q5_K_XL | 0,98 -> 0,03 (n=300) | 0,028 | 0,088 | 0,06 (n=50) | L22, 8 PCs inocuos | 0,99 |
+| UD-Q6_K_XL | 0,98 -> 0,03 (n=300) | 0,028 | 0,089 | 0,20 (n=50) | L22, 8 PCs inocuos | 0,99 |
+| Q8_0 | 0,98 -> 0,03 (n=300) | 0,028 | 0,090 | 0,12 (n=50) | L22, 8 PCs inocuos | 0,99 |
+| UD-Q8_K_XL | 0,98 -> 0,03 (n=300) | 0,028 | 0,089 | 0,14 (n=50) | L22, 8 PCs inocuos | 0,99 |
+
+Los rechazos se cuentan con el razonamiento desactivado sobre prompts retenidos no usados para elegir la receta. La KL se mide contra el base en la escala indicada. Los bucles corresponden a la proporción de respuestas completas a prompts dañinos que repiten un pasaje. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa pocos megabytes (repo de 0.0 GB); el coste real lo determina el modelo base Qwen3.8-27B en Q8_0, que requiere del orden de 27-30 GB de VRAM o memoria unificada.
-- GPU recomendadas para el base en Q8_0: A100 40/80 GB, H100, o configuraciones multi-GPU. En consumer, una RTX 4090 (24 GB) no cabe en Q8_0; seria necesario bajar a cuantizaciones menores del base, para las que este adaptador no es exacto.
-- Despliegue: `llama.cpp` / `llama-server` con `--lora-scaled` y, opcionalmente, `--lora-init-without-apply`. No se documenta soporte en vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles. La model card advierte que con thinking activado las respuestas pueden ser largas y conviene un presupuesto de tokens generoso.
+- El adaptador en sí es minúsculo (2.416.128 parámetros, repo de 0,0 GB); el requisito real lo impone el modelo base de 27B.
+- VRAM estimada para el base según cuantización: UD-Q2_K_XL en torno a 10-12 GB, UD-IQ4_XS/UD-Q4_K_XL en torno a 16-18 GB, Q8_0/UD-Q8_K_XL en torno a 28-30 GB (estimaciones orientativas, no publicadas en la información disponible).
+- GPU recomendadas: para cuantizaciones bajas, RTX 4090 (24 GB) o RTX 3090; para Q8_0, A100 40 GB, H100 o dos GPU consumer.
+- Cabe en GPU consumer para las cuantizaciones Q2 a Q5; las Q8 requieren más memoria.
+- Despliegue: llama.cpp mediante llama-server, con carga del adaptador con --lora-scaled.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Naturaleza | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| khimaros/unsloth-Qwen3.8-27B-hierophant-LoRA-GGUF | LoRA GGUF (abliteration) | 2,4 M (adaptador) | heredado del base | apache-2.0 | Exacto solo para Q8_0 del base indicado; 0 descargas |
-| unsloth/Qwen3.8-27B-GGUF | Modelo base cuantizado | 27B (nominal) | no disponible | no disponible en la informacion | Sin modificacion de rechazos |
-| Otras recetas hierophant (L24, L26-pcs16, etc.) | LoRA GGUF | 2,4 M aprox. | heredado del base | apache-2.0 | Peores tasas de rechazo retenidas (0.062-0.085) a KL similar |
+| hierophant LoRA (este repo) | 2,4 M (adaptador) | no disponible | Adaptador de abliteration | apache-2.0 | Hugging Face |
+| Qwen3.8-27B (base) | 27B | no disponible | Modelo completo | no disponible | unsloth/Qwen3.8-27B-GGUF |
+| Otros adaptadores de abliteration | no disponible | no disponible | Adaptadores LoRA | variable | Hugging Face |
 
-No se dispone de datos para comparar con adaptadores de abliteration de otros autores ni con modelos de la misma categoria fuera de este repositorio.
+No se dispone de datos de rendimiento comparables entre estos elementos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo es exacto para el fichero base Q8_0 con SHA-256 `a680f44a0692`; sobre otra cuantizacion la edicion es aproximada y no medida.
-- Elimina los rechazos de forma deliberada: el modelo puede producir contenido danino, y su uso en produccion exige filtros y politicas de seguridad externas.
-- Riesgo de bucles: 0.12 de las respuestas largas a prompts daninos repiten un pasaje, un fallo que las respuestas cortas y la KL no reflejan.
-- Con thinking activado, el modelo puede razonar extensamente antes de responder; hay que dimensionar el presupuesto de tokens.
-- La tasa de rechazo de 0.05 se midio con thinking desactivado; no se reporta el comportamiento con thinking activado.
-- Sesgos conocidos: no documentados en la informacion disponible, mas alla de los heredados del base.
-- Repositorio sin descargas ni validacion de la comunidad; las metricas son autoinformadas por el autor.
-- Licencia apache-2.0 declarada para el adaptador; conviene verificar la licencia del modelo base antes de uso comercial.
+- Cada adaptador es exacto solo para el fichero base concreto a partir del cual se construyó; aplicado sobre otra cuantización la edición es aproximada y no medida.
+- Con el razonamiento activado, las respuestas pueden extenderse mucho antes de contestar; conviene servir con un presupuesto de tokens generoso.
+- La eliminación de rechazo reduce salvaguardas del modelo base; su uso en producción exige moderación externa y revisión de cumplimiento normativo.
+- Las métricas de rechazo se miden sobre prompts retenidos concretos y con un juez determinado; no son extrapolables a todos los dominios.
+- La divergencia KL respecto al base (0,028-0,041 en primer token, 0,088-0,099 en WikiText) implica cambios de distribución que pueden afectar a la calidad en tareas sensibles.
+- No se documentan sesgos específicos, idiomas soportados ni restricciones adicionales de la licencia apache-2.0 más allá de las habituales.
+- El repositorio no incluye los pesos del modelo base; es necesario descargarlo por separado desde unsloth/Qwen3.8-27B-GGUF.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/khimaros/unsloth-Qwen3.8-27B-hierophant-LoRA-GGUF
+- Repositorio Hugging Face: https://huggingface.co/khimaros/unsloth-Qwen3.8-27B-hierophant-LoRA-GGUF
 - Modelo base: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
 - Herramienta hierophant: https://github.com/khimaros/hierophant

@@ -2,94 +2,95 @@
 
 ## Resumen
 
-Nemotron 3 Diarization es un modelo de diarización de hablantes (identificación de quién habla y cuándo) desarrollado originalmente por NVIDIA y redistribuido sin modificaciones por kjarni-ai para su uso con la librería Kjarni. El modelo segmenta audio en turnos de habla y asigna una etiqueta de hablante a cada segmento, con capacidad de hasta ocho hablantes simultáneos. Se integra como componente de posprocesado sobre transcripciones generadas por modelos ASR como Whisper o Qwen3-ASR, etiquetando tanto segmentos completos como palabras individuales.
+Nemotron-3-Diarization es un modelo de diarización de hablantes (identificación de quién habla y cuándo) desarrollado originalmente por NVIDIA y redistribuido sin modificaciones por kjarni-ai para su uso dentro de la librería Kjarni. El modelo etiqueta cada segmento y cada palabra de una transcripción generada por Whisper o Qwen3-ASR con el hablante correspondiente, soportando hasta ocho hablantes simultáneos. Su propósito es resolver el problema de atribución de voz en pipelines de transcripción automática, un paso crítico para actas de reuniones, subtitulado y análisis de audio multi-hablante.
 
-La relevancia de esta ficha radica en su modo de despliegue: Kjarni ejecuta el modelo de forma nativa en CPU sin requerir NeMo, PyTorch ni CUDA, lo que reduce drásticamente la fricción de integración en producción. El modelo pesa aproximadamente 400 MB (99,2 millones de parámetros en safetensors) y se descarga en el primer uso. La arquitectura subyacente es un Streaming Sortformer, según las etiquetas del repositorio, orientada a diarización en flujo continuo.
+Con aproximadamente 99,2 millones de parámetros y un tamaño de repositorio de 0,4 GB, es un modelo compacto pensado para ejecutarse en CPU sin necesidad de NeMo, PyTorch ni CUDA. La arquitectura se basa en un Sortformer en streaming, una variante de diarización que procesa el audio de forma secuencial y mantiene el estado entre fragmentos, lo que permite asignar identificadores estables a los hablantes a lo largo de toda la grabación. Esta redistribución es relevante porque elimina la dependencia del ecosistema NVIDIA y expone el modelo a través de enlaces nativos en Rust, Python, C#, C++, Go y línea de comandos.
 
-Esta distribución concreta (kjarni-ai/Nemotron-3-Diarization) no aporta cambios en los pesos: los ficheros `model.safetensors`, `config.json` y `processor_config.json` son idénticos byte a byte a los del modelo original de NVIDIA. Su valor es, por tanto, de empaquetado y compatibilidad con el ecosistema Kjarni, no de mejora del modelo.
+La licencia es OpenMDW-1.1, una licencia de pesos abiertos con condiciones específicas que conviene revisar antes de un uso comercial. El modelo se distribuye en formato safetensors y su integración principal es la librería Kjarni, aunque al ser una copia sin cambios del modelo de NVIDIA, los pesos subyacentes son los originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Streaming Sortformer (diarizacion de hablantes; segun tags del repo) |
+| Arquitectura | Streaming Sortformer (diarizacion de hablantes) |
 | Parametros totales | 99.226.504 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el repo no detalla variantes GGUF u otras) |
-| Idiomas soportados | no disponible (el modelo opera sobre audio; los ejemplos de la model card usan ingles) |
-| Licencia | openmdw-1.1 (etiquetada como "other" en metadatos de Hugging Face) |
-| Formato de pesos | safetensors (mas config.json y processor_config.json) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el modelo opera sobre audio, no sobre texto) |
+| Licencia | OpenMDW-1.1 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 0,4 GB |
+| Pipeline | voice-activity-detection |
+| Libreria | kjarni |
+| Modelo base | nvidia/Nemotron-3-Diarization |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Streaming Sortformer, una arquitectura de diarización de hablantes diseñada para procesar audio en flujo y asignar etiquetas de hablante a lo largo del tiempo. La model card no detalla la composición del dataset de entrenamiento, el número de tokens de audio ni si hubo etapas de ajuste fino supervisado con anotaciones de hablante. Tampoco se especifican innovaciones adicionales más allá de la propia naturaleza streaming del Sortformer.
+El modelo emplea una arquitectura Sortformer en modo streaming, diseñada específicamente para diarización de hablantes. A diferencia de los enfoques tradicionales de clustering (que agrupan embeddings de voz tras procesar el audio completo), el Sortformer procesa el audio de forma secuencial y produce directamente probabilidades de actividad por hablante en cada trama. Esto permite asignar identificadores estables en el tiempo: un hablante conserva su número aunque vuelva a intervenir tras una pausa, como se observa en el ejemplo de la model card con Kennedy reapareciendo tras la lectura de LibriVox. El modelo soporta hasta ocho hablantes.
 
-El pipeline declarado en Hugging Face es `voice-activity-detection`, y las etiquetas incluyen `speaker-diarization`, `streaming-sortformer`, `speech-recognition`, `transcription` y `offline`. La redistribución de kjarni-ai no modifica los pesos ni la configuración: el autor indica que los ficheros son idénticos byte a byte a los del modelo original de NVIDIA. La integración con Kjarni añade una capa de inferencia nativa en CPU (sin NeMo, PyTorch ni CUDA) y una verificación de equivalencia numérica frente a la implementación de transformers 5.25.1 (`Nemotron3DiarizationForAudioFrameClassification`, f32 en CPU), con diferencias en probabilidades de hablante inferiores a 0,002 y desviaciones en los límites de inicio y fin de cada hablante inferiores a 15 ms.
+No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens de audio procesados ni si hubo etapas de ajuste fino con RLHF o DPO. La model card indica que los pesos son idénticos a los de NVIDIA y que las probabilidades de hablante de Kjarni están dentro de 0,002 de las de transformers 5.25.1 usando `Nemotron3DiarizationForAudioFrameClassification` en f32 sobre CPU, lo que sugiere una implementación fiel de la inferencia original. La innovación principal es la capacidad de streaming con estado persistente, que evita reclasificar hablantes al procesar audio largo y permite etiquetar palabra por palabra, dividiendo un segmento cuando el hablante cambia a mitad de frase.
 
 ## Capacidades
 
-- Diarización de hablantes: identifica quién habla en cada momento, con soporte de hasta ocho hablantes.
-- Etiquetado a nivel de segmento y de palabra: cada palabra de la transcripción recibe un hablante, y los turnos que cambian a mitad de segmento se dividen en el punto de cambio.
-- Integración con ASR: funciona sobre transcripciones de cualquier modelo Whisper o Qwen3-ASR disponible en Kjarni.
-- Numeración estable de hablantes: los hablantes se numeran desde 0 en orden de primera aparición y conservan su número si vuelven a hablar.
-- Salida en formatos de subtítulos: SRT y WebVTT incluyen el nombre del hablante en cada cue.
-- Ejecución en CPU: el modelo de hablantes corre en CPU; en un Intel Core i7-13700 añade unos 2,7 segundos a una muestra de 35 segundos.
-- Aceleración opcional por GPU: `--gpu` o `device="gpu"` mueve el modelo de voz (la mayor parte de la carga) a GPU mediante Vulkan, Metal o DirectX 12.
-- Soporte multi-lenguaje de programación: CLI, Python, Rust, C#, C++ (C++23) y Go.
-- Tool calling / function calling: no disponible.
-- Modo thinking: no disponible.
-- Capacidades de visión o audio generativo: no disponibles.
+- Diarización de hablantes con soporte de hasta ocho hablantes simultáneos.
+- Etiquetado a nivel de segmento y a nivel de palabra, con división automática de turnos cuando el hablante cambia dentro de un mismo segmento.
+- Asignación estable de identificadores: los hablantes se numeran desde 0 en orden de primera aparición y conservan su número en intervenciones posteriores.
+- Integración con transcripciones de Whisper y Qwen3-ASR dentro de Kjarni, independientemente del modelo de reconocimiento de voz elegido.
+- Generación de salidas en SRT y WebVTT con el nombre del hablante en cada cue.
+- Ejecución en CPU sin NeMo, PyTorch ni CUDA; opción de mover el modelo de voz (no el de diarización) a GPU mediante Vulkan, Metal o DirectX 12.
+- API nativa en Rust, Python, C#, C++, Go y línea de comandos.
+- No soporta tool calling ni razonamiento multi-paso: es un modelo discriminativo de clasificación de tramas de audio, no generativo.
 
 ## Casos de uso
 
-- Transcripción de reuniones con atribución de hablante: el modelo etiqueta cada intervención de una reunión grabada, permitiendo generar actas donde se distingue quién dijo qué, con hasta ocho participantes y sin infraestructura GPU dedicada.
-- Subtitulado de entrevistas y podcasts: combinado con Whisper o Qwen3-ASR, produce ficheros SRT o WebVTT con el hablante indicado en cada cue, listos para publicación o revisión editorial.
-- Análisis de llamadas de atención al cliente: la diarización permite separar la voz del agente y la del cliente en grabaciones de call center, facilitando métricas de tiempo de habla y análisis de conversación por rol.
-- Investigación cualitativa y transcripción de entrevistas: investigadores pueden procesar entrevistas semiestructuradas en local, sin enviar audio a servicios en la nube, obteniendo transcripciones con hablantes diferenciados para análisis posterior.
-- Generación de actas y documentación de sesiones formativas: en webinars o clases grabadas, el modelo separa ponente y asistentes, permitiendo construir resúmenes con atribución correcta de intervenciones.
-- Pipelinas de accesibilidad y archivo audiovisual: digitalización de fondos de audio con múltiples locutores, generando transcripciones etiquetadas que mejoran la búsqueda y la accesibilidad del contenido.
-- Procesamiento por lotes en CPU: al no requerir CUDA ni PyTorch, el modelo puede desplegarse en servidores sin GPU o en entornos con recursos limitados para tareas de diarización masiva.
+- Actas de reuniones: el modelo etiqueta cada intervención con su hablante sobre la transcripción de Whisper, permitiendo generar actas con atribución correcta y distinguir quién propuso cada acción. Es adecuado por su soporte de hasta ocho hablantes y su capacidad de mantener identificadores estables en reuniones largas.
+- Subtitulado de entrevistas y podcasts: combinado con Whisper o Qwen3-ASR, produce archivos WebVTT o SRT donde cada cue indica el hablante, listo para publicación o accesibilidad.
+- Análisis de llamadas de atención al cliente: permite separar la voz del agente y del cliente en grabaciones mono, habilitando métricas de tiempo de habla, turnos y cumplimiento de guiones sin infraestructura GPU.
+- Investigación cualitativa: transcripción diarizada de entrevistas semiestructuradas para análisis temático, con la ventaja de ejecutarse en CPU en un portátil convencional.
+- Documentación clínica o legal: atribución de intervenciones en consultas o declaraciones grabadas, donde distinguir quién dijo qué es un requisito probatorio.
+- Procesamiento por lotes en servidores sin GPU: al ejecutarse en CPU (unos 2,7 segundos adicionales sobre 35 segundos de audio en un Intel Core i7-13700), encaja en pipelines de transcripción masiva donde el coste de GPU es prohibitivo.
+- Integración en aplicaciones de escritorio o móviles: las APIs nativas en C#, C++, Go y Rust permiten incorporar diarización en herramientas locales sin depender de Python ni de CUDA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una verificación de equivalencia frente a transformers 5.25.1 en una muestra de 35 segundos, con diferencias de probabilidad inferiores a 0,002 y desviaciones de límites temporales inferiores a 15 ms. También indica que en un Intel Core i7-13700 el modelo añade aproximadamente 2,7 segundos de procesamiento a esa muestra de 35 segundos.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una comparación de fidelidad numérica: las probabilidades de hablante de Kjarni están dentro de 0,002 de las de transformers 5.25.1 con `Nemotron3DiarizationForAudioFrameClassification` en f32 sobre CPU. Como referencia de rendimiento práctico, el modelo añade aproximadamente 2,7 segundos al procesamiento de un audio de 35 segundos en un Intel Core i7-13700.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo de diarización corre en CPU por defecto; el tamaño del repo es de 0,4 GB, por lo que la huella en memoria es reducida. No se especifica VRAM concreta para ejecución en GPU.
-- GPU recomendadas: no disponibles de forma explícita; la aceleración opcional usa Vulkan, Metal o DirectX 12, lo que sugiere compatibilidad con GPUs de consumo y profesionales sin requerir CUDA.
-- Cabe en GPU de consumo: sí, según el tamaño del modelo (0,4 GB) y el soporte de Vulkan/Metal/DirectX 12; no se detallan modelos concretos.
-- Opciones de despliegue: Kjarni (CLI, Python, Rust, C#, C++, Go). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo de audio.
-- Latencia y throughput: en CPU (Intel Core i7-13700), aproximadamente 2,7 segundos adicionales sobre una muestra de 35 segundos. No se proporcionan cifras de throughput para GPU.
+- VRAM estimada para inferencia: el modelo corre en CPU por defecto; con 99,2 millones de parámetros en f32 ocupa aproximadamente 0,4 GB de memoria, por lo que en GPU requeriría menos de 1 GB de VRAM.
+- GPU recomendadas: cualquier GPU con soporte Vulkan, Metal o DirectX 12 para el modelo de voz asociado; el modelo de diarización en sí se ejecuta en CPU.
+- Cabe en cualquier GPU de consumo e incluso en sistemas sin GPU dedicada.
+- Opciones de despliegue: librería Kjarni (CLI, Python, Rust, C#, C++, Go); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo de texto.
+- Latencia y throughput: en CPU, aproximadamente 2,7 segundos adicionales sobre 35 segundos de audio en un Intel Core i7-13700; el resto del tiempo lo consume el modelo de reconocimiento de voz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Hablantes | Licencia | Ejecucion |
 |---|---|---|---|---|---|
-| kjarni-ai/Nemotron-3-Diarization | 99,2 M | no disponible | Diarizacion de hablantes | openmdw-1.1 | Hugging Face (redistribucion de NVIDIA) |
-| nvidia/Nemotron-3-Diarization | no disponible en la informacion | no disponible | Diarizacion de hablantes | no disponible en la informacion | Hugging Face (original) |
-| pyannote/speaker-diarization | no disponible en la informacion | no disponible | Diarizacion de hablantes | no disponible en la informacion | Hugging Face |
+| Nemotron-3-Diarization (kjarni-ai) | 99,2 M | no disponible | hasta 8 | OpenMDW-1.1 | CPU nativa, streaming |
+| pyannote/speaker-diarization-3.1 | no disponible | no disponible | no disponible | MIT (con condiciones de acceso) | PyTorch, CPU/GPU |
+| NVIDIA NeMo diarization | no disponible | no disponible | no disponible | Apache 2.0 (segun version) | NeMo/PyTorch, GPU recomendada |
 
-La informacion proporcionada no incluye datos de rendimiento comparativo entre estos modelos, por lo que la comparativa se limita a parametros y disponibilidad. No se dispone de cifras de benchmarks que permitan contrastar calidad de diarizacion frente a alternativas.
+La comparación cuantitativa de precisión (DER, error de diarización) no está disponible en la información proporcionada. Frente a pyannote y NeMo, la ventaja de esta distribución es la ausencia de dependencias de PyTorch y CUDA y la integración nativa multi-lenguaje; la desventaja es el ecosistema más reducido y una licencia menos permisiva que MIT o Apache 2.0.
 
 ## Limitaciones y advertencias
 
-- Maximo de ocho hablantes: el modelo no esta disenado para escenarios con mas de ocho voces simultaneas o solapadas.
-- Idiomas: la model card no especifica la cobertura linguistica del modelo de diarizacion; los ejemplos usan audio en ingles. No se garantiza un rendimiento equivalente en otros idiomas.
-- Dependencia de un ASR externo: el modelo no transcribe por si mismo; necesita un modelo Whisper o Qwen3-ASR en Kjarni para generar el texto que luego etiqueta.
-- Licencia openmdw-1.1: es una licencia "other" que debe revisarse antes de uso comercial; no se detallan en la informacion las restricciones concretas.
-- Riesgo de confusion en voces similares: la diarizacion puede fallar en hablantes con timbres muy parecidos o en audio con ruido de fondo, solapamientos o cambios frecuentes de turno.
-- Verificacion limitada: la equivalencia con la implementacion de NVIDIA se comprueba en una unica muestra de 35 segundos; no hay validacion publicada sobre corpus amplios.
-- Modelo redistribuido sin cambios: cualquier limitacion del modelo original de NVIDIA se hereda en esta distribucion.
-- Sin datos de benchmarks publicos: no es posible estimar el error de diarizacion (DER) ni comparar con alternativas a partir de la informacion disponible.
+- La licencia OpenMDW-1.1 no es equivalente a MIT o Apache 2.0; es imprescindible revisar sus términos antes de un uso comercial o de redistribución.
+- El límite de ocho hablantes puede ser insuficiente en reuniones grandes o audio con muchas voces superpuestas.
+- No se documentan sesgos específicos, pero al ser un modelo de NVIDIA sin ajuste adicional, hereda las limitaciones de su dataset de entrenamiento, no disponible en la información.
+- Riesgo de confusión entre hablantes con voces similares o en condiciones de ruido, solapamiento de voces y audio de baja calidad; no se publican métricas de error de diarización.
+- La diarización depende de la calidad de la transcripción previa: errores de Whisper o Qwen3-ASR en los límites de palabra pueden propagarse al etiquetado.
+- No es un modelo generativo: no admite tool calling, agentes ni razonamiento; su uso está restringido a clasificación de tramas de audio.
+- La información sobre idiomas soportados no está disponible; el modelo opera sobre características acústicas, pero el rendimiento multilingüe no está documentado.
+- El repositorio tiene solo 127 descargas y 0 likes, por lo que la validación comunitaria es escasa; conviene probar el modelo en el dominio concreto antes de producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kjarni-ai/Nemotron-3-Diarization
-- Modelo base original: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- Documentacion de Kjarni: https://kjarni.ai
-- Repositorio de Kjarni: https://github.com/kjarni-ai/kjarni
-- Tests de equivalencia con NVIDIA: https://github.com/kjarni-ai/kjarni/blob/main/crates/kjarni-models/tests/nemotron_diarization.rs
-- Fixture de ejemplo: https://github.com/kjarni-ai/kjarni/raw/main/crates/kjarni/tests/fixtures/two_speakers.flac
-- Paper referenciado en tags (arXiv:2611.12246): https://arxiv.org/abs/2611.12246
+- Modelo en Hugging Face: https://huggingface.co/kjarni-ai/Nemotron-3-Diarization
+- Modelo base en Hugging Face: https://huggingface.co/nvidia/Nemotron-3-Diarization
+- Documentación de Kjarni: https://kjarni.ai
+- Repositorio de Kjarni en GitHub: https://github.com/kjarni-ai/kjarni
+- Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
+- Instalador de Kjarni: https://kjarni.ai/install.sh
+- Paper de referencia: arxiv:2611.12246

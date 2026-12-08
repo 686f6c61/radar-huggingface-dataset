@@ -12,6 +12,7 @@
   "library": null,
   "languages": [],
   "tags": [
+    "coreai",
     "aether",
     "core-ai",
     "apple",
@@ -19,12 +20,12 @@
     "ios",
     "text-generation",
     "base_model:microsoft/Phi-4-mini-instruct",
-    "base_model:finetune:microsoft/Phi-4-mini-instruct",
+    "base_model:quantized:microsoft/Phi-4-mini-instruct",
     "license:mit",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 7,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

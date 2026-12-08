@@ -56,6 +56,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "WMT24++ Translation (9 pairs, 100% zero-leakage)",
+      "dataset": "WMT24++ (all 6 UN + ja,ko,id,de)",
+      "metric": "sacrebleu chrF++",
+      "value": 48.07
+    },
+    {
+      "task": "WMT24++ Translation (9 pairs, 100% zero-leakage)",
+      "dataset": "WMT24++ (all 6 UN + ja,ko,id,de)",
+      "metric": "Unbabel/wmt22-comet-da",
+      "value": 0.8324
+    },
+    {
+      "task": "Technical Markdown Translation",
+      "dataset": "Basalt README Technical Docs (ja, ko, id, ru)",
+      "metric": "chrF++",
+      "value": 81.86
+    },
+    {
+      "task": "Technical Markdown Translation",
+      "dataset": "Basalt README Technical Docs (ja, ko, id, ru)",
+      "metric": "Technical Fidelity (%)",
+      "value": 99.2
+    }
+  ],
   "sources": []
 }

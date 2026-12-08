@@ -5,7 +5,7 @@
   "author": "nokeepai",
   "url": "https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound-LoRA",
   "created_at": "2026-12-05T15:57:20.000Z",
-  "updated_at": "2026-12-07T14:07:48.000Z",
+  "updated_at": "2026-12-07T18:56:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

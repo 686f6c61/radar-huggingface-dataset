@@ -58,302 +58,302 @@
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Accuracy@1",
-      "value": 0.02
+      "metric": "Meanmaxsim Accuracy@1",
+      "value": 0.38
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Accuracy@3",
-      "value": 0.02
+      "metric": "Meanmaxsim Accuracy@3",
+      "value": 0.64
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Accuracy@5",
-      "value": 0.02
+      "metric": "Meanmaxsim Accuracy@5",
+      "value": 0.78
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Accuracy@10",
-      "value": 0.02
+      "metric": "Meanmaxsim Accuracy@10",
+      "value": 0.84
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Precision@1",
-      "value": 0.02
+      "metric": "Meanmaxsim Precision@1",
+      "value": 0.38
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Precision@3",
-      "value": 0.006666666666666666
+      "metric": "Meanmaxsim Precision@3",
+      "value": 0.21333333333333335
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Precision@5",
-      "value": 0.004
+      "metric": "Meanmaxsim Precision@5",
+      "value": 0.15600000000000003
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Precision@10",
-      "value": 0.002
+      "metric": "Meanmaxsim Precision@10",
+      "value": 0.08399999999999999
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Recall@1",
-      "value": 0.02
+      "metric": "Meanmaxsim Recall@1",
+      "value": 0.38
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Recall@3",
-      "value": 0.02
+      "metric": "Meanmaxsim Recall@3",
+      "value": 0.64
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Recall@5",
-      "value": 0.02
+      "metric": "Meanmaxsim Recall@5",
+      "value": 0.78
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Recall@10",
-      "value": 0.02
+      "metric": "Meanmaxsim Recall@10",
+      "value": 0.84
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Ndcg@10",
-      "value": 0.02
+      "metric": "Meanmaxsim Ndcg@10",
+      "value": 0.6145282991542174
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Mrr@10",
-      "value": 0.02
+      "metric": "Meanmaxsim Mrr@10",
+      "value": 0.5417460317460316
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Map@100",
-      "value": 0.023625264129580346
+      "metric": "Meanmaxsim Map@100",
+      "value": 0.5511297617415265
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Accuracy@1",
-      "value": 0.02
+      "metric": "Meanmaxsim Accuracy@1",
+      "value": 0.38
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Accuracy@3",
-      "value": 0.02
+      "metric": "Meanmaxsim Accuracy@3",
+      "value": 0.64
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Accuracy@5",
-      "value": 0.02
+      "metric": "Meanmaxsim Accuracy@5",
+      "value": 0.78
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Accuracy@10",
-      "value": 0.02
+      "metric": "Meanmaxsim Accuracy@10",
+      "value": 0.84
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Precision@1",
-      "value": 0.02
+      "metric": "Meanmaxsim Precision@1",
+      "value": 0.38
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Precision@3",
-      "value": 0.006666666666666666
+      "metric": "Meanmaxsim Precision@3",
+      "value": 0.21333333333333335
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Precision@5",
-      "value": 0.004
+      "metric": "Meanmaxsim Precision@5",
+      "value": 0.15600000000000003
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Precision@10",
-      "value": 0.002
+      "metric": "Meanmaxsim Precision@10",
+      "value": 0.08399999999999999
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Recall@1",
-      "value": 0.02
+      "metric": "Meanmaxsim Recall@1",
+      "value": 0.38
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Recall@3",
-      "value": 0.02
+      "metric": "Meanmaxsim Recall@3",
+      "value": 0.64
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Recall@5",
-      "value": 0.02
+      "metric": "Meanmaxsim Recall@5",
+      "value": 0.78
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Recall@10",
-      "value": 0.02
+      "metric": "Meanmaxsim Recall@10",
+      "value": 0.84
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Ndcg@10",
-      "value": 0.02
+      "metric": "Meanmaxsim Ndcg@10",
+      "value": 0.6145282991542174
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Mrr@10",
-      "value": 0.02
+      "metric": "Meanmaxsim Mrr@10",
+      "value": 0.5417460317460316
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoMSMARCO",
-      "metric": "Maxsim Map@100",
-      "value": 0.023625264129580346
+      "metric": "Meanmaxsim Map@100",
+      "value": 0.5511297617415265
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Accuracy@1",
-      "value": 0
+      "metric": "Meanmaxsim Accuracy@1",
+      "value": 0.48
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Accuracy@3",
-      "value": 0
+      "metric": "Meanmaxsim Accuracy@3",
+      "value": 0.66
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Accuracy@5",
-      "value": 0
+      "metric": "Meanmaxsim Accuracy@5",
+      "value": 0.72
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Accuracy@10",
-      "value": 0
+      "metric": "Meanmaxsim Accuracy@10",
+      "value": 0.76
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Precision@1",
-      "value": 0
+      "metric": "Meanmaxsim Precision@1",
+      "value": 0.48
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Precision@3",
-      "value": 0
+      "metric": "Meanmaxsim Precision@3",
+      "value": 0.22
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Precision@5",
-      "value": 0
+      "metric": "Meanmaxsim Precision@5",
+      "value": 0.15200000000000002
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Precision@10",
-      "value": 0
+      "metric": "Meanmaxsim Precision@10",
+      "value": 0.08
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Recall@1",
-      "value": 0
+      "metric": "Meanmaxsim Recall@1",
+      "value": 0.45
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Recall@3",
-      "value": 0
+      "metric": "Meanmaxsim Recall@3",
+      "value": 0.61
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Recall@5",
-      "value": 0
+      "metric": "Meanmaxsim Recall@5",
+      "value": 0.68
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Recall@10",
-      "value": 0
+      "metric": "Meanmaxsim Recall@10",
+      "value": 0.72
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Ndcg@10",
-      "value": 0
+      "metric": "Meanmaxsim Ndcg@10",
+      "value": 0.5964892838227769
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Mrr@10",
-      "value": 0
+      "metric": "Meanmaxsim Mrr@10",
+      "value": 0.5757460317460317
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Map@100",
-      "value": 0.0016666666666666666
+      "metric": "Meanmaxsim Map@100",
+      "value": 0.5553328992971047
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Accuracy@1",
-      "value": 0
+      "metric": "Meanmaxsim Accuracy@1",
+      "value": 0.48
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Accuracy@3",
-      "value": 0
+      "metric": "Meanmaxsim Accuracy@3",
+      "value": 0.66
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Accuracy@5",
-      "value": 0
+      "metric": "Meanmaxsim Accuracy@5",
+      "value": 0.72
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Accuracy@10",
-      "value": 0
+      "metric": "Meanmaxsim Accuracy@10",
+      "value": 0.76
     },
     {
       "task": "Multi Vector Information Retrieval",
       "dataset": "NanoNQ",
-      "metric": "Maxsim Precision@1",
-      "value": 0
+      "metric": "Meanmaxsim Precision@1",
+      "value": 0.48
     }
   ],
   "sources": []

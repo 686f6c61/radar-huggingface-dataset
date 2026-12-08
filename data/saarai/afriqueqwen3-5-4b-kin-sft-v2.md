@@ -2,101 +2,87 @@
 
 ## Resumen
 
-AfriqueQwen3.5-4B-kin-sft-v2 es un ajuste fino supervisado de parametros completos (full fine-tuning) del modelo McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1, orientado a mejorar el rendimiento en kinyarwanda (idioma `rw`). Lo desarrolla SaarAI y se entrena con LLaMA-Factory sobre el dataset `SaarAI/kin-post-training-v2`, con 715.447 filas de entrenamiento y 2.000 de validacion. El modelo hereda la arquitectura Qwen3.5 (tag `qwen3_5`) del modelo base y conserva su naturaleza multimodal image-text-to-text, aunque la ficha se centra en generacion de texto conversacional.
+AfriqueQwen3.5-4B-kin-sft-v2 es un ajuste fino supervisado (SFT) del modelo McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1, desarrollado por SaarAI con el objetivo de mejorar el rendimiento en kinyarwanda (codigo ISO `rw`). El modelo parte de la familia Qwen3.5 y conserva su naturaleza multimodal image-text-to-text, aunque el ajuste se ha orientado a generacion de texto conversacional. Cuenta con 4.539.265.536 parametros totales y se distribuye en formato safetensors bajo licencia CC-BY-4.0.
 
-El modelo resuelve el problema de la baja cobertura de idiomas de bajos recursos en los LLM: el kinyarwanda es un idioma con escasisimos recursos digitales y pocos modelos ajustados de forma especifica. Este SFT cubre tareas muy diversas (traduccion en<->kin, chat, seguimiento de instrucciones, generacion de codigo, NLI, analisis de sentimiento, clasificacion de intenciones, POS tagging, QA y NER) en un unico checkpoint, lo que lo hace util como modelo generalista para el idioma.
+El ajuste se ha realizado con Llama-Factory mediante full-finetune sobre el modelo base, que ya de por si es una variante multilingue (50 idiomas) de Qwen3.5-4B. El resultado es un modelo orientado a conversacion y generacion de texto en kinyarwanda e ingles, con compatibilidad con endpoints de inferencia. Su relevancia radica en cubrir un idioma de bajos recursos como el kinyarwanda dentro de un modelo de tamano contenido (4B), desplegable en hardware modesto.
 
-Con 4.539.265.536 parametros (aproximadamente 4,54B), licencia CC-BY-4.0 y pesos en safetensors, es un modelo de tamano medio que puede desplegarse en hardware de una sola GPU. No obstante, el autor lo marca explicitamente como experimental: no se han ejecutado benchmarks comparativos frente al modelo base.
+El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. El modelo registra 44 descargas y ningun "like" en el momento de la consulta, lo que sugiere una adopcion todavia muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5`); pipeline image-text-to-text en el modelo base |
-| Parametros totales | 4.539.265.536 (aprox. 4,54B) |
+| Arquitectura | Transformer basada en Qwen3.5 (tag `qwen3_5`), multimodal image-text-to-text en el modelo base |
+| Parametros totales | 4.539.265.536 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible como limite oficial; el entrenamiento uso cutoff de 4096 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16/safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | kinyarwanda (`rw`), ingles (`en`) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (repo de 9,1 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de parametros completos sobre el checkpoint instructivo McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1, que a su vez deriva de la familia Qwen3.5. La arquitectura es un transformer decoder-only de aproximadamente 4,54B parametros, con capacidades multimodales heredadas del modelo base (image-text-to-text), aunque el entrenamiento SFT se ha realizado sobre texto conversacional. No se dispone de informacion detallada sobre la composicion exacta de capas, atencion o mecanismos especificos de la arquitectura Qwen3.5 en la informacion proporcionada.
+El modelo hereda la arquitectura de Qwen3.5 en su variante de 4B parametros, tal como indica el tag `qwen3_5` y el pipeline declarado `image-text-to-text` en el modelo base. Se trata por tanto de una arquitectura transformer con capacidad multimodal de entrada (imagen y texto), aunque el ajuste realizado por SaarAI se etiqueta como `text-generation` y `conversational`, orientado a texto. No se dispone de informacion sobre el numero de capas, dimension oculta, mecanismo de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa.
 
-El entrenamiento se ejecuto en 1x H100 80GB con pesos en bf16 puro, AdamW de 8 bits, kernels Liger y sin DeepSpeed. Se uso la plantilla `qwen3_5_nothink`, longitud de corte de 4096 tokens y batches agrupados por longitud. Hiperparametros: learning rate 1e-5 con schedule coseno y 3% de warmup, batch 16 con acumulacion de gradiente x2 (batch efectivo 32), 1 epoch = 22.358 pasos, aproximadamente 9,9 horas. El dataset de entrenamiento fue el conjunto completo `SaarAI/kin-post-training-v2` (715.447 filas de train de 8 ficheros, sin muestreo; 2.000 filas de validacion muestreadas de 4.482). Las tareas mayoritarias son traduccion en<->kin (unas 433k filas), chat de codigo, chat, seguimiento de instrucciones y continuacion de texto; las menores incluyen NLI, sentimiento, clasificacion de intenciones/topicos/noticias, generacion de titulares y articulos, POS tagging, QA y NER. No se filtro por licencia de las fuentes (uso de investigacion).
-
-La loss de entrenamiento promedio del epoch fue 0,7770 (primeras 500 pasos: 1,199; ultimas 500: 0,726). La eval loss final sobre 2.000 filas de validacion fue 0,7329, con descenso monotono en cada evaluacion (cada 2.500 pasos) y estabilizacion a partir del paso 17.500. El autor no reporta senales de overfitting y publica los pesos del paso final, que coincide con la menor eval loss.
+El entrenamiento consistio en un ajuste fino supervisado completo (full-finetune, no LoRA) mediante Llama-Factory sobre McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset SFT, ni si hubo etapas de RLHF o DPO posteriores. El modelo base ya incorpora instrucciones en 50 idiomas, por lo que este SFT actua como especializacion adicional en kinyarwanda.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno en kinyarwanda e ingles.
-- Traduccion bidireccional en<->kin (la tarea con mas volumen de entrenamiento, unas 433k filas).
-- Seguimiento de instrucciones (instruction following) y continuacion de texto.
-- Generacion de codigo y chat sobre codigo (code chat).
-- Razonamiento y respuesta a preguntas (QA).
-- Tareas de comprension: NLI, analisis de sentimiento, clasificacion de intenciones, topicos y noticias.
-- Etiquetado linguistico: POS tagging y reconocimiento de entidades nombradas (NER).
-- Generacion de titulares y articulos.
-- Capacidad multimodal image-text-to-text heredada del modelo base (no validada en esta ficha).
-- Plantilla de chat `qwen3_5_nothink` (modo sin razonamiento explicito).
+- Respuesta a instrucciones (modelo instruct afinado con SFT).
+- Capacidad multimodal heredada del modelo base (entrada image-text-to-text), aunque el pipeline declarado para este checkpoint es text-generation.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a `rw` y `en` segun los tags del repositorio.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Traduccion en<->kin en produccion: el modelo concentra el mayor volumen de entrenamiento en esta tarea (unas 433k filas), por lo que es adecuado para pipelines de traduccion automatica entre ingles y kinyarwanda en entornos editoriales, ONG o administracion publica.
-- Atencion al cliente en kinyarwanda: puede gestionar conversaciones multi-turno con contexto de hasta 4096 tokens (limite de entrenamiento) para responder consultas en `rw`, con la salvedad de que debe validarse la calidad antes de exponerlo a usuarios finales.
-- Asistente de codigo bilingue: el entrenamiento incluye code chat, lo que permite usarlo como asistente de programacion que explica o genera codigo en ingles y responde en kinyarwanda, util para formacion tecnica en la region.
-- Procesamiento de documentos y noticias: generacion de titulares y articulos junto con clasificacion de topicos y noticias permite construir pipelines de resumen y categorizacion de contenido en kinyarwanda.
-- Analisis de sentimiento e intenciones para moderacion o analisis de mercado: el modelo fue entrenado en clasificacion de sentimiento e intenciones, por lo que puede emplearse para etiquetar reseñas o mensajes en `rw`.
-- Extraccion de informacion estructurada: NER y POS tagging permiten usarlo como base para anotacion linguistica, construccion de corpus o extraccion de entidades en textos en kinyarwanda.
-- Investigacion linguistica y creacion de recursos: al ser un modelo abierto con licencia CC-BY-4.0 y pesos safetensors, sirve como punto de partida para nuevos ajustes o para evaluar el estado del arte en idiomas de bajos recursos.
+- Atencion al cliente en kinyarwanda: el modelo puede gestionar conversaciones multi-turno en kinyarwanda para soporte basico, aprovechando el ajuste SFT especifico sobre ese idioma y su naturaleza conversacional.
+- Traduccion asistida rw-en: util como motor de traduccion o post-edicion en flujos donde se requiera pasar contenido entre kinyarwanda e ingles, dado que ambos idiomas estan declarados.
+- Generacion de contenido local: redaccion de textos divulgativos, resumenes o materiales educativos en kinyarwanda para organizaciones que trabajan en Ruanda.
+- Asistentes conversacionales de bajo coste: al tener 4B parametros, puede desplegarse en infraestructura modesta para chatbots internos o prototipos.
+- Procesamiento de documentos con imagen y texto: al heredar la capacidad image-text-to-text del modelo base, podria emplearse para tareas de extraccion o descripcion de contenido visual con salida textual, aunque el ajuste se centra en texto.
+- Investigacion en PLN de bajos recursos: sirve como punto de partida o linea base para experimentos de ajuste fino en kinyarwanda y para comparar estrategias de SFT full-finetune frente a otras alternativas.
+- Moderacion o clasificacion de texto en rw: con prompting adecuado, puede usarse para tareas de etiquetado o filtrado de contenido en kinyarwanda.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ha ejecutado ninguna comparacion de benchmarks frente al modelo base. Los unicos datos de rendimiento son las losses de entrenamiento y validacion:
-
-| Metrica | Valor |
-|---|---|
-| Train loss (media del epoch) | 0,7770 |
-| Train loss, primeros 500 pasos (media) | 1,199 |
-| Train loss, ultimos 500 pasos (media) | 0,726 |
-| Eval loss final (2.000 filas) | 0,7329 |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 9-10 GB solo para pesos (4,54B parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica se recomienda 16-24 GB para contexto largo.
-- VRAM estimada en cuantizacion de 8 bits: unos 5-6 GB de pesos; en 4 bits: unos 3-4 GB de pesos (cuantizaciones no publicadas por el autor, requeriria conversion propia).
-- GPU recomendadas: H100 80GB o A100 80GB para entrenamiento o inferencia en bf16 con contexto completo; A100 40GB o L40S para inferencia comoda.
-- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas (RTX 4090, RTX 4080, RTX 3090) en bf16 con contexto moderado; en 8/4 bits cabria en GPUs de 8-12 GB.
-- Opciones de despliegue: transformers (soporte nativo, tal como indica el autor), y previsiblemente vLLM, TGI o llama.cpp/Ollama tras conversion a GGUF, aunque el autor no publica artefactos para estas herramientas.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 9-10 GB solo para pesos (4,54B parametros x 2 bytes), mas overhead de activaciones y KV cache.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 5-6 GB; en 4 bits: aproximadamente 3-4 GB (estimaciones teoricas, no confirmadas por el autor).
+- GPU recomendadas: A100 o H100 para despliegue de produccion en precision completa; RTX 4090 (24 GB) para fp16 con contexto moderado; RTX 3090/4080 para cuantizacion.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en cuantizacion, y en 24 GB en fp16.
+- Opciones de despliegue: transformers (libreria declarada), vLLM y TGI para serving; llama.cpp/Ollama requeririan conversion a GGUF, no publicada en el repo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| SaarAI/AfriqueQwen3.5-4B-kin-sft-v2 | 4,54B | 4096 (entrenamiento) | rw, en | CC-BY-4.0 | SFT especifico para kinyarwanda; sin benchmarks |
-| McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1 | no disponible | no disponible | 50 idiomas (segun nombre) | no disponible en la informacion | Modelo base; cobertura multilingue amplia |
-| Alternativas especificas para kinyarwanda | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| SaarAI/AfriqueQwen3.5-4B-kin-sft-v2 | 4,54B | no disponible | rw, en | CC-BY-4.0 | SFT full-finetune sobre AfriqueQwen3.5-4B |
+| McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1 | ~4B | no disponible | 50 idiomas | no disponible en esta ficha | Modelo base multilingue |
+| Qwen3.5-4B (familia original) | ~4B | no disponible | multilingue amplio | no disponible en esta ficha | Base de la que deriva la variante Afrique |
 
-No se dispone de informacion suficiente para comparar rendimiento numerico con alternativas de la misma categoria; el autor no ha publicado benchmarks.
+La comparativa con alternativas especificas de kinyarwanda no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como experimental por el autor: puede producir texto incorrecto o sesgado.
-- No se ha ejecutado ninguna comparacion de benchmarks frente al modelo base, por lo que la mejora real en kinyarwanda no esta cuantificada.
-- Riesgo de alucinacion inherente a los LLM de este tamano, agravado por la escasez de datos de calidad en kinyarwanda.
-- Sesgos potenciales derivados de los datasets de origen; el autor no filtro por licencia las fuentes (uso de investigacion), por lo que las licencias de los datasets subyacentes deben revisarse antes de cualquier uso comercial.
-- La licencia del modelo es CC-BY-4.0, pero las licencias de los datos de entrenamiento no estan filtradas: esto puede limitar el uso comercial aunque la licencia del checkpoint lo permita.
-- Cobertura linguistica limitada a `rw` y `en`; el rendimiento en otros idiomas no esta garantizado.
-- El entrenamiento uso un cutoff de 4096 tokens; no se garantiza un comportamiento correcto con contextos mas largos.
-- La plantilla de chat es `qwen3_5_nothink`; no se entreno un modo de razonamiento explicito.
-- La capacidad multimodal heredada del modelo base no ha sido validada en este ajuste.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Sesgos conocidos: no documentados por el autor; al entrenarse sobre un modelo base multilingue, puede heredar sesgos de los datos originales.
+- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; no se han publicado evaluaciones de fidelidad.
+- Limitaciones de idioma: solo se declaran kinyarwanda e ingles; el rendimiento en otros idiomas no esta garantizado pese a la herencia de 50 idiomas del modelo base.
+- Longitud de contexto no documentada, lo que dificulta planificar despliegues con ventanas largas.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento.
+- Adopcion muy baja (44 descargas, 0 likes) y ausencia de benchmarks: no hay evidencia publica de calidad frente a alternativas.
+- No se publican variantes cuantizadas ni artefactos GGUF, lo que limita el despliegue en entornos de bajo consumo sin trabajo adicional de conversion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SaarAI/AfriqueQwen3.5-4B-kin-sft-v2
+- Hugging Face: https://huggingface.co/SaarAI/AfriqueQwen3.5-4B-kin-sft-v2
 - Modelo base: https://huggingface.co/McGill-NLP/AfriqueQwen3.5-4B-50Langs-Instruct-v1
-- Dataset de entrenamiento: `SaarAI/kin-post-training-v2` (referenciado en la model card; no se proporciona URL directa)
-- LLaMA-Factory: https://github.com/hiyouga/LLaMA-Factory
+- Llama-Factory (herramienta de entrenamiento): https://github.com/hiyouga/LLaMA-Factory

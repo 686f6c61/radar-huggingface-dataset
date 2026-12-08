@@ -2,54 +2,55 @@
 
 ## Resumen
 
-D-FINE-M (NMS-Free) para detección de señales de tráfico direccionales de 49 clases es un modelo de detección de objetos basado en la arquitectura D-FINE, desarrollado por kenantabak como parte del proyecto EVREN Multi-Architecture Object Detection & ONNX CPU Benchmark. El modelo se distribuye en formato ONNX (75,25 MB) y está diseñado para inferencia en CPU sin necesidad de supresión de no máximos (NMS), lo que simplifica el pipeline de despliegue en entornos con recursos limitados.
+D-FINE-M (NMS-Free) es un modelo de detección de objetos basado en la arquitectura D-FINE (una variante de DETR sin supresión de no máximos), desarrollado por el autor kenantabak como parte del proyecto EVREN Multi-Architecture Object Detection & ONNX CPU Benchmark. El modelo está especializado en la detección de 49 clases de señales de tráfico direccionales, con preservación de orientación (sin aumento de espejo horizontal, `fliplr=0.0`), y se distribuye exclusivamente en formato ONNX listo para inferencia en CPU.
 
-El modelo detecta 49 clases de señales de tráfico, incluyendo señales direccionales y de limitación, con una resolución de entrada de 640 × 640 píxeles. Los resultados declarados por el autor son un mAP@50 del 84,32 % y un mAP@50-95 del 71,50 %, con una precisión del 83,37 % y un recall del 86,30 %. La latencia medida en CPU con ONNX Runtime y 4 hilos es de 336,6 ms (2,97 FPS), lo que lo sitúa como una opción viable para aplicaciones de conducción autónoma o asistencia a la conducción en dispositivos sin GPU dedicada.
+El modelo resuelve el problema de la detección eficiente de señalización vial en entornos de conducción autónoma y sistemas de asistencia al conductor, ofreciendo un pipeline sin post-procesamiento NMS, lo que simplifica el despliegue. Según el autor, fue entrenado sobre 1.478 imágenes y alcanzó el mayor recall (86,30 %), el menor tamaño ONNX (75,25 MB) y la inferencia CPU más rápida (336,6 ms) entre las seis arquitecturas comparadas en su benchmark.
 
-La relevancia del modelo radica en su enfoque práctico: pesos ONNX listos para producción, decodificación sin NMS y una auditoría visual pre-release sobre 20 imágenes independientes de señales de tráfico no vistas durante el entrenamiento, con detección limpia de señales pequeñas como `no_overtaking`, `do_not_enter`, `speed_limit_80`, `give_way` y `stop` distantes. La licencia CC-BY-4.0 permite uso comercial con atribución.
+Es relevante porque demuestra que un transformer de detección tipo DETR puede ser competitivo en latencia y huella de despliegue frente a arquitecturas CNN en un caso de uso realista de visión embebida. La licencia es CC-BY-4.0 y el repositorio ocupa 0,4 GB. No se proporcionan datos sobre idiomas, parámetros totales ni longitud de contexto, ya que se trata de un modelo de visión y no de un modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | D-FINE (DETR-like, NMS-free) |
+| Arquitectura | D-FINE-M (DETR sin NMS, transformer de detección) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | no disponible (pesos ONNX en FP32 presumiblemente) |
-| Idiomas soportados | no disponible (modelo de visión, sin componente lingüístico) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, entrada fija 640×640) |
+| Tipos de cuantizacion | no disponible (se distribuye ONNX en FP32; el autor reporta inferencia FP32) |
+| Idiomas soportados | no disponible (no aplica, modelo de visión) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (`best.onnx`, 75,25 MB) |
+| Formato de pesos | ONNX (`best.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en D-FINE, una familia de detectores de objetos derivada de DETR que emplea un transformer con decodificación sin NMS. La arquitectura `dfine-m` corresponde a la variante mediana de la familia D-FINE. El modelo procesa imágenes de entrada de 640 × 640 píxeles en formato RGB con escalado [0, 1] y produce directamente cajas delimitadoras y logits de clase, eliminando la necesidad de un paso posterior de supresión de no máximos.
+El modelo emplea la arquitectura D-FINE, una familia de detectores basada en DETR que elimina la necesidad de supresión de no máximos (NMS) mediante un esquema de coincidencia uno-a-uno entre predicciones y objetos reales. La entrada es una imagen RGB fija de 640×640 píxeles, normalizada al rango [0, 1] y en formato NCHW (`[1, 3, 640, 640]`). La salida consiste en `logits` (clasificación por consulta) y `boxes` (coordenadas normalizadas en formato centro-ancho-alto).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un modelo de visión). El autor menciona que el modelo fue entrenado como parte del benchmark EVREN y que se realizó una auditoría visual pre-release sobre 20 imágenes de test independientes completamente no vistas, con resultados limpios en la detección de señales pequeñas y distantes. No se especifica el framework de entrenamiento subyacente ni los hiperparámetros utilizados.
+El entrenamiento se realizó sobre 1.478 imágenes de 49 clases de señales de tráfico direccionales, con `fliplr=0.0` para preservar la orientación semántica de las señales. Según el autor, se ejecutaron 60 épocas en una NVIDIA H200 (141 GB HBM3e) con precisión mixta automática (AMP), con una duración de 29,7 minutos, lo que supone 3,9 veces más rápido que YOLO26m en su configuración. No se detalla la composición del dataset, el número de tokens (no aplica) ni si hubo RLHF/DPO (no aplica a visión). La innovación destacable es la ausencia de NMS, que reduce la latencia de post-procesamiento y simplifica el pipeline de despliegue.
 
 ## Capacidades
 
-- Detección de objetos en imágenes RGB con resolución de entrada de 640 × 640 píxeles.
-- Detección de 49 clases de señales de tráfico direccionales, incluyendo `no_overtaking`, `do_not_enter`, `speed_limit_80`, `give_way` y `stop`.
-- Decodificación NMS-free: las cajas y clases se obtienen directamente de las salidas del modelo sin post-procesado de supresión de no máximos.
-- Inferencia en CPU mediante ONNX Runtime, con latencia medida de 336,6 ms a 4 hilos.
-- Capacidad de detectar señales pequeñas y distantes en imágenes de carretera, según la auditoría visual del autor.
-- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al ser un modelo puramente de visión.
-- No dispone de modo thinking, visión adicional, audio ni otras capacidades especiales más allá de la detección de objetos.
+- Detección de objetos en imágenes RGB con resolución fija de 640×640.
+- Clasificación y localización de 49 clases de señales de tráfico direccionales, con preservación de orientación.
+- Inferencia sin NMS (NMS-free), lo que elimina el post-procesamiento de supresión de no máximos.
+- Exportación a ONNX para ejecución en CPU con ONNX Runtime (proveedor `CPUExecutionProvider`).
+- Detección de señales pequeñas y distantes (según auditoría visual del autor: `no_overtaking`, `do_not_enter`, `speed_limit_80`, `give_way`, `stop`).
+- Salida con logits por consulta y cajas normalizadas, compatible con decodificación en NumPy puro.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- No dispone de modo thinking, visión generativa ni audio.
 
 ## Casos de uso
 
-- Asistencia a la conducción en vehículos: el modelo puede integrarse en sistemas ADAS embarcados para detectar señales de tráfico en tiempo real, aprovechando su formato ONNX y su inferencia en CPU sin necesidad de GPU dedicada.
-- Sistemas de inventario y auditoría de señalización vial: permite procesar imágenes de carreteras capturadas por vehículos de inspección para identificar y catalogar señales de tráfico, gracias a su capacidad de detectar señales pequeñas y distantes.
-- Análisis de vídeo de tráfico en servidores sin GPU: con una latencia de 336,6 ms por imagen en CPU a 4 hilos, puede procesar flujos de vídeo a baja frecuencia de muestreo en infraestructura estándar.
-- Pre-procesado para pipelines de conducción autónoma: las detecciones de señales pueden alimentar módulos de planificación y control que requieran conocimiento del entorno vial, beneficiándose de la decodificación NMS-free que simplifica la integración.
-- Aplicaciones móviles o embebidas de reconocimiento de señales: el tamaño reducido del modelo (75,25 MB en ONNX) y la ausencia de NMS facilitan el despliegue en dispositivos con recursos limitados.
-- Validación y control de calidad de datasets de señales de tráfico: el modelo puede usarse para pre-anotar o verificar anotaciones existentes en conjuntos de datos de señalización vial, gracias a su precisión y recall declarados (83,37 % y 86,30 %).
-- Investigación en detección de objetos NMS-free: sirve como referencia reproducible para comparar arquitecturas D-FINE frente a otros detectores en el benchmark EVREN de 24 ejecuciones.
+- Asistencia a la conducción (ADAS): el modelo detecta señales de tráfico en tiempo real sobre fotogramas de cámara a 640×640, y su naturaleza NMS-free reduce la latencia en el pipeline embebido del vehículo.
+- Inventario y auditoría de señalización vial: procesamiento por lotes de imágenes de carretera para catalogar señales presentes, usando la salida de cajas y clases para generar informes automáticos.
+- Sistemas de navegación aumentada: integración de las detecciones en aplicaciones de mapas para resaltar señales relevantes (límites de velocidad, prohibiciones) en la interfaz del conductor.
+- Vehículos autónomos de bajo consumo: despliegue en CPU (Intel Xeon a 2,20 GHz, 4 hilos, FP32) con 336,6 ms por imagen (2,97 FPS), adecuado para sistemas de percepción de bajo coste o vehículos de velocidad reducida.
+- Validación de datasets de tráfico: uso del modelo como etiquetador automático o verificador de anotaciones en pipelines de curación de datos, gracias a su recall del 86,30 %.
+- Simulación y pruebas de percepción: integración en entornos de simulación de conducción para evaluar la robustez del detector ante señales pequeñas y distantes antes de desplegar en hardware real.
+- Investigación comparativa de arquitecturas: referencia reproducible para comparar D-FINE frente a CNN y otros transformers en tareas de detección con restricciones de CPU y tamaño de modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados, `verified: false`):
 
 | Metrica | Valor |
 |---|---|
@@ -57,43 +58,47 @@ Resultados declarados por el autor del modelo (no verificados de forma independi
 | mAP@50-95 | 71,50 % |
 | Precision | 83,37 % |
 | Recall | 86,30 % |
-| Latencia CPU (4 hilos, ONNX Runtime) | 336,6 ms (2,97 FPS) |
 | Tamano ONNX | 75,25 MB |
+| Inferencia CPU (Intel Xeon @ 2,20 GHz, 4 hilos, FP32) | 336,6 ms (2,97 FPS) |
+| Tiempo de entrenamiento | 29,7 min (60 epocas, 1× NVIDIA H200, AMP) |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+El autor indica que, entre las seis arquitecturas comparadas en su benchmark, este modelo obtuvo el mayor recall, el menor tamaño ONNX y la inferencia CPU más rápida. No se proporcionan resultados comparativos numéricos de las otras arquitecturas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso de CPU; para GPU, el modelo ONNX de 75,25 MB requiere aproximadamente 1-2 GB de VRAM incluyendo activaciones a 640 × 640, aunque no se dispone de una cifra oficial.
-- GPU recomendadas: no disponible; el autor solo reporta latencia en CPU con ONNX Runtime.
-- Compatibilidad con GPU de consumo: el tamaño reducido del modelo sugiere que cabe en cualquier GPU de consumo moderna (RTX 3060 o superior), aunque no se han publicado mediciones.
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider documentado); compatible potencialmente con otros runtimes ONNX (TensorRT, OpenVINO) no verificados.
-- Latencia y throughput: 336,6 ms por imagen y 2,97 FPS en CPU a 4 hilos con ONNX Runtime, según el autor.
+- VRAM estimada para inferencia: no disponible (el modelo se distribuye para CPU; el tamaño ONNX es de 75,25 MB en FP32).
+- GPU recomendadas: no especificadas por el autor; el entrenamiento se realizó en una NVIDIA H200. Para inferencia en GPU no se aportan datos.
+- Cabe en GPU de consumo: no confirmado; por tamaño (75,25 MB) es plausible en cualquier GPU con suficiente memoria, pero no hay datos oficiales.
+- Despliegue: ONNX Runtime con `CPUExecutionProvider` (documentado por el autor); compatible con cualquier runtime que soporte ONNX.
+- Latencia y throughput: 336,6 ms por imagen (2,97 FPS) en Intel Xeon a 2,20 GHz, 4 hilos, FP32, según medición del autor.
+- Hardware de referencia del benchmark: CPU Intel Xeon @ 2,20 GHz; GPU NVIDIA H200 para entrenamiento.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos de detección de señales de tráfico en la información proporcionada. El autor referencia un benchmark de 24 ejecuciones multi-arquitectura (EVREN) que podría contener comparativas, pero los resultados concretos de modelos alternativos no están incluidos en la información disponible.
+No se dispone de datos numéricos de los modelos comparados en la información proporcionada. El autor menciona que comparó seis arquitecturas (incluyendo YOLO26m) en su benchmark, pero solo reporta los resultados de este modelo. La siguiente tabla recoge únicamente lo conocido:
 
-| Modelo | Parametros | Contexto/Resolucion | mAP@50 | Licencia | Formato |
+| Modelo | Parametros | Contexto | mAP@50 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dfine-m-traffic-signs-49-tr | no disponible | 640 × 640 | 84,32 % | CC-BY-4.0 | ONNX |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| dfine-m-traffic-signs-49-tr | no disponible | no aplica | 84,32 % | CC-BY-4.0 | ONNX en Hugging Face |
+| YOLO26m | no disponible | no aplica | no disponible | no disponible | no disponible |
+| Otras arquitecturas del benchmark EVREN | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks (mAP@50, mAP@50-95, precisión, recall) están declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
-- El modelo está especializado en 49 clases de señales de tráfico; no es un detector de objetos de propósito general y fallará en clases fuera de su vocabulario.
-- No se dispone de información sobre sesgos en el dataset de entrenamiento, que podría estar sesgado hacia condiciones de iluminación, geografía o tipos de señal específicos (posiblemente turcas, dado el contexto del proyecto EVREN y el sufijo `-tr`).
-- Riesgo de alucinación: como todo detector de objetos, puede producir falsos positivos en escenas con objetos visualmente similares a señales de tráfico.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero el autor advierte que las licencias del framework de entrenamiento subyacente aplican por separado.
-- La latencia de 336,6 ms en CPU (2,97 FPS) puede ser insuficiente para aplicaciones de tiempo real estricto en CPU; se requeriría GPU o aceleración por hardware para mayores frecuencias.
-- No se especifica la cuantización de los pesos ONNX ni se ofrecen variantes cuantizadas (INT8, FP16) en la información disponible.
-- El modelo fue creado en noviembre de 2026 y no cuenta con descargas ni likes, por lo que su validación por la comunidad es inexistente.
+- Los resultados de benchmarks son declarados por el autor y no están verificados (`verified: false`); deben validarse de forma independiente.
+- El modelo está entrenado exclusivamente sobre 49 clases de señales de tráfico direccionales; no detecta otras clases ni objetos fuera de ese dominio.
+- La resolución de entrada es fija (640×640) y la normalización es [0, 1] en RGB; un preprocesamiento distinto degrada el rendimiento.
+- El entrenamiento usó `fliplr=0.0` para preservar la orientación; aumentar con espejo horizontal en producción puede introducir errores semánticos en señales direccionales.
+- No se documentan sesgos concretos ni tasas de alucinación (no aplica el concepto de alucinación en detección, pero sí falsos positivos y falsos negativos).
+- La latencia reportada (336,6 ms) es empírica en un hardware concreto y no constituye una garantía universal; el autor recomienda validar en el hardware y dominio de conducción propios.
+- La licencia CC-BY-4.0 permite uso comercial con atribución; las licencias del framework de entrenamiento subyacente aplican por separado.
+- No se especifican limitaciones de idioma (no aplica), pero tampoco se documenta el rendimiento en condiciones de baja iluminación, clima adverso u oclusión.
+- El repositorio tiene 44 descargas y 0 likes, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kenantabak/dfine-m-traffic-signs-49-tr
+- Modelo en Hugging Face: https://huggingface.co/kenantabak/dfine-m-traffic-signs-49-tr
 - Página del modelo en EVREN: https://evren.ssyz.org.tr/models/u19979974710e/cok-sinifli-trafik-levhasi-tanima-d-fine-m-49-sinif
-- Benchmark y decodificador ONNX unificado (GitHub): https://github.com/kenantabak/evren-multiarch-cv-onnx-benchmark
-- Dataset de benchmark estructurado (HF Parquet): https://huggingface.co/datasets/kenantabak/evren-multiarch-cv-onnx-benchmark
-- Artículo técnico en turco (Dev.to): https://dev.to/kenantabak
+- Benchmark completo (GitHub): https://github.com/kenantabak/evren-multiarch-cv-onnx-benchmark
+- Dataset de benchmark (Hugging Face): https://huggingface.co/datasets/kenantabak/evren-multiarch-cv-onnx-benchmark
+- Artículo técnico en Dev.to: https://dev.to/kenantabak/cnn-vs-transformer-4-farkli-alanda-24-kontrollu-nesne-tespiti-deneyi-ve-onnx-cpu-gercegi-2jn

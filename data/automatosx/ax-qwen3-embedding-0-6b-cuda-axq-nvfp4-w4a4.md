@@ -2,114 +2,100 @@
 
 ## Resumen
 
-AX-Qwen3-Embedding-0.6B-CUDA-AXQ-NVFP4-W4A4 es un checkpoint de embeddings orientado a recuperacion (retrieval), publicado por AutomatosX el 4 de octubre de 2026. No es un modelo nuevo ni un modelo generativo: es una conversion cuantizada del modelo denso Qwen/Qwen3-Embedding-0.6B (revision inmutable `97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3`), con 595.776.512 parametros y una dimension de embedding de 1024.
+AX-Qwen3-Embedding-0.6B-CUDA-AXQ-NVFP4-W4A4 es una cuantizacion experimental del modelo de embeddings Qwen/Qwen3-Embedding-0.6B, publicada por AutomatosX bajo el pipeline AXQuant. El checkpoint convierte las matrices MLP intermedias a precision NVFP4 (W4A4) con escalas por bloque de 16 elementos en E4M3FN y escalas globales FP32, manteniendo en BF16 todas las proyecciones de atencion y los dos primeros y dos ultimos bloques MLP. El objetivo es reducir el peso del modelo a unos 866 MB de pesos efectivos y habilitar inferencia nativa FP4 en GPUs Blackwell.
 
-La particularidad tecnica es el formato de precision: pesos y activaciones en NVFP4 (W4A4), con pesos nativos E2M1, escalas por bloque de 16 elementos en E4M3FN y escalas globales en FP32. Las proyecciones de atencion y los dos primeros y dos ultimos bloques MLP se mantienen en BF16 original, mientras que el resto de matrices MLP usan NVFP4. En total se cuantizaron 72 matrices y se protegieron 238 tensores.
+El modelo base es un encoder de retrieval de Qwen con 595.776.512 parametros, dimension de embedding de 1024 y pooling de ultimo token con normalizacion L2. Esta pensado para busqueda semantica, RAG y similitud de frases, no para generacion de texto. La publicacion se etiqueta explicitamente como "development preview": el propio autor advierte que el pack se reconstruira con una version mejorada del toolkit y que no constituye una certificacion de calidad.
 
-El modelo se distribuye como vista previa de desarrollo (`development-preview`) para vLLM sobre CUDA, probado en RTX 5090 y Jetson Thor. Su relevancia es acotada pero concreta: demuestra un pipeline de embeddings de retrieval en FP4 nativo sobre hardware Blackwell, con 866.026.328 bytes de pesos, sin emulacion ni Marlin. Es un artefacto de evidencia tecnica, no un modelo certificado en calidad: el manifiesto del convertidor declara `runtime_verified=false` y `quality_certified=false`.
+La relevancia actual es doble: por un lado demuestra la viabilidad de NVFP4 nativo en vLLM 0.25.1 para cargas de embeddings; por otro, sirve como evidencia tecnica de un pipeline de cuantizacion (AXQuant) que aun no esta validado con benchmarks independientes. No hay resultados MTEB/RTEB publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de encoder/decoder de atencion (modelo base Qwen3-Embedding-0.6B); 28 capas de atencion, 48 modulos CutlassNvFp4LinearKernel en la version cuantizada |
+| Arquitectura | Transformer encoder (Qwen3), 28 capas de atencion, sin tablas MoE |
 | Parametros totales | 595.776.512 |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | no especificada en la informacion proporcionada; en las pruebas se uso un maximo de 512 tokens y una sola secuencia |
-| Tipos de cuantizacion | NVFP4 W4A4 (pesos e inputs en E2M1 FP4, escalas por bloque de 16 en E4M3FN, escalas globales FP32); 72 matrices cuantizadas y 238 tensores protegidos; atencion y primeros/ultimos dos bloques MLP en BF16 |
-| Idiomas soportados | no disponible en la informacion proporcionada (el modelo base Qwen3-Embedding es multilingue segun su documentacion upstream, dato no verificado en esta ficha) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (formato fisico NVFP4 / compressed-tensors), 866.026.328 bytes de pesos |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (probado con secuencias de hasta 512 tokens) |
+| Tipos de cuantizacion | NVFP4 W4A4 (E2M1 con escalas por bloque de 16 en E4M3FN y escala global FP32); atencion y MLP 1-2 y 27-28 en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors con compressed-tensors, libreria vllm |
 | Dimension de embedding | 1024 |
-| Libreria de inferencia | vLLM |
-| Tamano del repositorio | 0,9 GB |
-| Pooling | last-token pooling, instruccion de query guardada, exactamente un token `<|endoftext|>` (151643), normalizacion L2 |
-| Estado | development-preview (no certificado en calidad) |
+| Matrices cuantizadas | 72 |
+| Tensores protegidos | 238 |
+| Bytes de pesos de salida | 866.026.328 |
+| Tamano del repo | 0.9 GB |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento propio: se trata de una conversion por cuantizacion post-entrenamiento (PTQ) del checkpoint BF16 original de Qwen, sin AWQ. El pipeline emplea el encoder RTN de referencia en NumPy de AXQuant, verificado de forma independiente contra los tensores BF16 de origen conservados. Los pesos, los recursos de pooling, la calibracion y los payloads de salida estan ligados por checksums, y `provenance.json` vincula el codigo de reproduccion revisado con cada digest de origen, calibracion y payload. La sensibilidad de los pesos se declara explicitamente como no medida.
+El checkpoint no entrena desde cero: parte de la revision inmutable `97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3` de Qwen/Qwen3-Embedding-0.6B y aplica cuantizacion post-entrenamiento con el encoder RTN de referencia en NumPy de AXQuant, verificado contra los tensores BF16 originales. La estrategia es mixta: se preservan en BF16 las 28 capas de atencion y los bloques MLP primero, segundo, penultimo y ultimo; las 72 matrices MLP restantes pasan a NVFP4 con cuantizacion de pesos y activaciones (W4A4). No se usa AWQ.
 
-El esquema de precision mixta es la innovacion principal: solo las matrices MLP intermedias pasan a NVFP4 W4A4, mientras que las proyecciones de atencion y los dos primeros y dos ultimos bloques MLP permanecen en BF16 para limitar la degradacion. La ruta de ejecucion nativa requiere kernels FP4 reales (CutlassNvFp4LinearKernel); se rechazan explicitamente Marlin y cualquier forma de emulacion. La configuracion probada es vLLM 0.25.1, Torch 2.11.0+cu130 y CUDA 13.0, en modo eager, prefill de secuencia completa, maximo 512 tokens y una unica secuencia. No hay tablas MoE. El formato de tokens es estricto: se anade exactamente un `<|endoftext|>` (151643) y no se anade `<|im_end|>` (151645).
+La ejecucion nativa se valido en vLLM 0.25.1 con Torch 2.11.0+cu130 y CUDA 13.0 sobre RTX 5090 y Jetson Thor, con 48 modulos CutlassNvFp4LinearKernel y rechazo explicito de Marlin y emulacion. El guardado incluye instruccion de query, pooling de ultimo token, un unico token de fin de texto (151643) y normalizacion L2; no se anade el token de chat 151645. El manifest del conversor queda con `runtime_verified=false` y `quality_certified=false`.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para similitud semantica y recuperacion (pipeline declarado: `sentence-similarity`).
-- Busqueda semantica y recuperacion densa (dense retrieval) sobre corpus documentales.
-- Soporte de instruccion de query guardada, lo que permite formatear consultas de forma diferenciada respecto a los documentos indexados.
-- Pooling de ultimo token con normalizacion L2, adecuado para similitud coseno.
-- Capacidades multilingues: no confirmadas en la informacion disponible; dependen del modelo base Qwen3-Embedding-0.6B.
-- Ejecucion nativa en FP4 sobre hardware Blackwell mediante vLLM, sin kernels de emulacion.
-- No es un modelo generativo: no hay capacidad de chat, razonamiento, codigo ni tool calling. El propio autor indica que el checkpoint no incluye ninguna afirmacion generativa ni MTP.
-- No se documentan capacidades de vision ni audio.
+- Generacion de embeddings de texto para similitud semantica y retrieval (pipeline sentence-similarity).
+- Pooling de ultimo token con normalizacion L2, apto para indexacion y consulta en bases vectoriales.
+- Instruccion de query guardada en el checkpoint, lo que facilita el uso asimetrico query/documento.
+- Inferencia nativa FP4 en GPUs Blackwell mediante kernels Cutlass NVFP4 de vLLM.
+- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es un encoder puro.
+- Sin capacidades multimodales ni de audio.
+- Capacidades multilingues: no documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Recuperacion aumentada (RAG) de baja latencia en produccion: el checkpoint ocupa 866 MB de pesos en FP4 y puede servir como codificador de consultas y documentos en un pipeline RAG sobre GPU Blackwell, reduciendo el coste por embedding frente al BF16 equivalente.
-- Busqueda semantica sobre bases documentales internas: indexar un corpus empresarial y consultar por similitud coseno, aprovechando la instruccion de query guardada para separar el formato de consulta del de documento.
-- Deduplicacion y agrupamiento de documentos: calcular embeddings normalizados en L2 y aplicar clustering o deteccion de near-duplicates sobre grandes volumenes de texto.
-- Filtrado previo de candidatos en sistemas de recomendacion de contenido: recuperar los N items mas similares a una descripcion textual antes de un re-ranking mas costoso.
-- Clasificacion zero-shot por similitud: comparar embeddings de textos con embeddings de etiquetas descriptivas para enrutado de tickets o etiquetado tematico sin entrenamiento adicional.
-- Moderacion y deteccion de contenido duplicado en plataformas: comparar cada nuevo envio contra un indice de referencia para detectar copias o reenvios.
-- Despliegue en borde (edge): el modelo se probo en Jetson Thor, lo que abre la puerta a recuperacion semantica local en dispositivos con acelerador Blackwell y presupuesto de memoria muy ajustado.
-
-Advertencia transversal para todos estos casos: los indices deben reconstruirse con este checkpoint exacto. Los vectores BF16 y los cuantizados no son intercambiables, y prompts, tokenizacion, pooling y normalizacion deben coincidir entre la indexacion de documentos y la codificacion de consultas.
+- Busqueda semantica en produccion: indexar documentos con este checkpoint y consultar con la instruccion de query incluida, obteniendo vectores de 1024 dimensiones normalizados listos para similitud coseno.
+- RAG sobre corpus propios: recuperar pasajes relevantes antes de pasarlos a un LLM generativo, con la ventaja de que el encoder ocupa menos de 1 GB de pesos.
+- Deduplicacion y clustering de documentos: agrupar textos por cercania en el espacio de embeddings para limpieza de datasets o catalogos.
+- Clasificacion zero-shot por prototipos: comparar embeddings de textos con embeddings de etiquetas descriptivas para enrutamiento de tickets o moderacion.
+- Despliegue en edge con Jetson Thor: el autor valido ejecucion nativa en esta plataforma con `--memory-fraction .035`, lo que permite retrieval local en dispositivos embebidos.
+- Servicio de embeddings de alta concurrencia en RTX 5090: al reducir el peso a formato FP4, se libera VRAM para lotes mayores, aunque el throughput no esta certificado.
+- Filtrado previo en pipelines de recomendacion: calcular similitud entre descripciones de items y perfiles de usuario en tiempo casi real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MTEB, RTEB u otros) en la informacion disponible. El autor lo declara explicitamente: las cifras que siguen no constituyen una certificacion de calidad de retrieval, contexto largo, recorte Matryoshka, concurrencia ni velocidad.
+No se han publicado resultados de benchmarks estandar (MTEB, RTEB) en la informacion disponible. El autor solo reporta una comprobacion de desarrollo con ocho vectores de cuatro pares query/documento:
 
-| Metrica | RTX 5090 | Jetson Thor |
-|---|---|---|
-| Similitud coseno media frente a BF16 | 0,969200 | 0,968076 |
-| Similitud coseno minima | 0,946783 | 0,952783 |
-| Top-1 emparejado | 4/4 | 4/4 |
+| GPU | Coseno medio vs BF16 | Coseno minimo | Top-1 emparejado |
+|---|---|---|---|
+| RTX 5090 | 0.969200 | 0.946783 | 4/4 |
+| Jetson Thor | 0.968076 | 0.952783 | 4/4 |
 
-Contexto de la medicion: 8 vectores procedentes de 4 pares consulta/documento simples, sobre un corpus de desarrollo disjunto de la calibracion y tambien usado en la seleccion de candidatos. El script de comprobacion exige coseno medio >= 0,95 y coseno minimo >= 0,90 sobre ese corpus reducido. Las advertencias de eager/JIT, autotune y configuracion RoPE del upstream no establecen ningun rendimiento.
+Estos datos provienen de un corpus de desarrollo disjunto de la calibracion y no constituyen una certificacion de calidad, velocidad ni concurrencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,87 GB solo de pesos en FP4, mas activaciones y estado de ejecucion. Con contexto de 512 tokens y una secuencia el consumo adicional es reducido; no hay cifras publicadas para lotes mayores.
-- GPU probadas: RTX 5090 y Jetson Thor, ambas con soporte nativo de FP4 (Blackwell).
-- Cabe en GPU de consumo: si, en la gama RTX 50 (Blackwell) con soporte NVFP4. En GPUs anteriores (sm_90 o inferior) no hay ruta documentada, ya que se rechazan Marlin y la emulacion.
-- Opciones de despliegue: vLLM 0.25.1 con Torch 2.11.0+cu130 y CUDA 13.0. No hay GGUF ni ruta llama.cpp/Ollama documentada, ni ruta MLX/oMLX/MTPLX (el autor indica que este paquete CUDA queda fuera del alcance de exportacion MLX).
-- Parametros de memoria usados en las pruebas: `--memory-fraction .30` en RTX 5090 y `--memory-fraction .035` en Jetson Thor.
-- Configuracion de ejecucion validada: modo eager, prefill de secuencia completa, maximo 512 tokens, una sola secuencia.
-- Latencia y throughput: no disponible. No se publican medidas de velocidad ni de concurrencia.
-- Requisitos de software: el ejemplo de runtime no necesita codigo remoto del modelo ni instalacion de AXQuant.
+- VRAM estimada: menos de 1 GB para pesos en FP4; el autor sugiere `--memory-fraction .30` en RTX 5090 y `.035` en Jetson Thor, lo que implica margen para cache KV y lotes.
+- GPUs recomendadas: RTX 5090 y Jetson Thor son las unicas validadas; se requiere soporte nativo NVFP4 (arquitectura Blackwell).
+- No se garantiza funcionamiento en GPUs consumer anteriores (Ampere, Ada) porque el checkpoint rechaza Marlin y emulacion.
+- Despliegue: vLLM 0.25.1 o superior con Torch 2.11.0+cu130 y CUDA 13.0; no se documenta soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor advierte que las advertencias de eager/JIT y autotune no establecen rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / cuantizacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AX-Qwen3-Embedding-0.6B-CUDA-AXQ-NVFP4-W4A4 | 595.776.512 | no especificado; 512 tokens probados | Apache-2.0 | safetensors NVFP4 W4A4 (compressed-tensors) | Hugging Face, 22 descargas, 0 likes |
-| Qwen/Qwen3-Embedding-0.6B (BF16) | 595.776.512 | no disponible en esta ficha | Apache-2.0 | safetensors BF16 | Hugging Face (upstream) |
-| Qwen/Qwen3-Embedding-4B | no disponible en esta ficha | no disponible en esta ficha | Apache-2.0 | safetensors BF16 | Hugging Face (upstream) |
-| bge-m3 | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | safetensors | Hugging Face |
+| AX-Qwen3-Embedding-0.6B-CUDA-AXQ-NVFP4-W4A4 | 595,8 M | no disponible | NVFP4 W4A4 mixta | Apache 2.0 | Hugging Face, preview |
+| Qwen/Qwen3-Embedding-0.6B (BF16) | 595,8 M | no disponible | BF16 | Apache 2.0 | Hugging Face, estable |
+| Otros encoders de retrieval de ~0,6 B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los datos de las filas distintas de la primera proceden de la documentacion upstream y no se han verificado en esta ficha. No hay resultados comparativos de rendimiento publicados para este checkpoint, por lo que la comparacion se limita a parametros, licencia, formato y disponibilidad. La ventaja diferencial frente al BF16 original es exclusivamente de huella de memoria y de ejecucion nativa en FP4 sobre Blackwell; no hay evidencia publicada de que la calidad de recuperacion se mantenga fuera del corpus de desarrollo descrito arriba.
+La comparacion directa relevante es contra el modelo base BF16: misma arquitectura y dimension, pero el checkpoint cuantizado no es intercambiable a nivel de vectores, por lo que exige reconstruir los indices.
 
 ## Limitaciones y advertencias
 
-- Estado de vista previa de desarrollo: el manifiesto del convertidor declara `runtime_verified=false` y `quality_certified=false`. Las comprobaciones de runtime no equivalen a una certificacion.
-- La sensibilidad de los pesos a la cuantizacion no se ha medido.
-- La validacion de calidad se limita a 4 pares consulta/documento (8 vectores) de un corpus de desarrollo disjunto de la calibracion, que ademas se uso para seleccionar candidatos. No es una evaluacion independiente ni representativa.
-- No hay datos de MTEB, RTEB, contexto largo, recorte Matryoshka, concurrencia ni velocidad.
-- Los vectores BF16 y NVFP4 no son intercambiables: hay que reconstruir los indices con este checkpoint exacto y mantener consistentes prompt, tokenizacion, pooling y normalizacion entre indexacion y consulta.
-- La tokenizacion es estricta: exactamente un `<|endoftext|>` (151643) y sin `<|im_end|>` (151645). Cualquier desviacion invalida la comparabilidad de los embeddings.
-- Dependencia de hardware: requiere kernels FP4 nativos; Marlin y la emulacion se rechazan explicitamente, lo que excluye GPUs sin soporte NVFP4.
-- Solo se probo con maximo 512 tokens y una unica secuencia en modo eager; no hay evidencia de comportamiento con lotes grandes, alta concurrencia o secuencias mas largas.
-- Riesgo de alucinacion: no aplica en el sentido generativo, ya que el modelo no genera texto. El riesgo equivalente es recuperar documentos semanticamente proximos pero irrelevantes, y no hay metricas publicadas de precision o recall.
-- Idiomas soportados: no confirmados. No hay evaluacion multilingue en la informacion disponible.
-- Sesgos: no se documenta ninguna evaluacion de sesgos. Al ser un derivado del modelo base, hereda los sesgos de los datos de entrenamiento de Qwen3-Embedding, no analizados aqui.
-- Licencia Apache-2.0, que permite uso comercial, con la obligacion de conservar la licencia y los avisos originales.
-- La informacion de la model card esta fechada en octubre de 2026 y el repositorio tiene un volumen de uso muy bajo (22 descargas, 0 likes), por lo que no hay comunidad ni soporte consolidado.
+- Checkpoint marcado como development preview: el autor anuncia una reconstruccion con el toolkit mejorado y recomienda fijar un commit si se depende de los archivos actuales.
+- Los vectores BF16 y FP4 no son intercambiables; hay que reconstruir los indices de retrieval con este checkpoint exacto.
+- El manifest declara `runtime_verified=false` y `quality_certified=false`; la sensibilidad de pesos a la cuantizacion no se ha medido.
+- La validacion se limita a 8 vectores de 4 pares, secuencias de hasta 512 tokens, modo eager y una sola secuencia; no hay datos de long-context, Matryoshka, concurrencia ni velocidad.
+- Riesgo de degradacion en dominios alejados de la calibracion; evaluar con documentos propios antes de desplegar.
+- Sesgos y alucinaciones: al ser un encoder no genera texto, pero puede heredar sesgos del corpus de entrenamiento de Qwen3-Embedding; no documentados en la informacion disponible.
+- Requiere hardware Blackwell y vLLM 0.25.1; no hay soporte documentado para otros runtimes.
+- Licencia Apache 2.0 permite uso comercial, pero el estado de preview desaconseja produccion sin validacion propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AutomatosX/AX-Qwen3-Embedding-0.6B-CUDA-AXQ-NVFP4-W4A4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Revision inmutable del modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B/tree/97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
-- Auditoria de runtime (referenciada en la model card, dentro del repositorio): `runtime_audit.json`
-- Manifiestos y evidencia de conversion en el repositorio: `axquant_cuda_plan.json`, `axquant_cuda_manifest.json`, `activation_calibration.json`, `development_runtime_smoke.json`, `provenance.json`, `SHA256SUMS.txt`
-- La busqueda web realizada no ha devuelto ningun enlace relevante sobre este modelo, su autor o su pipeline de cuantizacion; los resultados obtenidos no guardan relacion con el contenido de esta ficha.
+- Revision del modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B/tree/97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
+- Documentacion de vLLM: https://docs.vllm.ai
+- Repositorio de compressed-tensors: https://github.com/neuralmagic/compressed-tensors

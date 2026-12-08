@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Mistral-7B-v0.3-Tenstorrent-Tensix-BFP4",
   "created_at": "2026-11-12T05:24:38.000Z",
-  "updated_at": "2026-12-06T04:49:53.000Z",
+  "updated_at": "2026-12-08T06:08:12.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 161,
+  "downloads_30d": 163,
   "trending_score": 0,
   "parameters": 7248023552,
   "parameters_human": "7.25B",

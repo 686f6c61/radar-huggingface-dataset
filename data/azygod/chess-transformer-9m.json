@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "azygod/chess-transformer-9m",
+  "slug": "azygod-chess-transformer-9m",
+  "author": "azygod",
+  "url": "https://huggingface.co/azygod/chess-transformer-9m",
+  "created_at": "2026-12-08T03:37:00.000Z",
+  "updated_at": "2026-12-08T05:32:25.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "chess",
+    "board-transformer",
+    "searchless-chess",
+    "mcts",
+    "puct",
+    "policy-value-network",
+    "game-playing",
+    "dataset:azygod/chess-transformer-37m",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9241158,
+  "parameters_human": "9.2M",
+  "storage_bytes": 36975496,
+  "storage_human": "37 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Chess Move & Value Prediction",
+      "dataset": "ChessTransformer-37M Held-out Validation (30K Stockfish Evals)",
+      "metric": "Policy Top-1 Accuracy",
+      "value": 54.3
+    },
+    {
+      "task": "Chess Move & Value Prediction",
+      "dataset": "ChessTransformer-37M Held-out Validation (30K Stockfish Evals)",
+      "metric": "Policy Top-3 Accuracy",
+      "value": 83.01
+    },
+    {
+      "task": "Chess Move & Value Prediction",
+      "dataset": "ChessTransformer-37M Held-out Validation (30K Stockfish Evals)",
+      "metric": "Policy Top-5 Accuracy",
+      "value": 91.99
+    },
+    {
+      "task": "Chess Move & Value Prediction",
+      "dataset": "ChessTransformer-37M Held-out Validation (30K Stockfish Evals)",
+      "metric": "WDL Accuracy",
+      "value": 85.13
+    },
+    {
+      "task": "Chess Move & Value Prediction",
+      "dataset": "ChessTransformer-37M Held-out Validation (30K Stockfish Evals)",
+      "metric": "Win-Prob Brier Score",
+      "value": 0.0123
+    },
+    {
+      "task": "Stockfish 17.1 Match Tournament",
+      "dataset": "12-Opening Balanced Match Suite vs Stockfish 17.1",
+      "metric": "Searchless (1-ply) Elo",
+      "value": 2150
+    },
+    {
+      "task": "Stockfish 17.1 Match Tournament",
+      "dataset": "12-Opening Balanced Match Suite vs Stockfish 17.1",
+      "metric": "MCTS (100 sims) Elo",
+      "value": 2475
+    },
+    {
+      "task": "Stockfish 17.1 Match Tournament",
+      "dataset": "12-Opening Balanced Match Suite vs Stockfish 17.1",
+      "metric": "MCTS (400 sims) Elo",
+      "value": 2835
+    }
+  ],
+  "sources": []
+}

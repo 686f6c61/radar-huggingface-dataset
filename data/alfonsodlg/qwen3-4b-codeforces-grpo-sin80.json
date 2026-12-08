@@ -5,7 +5,7 @@
   "author": "alfonsodlg",
   "url": "https://huggingface.co/alfonsodlg/qwen3-4b-codeforces-grpo-sin80",
   "created_at": "2026-12-06T11:50:02.000Z",
-  "updated_at": "2026-12-07T12:08:50.000Z",
+  "updated_at": "2026-12-07T12:38:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 17,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

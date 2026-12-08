@@ -2,119 +2,116 @@
 
 ## Resumen
 
-sweet-zenz-v1.1-small es un modelo GPT-2 de aproximadamente 90 millones de parámetros especializado en conversión kana-kanji (かな漢字変換), es decir, la transformación de lecturas en katakana a texto japonés con la ortografía kanji correcta. Lo desarrolla el usuario haruuuuu-1256 como un ajuste fino de sweet-zenz-v1-small, que a su vez deriva de zenz-v3.1-small de Keita Miwa. Su propósito no es la generación de texto libre, sino servir como motor de conversión de entrada para el sistema Zenzai, integrado en el teclado japonés AzooKey.
+sweet-zenz-v1.1-small es un modelo de conversión kana-kanji (かな漢字変換) desarrollado por el usuario haruuuuu-1256, pensado para integrarse en el motor de conversión de entrada japonesa Zenzai (del proyecto AzooKey). Se trata de un ajuste fino del modelo sweet-zenz-v1-small, que a su vez deriva de zenz-v3.1-small de Miwa-Keita. Con aproximadamente 90 millones de parámetros (90.450.432 según los pesos en safetensors), es un modelo pequeño y especializado, no un LLM de propósito general.
 
-La versión 1.1 corrige problemas de la v1 en la ordenación de candidatos para lecturas cortas sin contexto, mejora la precisión general en pruebas de conversión y refuerza el vocabulario de dominios como VRChat, LLM locales, jerga de internet y términos alfanuméricos. El modelo mantiene un tamaño reducido (0,2 GB en el repositorio) y se distribuye en safetensors bf16 y en formato GGUF cuantizado, lo que permite ejecutarlo en entornos de escritorio y móviles.
+El modelo resuelve un problema muy concreto: mejorar la precisión de la conversión de lecturas en kana a su representación correcta en kanji, incluyendo la desambiguación de homófonos (務める/勤める, 伯父/叔父), terminología técnica de VRChat, modificación de avatares, LLM locales e IA, jerga de internet y nombres propios con caracteres alfanuméricos (RTX 5090, Q4_K_M). La versión v1.1 corrige además el orden de candidatos para lecturas cortas sin contexto, alineándolo con la frecuencia real de uso en textos.
 
-Es relevante ahora porque demuestra que un modelo de 90M puede competir en tareas de conversión kana-kanji con alternativas de mayor tamaño, y porque su enfoque de entrenamiento combina SFT con GRPO (aprendizaje por refuerzo con recompensas de coincidencia) y ajuste de la distribución previa de lecturas cortas, una técnica poco habitual en modelos de este tamaño.
+Es relevante ahora porque demuestra cómo un modelo de 90M puede superar en tareas acotadas a su predecesor y acercarse a modelos mayores, con un coste de inferencia mínimo. Su licencia CC BY-SA 4.0 y su formato GGUF lo hacen desplegable en entornos locales modestos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | GPT-2 (transformer decoder-only) |
-| Parametros totales | 90.450.432 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el formato de prompt admite hasta 40 caracteres de contexto izquierdo) |
-| Tipos de cuantizacion | bf16 (safetensors), GGUF Q8_0 y Q5_K_M |
-| Idiomas soportados | japones (ja) |
+| Parámetros totales | 90.450.432 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el formato de prompt admite contexto izquierdo de hasta 40 caracteres) |
+| Tipos de cuantización | bf16 (safetensors), GGUF Q8_0 y Q5_K_M |
+| Idiomas soportados | japonés (ja) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors (bf16), GGUF |
+| Formato de pesos | safetensors (bf16) y GGUF (ggml-model-Q8_0.gguf, ggml-model-Q5_K_M.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de tipo GPT-2 con unos 90M de parámetros, ajustado desde zenz-v3.1-small. El prompt sigue el formato de zenz-v3: `[<contexto izquierdo, max. 40 caracteres>]<entrada en katakana><resultado de conversion></s>`. El tokenizador usa el pre-tokenizador `gpt2-small-japanese-char`, compatible con el GGUF oficial de zenz-v3.1 y con llama.cpp en la variante que emplea Zenzai; el llama.cpp upstream no puede abrir este GGUF.
+El modelo es un GPT-2 decoder-only de aproximadamente 90M de parámetros, ajustado para la tarea de conversión kana-kanji dentro del pipeline de Zenzai. El formato de prompt es idéntico al de zenz-v3: `[<contexto izquierdo, máx. 40 caracteres>]<entrada en katakana><resultado de conversión></s>`. Las lecturas de entrada se asignan con SudachiPy y SudachiDict (full, 2026-10-15), con lecturas fijadas manualmente para algunos términos.
 
-El entrenamiento se realizó en varias fases. Primero, SFT con aproximadamente 420.000 pares de conversión construidos a partir de datos públicos con licencia explícita (Wikipedia, Wiktionary, RealPersonaChat, SudachiDict, documentación técnica, entre otros), mezclados con 155.000 salidas de auto-destilación del modelo original; el dropout se desactivó porque su activación disparaba la pérdida sobre las propias salidas. Después, GRPO con 8 muestras por prompt, recompensa por coincidencia con la respuesta correcta (tolerando variantes ortográficas y con bonus por coincidencia exacta), penalización por salidas degeneradas (sin EOS o UTF-8 inválido) y regularización KL hacia el modelo original (β=0,1) durante 500 pasos. La v1.1 añade un GRPO con criterio ortográfico (solo se acepta una respuesta en kana si el modelo original también la produce), un ajuste SFT de la distribución previa de lecturas cortas de 2 a 4 caracteres basado en frecuencias de Wikipedia, RealPersonaChat y Wiktionary, y un reentrenamiento de terminología para recuperar vocabulario especializado. Las lecturas de entrada se asignaron con SudachiPy + SudachiDict (full, 2026-10-15).
+El entrenamiento combina SFT y GRPO. La fase SFT usó aproximadamente 420.000 pares de conversión construidos a partir de datos públicos con licencia explícita, mezclados con 155.000 muestras de autodestilación del modelo original para preservar sus convenciones de escritura; se desactivó el dropout (fijado en 0.1 en zenz-v3.x) porque su activación disparaba la pérdida sobre las propias salidas del modelo. La fase GRPO muestreó 8 salidas por prompt, con recompensa por coincidencia con la referencia (tolerando variantes de escritura y con bonus por coincidencia exacta), penalización por salidas degeneradas (sin EOS o UTF-8 inválido) y regularización KL hacia el modelo original (β=0.1) durante 500 pasos.
+
+Sobre esa base, v1.1 añade: un GRPO con criterio de escritura (las respuestas en kana a referencias en kanji solo se aceptan si el zenz-v3.1-small original produce la misma escritura, con foco en prompts donde las respuestas divergen); un SFT para recalibrar la distribución previa de lecturas cortas de 2 a 4 caracteres contando frecuencias en Wikipedia, RealPersonaChat y Wiktionary; y un GRPO más un reentrenamiento de terminología (SFT) para recuperar parte del vocabulario especializado perdido. Los datos de evaluación (AJIMEE-Bench, etc.) no se usaron en entrenamiento y se eliminaron del corpus las frases solapadas con AJIMEE-Bench.
 
 ## Capacidades
 
-- Conversión kana-kanji: transforma lecturas en katakana a texto japonés con kanji, kana y alfabeto según el contexto.
-- Desambiguación de homófonos: distingue usos como 務める/勤める, 伯父/叔父, 開放/解放.
-- Vocabulario especializado: términos de VRChat, modificación de avatares, LLM locales, IA, jerga de internet y nombres propios alfanuméricos (RTX 5090, Q4_K_M).
-- Manejo de números y unidades: aprende lecturas como 75メートル → 75m.
-- Conversión con contexto izquierdo: usa hasta 40 caracteres previos para resolver ambigüedades.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo thinking; es un modelo de conversión de entrada, no un asistente general.
-- Capacidad multilingüe limitada al japonés.
+- Conversión kana-kanji: transforma lecturas en katakana a la representación correcta en kanji, kana o mixta.
+- Desambiguación de homófonos: distingue pares como 務める/勤める, 伯父/叔父, 開放/解放 según el contexto izquierdo.
+- Terminología especializada: VRChat, modificación de avatares, LLM locales e IA (por ejemplo, Q4_K_M, RTX 5090).
+- Jerga de internet y coloquialismos: expresiones como それな o la partícula  w.
+- Nombres propios con caracteres alfanuméricos y unidades: por ejemplo, 75メートル → 75m.
+- Ordenación de candidatos por frecuencia de uso en lecturas cortas sin contexto.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento: es un modelo especializado de conversión de entrada.
+- Capacidad multilingüe limitada al japonés; no se documenta soporte de otros idiomas.
 
 ## Casos de uso
 
-- Motor de entrada japonés en Zenzai/AzooKey: el modelo se integra como backend de conversión kana-kanji en el teclado AzooKey, donde su tamaño de 90M y su GGUF Q8_0 permiten inferencia local en dispositivos de escritorio y móviles.
-- Desambiguación de homófonos en textos administrativos: al convertir lecturas de documentos formales, el modelo elige entre 務める y 勤める según el contexto izquierdo, reduciendo correcciones manuales.
-- Conversión de jerga y términos técnicos en comunidades de IA: para textos sobre LLM locales y cuantizaciones, el modelo mantiene términos como Q4_K_M o RTX 5090 sin degradarlos a kana.
-- Preprocesado de corpus japoneses: convertir lecturas katakana generadas por TTS o por sistemas de dictado a texto con kanji antes de indexar o analizar.
-- Asistencia a la escritura en VRChat y comunidades de avatares: convierte términos específicos del dominio (nombres de avatares, modificaciones) con una precisión medida de 85,7 en la evaluación de VRChat.
-- Entrada de texto en entornos con recursos limitados: al caber en 0,2 GB y ejecutarse con llama.cpp vía Zenzai, es viable en equipos sin GPU dedicada.
-- Normalización de documentación técnica: convierte lecturas de términos de MDN, Python docs o Kubernetes, con una precisión de 90,8 en la evaluación de documentación técnica.
+- Motor de entrada japonés de escritorio: integración en Zenzai/AzooKey para convertir lecturas en kana mientras el usuario escribe, con contexto izquierdo de hasta 40 caracteres para desambiguar homófonos.
+- Teclado IME en aplicaciones de mensajería: mejora la selección de candidatos en lecturas cortas sin contexto, donde v1.1 corrige el orden por frecuencia real (por ejemplo, うつ → 打つ en lugar de 鬱).
+- Documentación técnica en japonés: conversión de términos de MDN, Python, Kubernetes y Transformers, con un 90,8 de coincidencia en el conjunto de documentos técnicos.
+- Comunidades de VRChat y creación de avatares: vocabulario específico del dominio, con 85,7 de coincidencia y 54,3 de coincidencia exacta en el conjunto de 105 frases de VRChat.
+- Usuarios de LLM locales: conversión de términos como Q4_K_M o nombres de modelos, con 87,0 de coincidencia en 46 frases de vocabulario de LLM locales.
+- Entornos con recursos limitados: al ser un modelo de 90M en GGUF Q8_0 o Q5_K_M, puede ejecutarse en CPU o GPU de gama baja dentro del pipeline de llama.cpp de Zenzai.
+- Preprocesamiento de corpus japoneses: normalización de lecturas y generación de candidatos de escritura en pipelines de anotación lingüística.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (decodificación greedy, coincidencia tolerando variantes ortográficas; negrita = mejor valor entre los tres modelos sin cuantizar):
+Resultados de la model card con decodificación greedy, tolerando variantes de escritura salvo donde se indica coincidencia exacta. En negrita, el mejor valor entre los tres modelos sin cuantizar.
 
-| Evaluacion | zenz-v3.1-small | sweet-zenz-v1 | sweet-zenz-v1.1 | v1.1 Q8_0 | v1.1 Q5_K_M |
+| Evaluación | zenz-v3.1-small | sweet-zenz-v1 | sweet-zenz-v1.1 | v1.1 Q8_0 | v1.1 Q5_K_M |
 |---|---|---|---|---|---|
 | AJIMEE-Bench (200 preguntas, acc@1 exacta) | 87,0 | 86,5 | **88,0** | 88,0 | 86,0 |
 | AJIMEE-Bench MinCER (menor es mejor) | **1,58** | 1,89 | 1,64 | 1,59 | 2,22 |
-| Coincidencia de frecuencia en lecturas cortas (sin contexto) | 77,9 | 76,2 | **82,9** | 83,1 | 82,5 |
-| Homónimos cotidianos (40 frases) | 82,5 | 85,0 | **87,5** | 87,5 | 87,5 |
-| JWTD homónimos (1.000 preguntas) | 61,3 | **64,8** | 63,2 | 62,8 | 62,5 |
-| JWTD homónimos, frases largas (300 preguntas) | 52,0 | 56,0 | **57,0** | 57,0 | 56,0 |
-| Wikipedia de zenz-v2.5-dataset (2.000 casos) | **84,5** | 84,5 | 83,8 | 83,5 | 83,7 |
-| Terminología de LLM locales (46 frases) | 84,8 | 82,6 | **87,0** | 89,1 | 89,1 |
-| Terminología de VRChat (105 frases) | 84,8 | **93,3** | 85,7 | 85,7 | 84,8 |
-| Terminología de VRChat (coincidencia exacta) | 44,8 | 52,4 | **54,3** | 53,3 | 57,1 |
-| Jerga de internet (40 frases) | 92,5 | **95,0** | 92,5 | 92,5 | 92,5 |
-| Alfanuméricos (30 frases, exacta) | 50,0 | **56,7** | **56,7** | 56,7 | 56,7 |
+| Coincidencia de frecuencia en lecturas cortas (sin contexto, lecturas no vistas) | 77,9 | 76,2 | **82,9** | 83,1 | 82,5 |
+| Homófonos cotidianos (40 frases, autor) | 82,5 | 85,0 | **87,5** | 87,5 | 87,5 |
+| JWTD homófonos (1.000 preguntas) | 61,3 | **64,8** | 63,2 | 62,8 | 62,5 |
+| JWTD homófonos, textos largos (300 preguntas) | 52,0 | 56,0 | **57,0** | 57,0 | 56,0 |
+| zenz-v2.5-dataset parte Wikipedia (2.000) | **84,5** | 84,5 | 83,8 | 83,5 | 83,7 |
+| Vocabulario de LLM locales (46 frases, autor) | 84,8 | 82,6 | **87,0** | 89,1 | 89,1 |
+| Vocabulario de VRChat (105 frases, autor) | 84,8 | **93,3** | 85,7 | 85,7 | 84,8 |
+| Vocabulario de VRChat (coincidencia exacta) | 44,8 | 52,4 | **54,3** | 53,3 | 57,1 |
+| Jerga de internet (40 frases, autor) | 92,5 | **95,0** | 92,5 | 92,5 | 92,5 |
+| Alfanuméricos (30 frases, autor, exacta) | 50,0 | **56,7** | **56,7** | 56,7 | 56,7 |
 | Wikipedia subcultura | 82,4 | **84,6** | 81,4 | 80,2 | 80,6 |
-| Wikipedia artículos nuevos (2024+) | 76,6 | **78,6** | 77,0 | 76,4 | 75,2 |
+| Wikipedia artículos nuevos (desde 2024) | 76,6 | **78,6** | 77,0 | 76,4 | 75,2 |
 | Documentación técnica (MDN / Python docs) | 90,2 | **92,2** | 90,8 | 90,8 | 90,2 |
 | Nombres propios | 64,6 | **65,4** | 64,4 | 64,0 | 64,2 |
 | Wiktionary | 81,6 | **84,0** | 83,8 | 84,0 | 84,2 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en bf16 (90M parámetros); aproximadamente 0,1 GB en GGUF Q8_0 y menos de 0,1 GB en Q5_K_M.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; no requiere A100 ni H100. Funciona en CPU sin problema.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, integradas) y en dispositivos móviles.
-- Opciones de despliegue: llama.cpp a través de Zenzai (con el pre-tokenizador `gpt2-small-japanese-char`); Transformers con los pesos safetensors; el GGUF no es compatible con llama.cpp upstream.
+- VRAM estimada: con 90,4M de parámetros en bf16, los pesos ocupan aproximadamente 0,18 GB; en GGUF Q8_0, alrededor de 0,1 GB; en Q5_K_M, algo menos.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; el modelo está pensado para ejecutarse junto al resto del pipeline de Zenzai, no como carga principal.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna e incluso en iGPU y CPU.
+- Opciones de despliegue: Transformers (safetensors) y llama.cpp con el GGUF, a través del pipeline de Zenzai. El GGUF usa un pre-tokenizer específico (`gpt2-small-japanese-char`) que el llama.cpp upstream no soporta, igual que ocurre con los GGUF oficiales de zenz.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| sweet-zenz-v1.1-small | ~90M | no disponible (contexto izquierdo de 40 caracteres) | CC BY-SA 4.0 | safetensors + GGUF Q8_0/Q5_K_M |
-| sweet-zenz-v1-small | ~90M | no disponible | CC BY-SA 4.0 | safetensors + GGUF |
-| sweet-zenz-v1-xsmall | ~22,5M | no disponible | CC BY-SA 4.0 | safetensors + GGUF |
-| zenz-v3.1-small | ~90M | no disponible | no disponible en la información | safetensors + GGUF |
-
-En AJIMEE-Bench, sweet-zenz-v1.1-small obtiene 88,0 frente a 87,0 de zenz-v3.1-small y 86,5 de sweet-zenz-v1. En terminología de LLM locales obtiene 87,0 frente a 84,8 de zenz-v3.1-small, mientras que en terminología de VRChat (93,3) y jerga de internet (95,0) la v1 supera a la v1.1. La xsmall de 22,5M está pensada para priorizar tamaño y velocidad sobre precisión.
+| Modelo | Parámetros | Contexto | AJIMEE-Bench (exacta) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sweet-zenz-v1.1-small | 90,4M | no disponible | 88,0 | CC BY-SA 4.0 | Hugging Face (safetensors y GGUF) |
+| sweet-zenz-v1-small | ~90M | no disponible | 86,5 | no disponible en la información | Hugging Face |
+| zenz-v3.1-small | no disponible | no disponible | 87,0 | no disponible en la información | Hugging Face |
+| sweet-zenz-v1-xsmall (destilado) | ~22,5M | no disponible | no disponible | no disponible en la información | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: no genera texto libre, no razona, no soporta tool calling ni agentes.
-- El contexto se limita a 40 caracteres de texto izquierdo; no maneja documentos largos.
-- Solo japonés; no soporta otros idiomas.
-- Precisión desigual por dominio: la v1.1 empeora respecto a la v1 en terminología de VRChat (85,7 frente a 93,3), jerga de internet (92,5 frente a 95,0), Wikipedia subcultura (81,4 frente a 84,6) y nombres propios (64,4 frente a 65,4).
-- Las evaluaciones con pocas frases (40, 46, 30 casos) varían unos 2 puntos por frase; los resultados deben interpretarse con cautela.
-- Las frases de evaluación fueron escritas por el autor y comparten vocabulario con los datos de entrenamiento, aunque no son idénticas.
-- Riesgo de alucinación ortográfica en lecturas poco frecuentes o sin contexto; el ajuste de distribución previa mitiga pero no elimina este problema.
-- Licencia CC BY-SA 4.0: el uso comercial exige compartir las obras derivadas bajo la misma licencia y atribuir al autor y a los datos de origen.
-- El GGUF no se puede abrir con llama.cpp upstream; requiere la variante usada por Zenzai.
-- No se han publicado datos sobre sesgos demográficos ni sobre latencia en producción.
+- El modelo solo procesa japonés y está especializado en conversión kana-kanji; no es adecuado para generación de texto general.
+- Respecto a v1, empeora en vocabulario de subcultura y en parte de la terminología de VRChat (85,7 frente a 93,3 en el conjunto de 105 frases); el autor recomienda v1 si se priorizan esos dominios.
+- En JWTD homófonos (1.000 preguntas) queda por debajo de v1 (63,2 frente a 64,8).
+- El contexto izquierdo está limitado a 40 caracteres en el formato de prompt, lo que puede ser insuficiente para desambiguaciones que dependan de frases más largas.
+- La cuantización Q5_K_M degrada la precisión en AJIMEE-Bench (86,0 frente a 88,0) y en MinCER (2,22 frente a 1,64); se recomienda Q8_0.
+- El GGUF no se puede abrir con el llama.cpp upstream debido al pre-tokenizer específico; requiere la versión usada por Zenzai.
+- Licencia CC BY-SA 4.0: el uso comercial exige atribución y compartir las obras derivadas bajo la misma licencia.
+- No se documentan sesgos específicos ni tasas de alucinación; al ser un modelo de conversión, el riesgo principal es la elección incorrecta de escritura, no la generación de contenido falso.
+- El modelo tiene 48 descargas y 0 likes en el momento de la consulta, por lo que su validación por la comunidad es todavía escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/haruuuuu-1256/sweet-zenz-v1.1-small
-- GGUF de la v1.1: https://huggingface.co/haruuuuu-1256/sweet-zenz-v1.1-small-gguf
+- Versión GGUF: https://huggingface.co/haruuuuu-1256/sweet-zenz-v1.1-small-gguf
 - Modelo base sweet-zenz-v1-small: https://huggingface.co/haruuuuu-1256/sweet-zenz-v1-small
-- GGUF de la v1: https://huggingface.co/haruuuuu-1256/sweet-zenz-v1-small-gguf
-- Versión xsmall: https://huggingface.co/haruuuuu-1256/sweet-zenz-v1-xsmall
-- GGUF de la xsmall: https://huggingface.co/haruuuuu-1256/sweet-zenz-v1-xsmall-gguf
 - Modelo original zenz-v3.1-small: https://huggingface.co/Miwa-Keita/zenz-v3.1-small
-- Zenzai / AzooKeyKanaKanjiConverter: https://github.com/azooKey/AzooKeyKanaKanjiConverter
+- Zenzai (AzooKeyKanaKanjiConverter): https://github.com/azooKey/AzooKeyKanaKanjiConverter
 - Dataset zenz-v2.5-dataset: https://huggingface.co/datasets/Miwa-Keita/zenz-v2.5-dataset
-- Dataset de errores de entrada de Wikipedia japonés v2: https://nlp.ist.i.kyoto-u.ac.jp/?日本語Wikipedia入力誤りデータセット
+- Dataset de errores de entrada de Wikipedia en japonés v2: https://nlp.ist.i.kyoto-u.ac.jp/?日本語Wikipedia入力誤りデータセット
 - RealPersonaChat: https://github.com/nu-dialogue/real-persona-chat
 - SudachiDict: https://github.com/WorksApplications/SudachiDict
 - hololive-dictionary: https://github.com/heppokofrontend/hololive-dictionary

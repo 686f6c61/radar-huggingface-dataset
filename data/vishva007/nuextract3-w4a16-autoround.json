@@ -5,7 +5,7 @@
   "author": "Vishva007",
   "url": "https://huggingface.co/Vishva007/NuExtract3-W4A16-AutoRound",
   "created_at": "2026-08-31T11:07:13.000Z",
-  "updated_at": "2026-11-07T18:05:38.000Z",
+  "updated_at": "2026-12-04T10:19:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,8 +32,8 @@
     "4-bit",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 46,
+  "likes": 1,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": 1541787136,
   "parameters_human": "1.54B",
@@ -50,19 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenTensorLab/NuExtract3-W4A16-AutoRound",
+  "renamed_at": "2026-12-08T06:04:25.828Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NuExtract3-W4A16-AutoRound-LLM-Compressor - Hugging Face",
-      "url": "https://huggingface.co/Vishva007/NuExtract3-W4A16-AutoRound-LLM-Compressor",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Vishva007/NuExtract3-W4A16-AutoRound-GPTQ · Hugging Face",
-      "url": "https://huggingface.co/Vishva007/NuExtract3-W4A16-AutoRound-GPTQ",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

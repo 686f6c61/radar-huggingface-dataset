@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Qwen3.5-9B-onw es una conversión del modelo multimodal Qwen/Qwen3.5-9B preparada por el desarrollador ryugyosoft para ejecutarse íntegramente en la NPU de Intel mediante el motor **onw** (俺のNPUがこんなに動くわけない). No se trata de un modelo entrenado desde cero, sino de un reempaquetado y recuantizado de los pesos originales de Qwen para el stack OpenVINO, con el objetivo de sacar la inferencia de la CPU y la GPU y llevarla a la unidad NPU 3720 de los procesadores Core Ultra. Es una ficha relevante porque demuestra que una arquitectura híbrida de 9B parámetros con visión puede caber y funcionar en silicio de portátil.
+Qwen3.5-9B-onw es una conversión del modelo Qwen/Qwen3.5-9B de Alibaba Qwen, publicada por el usuario ryugyosoft, pensada para ejecutarse exclusivamente sobre la NPU integrada de los procesadores Intel Core Ultra mediante el motor onw ("ore no NPU ga konna ni ugoku wake nai", un juego de palabras sobre "mi NPU no puede funcionar tan bien"). El repositorio contiene únicamente los pesos convertidos y los grafos OpenVINO; el motor de inferencia se distribuye por separado. El modelo original tiene 9.000 millones de parámetros y una arquitectura híbrida que combina Gated DeltaNet con atención con compuertas.
 
-El modelo conserva la arquitectura del base: 32 capas que combinan 24 bloques de Gated DeltaNet con 8 bloques de atención con gating, distribuidos en 4 segmentos de 8 capas. Incorpora también un codificador visual ViT de 27 capas para entradas de imagen. La conversión aplica cuantización INT4 de grupo 128 a los segmentos del transformer y un segmento INT8 para la LM-head, dando un repositorio de 10,1 GB.
+La relevancia de esta ficha no está en el modelo base, sino en el artefacto de despliegue: según el autor, es la primera implementación pública que ejecuta un modelo híbrido con Gated DeltaNet, incluyendo entrada de imagen, sobre una NPU Intel. OpenVINO oficial solo soporta Qwen3.5 en CPU y GPU, de modo que esta conversión abre un camino de inferencia local de bajo consumo en equipos de sobremesa y portátiles con Meteor Lake, Arrow Lake, Lunar Lake o Panther Lake.
 
-Su relevancia práctica es doble: por un lado, ofrece inferencia multimodal (texto e imagen) totalmente local y sin nube en hardware de consumo; por otro, publica cifras concretas de rendimiento en NPU (~4 tok/s de decodificación, 0,6 s de codificación visual para imágenes de 512x512, ~10 GB de memoria). El principal precio a pagar es la latencia: no es un modelo pensado para servir tráfico concurrente, sino para asistentes embebidos y experimentación con aceleradores NPU.
+El paquete pesa 5,3 GB tras la versión 2 (frente a 9,4 GB de la v1), con un conjunto de trabajo de unos 11 GB en memoria, y alcanza 4,1 tok/s de generación en una NPU 3720 (Core Ultra 9 285HX). Es, por tanto, un modelo orientado a privacidad y despliegue en el borde, no a máximo rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 32 capas (24 Gated DeltaNet + 8 atención con gating) más ViT de 27 capas para visión |
-| Parametros totales | no disponible (el nombre del modelo indica ~9B; el repositorio ocupa 10,1 GB en INT4) |
-| Parametros activos | no aplica (no es un modelo MoE; arquitectura densa) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 con cuantización de grupo 128 en los segmentos del transformer; INT8 compartido en la entrada y en el segmento LM-head |
-| Idiomas soportados | en, ja |
+| Arquitectura | Transformer híbrido: 32 capas, 24 de Gated DeltaNet y 8 de atención con compuertas |
+| Parametros totales | 9 000 millones (modelo base Qwen3.5-9B) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible (el motor procesa prompts de 1024 y 64 tokens por bloque; la ventana nativa del modelo base no se indica) |
+| Tipos de cuantizacion | INT4 por grupos de 128 en los bloques del transformer, INT8 en el codificador visual y en la capa de salida, INT4 en los embeddings |
+| Idiomas soportados | inglés y japonés (según etiquetas del repositorio) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (repositorio compatible con `onw`; no se distribuyen safetensors ni GGUF) |
-| Pipeline | image-text-to-text |
-| Tamano del repositorio | 10,1 GB |
-| Modelo base | Qwen/Qwen3.5-9B |
+| Formato de pesos | Grafos OpenVINO (`.xml` + `.bin`) para el motor onw; no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no documenta ningún entrenamiento propio: los pesos se re-cuantizan y reestructuran directamente a partir de Qwen/Qwen3.5-9B mediante la herramienta `onw convert`. Por tanto, la composición del dataset, el número de tokens vistos y las fases de alineación (RLHF, DPO u otras) del modelo original no se detallan en la información disponible. Lo que sí se describe con precisión es la reestructuración para NPU: los 32 bloques se agrupan en 4 segmentos de 8 capas, más un segmento independiente para la LM-head con entrada INT8 compartida, que se omite en los bloques de prompt que no necesitan calcular logits.
+El modelo base Qwen3.5-9B emplea una arquitectura híbrida de 32 capas en la que 24 son bloques Gated DeltaNet (un mecanismo de estado lineal con decaimiento por compuerta) y 8 son bloques de atención con compuertas. Esta mezcla reduce el coste de atención en contextos largos manteniendo la calidad de un transformer convencional. El repositorio no documenta el proceso de entrenamiento, el volumen de tokens, la composición del corpus ni si hubo RLHF o DPO; esos datos pertenecen a la model card del modelo original y no se incluyen aquí.
 
-La innovación técnica destacable está en la ejecución del Gated DeltaNet sobre el acelerador. Para la decodificación token a token se emplea una forma matricial de 1 token, mientras que los bloques de prompt de 16 tokens se procesan en forma *chunkwise-parallel* con una inversa exacta por duplicación de bloques. Para evitar desbordamientos en fp16 durante los bloques multi-token, la salida del DeltaNet se escala por 1024 (aprovechando subnormales de fp16) y la gated RMSNorm se preescala a la inversa, de modo que la suma de cuadrados no pueda desbordar. En visión, el ViT de 27 capas se compila como un grafo estático para entradas de 512x512 con las tablas de posición y rotación ya embebidas, y las posiciones MRoPE de los tokens de imagen se calculan en el host.
+La conversión de ryugyosoft es donde reside la innovación técnica. Las 32 capas se agrupan en 4 segmentos de 8 capas más una capa de salida independiente, cada uno compilado como grafo estático. DeltaNet se ejecuta en dos formas: una matriz de un solo token para decodificación autoregresiva y una forma de chunk paralelo con inversa exacta por duplicación de bloque para el preprocesado de 16 tokens. Para evitar desbordamientos en FP16, las salidas pequeñas se escalan por 1024 y la RMSNorm con compuerta posterior se preprocesa en consecuencia. El codificador de imagen es un ViT de 27 capas convertido a un único grafo estático de 512×512 que produce 256 tokens, con las posiciones MRoPE calculadas en el host. La versión 2 comparte los pesos de segmento entre las variantes de 1 y 16 tokens, cuantiza los embeddings a INT4 y el codificador visual a INT8.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno en inglés y japonés.
-- Comprensión de imágenes combinada con preguntas en lenguaje natural (image-text-to-text), con imágenes de 512x512 que se tokenizan en 256 tokens.
-- Razonamiento y conocimiento general heredados del modelo base Qwen3.5-9B.
-- Seguimiento de conversación con procesamiento incremental: en turnos posteriores solo se procesan los tokens nuevos, reutilizando el estado previo.
-- Decodificación por búsqueda de prompt (*prompt lookup decoding*), activada en las mediciones de rendimiento publicadas.
-- Capacidades de tool calling, function calling y agentes: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (*thinking*), audio u otras modalidades: no disponible en la información proporcionada.
+- Comprensión de imagen y texto combinados (pipeline `image-text-to-text`), con entrada de 512×512 y 256 tokens visuales.
+- Razonamiento y respuesta a preguntas sobre contenido visual, al heredar las capacidades del Qwen3.5-9B original.
+- Servicio mediante API compatible con OpenAI en `http://localhost:8000/v1`, lo que permite integrarlo con clientes y SDK existentes.
+- Procesado de prompts largos por bloques: 16 tokens por bloque en el modo base y 64 tokens por bloque con onw 2.0 o superior.
+- Ejecución totalmente local sobre NPU, sin acceso a red ni a GPU, lo que aporta aislamiento de datos.
+- Soporte de tool calling y de agentes: no disponible en la información proporcionada para esta conversión concreta.
 
 ## Casos de uso
 
-- **Asistentes locales con privacidad estricta**: al ejecutarse íntegramente en la NPU con ~10 GB de memoria y sin conexión a la nube, es adecuado para portátiles corporativos o sanitarios donde los datos no pueden salir del dispositivo.
-- **Preguntas sobre imágenes en el dispositivo**: con 0,6 s de codificación visual y 256 tokens por imagen de 512x512, sirve para describir capturas, revisar documentos escaneados o responder preguntas sobre diagramas sencillos sin subir ficheros a un servicio externo.
-- **Conversación multi-turno embebida**: el procesamiento incremental de turnos posteriores (solo tokens nuevos) lo hace viable para diálogos mantenidos en un kiosco o panel industrial con presupuesto de cómputo muy ajustado.
-- **Atención al cliente en inglés y japonés**: puede gestionar conversaciones en los dos idiomas soportados en entornos donde el tráfico es bajo y la prioridad es la soberanía del dato, aceptando la latencia de ~4 tok/s.
-- **Investigación en arquitecturas híbridas**: la implementación de Gated DeltaNet en forma *chunkwise-parallel* con bloques de 16 tokens y corrección de rango en fp16 es un caso de estudio útil para quien investigue SSM y atención híbrida en aceleradores no convencionales.
-- **Despliegue en campo sin conectividad**: inspección de equipos, ganadería, obra civil o logística remota, donde un portátil Core Ultra puede ofrecer asistencia multimodal sin red.
-- **Evaluación comparativa de aceleradores NPU**: el repositorio publica métricas reproducibles (tok/s, tiempos de compilación, memoria), lo que permite usarlo como referencia en estudios de eficiencia energética y rendimiento de NPU frente a GPU y CPU.
+- Asistente conversacional local con privacidad estricta: el modelo corre íntegramente en la NPU del portátil, de modo que ninguna consulta sale del equipo. Adecuado para entornos sanitarios, jurídicos o corporativos donde no se permite enviar datos a la nube, a cambio de asumir 4,1 tok/s de generación.
+- Descripción y análisis de imágenes en el borde: con el codificador ViT de 512×512 integrado, se puede usar para clasificar, resumir o responder preguntas sobre capturas de pantalla, documentos escaneados o fotografías sin subirlas a un servicio externo.
+- Automatización de escritorio en Windows 11: al exponer una API compatible con OpenAI en localhost, herramientas de automatización y scripts existentes pueden invocar el modelo sin cambios de código, siempre que toleren la latencia de la NPU.
+- Procesamiento por lotes de documentos en equipos sin GPU dedicada: los portátiles con Core Ultra y NPU pueden ejecutar tareas de extracción y resumen en segundo plano con un consumo energético muy inferior al de una GPU, aprovechando el preprocesado de prompts a 80-87 tok/s con bloques de 1024 tokens.
+- Desarrollo y pruebas de aplicaciones de IA en local: sirve como backend de pruebas para validar prompts, flujos de imagen-texto y formatos de mensajes antes de desplegar en infraestructura mayor, evitando costes de API.
+- Demostraciones y docencia sobre inferencia en el borde: el paquete de 5,3 GB y la instalación de una línea permiten montar talleres prácticos sobre cuantización INT4, grafos OpenVINO y aceleración por NPU en hardware de consumo.
+- Prototipado de asistentes en japonés e inglés: el soporte nativo de ambos idiomas cubre casos de atención al cliente bilingüe en mercados nipones sin necesidad de modelos adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente proporciona métricas de ejecución sobre NPU 3720 (Core Ultra 9 285HX):
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta métricas de ejecución medidas en una NPU 3720 (Core Ultra 9 285HX):
 
-| Metrica | Valor |
+| Metrica | Valor medido |
 |---|---|
-| Decodificacion | ~4 tok/s (con prompt lookup decoding activado) |
-| Vision (imagen 512x512) | 256 tokens; 0,6 s de codificacion |
-| Turno de seguimiento | solo se procesan los tokens nuevos |
-| Primera compilacion en NPU | ~13 min |
-| Memoria | ~10 GB |
+| Velocidad de generación | 4,1 tok/s (con verificación de lectura anticipada) |
+| Procesado de prompt con imagen | 281 tokens: 0,5 s para la imagen + 8,0 s de proceso |
+| Prompt largo de 1024 tokens (onw 2.0+) | 80-87 tok/s en NPU 3720; hasta 105 tok/s en Panther Lake |
+| Tamaño de descarga | 5,3 GB (v2) |
+| Memoria de trabajo tras carga | aproximadamente 11 GB |
+| Primer arranque (compilación para NPU) | aproximadamente 13 minutos |
+| Arranques posteriores | aproximadamente 20 segundos |
 
-No hay datos de MMLU, HumanEval, GSM8K ni de comparaciones de calidad frente al modelo base sin cuantizar.
+El autor indica que la predicción del primer token coincide con bf16 en las pruebas realizadas, aunque la formulación puede divergir del modelo original a partir de unos pocos tokens.
 
 ## Requisitos de hardware
 
-- **Plataforma objetivo**: NPU 3720 de Intel (probada en Core Ultra 9 285HX). El modelo está empaquetado para OpenVINO y el motor `onw`, no para CUDA ni ROCm.
-- **Memoria**: ~10 GB, correspondientes al repositorio de pesos cuantizados más el estado de ejecución.
-- **GPU dedicadas**: no aplicable en este formato. Al ser un artefacto OpenVINO orientado a NPU y CPU, no se ofrecen estimaciones de VRAM para A100, H100 o RTX 4090.
-- **GPU de consumo**: no aplicable; el objetivo es ejecutar sin GPU dedicada aprovechando la NPU integrada y la memoria compartida del sistema.
-- **Opciones de despliegue**: motor `onw` (scripts `start.bat` para Windows y `start.sh` para Ubuntu) sobre OpenVINO. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en este repositorio.
-- **Latencia y throughput**: ~4 tok/s en decodificación y 0,6 s por imagen de 512x512 en la configuración medida. No se publican cifras de throughput con batching ni de concurrencia.
-- **Coste de arranque**: la primera compilación en NPU tarda aproximadamente 13 minutos, un coste que se amortiza entre ejecuciones.
-- **Descarga**: debe hacerse con `hf download` o dejando que `onw` la gestione; un `git clone` sin Git LFS descarga ficheros puntero que el motor detecta y reporta como error.
+- NPU Intel integrada en Core Ultra de series 1 y 2 (Meteor Lake, Arrow Lake, Lunar Lake) y serie 3 (Panther Lake). No se soportan CPU ni GPU como dispositivo de ejecución en esta conversión.
+- Sistema operativo: Windows 11 o Ubuntu 22.04 en adelante.
+- Memoria: alrededor de 11 GB de conjunto de trabajo tras la carga, más el espacio para el paquete de 5,3 GB en disco.
+- Almacenamiento: 5,3 GB para los pesos de la v2; la v1 requiere 9,4 GB.
+- No cabe en GPU de consumo porque no se ejecuta en GPU; la NPU es el único acelerador previsto.
+- Despliegue: motor onw (instalación mediante script de PowerShell en Windows o `curl | bash` en Ubuntu), ventana gráfica propia o servidor con API compatible con OpenAI; también `onw serve <carpeta>` sobre una descarga con `hf download`.
+- No se soportan vLLM, llama.cpp, Ollama ni TGI con este formato de pesos.
+- Latencia: 4,1 tok/s de generación y 80-87 tok/s de preprocesado de prompts largos en NPU 3720; el primer arranque exige unos 13 minutos de compilación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Ejecución | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ryugyosoft/Qwen3.5-9B-onw | ~9B (INT4) | no disponible | OpenVINO IR para NPU, via `onw` | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-9B | ~9B | no disponible | safetensors (modelo base) | Apache 2.0 | Hugging Face |
-| ryugyosoft/Qwen3.5-9B-npu | ~9B | no disponible | Port independiente para NPU | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B-onw | 9 000 M | no disponible | NPU Intel vía onw | Apache 2.0 | Hugging Face, 41 descargas |
+| Qwen/Qwen3.5-9B (original) | 9 000 M | no disponible | CPU/GPU con OpenVINO, frameworks habituales | Apache 2.0 | Hugging Face |
+| ryugyosoft/Qwen3.5-9B-npu (versión autónoma) | 9 000 M | no disponible | NPU Intel, paquete independiente | Apache 2.0 | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (híbridos DeltaNet/atención con visión ejecutados en NPU) ni de datos de rendimiento que permitan una comparación cuantitativa de calidad. Las diferencias conocidas entre las tres entradas de la tabla son exclusivamente de empaquetado y de motor de ejecución, no de pesos ni de arquitectura.
+La comparación relevante es frente al modelo base: misma arquitectura y licencia, pero distinto formato de pesos y distinto motor. Frente a alternativas de otros fabricantes en el rango de 8-9 000 millones de parámetros no se dispone de datos de rendimiento comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Rendimiento muy bajo para uso interactivo**: ~4 tok/s de decodificación implica tiempos de respuesta de decenas de segundos en respuestas largas. No es apto para servir usuarios concurrentes.
-- **Compilación inicial larga**: los ~13 minutos de compilación en NPU en el primer arranque condicionan despliegues con reinicios frecuentes.
-- **Cobertura de idiomas limitada**: solo inglés y japonés declarados. El rendimiento en castellano no está documentado y probablemente sea degradado.
-- **Contexto desconocido**: no se especifica la longitud de ventana soportada, por lo que no puede planificarse su uso en tareas de contexto largo sin validación previa.
-- **Riesgo de alucinación**: al ser una conversión del modelo base, hereda sus tasas de alucinación sin que se hayan publicado evaluaciones específicas de la versión cuantizada.
-- **Posible degradación por cuantización**: la combinación INT4 grupo 128 más INT8 en la LM-head puede afectar a la calidad frente a los pesos originales en fp16/bf16; no hay mediciones comparativas publicadas.
-- **Dependencia de un motor no estándar**: el modelo requiere `onw` y OpenVINO; no es portable a vLLM, llama.cpp, Ollama ni TGI, lo que limita su integración en infraestructuras existentes.
-- **Visión restringida a 512x512**: la resolución de entrada está fijada en 512x512 con 256 tokens por imagen, lo que limita el detalle en documentos densos o imágenes de alta resolución.
-- **Validación comunitaria nula**: el repositorio registra 0 descargas y 0 me gusta, por lo que no existe evidencia de terceros sobre su comportamiento en producción.
-- **Licencia**: Apache 2.0 permite uso comercial y modificación, pero se distribuye sin garantías y el autor no ofrece soporte documentado.
-- **Riesgo operativo en la descarga**: el uso de `git clone` sin Git LFS produce ficheros puntero inválidos, un error frecuente que provoca fallos de carga.
+- Solo funciona sobre NPU Intel Core Ultra; no hay soporte para CPU, GPU, AMD, Apple Silicon ni Qualcomm.
+- La generación a 4,1 tok/s es lenta para uso interactivo exigente; el primer arranque de 13 minutos complica los despliegues efímeros.
+- El conjunto de trabajo de 11 GB supera la memoria de muchos equipos ligeros y limita la ejecución concurrente con otras cargas.
+- Idiomas limitados a inglés y japonés según las etiquetas del repositorio; el rendimiento en castellano no está documentado y probablemente sea deficiente.
+- Riesgo de alucinación inherente al modelo base, agravado por la cuantización INT4 por grupos de 128, que puede alterar la formulación a partir de unos pocos tokens.
+- La cuantización INT4 e INT8 no es sin pérdidas; el autor solo verifica la coincidencia del primer token con bf16.
+- Sesgos del modelo original no evaluados ni documentados en esta conversión.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la calidad de la conversión ni sobre el cumplimiento de las condiciones del modelo base en producción.
+- Dependencia de un motor de terceros (onw) mantenido por un único autor, con riesgo de abandono o cambios incompatibles entre versiones.
+- El repositorio tiene 41 descargas y ningún "like", por lo que la validación comunitaria es prácticamente nula.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ryugyosoft/Qwen3.5-9B-onw
+- Repositorio del modelo: https://huggingface.co/ryugyosoft/Qwen3.5-9B-onw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Motor onw: https://huggingface.co/ryugyosoft/onw
-- Port independiente para NPU: https://huggingface.co/ryugyosoft/Qwen3.5-9B-npu
+- Documentación técnica de onw: https://huggingface.co/ryugyosoft/onw/blob/main/TECHNICAL.md
+- Versión autónoma para NPU: https://huggingface.co/ryugyosoft/Qwen3.5-9B-npu
+- README en inglés: https://huggingface.co/ryugyosoft/Qwen3.5-9B-onw/blob/main/README_en.md

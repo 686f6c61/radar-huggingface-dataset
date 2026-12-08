@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/LFM2.5-VL-450M-Extract",
   "created_at": "2026-12-07T15:44:58.000Z",
-  "updated_at": "2026-12-07T15:44:58.000Z",
+  "updated_at": "2026-12-08T05:07:03.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",

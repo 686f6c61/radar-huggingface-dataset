@@ -2,114 +2,97 @@
 
 ## Resumen
 
-DictarisASR es un modelo de reconocimiento automático de voz (ASR) en turco desarrollado por el usuario inviolus, publicado en Hugging Face bajo licencia MIT. No se trata de un sistema de transcripción general, sino de un clasificador de comandos de voz de vocabulario cerrado diseñado para ejecutarse íntegramente en un microcontrolador, sin conexión a red. El objetivo declarado por el autor es clasificar de forma fiable un conjunto fijo de 12 etiquetas (comandos, palabra de activación, silencio y clase desconocida), incluso cuando se pronuncian susurrando a volumen muy bajo.
+DictarisASR es un modelo de reconocimiento automático del habla (ASR) en turco desarrollado por el usuario inviolus, diseñado específicamente para ejecutarse de forma totalmente desconectada en microcontroladores de la familia ESP32. A diferencia de los sistemas ASR generales, su objetivo es clasificar de forma fiable un conjunto cerrado de comandos cortos en turco, incluyendo susurros a muy bajo volumen, como entrada de voz para el proyecto de firmware makeshift-flipper. El repositorio alberga dos rutas de entrenamiento diferenciadas: un clasificador de comandos de 12 etiquetas (objetivo de despliegue) y una línea base de investigación CTC a nivel de carácter sobre Mozilla Common Voice.
 
-El repositorio combina dos rutas de entrenamiento: la ruta de despliegue, un clasificador de etiquetas fijas sobre clips de 1 segundo a 16 kHz, y una ruta de referencia de investigación consistente en un modelo CTC a nivel de carácter sobre Mozilla Common Voice. La variante publicada como "v2 Flagship" es una red convolucional 1D con cuello de botella, cuantizada a int8 completo, de 176,9 KB y 130.499 parámetros, verificada en un ESP32-P4 real a 630,46 ms por cada 4 segundos de audio (6,34× tiempo real) con un arena de 44,9 KB.
+La arquitectura empleada es una red convolucional 1D con cuello de botella CTC (conv1d_ctc_turkish_asr_tinyml), con activación ReLU6 y CTC intermedio de 0 bytes, stride=2, y cuantización completa a int8 para su despliegue en TFLite. La familia publicada, DictarisASR v2.5, se organiza en cinco niveles Pareto que van desde un modelo Pico de 84,7 KB hasta un modelo Large de 272,6 KB. El modelo Flagship de 176,9 KB ha sido verificado en un ESP32-P4 real, procesando 4 segundos de audio en 630,46 ms (6,34 veces más rápido que tiempo real) con un arena de 44,9 KB.
 
-La relevancia actual del modelo reside en su enfoque TinyML extremo: demuestra que es posible ejecutar ASR en hardware de microcontrolador con un presupuesto de memoria inferior a 50 KB. Conviene subrayar que, según la propia model card, el pipeline del clasificador de comandos está definido y scriptado, pero la grabación del conjunto de datos real y la superación del umbral de precisión aún no se han completado; lo publicado y medido es la ruta de referencia CTC.
+El modelo es relevante por su extrema eficiencia: demuestra que es posible ejecutar ASR en dispositivos con recursos de memoria y cómputo muy limitados, sin conexión a red y con licencia MIT. No obstante, conviene subrayar que el pipeline del clasificador de comandos todavía no ha completado la grabación del dataset real ni superado la puerta de precisión definida, por lo que el estado de despliegue del objetivo principal aún está pendiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conv1D con cuello de botella y CTC (ruta de referencia); clasificador de etiquetas fijas (ruta de despliegue) |
-| Parametros totales | 130.499 (v2 Flagship) |
+| Arquitectura | Conv1D CTC (conv1d_ctc_turkish_asr_tinyml), ReLU6, CTC intermedio de 0 bytes, stride=2 |
+| Parametros totales | No disponible (tamaños de artefacto: 84,7 KB Pico; 176,9 KB Flagship; 221,9 KB Mid; 272,6 KB Large) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventana de audio de 4 s en la variante verificada; clips de 1 s en el clasificador de comandos) |
-| Tipos de cuantizacion | Float32 y full-int8 (exportacion a .tflite) |
+| Longitud de contexto | No disponible (ventana de audio de 4 s en la verificación Flagship; clips de 1 s en el clasificador de comandos) |
+| Tipos de cuantizacion | Float32 (FP32) e int8 completa (full-int8) |
 | Idiomas soportados | Turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | TFLite (float y full-int8); entrenamiento en Keras/TensorFlow |
-| Tamano del modelo | 176,9 KB (v2 Flagship int8); 137,4 KB (v2 Slim); 84,7 KB (Pico) |
-| Entrada de audio | WAV mono, 16 bits PCM, 16 kHz |
-| Activacion | ReLU6 |
-| Stride | 2 |
-| Arena de memoria | 44,9 KB (v2 Flagship en ESP32-P4) |
+| Formato de pesos | TFLite (exportado desde Keras/TensorFlow); repo en formato tflite |
 
 ## Arquitectura y entrenamiento
 
-La variante v2 Flagship es una red convolucional 1D con un cuello de botella intermedio y salida CTC a nivel de carácter. Emplea activación ReLU6, stride de 2 y una técnica que el autor denomina "Intermediate CTC de 0 bytes", que introduce supervisión intermedia sin coste adicional de memoria. El grafo de 130.499 parámetros se verificó sobre un ESP32-P4 real, con un tiempo de 630,46 ms por cada 4 segundos de audio y un arena de 44,9 KB. Existen dos variantes adicionales con presupuestos menores: v2 Slim (137,4 KB) y Pico (84,7 KB).
+La arquitectura es una red convolucional 1D con decodificación CTC a nivel de carácter, diseñada bajo el paradigma TinyML. Incorpora activación ReLU6 (habitual en modelos cuantizados), un CTC intermedio de 0 bytes y stride=2 para reducir la resolución temporal y el coste computacional. La familia v2.5 se estructura como un frente de Pareto de cinco niveles (Pico, Small, Mid, Flagship, Large) que permite elegir el compromiso entre tamaño y precisión. El modelo Flagship de 176,9 KB se ha verificado en hardware real ESP32-P4 con un arena de 44,9 KB.
 
-En cuanto a los datos, la ruta de referencia CTC se entrena sobre Mozilla Common Voice 17.0 (tanto Scripted como Spontaneous Speech) y se evalúa además en FLEURS y MediaSpeech TR. El autor menciona también el uso de pares audio-transcripción exportados de Wispr Flow History, de carácter personal. La ruta de despliegue (clasificador de comandos) define un contrato de datos estricto: WAV mono de 16 bits a 16 kHz, una grabación por comando, con unos 150 ms de silencio de relleno al inicio y al final, y partición disjunta por hablante (la misma voz nunca aparece en entrenamiento y validación). No se documenta en la información disponible el uso de RLHF, DPO ni el número total de tokens o horas de audio empleadas en el entrenamiento.
+En cuanto a los datos, la línea base CTC se entrena sobre Mozilla Common Voice 17.0 y Google FLEURS en turco, preservando el split oficial train/dev de Mozilla. Existen scripts separados para importar Common Voice Scripted Speech y Spontaneous Speech, así como para construir subconjuntos validados por metadatos. El clasificador de comandos (objetivo de despliegue) usa clips de 1 segundo a 16 kHz con 12 etiquetas fijas y split disjunto por hablante, pero su dataset real aún no se ha grabado. No se documenta en la información disponible el uso de RLHF, DPO ni el número exacto de tokens de entrenamiento.
 
 ## Capacidades
 
-- Clasificación de comandos de voz de vocabulario cerrado: 12 etiquetas fijas (unknown, silence, wake, menu_open, back, wifi_scan, wifi_monitor, bluetooth_scan, rfid_read, ir_send, errors_show, cancel).
-- Detección de palabra de activación ("hey flipper") como etiqueta dedicada.
+- Reconocimiento de voz en turco a nivel de carácter mediante CTC (línea base de investigación).
+- Clasificación de un conjunto fijo de 12 comandos de voz: unknown, silence, wake ("hey flipper"), menu_open, back, wifi_scan, wifi_monitor, bluetooth_scan, rfid_read, ir_send, errors_show, cancel.
+- Detección de susurros a muy bajo volumen (objetivo declarado del clasificador de comandos).
 - Clases negativas obligatorias (unknown y silence) para distinguir "no es un comando" de "comando no reconocido".
-- Reconocimiento robusto ante voz susurrada a volumen muy bajo, según el objetivo declarado del autor.
-- Transcripción CTC de vocabulario abierto a nivel de carácter (solo en la ruta de referencia de investigación, no destinada a despliegue).
-- Ejecución completamente offline en microcontrolador, sin dependencia de red.
-- Inferencia en int8 sobre hardware ESP32 / ESP32-P4.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio de entrada libre ni modo de razonamiento extendido.
+- Ejecución totalmente offline en microcontroladores (ESP32, ESP32-P4, ESP32-C6).
+- Cuantización completa a int8 para despliegue en TFLite.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio más allá del ASR.
 
 ## Casos de uso
 
-- Interfaz de voz para dispositivos portátiles de seguridad: el clasificador mapea comandos como wifi_scan, bluetooth_scan o rfid_read a acciones de menú del dispositivo makeshift-flipper, ejecutándose en el propio ESP32 sin conexión.
-- Control por susurro en entornos discretos: el modelo está diseñado para reconocer comandos pronunciados a volumen muy bajo, lo que lo hace adecuado para operaciones silenciosas donde no se puede hablar en voz alta.
-- Activación por palabra clave en dispositivos de bajo consumo: la etiqueta wake ("hey flipper") permite despertar el dispositivo con un consumo mínimo, ya que el modelo de 176,9 KB cabe en la memoria del microcontrolador.
-- Prototipado de ASR TinyML en turco: la ruta de referencia CTC sirve como base reproducible para investigar hasta dónde llega un modelo entrenado desde cero con datos públicos y personales antes de confiar en las métricas del clasificador.
-- Evaluación comparativa de arquitecturas convolucionales ligeras: las variantes Flagship, Slim y Pico permiten medir el compromiso entre tamaño, CER y latencia en el mismo hardware.
-- Menús por voz en dispositivos con pantalla pequeña o sin pantalla: comandos como menu_open, back o cancel sustituyen la navegación física en equipos embebidos.
-- Investigación académica sobre cuantización int8 en microcontroladores: el modelo documenta el coste en precisión de la cuantización completa (de 28,42 % a 31,03 % de CER en FLEURS), útil como referencia metodológica.
+- Control por voz de menús en firmware de dispositivos portátiles: el clasificador de comandos mapea frases turcas fijas a acciones del menú de makeshift-flipper (abrir menú, volver, escanear wifi, leer RFID, enviar IR), adecuado por su tamaño de decenas de KB y ejecución offline.
+- Reconocimiento de wake word ("hey flipper") en dispositivos de bajo consumo: el modelo puede permanecer escuchando de forma continua en un ESP32 sin conexión, gracias a su reducida huella de memoria (arena de 44,9 KB en Flagship).
+- Interfaces de voz en entornos sin red: al ejecutarse íntegramente en el microcontrolador, es apto para dispositivos aislados o con requisitos de privacidad donde el audio no debe salir del dispositivo.
+- Detección de comandos susurrados en contextos de bajo volumen: el pipeline contempla explícitamente el entrenamiento con susurros, útil en escenarios donde el usuario no puede hablar con claridad.
+- Transcripción de voz a texto en turco para investigación: la línea base CTC sobre Common Voice y FLEURS permite evaluar hasta dónde llega un modelo desde cero con datos públicos y personales, como referencia antes de confiar en las cifras del clasificador.
+- Prototipado de ASR TinyML en placas ESP32-P4: el modelo Flagship verificado a 630,46 ms por 4 s de audio (6,34× tiempo real) sirve como referencia de rendimiento para desarrolladores que evalúen desplegar ASR en microcontroladores.
+- Clasificación de comandos con rechazo de clases desconocidas: las clases unknown y silence permiten integrar el modelo en sistemas que deben ignorar ruido o habla no reconocida sin disparar acciones erróneas.
 
 ## Benchmarks y rendimiento
 
-Resultados de CER voraz (greedy) reportados por el autor para DictarisASR v2 Flagship:
+Resultados publicados en la model card para la familia v2.5 (tasa de error de carácter, CER):
 
-| Conjunto de evaluacion | FP32 | Full-int8 |
-|---|---|---|
-| FLEURS Turkish test | 28,42 % | 31,03 % |
-| Common Voice 17.0 (turco) | 33,15 % | 34,69 % |
-| MediaSpeech TR | 34,60 % | 37,21 % |
+| Modelo | Tamano | FLEURS TR (FP32 / int8) | Common Voice (FP32 / int8) | MediaSpeech TR (FP32 / int8) |
+|---|---|---|---|---|
+| v2.5 Large | 272,6 KB | 24,52% / 27,76% | 29,58% / 31,68% | 30,68% / 33,85% |
+| v2.5 Mid | 221,9 KB | no disponible / 27,05% | no disponible / 29,69% | no disponible |
+| v11 BiGRU (legacy) | no disponible | no disponible | 45,6% CER | no disponible |
 
-| Metrica de despliegue | Valor |
-|---|---|
-| Parametros (v2 Flagship) | 130.499 |
-| Tamano int8 | 176,9 KB |
-| Latencia (ESP32-P4, 4 s de audio) | 630,46 ms |
-| Factor de tiempo real | 6,34× |
-| Arena de memoria | 44,9 KB |
-| CER de la linea base legacy BiGRU v11 | 45,6 % |
-
-No se han publicado resultados de benchmarks para el clasificador de comandos de 12 etiquetas, ya que, según la model card, la grabación del conjunto de datos y la superación del umbral de precisión aún no se han producido.
+Rendimiento en hardware (Flagship 176,9 KB, ESP32-P4 real): 630,46 ms por 4 s de audio, 6,34× tiempo real, arena de 44,9 KB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en microcontroladores, no en GPU.
-- Memoria del dispositivo: arena de 44,9 KB y pesos de 176,9 KB (v2 Flagship int8); variantes Slim y Pico con presupuestos menores.
-- Hardware objetivo: ESP32-P4 (verificado); el autor indica que la placa objetivo final aún no está decidida. El proyecto original usaba un ESP32-C6 sin micrófono.
-- Cabe en GPU de consumo: sí, con enorme holgura, aunque el despliegue previsto no es en GPU.
-- Opciones de despliegue: TFLite (intérprete para microcontrolador), con exportación desde Keras mediante export_tflite.py. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 630,46 ms por cada 4 s de audio en ESP32-P4, equivalente a 6,34× tiempo real.
+- VRAM estimada para inferencia: no aplica en el sentido convencional; el modelo está pensado para microcontroladores. El artefacto Flagship ocupa 176,9 KB y requiere un arena de 44,9 KB en el ESP32-P4.
+- GPU recomendadas: no aplica para inferencia en dispositivo. El entrenamiento se realiza con TensorFlow/Keras y puede ejecutarse en CPU o GPU convencionales (no se especifican modelos concretos).
+- Cabe en consumer GPU: sí, con enorme holgura, dado el tamaño de decenas o cientos de KB; también cabe en microcontroladores ESP32 y ESP32-P4.
+- Opciones de despliegue: TFLite (exportación desde Keras mediante export_tflite.py); el pipeline de entrenamiento usa TensorFlow/Keras. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 630,46 ms por 4 s de audio en ESP32-P4 (6,34× tiempo real) para el Flagship de 176,9 KB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | CER (turco) | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DictarisASR v2 Flagship | 130.499 | 4 s de audio | 28,42 % FP32 / 31,03 % int8 (FLEURS) | MIT | Hugging Face (TFLite) |
-| DictarisASR v2 Slim | No disponible | No disponible | No disponible | MIT | Hugging Face (TFLite) |
-| DictarisASR Pico | No disponible | No disponible | No disponible | MIT | Hugging Face (TFLite) |
-| DictarisASR v11 (BiGRU legacy) | No disponible | No disponible | 45,6 % | MIT | Hugging Face |
+| DictarisASR v2.5 Large | 272,6 KB | ventana de audio ~4 s | 24,52% CER FLEURS TR (FP32) | MIT | Hugging Face |
+| DictarisASR v11 BiGRU (legacy) | no disponible | no disponible | 45,6% CER (Common Voice) | MIT | Hugging Face |
+| Whisper (variantes pequeñas) | del orden de decenas de millones de parametros | 30 s de audio | no disponible en esta informacion | MIT | Hugging Face / OpenAI |
+| Modelos ASR TinyML genéricos para ESP32 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos de modelos comparables de terceros (por ejemplo, Whisper tiny o wav2vec2 en turco) que permitan una comparación rigurosa de parámetros, contexto y rendimiento.
+No se dispone en la información proporcionada de comparativas numéricas con alternativas de la misma categoría (ASR TinyML en turco); los datos de Whisper y de modelos genéricos no están disponibles.
 
 ## Limitaciones y advertencias
 
-- El clasificador de comandos (objetivo real de despliegue) no está entrenado ni validado: la model card indica explícitamente que la grabación del dataset y la superación del umbral de precisión no se han producido.
+- El pipeline del clasificador de comandos (objetivo de despliegue) está definido y scriptado, pero la grabación del dataset real y la superación de la puerta de precisión aún no se han producido; el modelo desplegable no está validado.
+- La línea base CTC es explícitamente de investigación y no es el objetivo de despliegue según la propia model card.
 - El modelo solo soporta turco; no hay capacidades multilingües.
-- El CER de la ruta CTC es elevado (entre 28 % y 37 % según conjunto y cuantización), lo que limita su uso como transcriptor general.
-- La cuantización full-int8 degrada la precisión de forma medible (por ejemplo, de 28,42 % a 31,03 % en FLEURS).
-- El vocabulario cerrado de 12 etiquetas implica que cualquier entrada fuera de ese conjunto se clasifica como unknown o silence; no hay generalización a comandos nuevos sin reentrenamiento.
-- El orden de las etiquetas está fijado por el índice de salida del modelo: alterarlo tras el despliegue invalida el modelo entrenado.
-- Parte de los datos de entrenamiento son grabaciones de voz personales y no se publican; la reproducibilidad completa depende de datos privados.
-- La placa objetivo final no está decidida, por lo que las cifras de latencia y memoria corresponden a la verificación en ESP32-P4 y pueden variar en otro hardware.
-- Riesgo de alucinación y sesgos: no documentados por el autor en la información disponible.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones de los datasets de origen (Common Voice y FLEURS) para usos derivados.
+- El conjunto de comandos es fijo (12 etiquetas); el orden de etiquetas no debe modificarse una vez desplegado el modelo en un dispositivo.
+- Riesgo de errores de clasificación entre comandos y clases negativas, especialmente en condiciones de ruido o volumen muy bajo.
+- Al ser un modelo desde cero entrenado con datos públicos y personales limitados, su precisión es modesta (CER de ~24-34% en la línea base), muy lejos de sistemas ASR generales.
+- El hardware objetivo definitivo no está decidido (el dispositivo original perdió el micrófono); la placa destino puede cambiar.
+- Licencia MIT, que permite uso comercial, pero conviene verificar las licencias de los datasets subyacentes (Common Voice, FLEURS) para usos derivados.
+- Parte de los datos de entrenamiento son grabaciones de voz personales y no se publican; la reproducibilidad completa no es posible sin acceso a esos datos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/inviolus/DictarisASR
-- Repositorio del dispositivo makeshift-flipper: https://github.com/ErdemWilkinson/makeshift-flipper
+- Proyecto makeshift-flipper: https://github.com/ErdemWilkinson/makeshift-flipper
 - Mozilla Common Voice 17.0: https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0
 - Google FLEURS: https://huggingface.co/datasets/google/fleurs

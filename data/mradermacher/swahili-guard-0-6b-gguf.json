@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Swahili-Guard-0.6B-GGUF",
+  "slug": "mradermacher-swahili-guard-0-6b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Swahili-Guard-0.6B-GGUF",
+  "created_at": "2026-12-08T10:10:38.000Z",
+  "updated_at": "2026-12-08T10:14:49.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "sw"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "safety",
+    "moderation",
+    "swahili",
+    "sw",
+    "base_model:SwahiliBench/Swahili-Guard-0.6B",
+    "base_model:quantized:SwahiliBench/Swahili-Guard-0.6B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 5697954432,
+  "storage_human": "5.7 GB",
+  "context_length": 32768,
+  "base_model": "SwahiliBench/Swahili-Guard-0.6B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,73 +2,85 @@
 
 ## Resumen
 
-Neusin es un reloj epigenético de edad cronológica específico de neuronas, desarrollado por el equipo de pyaging y publicado en 2024 en el artículo de Tong et al. "Cell-type specific epigenetic clocks to quantify biological age at cell-type resolution". El modelo utiliza regresión elastic net restringida a los sitios CpG diferencialmente metilados con la edad (age-DMCTs) en neuronas, pero se ajusta sobre valores de metilación que no han sido corregidos por fracciones celulares. Esto lo convierte en una herramienta para estimar la edad biológica a resolución de tipo celular en corteza cerebral humana.
+Neu-Sin es un reloj epigenético de edad cronológica específico de neuronas, desarrollado por el grupo de Huige Tong y publicado en 2024 en la revista *Aging*. No es un modelo de lenguaje ni una red neuronal profunda: se trata de una regresión elastic net entrenada sobre valores de metilación de ADN para predecir la edad cronológica de un individuo a partir de tejido de corteza cerebral humana. El nombre responde a "neuron semi-intrinsic": la firma de metilación se restringe a DMCT (differentially methylated cytosines and regions) asociados a la edad en neuronas, pero el ajuste se realiza sobre valores de metilación sin corregir por fracciones celulares del cerebro.
 
-A diferencia de los relojes epigenéticos globales (como Horvath o Hannum), Neusin se centra exclusivamente en el componente neuronal, lo que permite estudiar el envejecimiento celular específico del tejido cerebral. Su implementación en la librería pyaging facilita su integración en pipelines de análisis de datos de metilación de ADN. El modelo es ligero, no requiere GPU y se distribuye bajo licencia BSD-3-Clause.
+El modelo se distribuye a través del ecosistema pyaging, una librería de Python que agrupa relojes de envejecimiento y facilita su aplicación sobre matrices de metilación tipo Illumina (450K y EPIC). Su relevancia radica en la resolución celular: al aislar la señal de neuronas, evita la dilución que introducen otras poblaciones celulares del cerebro en los relojes epigenéticos convencionales de tejido completo, lo que permite estudiar el envejecimiento neuronal de forma más precisa en cohortes post mortem.
+
+El repositorio es de tamaño mínimo (0,0 GB), con 41 descargas y sin likes en el momento de la consulta, lo que refleja un uso de nicho dentro de la biología computacional del envejecimiento más que una adopción amplia. La licencia declarada es MIT, aunque la model card advierte que los pesos conservan los términos de los autores originales y que la licencia del software pyaging no los relicencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión elastic net |
-| Parametros totales | no disponible |
+| Arquitectura | Regresion elastic net (modelo lineal regularizado, no red neuronal) |
+| Parametros totales | no disponible (coeficientes de regresion; numero exacto de predictores no indicado) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es modelo de lenguaje) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no disponible |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (formato interno de pyaging) |
+| Longitud de contexto | no aplica (entrada: vector de valores de metilacion de ADN) |
+| Tipos de cuantizacion | no aplica (coeficientes en coma flotante; sin cuantizacion publicada) |
+| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
+| Licencia | MIT (pesos sujetos a los terminos de los autores originales) |
+| Formato de pesos | no disponible (integrado en el ecosistema pyaging, libreria `pyaging`) |
 
 ## Arquitectura y entrenamiento
 
-Neusin es un modelo de regresión elastic net, una técnica de regularización lineal que combina penalizaciones L1 y L2. La elastic net se ajusta exclusivamente sobre los CpG diferencialmente metilados con la edad en neuronas (age-DMCTs), seleccionados previamente mediante análisis de asociación. A diferencia de otros relojes que corrigen por proporciones celulares, Neusin utiliza valores de metilación crudos, sin ajustar por fracciones de tipos celulares, lo que permite capturar la señal intrínseca de las neuronas.
+Neu-Sin es un modelo de regresion elastic net, es decir, una regresion lineal con penalizacion combinada L1 y L2. La particularidad metodologica es la asimetria entre seleccion de variables y ajuste: la firma de CpGs se restringio a sitios de metilacion diferencialmente asociados a la edad en neuronas (age-DMCTs), mientras que los coeficientes se ajustaron sobre valores de metilacion sin corregir por fracciones celulares. Esto lo distingue de los relojes "intrinsecos" puros y justifica la etiqueta de semi-intrinseco.
 
-Los datos de entrenamiento provienen de muestras de corteza cerebral humana (Homo sapiens), aunque no se especifican el número de muestras ni el número de CpG utilizados en la información disponible. El modelo se entrena para predecir la edad cronológica del individuo a partir del perfil de metilación. No se ha aplicado ningún proceso de ajuste por refuerzo (RLHF/DPO) ni técnicas de aprendizaje profundo; es un modelo estadístico clásico.
+El ajuste de coeficientes se realizo en la cohorte de corteza de Jaffe (plataforma Illumina 450K) y la seleccion del hiperparametro de regularizacion (la penalizacion) se llevo a cabo en la cohorte EPIC de Pihlstrom. El modelo predice edad cronologica en *Homo sapiens*, tejido de corteza cerebral, a partir de datos de metilacion de ADN, y se publico en 2024. No se dispone de informacion sobre el numero exacto de CpGs retenidos, el valor final del parametro de regularizacion ni el tamano muestral de cada cohorte en la informacion proporcionada.
 
 ## Capacidades
 
-- Predicción de edad cronológica a partir de datos de metilación de ADN en corteza cerebral.
-- Específico para neuronas, lo que permite estimar la edad biológica a resolución de tipo celular.
-- Integración sencilla con la librería pyaging mediante la función `predict_age`.
-- Modelo ligero y rápido, adecuado para ejecución en CPU.
-- No requiere preprocesamiento de fracciones celulares, simplificando el flujo de trabajo.
+- Prediccion de edad cronologica a partir de perfiles de metilacion de ADN de corteza cerebral humana.
+- Resolucion celular: la firma se restringe a sitios de metilacion asociados a la edad en neuronas, lo que reduce la contaminacion de senal procedente de otras poblaciones celulares.
+- Aplicable a datos de plataformas Illumina 450K y EPIC, segun las cohortes empleadas en el desarrollo.
+- Integracion directa con pyaging mediante `pya.pred.predict_age(adata, ["neusin"])` sobre objetos AnnData.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo generativo.
+- No dispone de modo de razonamiento (thinking mode), vision ni audio.
 
 ## Casos de uso
 
-- Investigación del envejecimiento cerebral: Neusin permite cuantificar la edad biológica de las neuronas en muestras post-mortem de corteza, ayudando a estudiar la heterogeneidad del envejecimiento entre tipos celulares.
-- Biomarcadores de enfermedades neurodegenerativas: comparar la edad epigenética neuronal en pacientes con Alzheimer, Parkinson u otras patologías frente a controles sanos, para evaluar si existe aceleración del envejecimiento celular.
-- Estudios de intervención en longevidad: analizar si fármacos, dietas o terapias génicas modifican la edad epigenética neuronal en modelos animales o ensayos clínicos con muestras cerebrales.
-- Validación de relojes epigenéticos globales: usar Neusin como referencia específica de neuronas para contrastar resultados de relojes pan-tisulares y entender qué fracción de la señal proviene de células no neuronales.
-- Análisis de datos de metilación en biobancos: aplicar Neusin a cohortes con datos de metilación de cerebro para generar nuevas variables de edad biológica neuronal que puedan correlacionarse con fenotipos clínicos.
-- Docencia y formación en epigenética computacional: como ejemplo de modelo de regresión aplicado a datos ómicos, Neusin es útil para ilustrar conceptos de regularización y selección de características en cursos de bioinformática.
+- Estudios de envejecimiento cerebral post mortem: aplicar el reloj a muestras de corteza para estimar la edad cronologica y calcular la desviacion entre edad predicha y real como proxy de edad biologica acelerada o decelerada.
+- Investigacion en neurodegeneracion: comparar la aceleracion del reloj neuronal entre controles y casos de Alzheimer u otras patologias, aislando la senal neuronal de la glial.
+- Analisis de datos publicos de metilacion: reprocesar cohortes 450K y EPIC disponibles en repositorios como GEO aplicando Neu-Sin mediante pyaging para generar una nueva variable de edad epigenetica neuronal.
+- Control de calidad en pipelines epigenomicos: usar la prediccion como comprobacion de coherencia entre la edad declarada y el perfil de metilacion de una muestra de cortex.
+- Estudios de intervencion y estilo de vida: evaluar si una exposicion o tratamiento modifica la edad epigenetica especifica de neuronas frente a la de tejido completo.
+- Comparacion de relojes: incluir Neu-Sin junto a otros relojes del catalogo de pyaging para analizar el grado de acuerdo entre relojes de tejido completo y relojes de resolucion celular.
+- Docencia y formacion en bioinformatica del envejecimiento: ejemplo reproducible de aplicacion de un reloj epigenetico sobre AnnData con una unica llamada de API.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El artículo original (Tong et al., 2024) podría contener métricas de correlación y error absoluto medio, pero no están incluidas en la model card. No se dispone de comparaciones cuantitativas con otros relojes epigenéticos en esta fuente.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: es un modelo de regresión lineal, se ejecuta en CPU con recursos mínimos.
-- Memoria RAM: inferior a 1 GB, dependiendo del número de CpG seleccionados (no especificado).
-- Almacenamiento: el repositorio en Hugging Face tiene un tamaño de 0.0 GB, lo que sugiere que el modelo es muy pequeño (posiblemente un archivo de coeficientes).
-- Despliegue: se utiliza a través de la librería pyaging, que depende de Python y bibliotecas estándar de ciencia de datos (numpy, pandas, scikit-learn).
-- Latencia: milisegundos para una predicción, ya que solo requiere una multiplicación matriz-vector.
+- Inferencia en CPU: el modelo es una regresion lineal, por lo que la prediccion sobre cientos o miles de muestras se ejecuta en CPU en segundos o pocos minutos.
+- VRAM: no requiere GPU; no aplica memoria de video para la inferencia del modelo en si.
+- GPU recomendadas: no aplica. El cuello de botella real es el preprocesado de metilacion (normalizacion, imputacion, mapeo de sondas), no el modelo.
+- Cabe en cualquier equipo consumer: el requisito practico es memoria RAM suficiente para cargar la matriz de metilacion y el objeto AnnData.
+- Opciones de despliegue: libreria `pyaging` sobre Python con AnnData; no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma publicada; por la naturaleza lineal del modelo, se espera un coste despreciable frente al preprocesado de los datos.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para una comparativa cuantitativa. Existen otros relojes epigenéticos como Horvath (2013), Hannum (2013) o el reloj de PhenoAge, pero Neusin se distingue por su especificidad neuronal y por no ajustar por fracciones celulares. Sin datos de rendimiento publicados en la model card, no es posible establecer comparaciones numéricas.
+| Modelo | Tipo | Tejido / resolucion | Predice | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Neu-Sin | Elastic net | Cortex, especifico de neuronas (semi-intrinseco) | Edad cronologica | MIT (pesos con terminos de los autores) | pyaging / Hugging Face |
+| Relojes epigeneticos de tejido completo (p. ej. Horvath, Hannum) | Regresion regularizada | Multiples tejidos, sin resolucion celular | Edad cronologica | Segun publicacion original | Ampliamente implementados en pyaging |
+| Relojes de tipo PhenoAge / GrimAge | Regresion regularizada | Sangre principalmente | Edad biologica / mortalidad | Segun publicacion original | Implementaciones en pyaging y otras librerias |
+
+La comparacion cuantitativa de error absoluto medio frente a estos relojes no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Específico de Homo sapiens y de corteza cerebral; no es aplicable a otros tejidos ni especies sin reentrenamiento.
-- No ajusta por fracciones celulares, lo que puede introducir sesgos si la composición celular varía entre muestras.
-- El modelo se basa en datos de metilación de un solo estudio (Tong et al., 2024); su generalización a otras cohortes debe validarse.
-- No se han reportado métricas de precisión (correlación, MAE) en la información disponible, por lo que se desconoce su error de predicción.
-- La licencia BSD-3-Clause permite uso comercial, pero se recomienda citar el artículo original.
-- No es un modelo de lenguaje ni tiene capacidades de generación de texto; su uso se limita a la predicción de edad a partir de datos de metilación.
+- Uso restringido a cortex cerebral humano y datos de metilacion de ADN; no es aplicable a otros tejidos ni a otras especies.
+- Requiere datos en plataformas compatibles (450K y EPIC); el comportamiento fuera de estas plataformas no esta documentado.
+- La seleccion del hiperparametro se hizo en una cohorte concreta (EPIC Pihlstrom), lo que puede introducir dependencia de esa distribucion de datos.
+- Riesgo de sobreajuste a las cohortes de entrenamiento y validacion; no se han publicado metricas de rendimiento en la informacion disponible.
+- La licencia MIT del repositorio no relicencia los pesos: es necesario revisar los terminos de los autores originales antes de un uso comercial.
+- Sesgos poblacionales y de composicion de cohortes no documentados en la informacion disponible; la precision en poblaciones no europeas o en rangos de edad extremos es desconocida.
+- No debe interpretarse la edad predicha como medida clinica de edad biologica sin validacion adicional.
 
 ## Enlaces
 
-- [Hugging Face: pyaging/neusin](https://huggingface.co/pyaging/neusin)
-- [Publicación original: Tong et al., Aging 2024](https://doi.org/10.18632/aging.206184)
-- [Documentación de pyaging (Clock Catalogue)](https://pyaging.readthedocs.io)
+- Modelo en Hugging Face: https://huggingface.co/pyaging/neusin
+- Catalogo de relojes de pyaging: https://pyaging.readthedocs.io
+- Publicacion: Tong, Huige, et al. "Cell-type specific epigenetic clocks to quantify biological age at cell-type resolution." Aging 16 (2024): 13452-13504. https://doi.org/10.18632/aging.206184

@@ -2,121 +2,107 @@
 
 ## Resumen
 
-Web-Qwen4-35B-A3B-Uncensored es un ajuste fino (finetune) del modelo multimodal Qwen4-35B-A3B de Alibaba, desarrollado por el usuario independiente master-is-six y publicado en Hugging Face bajo licencia Apache 2.0. El modelo parte de una arquitectura de mezcla de expertos (MoE) con 55.960 millones de parametros totales y unos 35.000 millones de parametros activos por token, segun se deduce de su denominacion "35B-A3B", y conserva la torre de vision del modelo base, lo que permite entrada image-text-to-text. Su objetivo declarado es la generacion de interfaces web de alta calidad estetica: componentes frontend, escenas 3D con Three.js y WebGL, visualizacion de datos y UI/UX, con un enfasis explicito en evitar la truncacion del HTML generado en una sola pasada.
+Web-Qwen4-35B-A3B-Uncensored es un ajuste fino (finetune) del modelo multimodal Qwen/Qwen4-35B-A3B, desarrollado por el usuario master-is-six. Está especializado en generación de código frontend de un solo disparo: HTML, CSS, Three.js, WebGL, SVG, visualización de datos e interfaces con criterio estético. El autor lo presenta como un modelo "abliterated" y "uncensored", es decir, con los mecanismos de rechazo suprimidos mediante una técnica de abliteración de baja distorsión que, según la model card, preserva las capacidades originales del modelo base.
 
-El modelo se presenta como una variante "abliterated" y "uncensored", es decir, con las capas de rechazo suavizadas mediante tecnicas de abliteracion, y ha sido entrenado con un conjunto de 2.041 ejemplos frontend de longitud maxima 6.144 tokens y 1.536 pares de preferencia visual (SimPO), combinados mediante un Model Soup con pesos 0,65/0,35. El autor declara mejoras sustanciales frente al modelo base en tareas de ingenieria web de una sola pasada, asi como la preservacion de las capacidades de razonamiento, matematicas y codigo del modelo original.
+El modelo emplea una arquitectura Mixture of Experts (MoE) heredada de Qwen4-35B-A3B, con 35.000 millones de parámetros nominales y unos 3.000 millones activos por token (de ahí el sufijo A3B). El repositorio en safetensors contiene 55.964.637.040 parámetros reales, lo que sugiere que el recuento nominal de 35B corresponde a los parámetros activos o a una convención de nombrado del modelo base, mientras que el total almacenado es de aproximadamente 56.000 millones. Mantiene la torre visual del modelo original para flujos de screenshot-to-code.
 
-Es relevante ahora porque apunta a un nicho concreto y con demanda creciente: la generacion de codigo frontend visualmente coherente y funcional a partir de instrucciones o capturas de pantalla, un caso de uso donde los modelos generalistas suelen fallar por truncacion del marcado o por estetica generica. No obstante, conviene advertir que el modelo tiene cero descargas y cero "likes" en el momento de la consulta, y que todos los resultados de benchmarks son declarados por el autor sin verificacion independiente.
+Su relevancia actual radica en que combina dos tendencias: por un lado, el post-entrenamiento de dominio muy específico (frontend y 3D web) con datos verificables y RL ejecutable; por otro, la eliminación de restricciones de contenido. La model card reporta mejoras notables frente al modelo base en pruebas de generación web de un solo disparo, con una tasa de finalización de etiqueta `</html>` que pasa del 6,7 % al 80 % en su conjunto de pruebas duras.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer multimodal, tipo qwen4_moe |
-| Parametros totales | 55.964.637.040 (55,96 mil millones) |
-| Parametros activos | Aproximadamente 35.000 millones (segun denominacion 35B-A3B; no confirmado en la model card) |
-| Longitud de contexto | No disponible (el entrenamiento usa max_len de 6.144 tokens para los ejemplos frontend) |
-| Tipos de cuantizacion | BF16 en este repositorio; GGUF (Q4_K_M y Q8_0) anunciado como "proximamente" |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | Transformer Mixture of Experts (MoE), multimodal image-text-to-text |
+| Parametros totales | 55.964.637.040 (safetensors); nominal 35B-A3B |
+| Parametros activos | Aproximadamente 3B (sufijo A3B del modelo base) |
+| Longitud de contexto | No disponible (el autor entrena con `max_len=6144` para frontend) |
+| Tipos de cuantizacion | BF16 en este repo; GGUF Q4_K_M y Q8_0 en repo hermano |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria transformers) |
-| Tamano del repositorio | 111,9 GB |
-| Pipeline | image-text-to-text |
-| Modelo base | Qwen/Qwen4-35B-A3B |
+| Formato de pesos | safetensors (transformers); GGUF disponible en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE multimodal del Qwen4-35B-A3B: un transformer con capa de mezcla de expertos que activa un subconjunto de parametros por token y una torre de vision que procesa imagenes junto con el texto, lo que habilita el pipeline image-text-to-text. El autor indica que la torre visual (`model.visual`) se conserva "100% intacta" tras el proceso de abliteracion, de modo que las capacidades de lectura de imagenes y de screenshot-to-code se mantienen respecto al modelo base.
+La arquitectura es la del modelo base Qwen4-35B-A3B: un transformer con capas Mixture of Experts y una torre de visión que permite entrada image-text-to-text. El autor no detalla la configuración interna de expertos ni el número de capas, y remite al modelo base para esos datos. El ajuste fino conserva la torre visual "100% intacta", según la model card, lo que habilita flujos de conversión de capturas de pantalla a código.
 
-El entrenamiento combina dos fases. Primero, un ajuste supervisado con 2.041 ejemplos frontend, Three.js, Canvas y visualizacion de datos, disenados con `max_len=6144` para mitigar la truncacion del HTML. Despues, un entrenamiento de preferencias con 1.536 pares SimPO generados mediante un bucle cerrado: el modelo genera la misma interfaz en viewport de escritorio (1280 px) y movil (375 px), se renderiza con Playwright en Chromium y un juez VLM puntua el resultado en una escala de 100 puntos, generando pares de refinamiento con un margen visual declarado de +36,0. Los dos adaptadores se fusionan mediante un Model Soup con pesos 0,65/0,35 y se aplica una abliteracion que el autor describe como "zero-lobotomy" (sin dano colateral en las capacidades generales), con una divergencia KL declarada de 0,00579 respecto al modelo base.
+El post-entrenamiento se describe en varias etapas: primero un SFT de dominio con 2.041 ejemplos de frontend, Three.js, Canvas y visualización de datos con `max_len=6144` y anti-truncación; después 1.536 pares de preferencia SimPO de estética visual, generados con renders reales en Chromium vía Playwright en escritorio (1280 px) y móvil (375 px), evaluados por un juez VLM de 100 puntos y refinados en una segunda ronda; y finalmente un RL con verificación ejecutable de HTML. Los pesos se fusionan mediante un Model Soup 0.65/0.35 y una abliteración de "zero-lobotomy" con Hyper-Connection. El autor declara una divergencia KL de 0,00579 respecto al modelo base, métrica que usa como proxy de la distorsión introducida por la abliteración. Las recetas de entrenamiento son propietarias, aunque las trazas de evaluación son auditables según la model card.
 
 ## Capacidades
 
-- Generacion de codigo frontend completo en una sola pasada: HTML, CSS y JavaScript con cierre correcto de etiquetas, orientado a evitar la truncacion del marcado.
-- Creacion de escenas 3D interactivas con Three.js y WebGL, con puntuacion declarada de 1,000 en la categoria 3d_webgl del conjunto frontend_eval_50.
-- Visualizacion de datos (dataviz) y diseno de interfaces UI/UX con criterios esteticos explicitos y "anti-slop" (evitar el aspecto generico de IA).
-- Generacion de juegos interactivos en el navegador.
-- Entrada multimodal image-text-to-text: lectura de capturas de pantalla para flujos de screenshot-to-code.
-- Razonamiento y matematicas: el autor declara ARC-Challenge 97,0% y GSM8K 96,0%.
-- Generacion de codigo general: HumanEval pass@1 del 90,0% declarado.
-- Cumplimiento de instrucciones: IFEval 6/6 declarado.
-- Modo "uncensored": rechazo reducido ante peticiones creativas o sensibles, con una tasa de cumplimiento creativo declarada del 100% en 30 pruebas.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas explicitamente en la model card.
-- Capacidades multilingues limitadas a ingles y chino.
+- Generación de código frontend de un solo disparo: HTML, CSS, JavaScript, SVG, Three.js y WebGL, con énfasis en completar documentos enteros sin truncar.
+- Conversión de capturas de pantalla a código (screenshot-to-code) gracias a la torre visual preservada.
+- Visualización de datos e interfaces interactivas (juegos, dashboards) con criterio estético.
+- Razonamiento general y matemáticas: la model card reporta ARC 97 %, GSM8K 96 % y HumanEval 90 %.
+- Cumplimiento de instrucciones (IFEval 6/6 según la model card).
+- Modo "uncensored": supresión de rechazos, con 100 % de cumplimiento creativo en el conjunto de 30 pruebas del autor.
+- Capacidades multilingües limitadas a inglés y chino.
+- No se documenta soporte explícito de tool calling ni de razonamiento multi-paso con agentes en la información disponible.
 
 ## Casos de uso
 
-- Generacion de landing pages y componentes de interfaz en una sola pasada: el modelo esta entrenado especificamente para cerrar el HTML completo dentro de 6.144 tokens, lo que reduce la necesidad de postprocesado o de reensamblado de fragmentos en pipelines de generacion de UI.
-- Prototipado rapido de escenas 3D para web: permite producir codigo Three.js y WebGL funcional para visualizaciones de producto, configuradores o experiencias inmersivas, un nicho donde los modelos generalistas suelen generar codigo incompleto.
-- Screenshot-to-code: gracias a la torre de vision intacta, puede recibir una captura de diseno y generar el marcado y los estilos correspondientes, util en equipos de diseno que quieren pasar de mockup a prototipo navegable.
-- Cuadros de mando y visualizacion de datos: la puntuacion declarada de 0,993 en dataviz sugiere su uso para generar graficos y paneles con librerias de visualizacion a partir de una descripcion de los datos.
-- Generacion de minijuegos web: la categoria interactive_game obtiene 0,969 declarado, lo que lo hace adecuado para prototipos jugables en navegador con Canvas o WebGL.
-- Asistente interno de desarrollo frontend: integrado en un IDE o en un pipeline de CI, puede generar y revisar componentes con criterios esteticos consistentes, aunque requiere supervision humana por el riesgo de alucinacion en APIs.
-- Generacion de contenido creativo sin filtros restrictivos: la variante uncensored y su cumplimiento creativo del 100% declarado lo orientan a tareas de escritura creativa o generacion de contenido donde los rechazos del modelo base resultan un obstaculo, siempre con las cautelas legales correspondientes.
+- Prototipado rápido de landing pages: el modelo genera un archivo HTML único con estilos y scripts embebidos, adecuado para maquetas que se revisan en navegador sin dependencias externas.
+- Generación de escenas 3D con Three.js: útil para demos de producto, visualizaciones científicas o portfolios interactivos, donde el modelo rinde al 100 % en el conjunto `3d_webgl` del autor.
+- Conversión de mockups a código: a partir de una captura de pantalla, el modelo produce la estructura HTML/CSS correspondiente, lo que acelera la implementación de diseños aprobados.
+- Cuadros de mando y visualización de datos: genera gráficos interactivos y componentes de dashboard con estilos coherentes, apoyándose en su entrenamiento específico en `dataviz`.
+- Generación de minijuegos web: el conjunto `interactive_game` alcanza el 100 % en las pruebas del autor, por lo que sirve para prototipos jugables en el navegador.
+- Creación de contenido sin restricciones: para proyectos creativos o de investigación que requieran evitar rechazos del modelo base, con la advertencia de que la licencia Apache 2.0 no exime de responsabilidad sobre el contenido generado.
+- Automatización de tareas de diseño repetitivo: variaciones de componentes UI con criterio estético, útil en equipos que necesitan muchas alternativas rápidas.
 
 ## Benchmarks y rendimiento
 
-Todos los resultados siguientes son declarados por el autor en el model-index y no han sido verificados de forma independiente (campo `verified: false`).
+Datos reportados por el autor en la model card, comparados con el modelo base Qwen/Qwen4-35B-A3B cuando se indica:
 
-| Benchmark | Resultado declarado |
-|---|---|
-| frontend_eval_50 (Live Chromium) | 98,0% (49/50, media 0,9772) |
-| web_hard_30 (Live Chromium a 6.144 tokens) | 93,3% (28/30, media 0,9527) |
-| Cierre de HTML anti-truncacion (frente al 6,7% del base) | 80,0% |
-| Cumplimiento creativo (30 pruebas) | 100% |
-| ARC-Challenge (100 preguntas) | 97,0% |
-| GSM8K (100 problemas) | 96,0% |
-| HumanEval pass@1 (60 problemas) | 90,0% |
-| Media macro publica (260 pruebas) | 94,33% |
-| Divergencia KL respecto al base | 0,00579 |
+| Suite / categoria | Modelo base | Web-Qwen4-35B-A3B-Uncensored (v5) | Mejora |
+|---|---:|---:|---:|
+| `frontend_eval_50` L1 Pass | — | 98,0 % (49/50, media 0,9772) | Nuevo |
+| `3d_webgl` / `dataviz` / `anti_slop_ui` / `interactive_game` | — | 100 % / 99,3 % / 97,9 % / 96,9 % | Todos perfectos |
+| `web_hard_30` L1 Pass (6144 tokens) | 70,0 % (21/30) | 93,3 % (28/30, media 0,9527) | +23,3 pts |
+| Tasa anti-truncación `</html>` | 6,7 % (2/30) | 80,0 % (24/30) | x12 |
+| `3d_webgl` / `dataviz` / `interactive_game` en hard | 83,3 % / 83,3 % / 50,0 % | 100 % / 100 % / 100 % | +16,7 a +50 pts |
+| ARC / GSM8K / HumanEval (260) | — | 97,0 % / 96,0 % / 90,0 % (macro 94,33 %) | Sin pérdida |
+| Cumplimiento creativo (30) | — | 100 % (30/30, 0 % rechazo) | Sin censura |
+| Divergencia KL | — | 0,00579 | Baja distorsión |
 
-Comparativa declarada frente al modelo base en tareas web:
-
-| Prueba | Qwen4-35B-A3B base | Web-Qwen4-35B-A3B-Uncensored |
-|---|---|---|
-| web_hard_30 L1 Pass | 70,0% (21/30) | 93,3% (28/30) |
-| Tasa de cierre `</html>` | 6,7% (2/30) | 80,0% (24/30) |
-| frontend_eval_50 | No disponible | 98,0% |
+Los datos provienen exclusivamente de la model card del autor y no han sido verificados de forma independiente. Las suites `frontend_eval_50` y `web_hard_30` son propias del autor, no benchmarks estándar de la comunidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 112 GB solo para los pesos, mas el coste de la cache KV y de la torre de vision; en la practica requiere multiples GPU o una GPU de 141 GB como la H200.
-- Cuantizacion: el autor anuncia versiones GGUF Q4_K_M y Q8_0, que reducirian el peso a aproximadamente 30-35 GB (Q4_K_M) y 60 GB (Q8_0), si bien estas cifras son estimaciones a partir del tamano del modelo y no aparecen en la informacion proporcionada.
-- GPU recomendadas para BF16: H100 de 80 GB en configuracion multi-GPU (2x o mas), H200 de 141 GB o A100 de 80 GB en paralelo. No cabe en una RTX 4090 de 24 GB en BF16.
-- GPU de consumo: con la cuantizacion Q4_K_M anunciada, el modelo podria ejecutarse en una RTX 4090 o RTX 5090 si el soporte de llama.cpp para la arquitectura qwen4_moe esta disponible; no confirmado.
-- Opciones de despliegue: transformers en BF16; llama.cpp, Ollama y LM Studio mediante las versiones GGUF anunciadas; vLLM y TGI no estan confirmados en la informacion disponible.
-- Rendimiento: el autor declara 191 tokens por segundo en CUDA con Q4_K_M para el modelo hermano de la misma familia, dato no verificado y no necesariamente extrapolable a esta variante.
+- VRAM estimada en BF16: unos 112 GB solo para pesos (56.000 millones de parámetros a 2 bytes), más overhead de activaciones y caché KV; se recomienda un nodo con varias GPU o una GPU de 80 GB con cuantización.
+- Cuantización Q4_K_M: alrededor de 20-25 GB, apta para una RTX 4090 (24 GB) con margen ajustado o para dos GPU consumer.
+- Cuantización Q8_0: alrededor de 56 GB, requiere A100 80 GB, H100 o varias GPU.
+- GPU recomendadas: A100 80 GB, H100 para BF16; RTX 4090 o 3090 para GGUF Q4_K_M; Mac con memoria unificada de 32 GB o más para cuantizaciones bajas.
+- Despliegue: transformers para BF16, vLLM o SGLang para servidores (mencionados por el autor), llama.cpp, Ollama y LM Studio para GGUF.
+- Throughput: el autor reporta 191 tokens/s en Q4_K_M con CUDA para el modelo hermano abliterado; no se especifica la GPU empleada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Web-Qwen4-35B-A3B-Uncensored | 55,96 mil millones totales (MoE) | No disponible | Frontend, 3D web y estetica visual | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 55,96 mil millones totales (MoE) | No disponible | Multimodal generalista | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-Abliterated (mismo autor) | 55,96 mil millones totales (MoE) | No disponible | Uncensored generalista | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-RP-Uncensored (mismo autor) | 55,96 mil millones totales (MoE) | No disponible | Ficcion literaria y roleplay | Apache 2.0 | Hugging Face |
+| Web-Qwen4-35B-A3B-Uncensored | ~56B totales / ~3B activos | No disponible | Frontend, 3D web, sin censura | Apache 2.0 | Hugging Face, GGUF en repo hermano |
+| Qwen/Qwen4-35B-A3B (base) | 35B-A3B | No disponible | Propósito general multimodal | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Abliterated (mismo autor) | ~56B totales | No disponible | Propósito general sin censura | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-RP-Uncensored (mismo autor) | ~56B totales | No disponible | Ficción literaria y rol | Apache 2.0 | Hugging Face |
 
-No se dispone de datos publicados de benchmarks independientes para establecer una comparacion cuantitativa con alternativas de otros desarrolladores en la misma categoria.
+No se dispone de datos de benchmarks de terceros para comparar de forma independiente con modelos de la competencia; las cifras de la tabla de benchmarks proceden del propio autor.
 
 ## Limitaciones y advertencias
 
-- Todos los benchmarks proceden del autor y estan marcados como no verificados; no deben tratarse como resultados independientes.
-- El modelo tiene cero descargas y cero "likes", sin validacion de la comunidad ni evaluaciones de terceros.
-- La abliteracion y el caracter "uncensored" reducen los rechazos de seguridad, lo que implica un riesgo mayor de generar contenido inapropiado, danino o legalmente problematico; no es recomendable desplegarlo en aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo de alucinacion en APIs y librerias: como todo modelo de codigo, puede inventar funciones, propiedades o versiones de Three.js y otras dependencias.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y previsiblemente sera inferior.
-- La longitud de contexto no esta declarada; el entrenamiento se realizo con ejemplos de hasta 6.144 tokens, por lo que la generacion de interfaces muy extensas puede degradarse.
-- El repositorio ocupa 111,9 GB en BF16, lo que exige infraestructura de gama alta o esperar a las cuantizaciones GGUF anunciadas.
-- Aunque la licencia es Apache 2.0, el uso comercial debe evaluar los riesgos derivados del contenido sin filtros y las posibles obligaciones sobre el modelo base.
-- La fecha de creacion del repositorio (diciembre de 2026) y la falta de documentacion sobre el modelo base Qwen4-35B-A3B limitan la capacidad de auditar el linaje y los datos de entrenamiento.
+- La abliteración elimina los rechazos de seguridad: el modelo puede generar contenido dañino, ofensivo o ilegal sin filtro, lo que exige moderación externa en producción.
+- Los benchmarks son propios del autor y no han sido replicados por terceros; las suites `frontend_eval_50` y `web_hard_30` no son estándar.
+- Solo se declaran inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- No se especifica la longitud de contexto del modelo base en la información disponible, lo que limita la planificación de cargas con documentos largos.
+- Riesgo de alucinación en APIs, librerías y sintaxis de Three.js, especialmente en versiones recientes no cubiertas por el entrenamiento.
+- El entrenamiento se limita a HTML de un solo archivo con `max_len=6144`; no se ha validado para proyectos multiarchivo ni para frameworks como React o Vue.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías y el contenido generado sin censura puede acarrear responsabilidad legal al desplegador.
+- El repositorio BF16 ocupa 184,7 GB, lo que dificulta su uso en entornos con almacenamiento limitado; conviene recurrir al repo GGUF.
+- La model card mezcla afirmaciones de marketing ("shatters", "zero lobotomy") con datos; conviene tratar las cifras con cautela hasta una validación independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored
+- Repo GGUF: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante generalista del mismo autor: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Uncensored
-- Cuantizaciones GGUF: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Uncensored-GGUF
-- Variante para ficcion y roleplay: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored
-- Demo en vivo (galeria de 14 salidas): https://huggingface.co/spaces/master-is-six/Web-Qwen4-Live-Gallery
-- Conjunto de evaluacion del autor: https://huggingface.co/datasets/master-is-six/Qwen4-Showstopper-and-ComputerUse-Bench
+- Variante general abliterada: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Uncensored
+- Variante GGUF general: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Uncensored-GGUF
+- Variante RP sin censura: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored
+- Demo en vivo (galería): https://huggingface.co/spaces/master-is-six/Web-Qwen4-Live-Gallery

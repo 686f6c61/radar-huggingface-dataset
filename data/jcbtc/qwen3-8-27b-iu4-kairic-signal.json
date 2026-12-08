@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 44,
+  "downloads_30d": 255,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ciruai/Qwen3.8-27B-IU4-Kairic-Signal",
+  "renamed_at": "2026-12-08T09:09:19.180Z",
   "benchmarks": [],
   "sources": [
     {

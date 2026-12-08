@@ -2,94 +2,98 @@
 
 ## Resumen
 
-Phi-4-mini-instruct-MLX-4bit es una cuantizacion a 4 bits en formato MLX del modelo `microsoft/Phi-4-mini-instruct`, publicada por Outlier-Ai. El modelo original lo desarrolla Microsoft dentro de la familia Phi-4, orientada a modelos pequenos con capacidades de razonamiento, codigo y function calling que puedan ejecutarse en hardware de consumo. Esta conversion concreta esta pensada para inferencia local en Apple Silicon (chips M1, M2, M3 y M4) usando el framework MLX y la libreria mlx-lm.
+Phi-4-mini-instruct (MLX 4-bit) es una conversión cuantizada a 4 bits del modelo microsoft/Phi-4-mini-instruct, publicada por Outlier-Ai para su ejecución local en chips de Apple Silicon mediante el framework MLX. Se trata de un modelo de lenguaje de tipo transformer denso con 3.836.021.760 parámetros (aproximadamente 3,8 mil millones), diseñado para tareas de generación de texto, conversación y uso de herramientas (function calling) en entornos de borde.
 
-El modelo base tiene 3.836.021.760 parametros (aproximadamente 3,8 mil millones) y una arquitectura transformer densa (no MoE), identificada en los tags como `phi3`. La cuantizacion a 4 bits reduce el repositorio a 2,2 GB, lo que permite ejecutarlo en Macs con memoria unificada modesta, sin GPU dedicada ni conexion a la nube. Soporta ocho idiomas (ingles, aleman, frances, espanol, italiano, portugues, neerlandes y polaco) y esta etiquetado para chat conversacional, tool use y despliegue en el borde.
+El modelo original lo desarrolla Microsoft y esta conversión mantiene la licencia MIT del modelo base, lo que permite uso comercial sin restricciones adicionales. La cuantización a 4 bits reduce el peso del repositorio a 2,2 GB, lo que lo hace viable en equipos Mac con memoria unificada modesta (MacBook Air, Mac mini, MacBook Pro de gama base).
 
-Su relevancia actual radica en la combinacion de licencia MIT, tamano reducido, soporte multilingue y capacidad declarada de function calling, lo que lo hace atractivo para prototipos de agentes locales y aplicaciones de escritorio con privacidad por diseno. La model card es escueta: se limita a describir el proceso de conversion y a promocionar la aplicacion Outlier para macOS, sin detallar el procedimiento de cuantizacion ni resultados de evaluacion.
+Su relevancia actual radica en la combinación de tamano reducido, soporte multilingüe (ingles, aleman, frances, español, italiano, portugues, neerlandes y polaco) y capacidad de function calling, todo ejecutable sin conexión ni claves de API. Es una opción practica para prototipos de agentes locales, asistentes privados y pipelines de inferencia en macOS donde la latencia y la privacidad son críticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Phi-3/Phi-4, tag `phi3`) |
-| Parametros totales | 3.836.021.760 (aproximadamente 3,8 B) |
+| Arquitectura | Transformer denso (familia Phi-3/Phi-4, tipo decoder-only) |
+| Parametros totales | 3.836.021.760 (aprox. 3,8 B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4 bits (MLX), unica variante publicada en este repositorio |
-| Idiomas soportados | Ingles, aleman, frances, espanol, italiano, portugues, neerlandes, polaco |
+| Tipos de cuantizacion | 4-bit (MLX), pesos en safetensors |
+| Idiomas soportados | en, de, fr, es, it, pt, nl, pl |
 | Licencia | MIT |
-| Formato de pesos | Safetensors en formato MLX (libreria `mlx`) |
+| Formato de pesos | safetensors (MLX), libreria mlx |
+| Tamano del repositorio | 2,2 GB |
+| Modelo base | microsoft/Phi-4-mini-instruct |
+| Cuantizado por | Outlier-Ai |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna mas alla del tag `phi3` y la relacion con `microsoft/Phi-4-mini-instruct`. Se trata de un transformer denso de aproximadamente 3,8 mil millones de parametros; no es un modelo de mezcla de expertos ni un modelo hibrido SSM. Esta ficha no puede confirmar el numero de capas, dimensiones ocultas, tipo de atencion ni vocabulario, porque la model card de esta conversion no los detalla.
+La arquitectura es un transformer decoder-only denso, herencia de la familia Phi-3/Phi-4 de Microsoft, con 3,8 mil millones de parametros. La model card de esta conversión no detalla la composición del dataset de entrenamiento ni el numero de tokens utilizados; esa informacion corresponde al modelo base de Microsoft y no se incluye en la informacion disponible. Tampoco se documentan en esta ficha detalles sobre RLHF, DPO u otras fases de alineacion.
 
-Respecto al entrenamiento, la model card de esta cuantizacion no aporta informacion sobre el corpus, el numero de tokens, las fases de ajuste fino supervisado, RLHF o DPO del modelo original. Tampoco se documenta el metodo exacto de cuantizacion aplicado por Outlier-Ai (por ejemplo, si se uso cuantizacion de grupo, calibracion o que tamano de grupo). La unica innovacion tecnica explicitamente atribuible a esta publicacion es el empaquetado en formato MLX para aceleracion Metal en Apple Silicon, lo que permite aprovechar la memoria unificada de los chips de Apple.
+La innovacion tecnica de esta publicacion es la cuantizacion a 4 bits realizada con el framework MLX de Apple, que aprovecha la memoria unificada y la GPU integrada de los chips de la serie M (M1, M2, M3, M4) mediante Metal. El resultado es un modelo de 2,2 GB que puede cargarse y ejecutarse con la libreria mlx-lm sin necesidad de GPU dedicada ni servicios en la nube.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ocho idiomas europeos.
-- Razonamiento y respuesta a preguntas de caracter general, segun los ejemplos de la model card (definiciones, listas, hechos simples).
-- Soporte declarado de function calling y tool use (tags `function-calling` y `tool-use`), lo que habilita integracion con APIs y agentes.
-- Capacidad de ejecucion totalmente local y offline en macOS, sin claves de API ni llamadas a la nube.
-- Inferencia acelerada por Metal mediante MLX en chips M1, M2, M3 y M4.
-- No se declaran capacidades de vision, audio, thinking mode explicito ni generacion de imagenes.
-- El rendimiento en codigo y matematicas no esta cuantificado en la informacion disponible.
+- Generacion de texto y conversacion multi-turno en modo instruct/chat.
+- Razonamiento basico y respuesta a preguntas generales.
+- Soporte de function calling / tool use (etiquetado explicitamente en el modelo).
+- Capacidades multilingües en ocho idiomas: ingles, aleman, frances, español, italiano, portugues, neerlandes y polaco.
+- Ejecucion local y offline en Apple Silicon (sin claves de API ni conexion).
+- Inferencia en el dispositivo (on-device) orientada a privacidad.
+- Integracion con la app Outlier para macOS como cliente de inferencia MLX.
 
 ## Casos de uso
 
-- Asistente de escritorio privado: el modelo puede ejecutarse integramente en un MacBook Air o Mac mini mediante MLX, procesando conversaciones sin enviar datos a servidores externos, lo que resulta adecuado para entornos con requisitos de confidencialidad.
-- Automatizacion de tareas con function calling: gracias al soporte declarado de tool use, puede conectarse a scripts locales o APIs internas para lanzar acciones (consultas a bases de datos, gestion de ficheros) en flujos de agentes de un solo paso o pocos pasos.
-- Prototipado rapido de aplicaciones de chat: con `mlx-lm` y un unico comando de generacion, un desarrollador puede validar prompts y flujos conversacionales en local antes de migrar a un modelo mayor o a un servicio en la nube.
-- Atencion al cliente en idiomas europeos: al cubrir espanol, frances, aleman, italiano, portugues, neerlandes y polaco, puede emplearse en prototipos de soporte multilingue para mercados de la UE sin depender de proveedores externos.
-- Educacion y tutoria offline: en entornos sin conectividad (aulas, portatiles en movilidad) puede responder preguntas y generar explicaciones breves con latencia baja gracias a su tamano reducido.
-- Clasificacion y resumen de texto en el borde: su ventana de contexto (no documentada aqui) y su tamano permiten procesar documentos cortos en pipelines locales de extraccion o resumen dentro de aplicaciones de macOS.
-- Base para experimentacion con cuantizacion: investigadores pueden comparar esta conversion de 4 bits frente al modelo original en fp16 para medir la degradacion de calidad en tareas concretas.
+- Asistente local de escritorio en macOS: el modelo se carga con mlx-lm y responde conversaciones multi-turno en local, sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Automatizacion de tareas con function calling: al soportar tool use, puede integrarse en agentes locales que invoquen scripts o APIs internas (por ejemplo, consultas a una base de datos local o control de ficheros) sin depender de servicios externos.
+- Prototipado rapido de aplicaciones de IA en MacBook Air o Mac mini: con 2,2 GB de pesos, cabe en equipos de gama base y permite iterar en desarrollo sin coste de API.
+- Asistencia de redaccion y resumen multilingüe: util para resumir documentos o redactar correos en español, frances, aleman o portugues dentro de flujos de trabajo ofimaticos.
+- Chatbot de soporte en intranet: desplegado como servicio local, gestiona consultas frecuentes en varios idiomas sin exponer datos de clientes a terceros.
+- Educacion y experimentacion: modelo ligero para docencia e investigacion sobre cuantizacion, inferencia en el borde y tecnicas de MLX en Apple Silicon.
+- Clasificacion y extraccion de informacion en pipelines locales: procesamiento de texto por lotes en el propio equipo para tareas de etiquetado o extraccion de entidades.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta conversion no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de latencia o throughput, y tampoco referencia los resultados del modelo base de Microsoft.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las cifras mencionadas en su texto provienen de experimentos internos y no de pruebas de release, pero no incluye tablas de MMLU, HumanEval, GSM8K ni metricas comparables.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio pesa 2,2 GB en 4 bits; en la practica se necesita algo mas de memoria unificada para el contexto y el runtime (orientativamente 3-4 GB, aunque no se documenta oficialmente).
-- GPU recomendadas: no aplica GPU dedicada; el modelo esta disenado para Apple Silicon con Metal (M1, M2, M3, M4).
-- Cabe en GPU de consumo: si, en cualquier Mac con chip de la serie M y memoria unificada suficiente; en GPUs NVIDIA no es el formato nativo (requiere conversion a GGUF u otro runtime).
-- Opciones de despliegue: `mlx-lm` (linea de comandos y API Python) y la aplicacion Outlier para macOS; no se mencionan vLLM, TGI, llama.cpp ni Ollama para este repositorio concreto.
+- VRAM/memoria estimada: los pesos ocupan 2,2 GB en 4 bits; con overhead de ejecucion (KV cache, buffers de MLX) se recomienda al menos 4-6 GB de memoria unificada libre.
+- GPU compatibles: chips de Apple Silicon de la serie M (M1, M2, M3, M4) con GPU integrada y Metal; no requiere GPU dedicada NVIDIA o AMD.
+- Cabe en GPU de consumo: si, en cualquier Mac con chip M1 o superior; los modelos con 8 GB de memoria unificada pueden ejecutarlo, aunque con margen limitado para contextos largos.
+- Opciones de despliegue: mlx-lm (libreria oficial), la app Outlier para macOS (instalable via `brew install --cask outlier-host/tap/outlier`) y cualquier runtime compatible con MLX.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato/plataforma | Notas |
-|---|---|---|---|---|---|
-| Phi-4-mini-instruct-MLX-4bit (este) | 3,8 B | No disponible | MIT | MLX 4 bits, Apple Silicon | Conversion de Outlier-Ai; soporte de tool use declarado |
-| microsoft/Phi-4-mini-instruct (original) | 3,8 B | No disponible | MIT | Safetensors (fp16/bf16) | Modelo base; mayor precision, mayor huella de memoria |
-| Outlier-Nano-4B-MLX-4bit | 4 B (aproximado) | No disponible | No disponible | MLX 4 bits, Apple Silicon | Conversion del mismo autor, distribuida en su app |
-| DeepSeek-R1-Distill-Qwen-7B-MLX-4bit | 7 B (aproximado) | No disponible | No disponible | MLX 4 bits, Apple Silicon | Conversion del mismo autor, orientada a razonamiento; mayor tamano |
+| Modelo | Parametros | Contexto | Licencia | Formato/plataforma |
+|---|---|---|---|---|
+| Phi-4-mini-instruct MLX 4-bit (este) | 3,8 B | no disponible | MIT | MLX safetensors (Apple Silicon) |
+| microsoft/Phi-4-mini-instruct (original) | 3,8 B | no disponible | MIT | safetensors (FP16/BF16) |
+| Outlier-Nano-4B MLX 4-bit | 4 B (aprox.) | no disponible | no disponible | MLX safetensors (Apple Silicon) |
+| Qwen2.5-Coder-7B MLX 4-bit | 7 B | no disponible | no disponible | MLX safetensors (Apple Silicon) |
 
-La comparacion cuantitativa de rendimiento entre estas alternativas no es posible con la informacion disponible, ya que ninguna de las model cards consultadas aporta benchmarks.
+La comparativa se limita a datos de tamano, licencia y plataforma; no hay datos de rendimiento publicados en la informacion disponible para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits puede degradar la precision respecto al modelo original en tareas sensibles, como matematicas o generacion de codigo; no se documenta la magnitud de esa perdida.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano, especialmente en preguntas factuales o de conocimiento especializado.
-- La longitud de contexto no esta documentada en esta ficha; no debe asumirse una ventana larga sin verificarla en el modelo base.
-- El soporte multilingue se limita a los ocho idiomas listados; el rendimiento fuera de ellos no esta garantizado.
-- La licencia MIT heredada permite uso comercial, pero conviene revisar la model card del modelo original de Microsoft por si existen terminos adicionales de uso aceptable.
-- Dependencia exclusiva del ecosistema Apple/MLX: no es directamente utilizable en Linux o Windows con GPU NVIDIA sin conversion previa.
-- La model card tiene caracter promocional (enlaces a la app Outlier y a una oferta de pago); las cifras de rendimiento mencionadas por el autor no se presentan como pruebas de release.
-- El modelo no incluye mecanismos de seguridad o moderacion documentados; en produccion conviene anadir filtros propios.
+- La cuantizacion a 4 bits puede degradar la calidad de las respuestas frente al modelo original en precision completa; no se documentan metricas de esa perdida.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano, especialmente en tareas de razonamiento complejo o conocimiento factual actualizado.
+- La longitud de contexto no se especifica en la informacion disponible; conviene verificar la model card del modelo base antes de usarlo con documentos largos.
+- Sesgos conocidos: no se documentan en la informacion proporcionada; deben asumirse los del modelo base de Microsoft.
+- Restricciones de licencia: licencia MIT, permite uso comercial, pero conviene revisar los terminos del modelo base para confirmar condiciones adicionales.
+- Solo funciona en plataformas Apple Silicon con MLX; no es portable a CUDA, ROCm ni CPU x86 sin reconversion.
+- La model card indica que esta conversion no se distribuye en la app Outlier y que las cifras citadas provienen de experimentos internos, no de pruebas de release.
+- El autor es un tercero (Outlier-Ai) y no Microsoft; la calidad de la cuantizacion no esta avalada por el desarrollador original.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Outlier-Ai/Phi-4-mini-instruct-MLX-4bit
+- Hugging Face: https://huggingface.co/Outlier-Ai/Phi-4-mini-instruct-MLX-4bit
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
-- Aplicacion Outlier para macOS: https://outlier.host/
-- Conversion hermana Outlier-Nano-4B: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
-- Conversion hermana Outlier-Lite-9B: https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
-- Conversion hermana Outlier-Quick-26B: https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
-- Conversion hermana Outlier-Core-27B: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- Conversion DeepSeek-R1-Distill-Qwen-7B: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
-- Conversion Qwen3-Coder-30B-A3B-Instruct: https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
-- Conversion Qwen2.5-Coder-7B-Instruct: https://huggingface.co/Outlier-Ai/Qwen2.5-Coder-7B-Instruct-MLX-4bit
+- App Outlier: https://outlier.host/
+- Conversiones relacionadas:
+  - https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
+  - https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
+  - https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
+  - https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+  - https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
+  - https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
+  - https://huggingface.co/Outlier-Ai/Qwen2.5-Coder-7B-Instruct-MLX-4bit

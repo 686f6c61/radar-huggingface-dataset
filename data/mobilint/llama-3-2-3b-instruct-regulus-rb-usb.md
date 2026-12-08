@@ -2,91 +2,90 @@
 
 ## Resumen
 
-`mobilint/Llama-3.2-3B-Instruct-regulus-rb-usb` es un artefacto derivado de `meta-llama/Llama-3.2-3B-Instruct`, publicado por Mobilint y compilado y optimizado especificamente para la NPU de dicha empresa. No se trata de un modelo entrenado desde cero ni de un ajuste fino con datos propios: la model card indica que el repositorio proporciona "un modelo compilado y optimizado para hardware NPU de Mobilint", empaquetado para su despliegue sobre la pila de aceleracion de Mobilint y pensado para usarse dentro de ese entorno.
+Llama-3.2-3B-Instruct-regulus-rb-usb es una compilación del modelo meta-llama/Llama-3.2-3B-Instruct realizada por Mobilint y empaquetada para su despliegue sobre la pila de aceleración de NPU de dicha compañía. No se trata de un modelo entrenado desde cero ni de un ajuste fino: la model card lo declara explícitamente como una relación de cuantización respecto al modelo base de Meta, compilado y optimizado para hardware NPU de Mobilint (Regulus). Por tanto, su interés no reside en nuevas capacidades cognitivas, sino en la posibilidad de ejecutar Llama 3.2 3B Instruct sobre aceleradores específicos con un formato de pesos propietario.
 
-El modelo hereda por tanto las capacidades del Instruct de 3B de Meta (generacion de texto y dialogo, con soporte declarado para ingles, aleman, frances, italiano, portugues, hindi, espanol y thai), pero su interes practico esta en el formato de despliegue: la libreria declarada es `mobilint`, requiere `custom_code` y los pesos se distribuyen como `safetensors` dentro de un repositorio de 6,5 GB, lo que apunta a un paquete de inferencia especifico de plataforma mas que a un checkpoint estandar ejecutable en cualquier runtime.
+El modelo hereda la arquitectura y el comportamiento del Llama 3.2 3B Instruct original: un transformer decoder-only denso con 3.210 millones de parámetros nominales, ventana de contexto de 128.000 tokens y soporte multilingüe para ocho idiomas (inglés, alemán, francés, italiano, portugués, hindi, español y tailandés). La compilación de Mobilint conserva la tarea de generación de texto conversacional y el pipeline text-generation, pero sustituye los pesos estándar por artefactos safetensors con código personalizado (custom_code) que requieren la librería `mobilint` para cargarse.
 
-Es relevante ahora porque ejemplifica una tendencia concreta en IA open source: la publicacion de artefactos verticales atados a aceleradores propietarios, que permiten llevar un LLM de 3B a dispositivos de borde con NPU dedicada. Conviene advertir de una discrepancia importante en los metadatos: el recuento real de parametros de los safetensors es de 394.002.432, muy inferior a los aproximadamente 3.000 millones del modelo base, por lo que los ficheros publicados no constituyen un checkpoint completo del modelo de Meta y su uso fuera del stack de Mobilint no esta garantizado.
+Su relevancia es acotada pero concreta: para equipos que ya operan hardware NPU de Mobilint, este repositorio ofrece un artefacto listo para desplegar sin necesidad de recompilar el grafo del modelo. Para el resto de la comunidad, es un ejemplo de cuantización y compilación específica de hardware, no un sustituto del checkpoint oficial de Meta. El número de descargas (45) y la ausencia de likes reflejan un uso muy nicho dentro del ecosistema Mobilint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible para este artefacto; el modelo base es un transformer decoder-only (Llama 3.2) |
-| Parametros totales | 394.002.432 segun los safetensors publicados; el modelo base se denomina "3B" (aproximadamente 3.000 millones) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | cuantizado (el metadato `base_model_relation: quantized` lo confirma); esquema exacto (INT8, INT4, etc.) no disponible |
+| Arquitectura | Transformer decoder-only denso (Llama 3.2), compilado para NPU Mobilint |
+| Parametros totales | 3.210 millones (modelo base); 394.002.432 tensores reportados en safetensors del repo |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens (heredado del modelo base Llama 3.2 3B Instruct) |
+| Tipos de cuantizacion | Cuantizacion específica de hardware Mobilint (no se documenta el esquema exacto: no disponible) |
 | Idiomas soportados | en, de, fr, it, pt, hi, es, th |
-| Licencia | llama3.2 (el campo `license` de Hugging Face figura como `other`, con `license_name: llama3.2`) |
-| Formato de pesos | safetensors, con `custom_code` y libreria `mobilint` (paquete compilado para NPU) |
+| Licencia | Llama 3.2 Community License (license: other, license_name: llama3.2) |
+| Formato de pesos | safetensors con custom_code (librería `mobilint`), empaquetado para NPU Regulus |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del artefacto mas alla de su condicion de modelo compilado para NPU. El modelo de origen, `meta-llama/Llama-3.2-3B-Instruct`, es un transformer decoder-only de la familia Llama 3.2 con atencion por causalidad; los detalles de capas, dimension de embeddings, cabezas de atencion y regimen de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no se detallan en la model card de este repositorio.
+La arquitectura subyacente es la del Llama 3.2 3B Instruct de Meta: un transformer decoder-only denso con atención por grupos (GQA), RoPE y normalización RMSNorm, entrenado por Meta sobre un corpus multilingüe y posteriormente alineado mediante SFT y RLHF/DPO. La model card de este repositorio no aporta detalles adicionales sobre el dataset de entrenamiento, el número de tokens vistos ni las etapas de alineación; esa información debe consultarse en la model card oficial de meta-llama/Llama-3.2-3B-Instruct.
 
-La innovacion tecnica que define a esta publicacion no esta en el entrenamiento sino en el empaquetado: los pesos aparecen compilados y optimizados para ejecutarse sobre la pila de aceleracion de Mobilint, con logica personalizada (`custom_code`) y una libreria propia. El sufijo del identificador (`regulus-rb-usb`) sugiere un destino de despliegue sobre un dispositivo NPU en formato USB, aunque esta lectura es una inferencia a partir del nombre y no una afirmacion de la model card. El tag `base_model_relation: quantized` confirma que ha habido una reduccion de precision respecto al modelo original, pero no se especifica ni el esquema ni el calibrado empleado.
+La contribución de Mobilint se sitúa en la fase de despliegue, no en la de entrenamiento. El repositorio contiene pesos compilados y optimizados para la NPU Regulus, con un grafo adaptado al acelerador y un formato de serialización propio que exige la librería `mobilint` para su carga. No se documentan innovaciones de decodificación especulativa, atención lineal ni técnicas de inferencia alternativas; la innovación es la compilación hardware-aware y la cuantización orientada a NPU. El tamaño del repo (6,5 GB) es coherente con pesos en precisión reducida más artefactos de compilación, aunque no se especifica el bit-width exacto.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del Instruct de 3B de Meta.
-- Instrucciones y dialogo: el modelo base esta ajustado para seguir indicaciones, por lo que cabe esperar respuestas formateadas y seguimiento de consignas.
-- Multilingue: se declaran ocho idiomas (ingles, aleman, frances, italiano, portugues, hindi, espanol y thai).
-- Inferencia en dispositivo de borde sobre NPU de Mobilint, que es el proposito explicito del paquete.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; el pipeline declarado es exclusivamente `text-generation`.
+- Generación de texto conversacional multi-turno, con el estilo de instrucciones del Llama 3.2 3B Instruct.
+- Razonamiento básico y resolución de problemas de complejidad media, limitado por el tamaño de 3B parámetros.
+- Generación de código y asistencia de programación a nivel introductorio y de scripts.
+- Matemáticas elementales y aritmética, sin garantías en problemas de varios pasos.
+- Soporte multilingüe en ocho idiomas: inglés, alemán, francés, italiano, portugués, hindi, español y tailandés.
+- Seguimiento de instrucciones y formato de salida estructurado (JSON, listas) heredado del modelo Instruct.
+- Tool calling y function calling: no documentado explícitamente en la model card de esta compilación; disponible en el modelo base según la documentación de Meta, pero sujeto a verificación en el entorno Mobilint.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para esta compilación.
+- Capacidades de visión y audio: no disponibles (modelo exclusivamente de texto).
+- Modo de razonamiento extendido (etiquetas think): no disponible en la familia Llama 3.2.
 
 ## Casos de uso
 
-- Despliegue embebido en producto final con NPU: al estar compilado para el stack de Mobilint, encaja en dispositivos que integren esa aceleracion y necesiten un asistente conversacional local sin depender de la nube.
-- Asistente conversacional en el borde sin conectividad: un modelo de 3B permite mantener dialogos de asistencia al usuario en dispositivos aislados o con red intermitente, con los datos sin salir del equipo.
-- Clasificacion y extraccion de informacion en documentos: generacion de resumenes, etiquetado de tickets o extraccion de campos estructurados en lotes, aprovechando el multilingue declarado.
-- Generacion de contenido multilingue: redaccion de textos de marketing o soporte en las ocho lenguas declaradas, con el matiz de que la calidad relativa por idioma no esta documentada.
-- Prototipado de producto sobre hardware Mobilint: validar latencia, consumo y viabilidad de una funcionalidad de lenguaje natural antes de invertir en un modelo mayor.
-- Preprocesado en pipelines de datos: normalizacion, reescritura o filtrado de texto en un flujo local antes de enviarlo a un modelo mayor alojado en servidor.
-- Educacion y demos tecnicas: puesto que el artefacto es pequeno y ligero en disco (6,5 GB de repositorio), sirve para demostraciones de inferencia local en ferias o entornos de laboratorio.
+- Inferencia en edge con NPU Mobilint: despliegue de un asistente conversacional en dispositivos con acelerador Regulus, aprovechando la compilación específica para reducir consumo y latencia frente a ejecución en CPU.
+- Asistente de atención al cliente en local: conversaciones multi-turno con contexto de hasta 128.000 tokens para mantener historial de incidencias, adecuado cuando la privacidad exige no enviar datos a la nube.
+- Generación de borradores y resúmenes en español: el modelo cubre castellano entre sus idiomas, útil para resumir documentos internos en flujos on-premise sobre hardware Mobilint.
+- Prototipado de chatbots embebidos: integración en productos con NPU de bajo consumo donde no es viable una GPU, usando el artefacto ya compilado para evitar trabajo de portabilidad.
+- Clasificación y extracción de información estructurada: generación de JSON a partir de texto libre en pipelines de procesamiento documental, con el modelo ejecutándose en el acelerador local.
+- Traducción asistida entre los ocho idiomas soportados: traducción de párrafos y corrección de estilo en entornos con requisitos de soberanía de datos.
+- Evaluación comparativa de cuantizaciones: uso del artefacto como referencia para medir la pérdida de calidad de la compilación Mobilint frente al checkpoint original de Meta en tareas de generación y seguimiento de instrucciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para esta compilación de Mobilint. Los resultados del modelo base Llama 3.2 3B Instruct pueden consultarse en la model card oficial de Meta, pero no son directamente extrapolables a esta versión cuantizada y compilada para NPU.
 
 ## Requisitos de hardware
 
-- El requisito funcional es una NPU de Mobilint: la model card afirma que el modelo esta empaquetado para su pila de aceleracion y que debe usarse dentro de ese entorno, de modo que no se garantiza su ejecucion en GPU de proposito general.
-- VRAM estimada para el modelo base de 3.000 millones de parametros, por calculo aritmetico y no por dato publicado: aproximadamente 6,4 GB en FP16, 3,2 GB en INT8 y 2 GB en cuantizacion de 4 bits.
-- Los safetensors de este repositorio suman 394.002.432 parametros, por lo que su huella en disco y memoria es sustancialmente inferior a la del modelo base; la cifra concreta de VRAM necesaria no esta disponible.
-- GPU recomendadas: no disponible para este artefacto; en el caso del modelo base, una GPU consumer moderna con al menos 8 GB de VRAM seria suficiente en precision reducida.
-- Cabe en GPU consumer: previsiblemente si en el caso del modelo base cuantizado (RTX 3060 de 12 GB, RTX 4070, RTX 4090), pero no hay confirmacion para este paquete.
-- Opciones de despliegue: stack de Mobilint (libreria `mobilint` con `custom_code`). Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible, y en principio no esperable al tratarse de un artefacto compilado para hardware concreto.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no aplica en el sentido convencional; el modelo está compilado para NPU Mobilint (Regulus) y no para GPU. El tamaño del repo (6,5 GB) da una cota superior del espacio de almacenamiento necesario, no de memoria de acelerador.
+- GPU recomendadas: no aplicables; el artefacto requiere hardware NPU de Mobilint y la librería `mobilint` para cargarse.
+- Compatibilidad con GPU de consumo (RTX 4090, etc.): no soportada por este repositorio; para GPU debe usarse el checkpoint original de Meta con vLLM, llama.cpp, Ollama o TGI.
+- Opciones de despliegue: pila de aceleración de Mobilint (Regulus) con la librería `mobilint`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; dependen del modelo concreto de NPU Regulus y de la configuración de despliegue.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| mobilint/Llama-3.2-3B-Instruct-regulus-rb-usb | 394.002.432 en safetensors publicados; base de aproximadamente 3.000 millones | no disponible | no disponible | llama3.2 | Hugging Face, atado al stack de Mobilint |
-| meta-llama/Llama-3.2-3B-Instruct (modelo base) | aproximadamente 3.000 millones | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | llama3.2 | Hugging Face, pesos estandar ejecutables en multiples runtimes |
-| Otros artefactos de la familia Llama 3.2 compilados para aceleradores | no disponible | no disponible | no disponible | llama3.2 | no disponible |
-
-No se dispone de datos de benchmarks ni de artefactos comparables verificados dentro de la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa con alternativas de la misma categoria.
+| mobilint/Llama-3.2-3B-Instruct-regulus-rb-usb | 3,21B (base) | 128k | Llama 3.2 Community | Solo NPU Mobilint | Compilación hardware-específica, cuantización no documentada |
+| meta-llama/Llama-3.2-3B-Instruct | 3,21B | 128k | Llama 3.2 Community | GPU, CPU, múltiples runtimes | Checkpoint oficial, sin compilación específica |
+| Qwen2.5-3B-Instruct | 3,09B | 32k (128k en variantes) | Apache 2.0 | GPU, CPU, múltiples runtimes | Alternativa permisiva con buen rendimiento en código y multilingüe |
+| Phi-3.5-mini-instruct | 3,8B | 128k | MIT | GPU, CPU, múltiples runtimes | Buen razonamiento por tamaño, licencia muy permisiva |
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: el modelo esta compilado para la NPU de Mobilint y su uso esta previsto dentro de esa pila; fuera de ella puede no cargar o no funcionar.
-- Discrepancia en el recuento de parametros: los safetensors suman 394.002.432 parametros frente a los aproximadamente 3.000 millones del modelo base, de modo que el repositorio no contiene un checkpoint completo y estandar del modelo de Meta.
-- Cuantizacion no documentada: se sabe que hay reduccion de precision, pero no el esquema ni el impacto en calidad, lo que dificulta estimar la degradacion respecto al original.
-- Sesgos conocidos: no documentados en este repositorio; el modelo hereda los sesgos del corpus de entrenamiento de Llama 3.2, no auditable a partir de la informacion disponible.
-- Alucinacion: riesgo inherente a un modelo de 3.000 millones de parametros, especialmente en tareas de conocimiento factual y razonamiento largo; no se aportan evaluaciones de veracidad.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta declarada y la cobertura real de los ocho idiomas anunciados no viene acompanada de metricas por lengua, por lo que el rendimiento en hindi, thai o portugues puede ser desigual.
-- Licencia: la licencia llama3.2 impone condiciones adicionales de uso comercial y obligaciones de atribucion; conviene revisar el texto completo antes de integrarlo en un producto.
-- Adopcion nula y trazabilidad limitada: cero descargas y cero likes, creado y actualizado el 10 de septiembre de 2026, sin documentacion de entrenamiento ni evaluacion publicada. El material recuperado en la busqueda web no contiene informacion tecnica relevante sobre el modelo.
-- Uso en produccion: sin benchmarks, sin detalle de cuantizacion y sin garantias de portabilidad, no es recomendable como componente critico sin una validacion previa en el hardware objetivo.
+- Dependencia de hardware propietario: el modelo solo es funcional sobre NPU Mobilint con la librería `mobilint`; no es portable a GPU ni a runtimes estándar.
+- Cuantización no documentada: se desconoce el bit-width y el esquema exacto, por lo que la degradación de calidad frente al modelo base no puede estimarse a priori.
+- Sesgos heredados: al derivar de Llama 3.2 3B Instruct, arrastra los sesgos de su corpus de entrenamiento y de su alineación, sin correcciones adicionales por parte de Mobilint.
+- Riesgo de alucinación: propio de un modelo de 3B parámetros, especialmente en tareas de conocimiento factual, matemáticas multi-paso y citas de fuentes.
+- Limitaciones de contexto: aunque la ventana nominal es de 128.000 tokens, el rendimiento efectivo en contextos muy largos decae y no hay evaluación publicada para esta compilación.
+- Cobertura idiomática desigual: el español y el tailandés están soportados oficialmente, pero la calidad relativa frente al inglés no está medida en esta versión.
+- Restricciones de licencia: la Llama 3.2 Community License impone condiciones para uso comercial a gran escala y obligaciones de atribución; debe revisarse antes de producción.
+- Ausencia de benchmarks: no hay datos publicados de rendimiento ni de latencia para esta compilación, lo que dificulta la comparación objetiva.
+- Madurez del artefacto: con 45 descargas y sin likes, el soporte comunitario y la validación externa son mínimos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mobilint/Llama-3.2-3B-Instruct-regulus-rb-usb
+- Repositorio Hugging Face: https://huggingface.co/mobilint/Llama-3.2-3B-Instruct-regulus-rb-usb
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
 - Licencia Llama 3.2: https://huggingface.co/meta-llama/Llama-3.2-1B/blob/main/LICENSE.txt
-- Sitio de Mobilint: https://mobilint.com
-- No se han encontrado papers, blogs, repositorios ni demos adicionales relevantes en la busqueda web realizada.
+- Sitio web de Mobilint: https://mobilint.com

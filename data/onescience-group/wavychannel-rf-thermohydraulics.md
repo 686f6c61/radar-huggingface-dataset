@@ -2,95 +2,97 @@
 
 ## Resumen
 
-WavyChannel-RF-ThermoHydraulics es un paquete de inferencia publicado por OneScience-Group que reproduce un experimento de surrogate CFD basado en Random Forest para un canal ondulado parcialmente poroso. El modelo predice dos magnitudes termohidraulicas —el numero de Nusselt medio (`Nuavg`) y la caida de presion (`DelP_Pa`)— a partir de siete caracteristicas de operacion y geometria. No es un modelo de lenguaje ni una red neuronal profunda: se trata de dos bosques aleatorios independientes de 800 arboles cada uno, serializados con joblib.
+WavyChannel-RF-ThermoHydraulics es un paquete de reproduccion de un experimento de aprendizaje automatico supervisado publicado por OneScience-Group. No es un modelo de lenguaje ni una red neuronal profunda: se trata de dos bosques aleatorios (Random Forest) independientes, cada uno con 800 arboles, entrenados para actuar como surrogate (aproximacion sustitutiva) de simulaciones CFD en canales ondulados parcialmente porosos. El modelo predice dos magnitudes termohidraulicas: el numero de Nusselt medio (`Nuavg`) y la caida de presion (`DelP_Pa`), a partir de siete caracteristicas de operacion y geometria.
 
-El paquete esta pensado para reproducir de forma fiel el suplemento de datos version 4 de los autores originales (Kumar y Pandey, Mendeley Data) y el articulo asociado publicado en 2026. La relevancia actual reside en que ejemplifica el patron de publicacion de surrogates cientificos reproducibles: pesos fijados, split de entrenamiento/prueba congelado, hash SHA256 publicado y resultados de test replicables, en lugar de un modelo generativo.
+El paquete reproduce el experimento original descrito en el articulo "Machine learning surrogate for CFD-based prediction of heat transfer and pressure drop in partially porous wavy channels" y suplemento de datos version 4 alojado en Mendeley Data. Se ajustaron los bosques sobre 3.686 muestras y se evaluaron sobre 922 muestras segun una particion fija 80/20, con el objetivo de que los resultados sean reproducibles bit a bit respecto a la publicacion original.
 
-El repositorio ocupa aproximadamente 0,1 GB y contiene el bundle `weight/best_model.pth`, que a pesar de la extension es un artefacto joblib de scikit-learn, no un state dict de PyTorch. Se entreno sobre 3.686 muestras y se evaluo sobre 922 muestras con un split fijo 80/20.
+Su relevancia practica es acotada pero concreta: sirve como referencia reproducible de un surrogate de bajo coste computacional para cribado de disenos termicos, y como ejemplo de empaquetado reproducible (pesos, splits fijos, scripts de entrenamiento e inferencia) dentro del ecosistema OneScience. El tamano del repositorio es de 0,1 GB y la licencia del codigo del modelo es Apache 2.0, mientras que los datos de origen estan bajo CC BY 4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Random Forest (dos bosques independientes, uno por target) |
-| Parametros totales | no disponible (800 arboles por bosque; numero de nodos no publicado) |
+| Arquitectura | Random Forest (scikit-learn), dos bosques independientes de 800 arboles cada uno |
+| Parametros totales | no disponible (modelo basado en arboles, sin parametros neuronales) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular, 7 features de entrada) |
-| Tipos de cuantizacion | no disponible (no aplica; serializacion joblib) |
-| Idiomas soportados | en (documentacion y metadatos) |
-| Licencia | Apache 2.0 (codigo del modelo); datos CC BY 4.0 |
-| Formato de pesos | joblib (fichero `weight/best_model.pth`, extension enganosa) |
+| Longitud de contexto | no aplica (entrada tabular de 7 caracteristicas) |
+| Tipos de cuantizacion | no aplica (no hay pesos neuronales; el artefacto es un bundle joblib) |
+| Idiomas soportados | en (documentacion y model card) |
+| Licencia | Apache 2.0 (codigo del modelo); datos de origen CC BY 4.0 |
+| Formato de pesos | joblib bundle con extension `.pth` (no es un state dict de PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un ensemble de arboles de decision con bagging: dos Random Forest independientes, cada uno con 800 arboles, ajustados sobre las mismas 3.686 muestras pero con targets distintos (`Nuavg` y `DelP_Pa`). La entrada son siete features de operacion y geometria del canal ondulado parcialmente poroso. No hay epochs ni fases de preentrenamiento: se trata de un unico ajuste completo por target.
+La arquitectura no es neuronal. Se compone de dos modelos Random Forest de scikit-learn, uno por cada objetivo de regresion (`Nuavg` y `DelP_Pa`), con 800 arboles cada uno. La entrada son siete caracteristicas tabulares que combinan condiciones de operacion y parametros geometricos del canal ondulado parcialmente poroso; la salida son dos escalares continuos. El entrenamiento consiste en un unico ajuste completo por objetivo (los bosques aleatorios no tienen epocas) sobre 3.686 muestras, con evaluacion sobre 922 muestras de una particion fija 80/20.
 
-El entrenamiento se realizo sobre el split fijo 80/20 definido por los autores originales, con la union por `case_uid` y las etiquetas train/test congeladas. El paquete publicado modifica unicamente las rutas de datos en los metadatos; los bosques ajustados son identicos a la ejecucion original. El SHA256 del bundle publicado es `d43fe39fc6de27aa26eeb063a8b81c2089150e09a7ea21db1e67d8f136aeab17`, mientras que el checkpoint de entrenamiento original tenia `dad800c2ee630455ac421b81c5fc38a0a584c065adca720d0c534d2df065e421`. Se requiere scikit-learn 1.6.0 para cargar el joblib correctamente.
+El paquete fija la version de scikit-learn a 1.6.0 en `requirements.txt`, lo que es critico para cargar correctamente el checkpoint joblib. Los datos no se alojan en Hugging Face: deben descargarse desde ModelScope (`OneScience/WavyChannel-ThermoHydraulics`) y colocarse en `data/02_processed_data/ML_dataset_longform.csv` y `data/03_splits/random80_20_split.csv`. La particion debe respetarse tal cual, manteniendo la union por `case_uid` y las etiquetas fijas de train/test; no se debe regenerar el split. El bundle publicado solo modifica cadenas de rutas de datos en sus metadatos, sin alterar los bosques ajustados. Se documentan dos hashes SHA256: el del bundle publicado (`d43fe39fc6de27aa26eeb063a8b81c2089150e09a7ea21db1e67d8f136aeab17`) y el del checkpoint de entrenamiento original (`dad800c2ee630455ac421b81c5fc38a0a584c065adca720d0c534d2df065e421`).
 
 ## Capacidades
 
-- Prediccion de transferencia de calor: estima el numero de Nusselt medio (`Nuavg`) para una configuracion dada.
-- Prediccion de caida de presion: estima `DelP_Pa` en pascales.
-- Inferencia tabular sobre siete features de operacion y geometria.
-- Reproduccion determinista del experimento fijado (mismo split, mismos hiperparametros, mismos pesos).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues (solo metadatos en ingles).
-- No dispone de modo thinking, vision ni audio.
+- Prediccion de numero de Nusselt medio (`Nuavg`) en canales ondulados parcialmente porosos.
+- Prediccion de caida de presion (`DelP_Pa`) en las mismas configuraciones.
+- Regresion tabular supervisada a partir de siete caracteristicas de operacion y geometria.
+- Cribado de disenos dentro del rango de parametros cubierto por los datos de entrenamiento.
+- Reproduccion determinista del experimento original (particion fija, version de scikit-learn fijada, hashes documentados).
+- Ejecucion en CPU sin requisitos de GPU, con coste de inferencia muy bajo.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto: es un surrogate numerico, no un modelo generativo.
 
 ## Casos de uso
 
-- Screening de diseno de intercambiadores: dado un conjunto de geometrias candidatas (amplitud de onda, porosidad parcial, etc.), el modelo estima rapidamente `Nuavg` y `DelP_Pa` para descartar configuraciones antes de lanzar simulaciones CFD completas.
-- Optimizacion de parametros operativos: evaluar combinaciones de caudal, temperatura de entrada y geometria dentro del rango de entrenamiento para localizar regiones de compromiso entre transferencia de calor y perdida de carga.
-- Validacion de pipelines CFD: usar el surrogate como referencia rapida para detectar desviaciones anomalas en nuevas simulaciones de alta fidelidad.
-- Docencia y formacion: ilustrar el flujo completo de un surrogate cientifico reproducible (datos, split, ajuste, evaluacion, hash) en cursos de ML aplicado a ingenieria termica.
-- Benchmarking de metodos: servir como baseline tabular frente a surrogates neuronales (MLP, GNN, PINN) en el mismo problema de canal ondulado poroso.
-- Reproducibilidad de publicaciones: verificar los resultados del articulo asociado ejecutando `scripts/train.py`, `scripts/inference.py` y `scripts/result.py` con el split fijo.
-- Integracion en pipelines de CI cientifico: comprobar que nuevas versiones de scikit-learn o de los datos no alteran las predicciones respecto al bundle publicado.
+- Cribado de disenos termicos: evaluar rapidamente combinaciones de geometria y condiciones de operacion dentro del rango de entrenamiento para descartar configuraciones antes de lanzar simulaciones CFD costosas.
+- Estimacion rapida de caida de presion: obtener `DelP_Pa` en milisegundos para alimentar calculos de bombeo o balances de energia en etapas tempranas de diseno.
+- Estimacion rapida de transferencia de calor: predecir `Nuavg` para comparar variantes de canal ondulado con relleno poroso parcial.
+- Validacion de pipelines CFD: usar el surrogate como referencia de orden cero para comprobar que una nueva simulacion no se desvia de forma grosera de las tendencias observadas.
+- Docencia y formacion: ilustrar el flujo completo de un surrogate de CFD (datos, split fijo, entrenamiento, evaluacion y reproducibilidad) con un paquete autocontenido y ligero.
+- Reproducibilidad de resultados publicados: verificar los valores MAE/RMSE del articulo original con los scripts incluidos y los hashes documentados.
+- Integracion en pipelines de optimizacion: al ser un modelo de arboles en CPU, puede invocarse dentro de bucles de optimizacion de hiperparametros geometricos sin necesidad de acelerador.
 
 ## Benchmarks y rendimiento
 
-Resultados de test reproducidos frente a los reportados en el suplemento de datos de los autores:
+Resultados de test reportados en la model card (particion fija 80/20, 922 muestras):
 
-| Target | Metrica | Reproducido | Suplemento de datos |
+| Objetivo | Metrica | Reproducido | Reportado en el suplemento |
 |---|---|---|---|
 | `Nuavg` | MAE | 0,083817 | 0,083819 |
 | `Nuavg` | RMSE | 0,276695 | 0,276695 |
-| `DelP_Pa` | MAE | 0,640271 Pa | 0,639853 Pa |
+| `DelP_Pa` | MAE | 0,640271 | 0,639853 |
 | `DelP_Pa` | RMSE | 2,000163 Pa | 1,997940 Pa |
 
-Las diferencias son del orden de 1e-5 a 4e-4, atribuibles a variaciones de entorno (version de scikit-learn, precision numerica). No se han publicado en la informacion disponible resultados frente a otros modelos (MLP, XGBoost, PINN, etc.).
+Las diferencias entre lo reproducido y lo reportado son minimas (del orden de 1e-6 en `Nuavg` y de 1e-3 en `DelP_Pa`), lo que respalda la reproducibilidad del experimento. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es en CPU.
-- GPU: no necesaria. Cualquier CPU moderna es suficiente para cargar dos bosques de 800 arboles y evaluar lotes de cientos de muestras.
-- Memoria RAM: el bundle ocupa aproximadamente 0,1 GB en disco; la carga en memoria es del mismo orden.
-- Cabe en cualquier portatil consumer; no requiere GPU dedicada ni aceleradores.
-- Despliegue: script Python con scikit-learn 1.6.0 y joblib; no hay soporte nativo para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a modelos tabulares).
-- Latencia y throughput: no publicados. Por la naturaleza del modelo (Random Forest con 800 arboles y 7 features) se espera inferencia en el orden de microsegundos a milisegundos por muestra en CPU, pero no hay cifras oficiales.
+- Inferencia en CPU: no requiere GPU; el bundle joblib y scikit-learn 1.6.0 se ejecutan en cualquier CPU moderna.
+- Memoria RAM: no disponible de forma explicita; el repositorio completo ocupa 0,1 GB, por lo que la huella en memoria es reducida.
+- GPU recomendadas: no aplica.
+- Cabe en GPU de consumo: no aplica (no usa aceleracion por GPU).
+- Despliegue: scripts de Python (`scripts/inference.py`) con scikit-learn 1.6.0; entrenamiento via SLURM (`scripts/run_experiment.slurm`) o ejecucion directa en nodo de computo.
+- Latencia y throughput: no disponibles de forma explicita; por la naturaleza de Random Forest con 800 arboles y 7 caracteristicas, la inferencia es del orden de milisegundos por muestra en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de surrogates publicados comparables con metricas equiparables sobre el mismo dataset. Se indica "no disponible".
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Se puede contextualizar frente a alternativas genericas, pero sin datos de rendimiento verificables:
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WavyChannel-RF-ThermoHydraulics | Random Forest tabular | no disponible | no aplica | Apache 2.0 | Hugging Face |
-| Alternativas neuronales (MLP, PINN, GNN) | no disponible | no disponible | no aplica | no disponible | no disponible |
+|---|---|---|---|---|
+| WavyChannel-RF-ThermoHydraulics | Random Forest (surrogate CFD) | no disponible (800 arboles x 2) | no aplica | Apache 2.0 (codigo), CC BY 4.0 (datos) | Hugging Face + ModelScope |
+| Surrogates CFD neuronales (genericos) | MLP/CNN/GNN | variable | no aplica | variable | variable |
+| Simulacion CFD directa | solver numerico | no aplica | no aplica | variable | variable |
+
+La comparacion cuantitativa con alternativas concretas no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo es valido dentro del rango de parametros cubierto por los datos de entrenamiento; extrapolar fuera de ese dominio no esta garantizado.
-- No es un modelo de lenguaje: no genera texto, no razona y no admite prompts.
-- La extension `.pth` del fichero de pesos es enganosa; es un bundle joblib. Cargarlo con `torch.load` fallara.
-- Requiere scikit-learn 1.6.0 exacto; otras versiones pueden alterar las predicciones o impedir la carga.
-- El split train/test esta congelado por diseño; regenerar el split invalida la reproducibilidad y los resultados publicados.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier uso fuera de regresion tabular termohidraulica es inadecuado.
+- Solo valido dentro del rango de parametros cubierto por los datos de entrenamiento; extrapolar fuera de ese rango produce predicciones no fiables.
+- Requiere estrictamente scikit-learn 1.6.0 para cargar el checkpoint joblib; otras versiones pueden fallar o dar resultados distintos.
+- El archivo `weight/best_model.pth` es un bundle joblib, no un state dict de PyTorch; cargarlo con `torch.load` fallara.
+- La particion train/test es fija y no debe regenerarse; alterarla invalida la comparacion con los resultados publicados.
+- Los datos no estan en Hugging Face: hay que descargarlos de ModelScope y respetar la union por `case_uid`.
 - Los ficheros JSON de validacion archivados hacen referencia al hash del fichero de entrenamiento original; las predicciones recargadas desde el bundle publicado deben verificarse por separado.
-- Solo cargar el modelo desde fuentes de confianza: joblib puede ejecutar codigo arbitrario al deserializar.
-- Licencia del codigo Apache 2.0 y licencia de los datos CC BY 4.0 son independientes; el uso comercial de los datos requiere cumplir la atribucion correspondiente.
-- No hay informacion publicada sobre sesgos, calibracion fuera de distribucion ni intervalos de confianza de las predicciones.
-- El repositorio no incluye los CSV de datos; hay que descargarlos de ModelScope, lo que anade una dependencia externa.
+- Licencias separadas: el codigo del modelo es Apache 2.0, pero los datos de origen son CC BY 4.0; el uso comercial debe cumplir ambas.
+- Riesgo de sobreajuste a la configuracion concreta del canal ondulado parcialmente poroso estudiada; no es un surrogate general para cualquier geometria.
+- No se documentan sesgos eticos relevantes por tratarse de un modelo fisico, pero si existe el riesgo de usar predicciones fuera de dominio sin validacion CFD.
 
 ## Enlaces
 
@@ -98,8 +100,8 @@ No se dispone en la informacion proporcionada de surrogates publicados comparabl
 - Dataset en ModelScope: https://www.modelscope.cn/datasets/OneScience/WavyChannel-ThermoHydraulics
 - Datos originales (Mendeley Data v4): https://data.mendeley.com/datasets/5b5n3cg32n/4
 - DOI de los datos: https://doi.org/10.17632/5b5n3cg32n.4
-- Paper asociado: https://doi.org/10.1016/j.aitf.2026.100051
-- Repositorio principal en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
-- Repositorio principal en Gitee: https://gitee.com/onescience-ai/onescience
-- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Articulo asociado: https://doi.org/10.1016/j.aitf.2026.100051
+- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio OneSkills en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills

@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Tonic/halo-kernel-ziburu-large-bit-s731-a0",
+  "renamed_at": "2026-12-08T05:56:18.404Z",
   "benchmarks": [],
   "sources": [
     {

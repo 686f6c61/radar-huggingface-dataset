@@ -2,74 +2,85 @@
 
 ## Resumen
 
-El modelo `shahvandit/qwen3-tts-base-hf` es una conversión no oficial del checkpoint base de Qwen3-TTS (Qwen/Qwen3-TTS-12Hz-0.6B-Base) a la implementación de Transformers que se introdujo en el pull request huggingface/transformers#44517. El autor, shahvandit, ha renombrado las claves del state dict para que coincidan con el diseño de módulos de Transformers, ha fusionado los `lm_head` por grupo del code predictor en una única proyección y ha reescrito la configuración, sin modificar los tensores originales. El resultado es un modelo de síntesis de voz (text-to-speech) de 914,6 millones de parámetros almacenado en bfloat16, listo para cargarse con la clase `Qwen3TTSForConditionalGeneration`.
+Qwen3-TTS base es un modelo de síntesis de voz (text-to-speech) desarrollado originalmente por el equipo Qwen de Alibaba, del que esta ficha describe la conversión a la implementación nativa de Transformers publicada por el usuario shahvandit. El checkpoint original, Qwen/Qwen3-TTS-12Hz-0.6B-Base, se ha reconvertido para que pueda cargarse con la clase `Qwen3TTSForConditionalGeneration` introducida en la integración de Transformers (PR #44517), de modo que los tests de integración dispongan de pesos descargables mientras la integración está en revisión.
 
-Este checkpoint se creó principalmente para que los tests de integración de Transformers tengan un artefacto que descargar mientras el modelo está en revisión. Una vez que se apruebe la integración, se espera que el equipo de Qwen publique un checkpoint oficial compatible con Transformers. Por tanto, su relevancia actual es facilitar el desarrollo y las pruebas de la nueva API de TTS en el ecosistema Transformers, no servir como modelo de producción. El modelo base original, desarrollado por el equipo Qwen de Alibaba Cloud, ofrece capacidades como generación de voz estable, expresiva y en streaming, diseño de voz libre mediante lenguaje natural y clonación de voz vívida, según el repositorio oficial y el informe técnico.
+La conversión no altera los tensores: solo renombra las claves del state dict para que encajen con el layout de módulos de Transformers, fusiona las capas `lm_head` por grupos del predictor de código en una única proyección y reescribe la configuración. Los pesos se almacenan en bfloat16, igual que el original, y el repositorio ocupa 3,7 GB con 914.643.008 parámetros reales según safetensors.
 
-## Especificaciones técnicas
+Es relevante ahora porque permite probar la ruta oficial de Transformers para TTS de Qwen3 sin depender de código propio del modelo, algo útil para pipelines que ya usan `transformers` como capa de carga unificada. La licencia Apache 2.0 se hereda del modelo base.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS basado en transformer, sin detalle público) |
+| Arquitectura | Qwen3-TTS (modelo de text-to-speech con predictor de código; implementación `Qwen3TTSForConditionalGeneration` en Transformers) |
 | Parametros totales | 914.643.008 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio, no de texto) |
-| Tipos de cuantizacion | bfloat16 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-Este checkpoint no introduce una arquitectura nueva ni un entrenamiento adicional. Es una conversión puramente mecánica del modelo base Qwen/Qwen3-TTS-12Hz-0.6B-Base: los tensores permanecen idénticos, solo se renombran las claves del state dict para adaptarse al diseño de módulos de Transformers, se fusionan los `lm_head` por grupo del code predictor en una proyección única y se reescribe la configuración. El modelo base original, desarrollado por el equipo Qwen, es un sistema de síntesis de voz que opera a una frecuencia de 12 Hz (probablemente referida a la tasa de tokens de audio) y cuenta con 0,6 mil millones de parámetros en su denominación, aunque el checkpoint convertido totaliza 914 millones debido a la inclusión del code predictor y otros componentes. No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens o el proceso de alineación del modelo original en la documentación de esta conversión.
+La model card de esta conversión no describe la arquitectura interna más allá de su naturaleza TTS y de la existencia de un "predictor de código" con capas `lm_head` organizadas por grupos, que la conversión fusiona en una sola proyección. El nombre del checkpoint original (12Hz-0.6B) sugiere una tasa de frame de 12 Hz y un tamaño de 0,6B, coherente con los 914,6 millones de parámetros reportados por safetensors, aunque el dato exacto de parámetros del modelo base no se detalla.
+
+No se proporciona información sobre el volumen de datos de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). La conversión en sí es puramente estructural: renombrado de claves, fusión de `lm_head` y reescritura de configuración, sin cambios en los tensores.
 
 ## Capacidades
 
-- Generación de voz a partir de texto (text-to-speech) con salida de audio de alta calidad.
-- Soporte para clonación de voz: puede replicar una voz a partir de una muestra de audio.
-- Diseño de voz mediante descripciones en lenguaje natural: permite crear voces nuevas o ajustar atributos finos de la voz (tono, timbre, velocidad, etc.) usando texto.
-- Generación de voz expresiva y estable, adecuada para diálogos y narraciones.
-- Capacidad de streaming de audio, lo que permite reproducir la voz mientras se genera.
-- Integración con la librería Transformers mediante la clase `Qwen3TTSForConditionalGeneration`, lo que facilita su uso en pipelines de Python.
+- Síntesis de voz a partir de texto (pipeline `text-to-speech`), con pesos en bfloat16.
+- Carga directa mediante `transformers` con la clase `Qwen3TTSForConditionalGeneration`.
+- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (no se listan idiomas).
+- Capacidades especiales (modo thinking, visión, audio de entrada): no disponibles.
 
 ## Casos de uso
 
-- Asistentes de voz personalizados: el modelo puede generar respuestas habladas en tiempo real, aprovechando su capacidad de streaming para conversaciones fluidas. Al ser una conversión para Transformers, se integra fácilmente en aplicaciones Python que ya usan esa librería.
-- Audiolibros y narración de contenido: su expresividad y estabilidad permiten generar narraciones largas con un tono consistente, útil para plataformas de lectura o contenido educativo.
-- Accesibilidad para personas con discapacidad visual: conversión de texto a voz en aplicaciones de lectura de pantalla, con la posibilidad de clonar una voz familiar para mayor comodidad.
-- Doblaje y localización de vídeo: el diseño de voz mediante lenguaje natural permite ajustar el tono y la emoción para adaptar diálogos a diferentes contextos culturales.
-- Sistemas de respuesta interactiva (IVR): generación de mensajes de voz dinámicos en centralitas telefónicas, con control fino de la entonación para mejorar la experiencia del usuario.
-- Prototipado rápido de aplicaciones de voz: al ser un checkpoint ligero (914M parámetros) y compatible con Transformers, es adecuado para pruebas de concepto y desarrollo de demos sin necesidad de infraestructura pesada.
+- Pruebas de integración de Transformers: el checkpoint existe específicamente para que los tests de integración de la PR #44517 puedan descargar pesos reales; útil para validar la implementación antes de que se publique el checkpoint oficial de Qwen.
+- Evaluación de la ruta de carga nativa: permite comparar la salida del modelo cargado con `Qwen3TTSForConditionalGeneration` frente a la implementación original de Qwen, verificando que la conversión no altera los tensores.
+- Prototipado de TTS en pipelines `transformers`: equipos que ya usan esta librería pueden integrar un modelo TTS sin añadir dependencias específicas del modelo.
+- Generación de audio para narración de contenidos: al ser un modelo base de TTS, puede emplearse para convertir texto en voz en herramientas de accesibilidad o lectura automática, siempre que se valide la calidad con los pesos originales.
+- Desarrollo de demos y espacios de Hugging Face: el tamaño de 3,7 GB y la licencia Apache 2.0 facilitan su uso en entornos de demostración y pruebas internas.
+- Base para fine-tuning: al ser un checkpoint "base", puede servir como punto de partida para ajustes específicos de voz o dominio, aunque no se documentan recetas de entrenamiento en esta conversión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo es una conversión de pesos, por lo que su rendimiento debería ser equivalente al del modelo base original, pero no se proporcionan métricas objetivas (MOS, WER, etc.) en la documentación consultada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el tamaño del repositorio es de 1,8 GB en bfloat16, por lo que los pesos ocupan aproximadamente 1,8 GB. Con overhead de activaciones y buffers, se recomienda al menos 4 GB de VRAM para una inferencia cómoda.
-- GPU recomendadas: cualquier GPU de consumo con 4 GB o más, como NVIDIA GTX 1650, RTX 3050, RTX 3060, o superiores. También funciona en GPUs de datacenter como A10, A100, etc.
-- Si cabe en consumer GPU: sí, es un modelo relativamente pequeño y cabe en GPUs de gama media.
-- Opciones de despliegue: al ser una conversión para Transformers, se puede cargar directamente con `Qwen3TTSForConditionalGeneration` en Python. También es posible exportarlo a otros formatos (ONNX, TorchScript) si se requiere, aunque no hay documentación específica. No se menciona compatibilidad con vLLM, llama.cpp u Ollama, ya que esos frameworks están orientados a modelos de lenguaje, no a TTS.
-- Latencia y throughput: no disponible. Dependerá del hardware y de la longitud del texto de entrada.
+- VRAM estimada para inferencia: los pesos en bfloat16 ocupan aproximadamente 1,8 GB (914,6 M de parámetros × 2 bytes); el repositorio completo pesa 3,7 GB, por lo que se recomienda al menos 4-6 GB de VRAM para carga y overhead.
+- GPU recomendadas: no se especifican; por tamaño, cabría en GPUs consumer como RTX 3060 12 GB, RTX 4070 o RTX 4090, y en GPUs de datacenter (A100, H100) sin problema.
+- ¿Cabe en GPU consumer? Sí, previsiblemente en cualquier GPU con 6 GB o más de VRAM en bfloat16; en cuantización de 8 bits o 4 bits el requisito bajaría, aunque no se documentan cuantizaciones oficiales.
+- Opciones de despliegue: `transformers` con `Qwen3TTSForConditionalGeneration`; también compatible con endpoints de Hugging Face. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI para esta arquitectura TTS.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar este modelo con alternativas de la misma categoría (otros TTS como VITS, Tacotron, Bark, etc.) en términos de rendimiento y características. El checkpoint es una conversión del modelo base de Qwen, por lo que la comparación natural sería con el propio Qwen3-TTS original, pero no se han publicado métricas comparativas en la documentación consultada. Se indica "no disponible".
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| shahvandit/qwen3-tts-base-hf | 914.643.008 | no disponible | no disponible | apache-2.0 | Hugging Face (48 descargas) |
+| Qwen/Qwen3-TTS-12Hz-0.6B-Base | no disponible (0,6B por nombre) | no disponible | no disponible | apache-2.0 (heredada) | Hugging Face (modelo original) |
+| Alternativas TTS de otros proveedores | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Este checkpoint es una conversión no oficial creada para pruebas de integración de Transformers. No está respaldado por el equipo de Qwen y podría no recibir mantenimiento ni actualizaciones.
-- La fusión de los `lm_head` por grupo en una proyección única podría introducir diferencias numéricas mínimas con respecto al modelo original, aunque los tensores son idénticos.
-- No se garantiza que la implementación de Transformers sea estable o esté libre de errores, ya que el modelo está bajo revisión.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base original también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
-- Al ser un modelo TTS, no es aplicable el concepto de alucinación de texto, pero puede generar artefactos de audio o pronunciaciones incorrectas en ciertos idiomas o nombres propios, especialmente si no se proporciona una voz de referencia clara.
-- No se especifican los idiomas soportados; se recomienda verificar el comportamiento en el idioma objetivo antes de usarlo en producción.
+- Checkpoint de conversión con fines de test: la propia model card indica que existe para que los tests de integración tengan algo que descargar mientras el modelo está en revisión; no debe tratarse como el artefacto de producción definitivo.
+- Idiomas soportados no documentados: no se puede garantizar cobertura multilingüe ni calidad en idiomas distintos del entrenado originalmente.
+- Sesgos conocidos: no disponibles; al ser una conversión sin cambios en los tensores, hereda los sesgos del modelo base, que no se detallan.
+- Riesgo de alucinación: no documentado para esta conversión; en TTS, los riesgos típicos incluyen prosodia incorrecta o artefactos en textos fuera de distribución.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base Qwen/Qwen3-TTS-12Hz-0.6B-Base.
+- Sin datos de cuantización: no se ofrecen versiones GGUF ni cuantizadas, lo que limita el despliegue en entornos con poca VRAM.
+- Integración en Transformers aún en revisión: la clase `Qwen3TTSForConditionalGeneration` depende de una PR no fusionada, por lo que la API puede cambiar.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad de síntesis en esta ficha.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/shahvandit/qwen3-tts-base-hf
-- Modelo base original: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
-- Repositorio oficial de Qwen3-TTS en GitHub: https://github.com/QwenLM/Qwen3-TTS
-- Informe técnico de Qwen3-TTS (arXiv): https://arxiv.org/pdf/2601.15621
-- Colección de modelos Qwen3-TTS en Hugging Face: https://huggingface.co/collections/Qwen/qwen3-tts
+- [Hugging Face: shahvandit/qwen3-tts-base-hf](https://huggingface.co/shahvandit/qwen3-tts-base-hf)
+- [Modelo base: Qwen/Qwen3-TTS-12Hz-0.6B-Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base)
+- [PR de Transformers #44517](https://github.com/huggingface/transformers/pull/44517)

@@ -5,7 +5,7 @@
   "author": "flintglass",
   "url": "https://huggingface.co/flintglass/Gemma-4-31B-PrismGuard",
   "created_at": "2026-12-06T05:01:08.000Z",
-  "updated_at": "2026-12-06T05:14:42.000Z",
+  "updated_at": "2026-12-07T17:51:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

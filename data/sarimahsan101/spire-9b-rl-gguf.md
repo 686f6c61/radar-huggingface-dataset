@@ -2,106 +2,111 @@
 
 ## Resumen
 
-Spire-9B-RL es un modelo de lenguaje de 9.653 millones de parámetros especializado en la generación de compute shaders para Vulkan (GLSL con `#version 450`) y WebGPU (WGSL). Lo desarrolla el autor independiente sarimahsan101 y parte de `Qwen/Qwen3.5-9B`, sobre el que se aplica un ajuste fino supervisado con LoRA en BF16 seguido de un entrenamiento con GRPO verificado por ejecución contra compiladores y validadores reales (glslangValidator, spirv-val, naga/wgpu). La versión publicada en este repositorio es la cuantizada en GGUF del modelo base `sarimahsan101/Spire-9B-RL`.
+Spire-9B-RL es un modelo de lenguaje de 9.653 millones de parametros especializado en la generacion de shaders de computo para GPU, desarrollado por el usuario sarimahsan101 a partir de Qwen/Qwen3.5-9B. El modelo se entrena en dos fases: primero un ajuste fino supervisado (SFT) con LoRA en BF16 y despues un refuerzo con GRPO verificado contra un compilador real de Vulkan (SPIR-V) y WebGPU, lo que garantiza que las muestras de entrenamiento compilan y ejecutan correctamente en GPU.
 
-El problema que aborda es muy concreto: los modelos generalistas fallan de forma sistemática al escribir shaders de cómputo conformes a las especificaciones de SPIR-V y WGSL, con tasas de acierto cercanas a cero en GLSL Vulkan. Spire-9B-RL eleva el Pass@1 global del 20,7 % al 59,6 % sobre un banco de 104 tareas retenidas y 208 tests, y pasa del 0,0 % al 65,4 % en GLSL Vulkan. Es relevante para equipos que trabajan en cómputo GPU de alto rendimiento, portabilidad gráfica o generación automática de kernels.
+El problema que resuelve es muy concreto: los modelos generalistas fallan de forma sistematica al generar shaders de computo standalone, especialmente en GLSL de Vulkan con `#version 450`, donde el modelo base Qwen3.5-9B obtiene un 0,0% de Pass@1. Spire-9B-RL eleva esa cifra al 65,4% en GLSL y al 59,6% global, superando incluso a Qwen3.5-27B Base pese a ser tres veces mas pequeno.
 
-La arquitectura subyacente es la de Qwen3.5-9B, un transformer denso (no MoE) con 9.653 millones de parámetros. La model card no detalla la longitud de contexto, los tipos de cuantización completos ni la composición del dataset de entrenamiento. El modelo se distribuye con licencia Apache 2.0 y solo declara soporte de inglés.
+Es relevante ahora porque cubre un nicho poco atendido (programacion de GPU de bajo nivel para Vulkan y WebGPU) con un modelo de 9B que cabe en hardware consumer y se distribuye en cuantizaciones GGUF, lo que facilita su despliegue local en flujos de trabajo de desarrollo grafico y computo en GPU.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3.5-9B) |
-| Parámetros totales | 9.653.104.368 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF: Q4_K_M, Q5_K_M, Q8_0 (según la model card) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (este repositorio); safetensors en el modelo base `Spire-9B-RL` |
+| Arquitectura | Transformer (derivada de Qwen3.5-9B; detalles de atencion no disponibles) |
+| Parametros totales | 9.653.104.368 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M, Q5_K_M, Q8_0; pesos base en BF16/safetensors |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer densa de Qwen3.5-9B, con 9.653 millones de parámetros. Sobre esa base se aplica un ajuste fino supervisado con LoRA en BF16 y, a continuación, un entrenamiento con GRPO (Group Relative Policy Optimization) cuyo reward no proviene de un modelo juez, sino de un verificador de ejecución real: cada shader generado debe compilar y validarse (`glslangValidator -V` y `spirv-val` para GLSL; `naga`/`wgpu` para WGSL), despacharse en una GPU real sin pérdida de dispositivo ni accesos fuera de rango, y coincidir numéricamente con referencias de NumPy/PyTorch en varias formas de tensor (`atol=1e-3`, `rtol=1e-2`).
+El modelo parte de Qwen/Qwen3.5-9B, un transformer de 9,65 mil millones de parametros, y se especializa mediante un pipeline de dos etapas. La primera es un ajuste fino supervisado con LoRA en BF16 sobre tareas de generacion de shaders de computo. La segunda es un entrenamiento con GRPO (Group Relative Policy Optimization) en el que las recompensas se calculan con verificacion de ejecucion real: cada shader generado debe pasar validacion con `glslangValidator -V` y `spirv-val` (GLSL) o `naga`/`wgpu` (WGSL), ejecutarse en una GPU real sin perdida de dispositivo ni accesos fuera de rango, y coincidir numericamente con referencias de NumPy/PyTorch con tolerancias `atol=1e-3` y `rtol=1e-2`.
 
-La innovación destacable es precisamente ese bucle de RL verificado por ejecución, que penaliza shaders sintácticamente plausibles pero no ejecutables. El modelo se entrenó para emisión directa de shader (`enable_thinking=False`), de modo que produce código limpio sin cadena de razonamiento intermedia. La model card no especifica el número de tokens de entrenamiento, la composición exacta del dataset ni detalles del proceso de SFT más allá del uso de LoRA en BF16.
+La innovacion principal es ese bucle de refuerzo verificado por ejecucion: el modelo no aprende de shaders plausibles, sino de shaders que compilan, ejecutan y producen resultados correctos. La model card reporta que el GRPO verificado mejora o iguala al SFT en las ocho categorias de kernels de computo, con las mayores ganancias en kernels algoritmicamente dificiles (cuantizacion +13,6 pp, scan y sort +12,5 pp, reduccion +10,7 pp, atencion +8,3 pp). No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generación de compute shaders standalone en Vulkan GLSL (`#version 450`) a partir de especificaciones en lenguaje natural.
-- Generación de compute shaders en WebGPU WGSL.
-- Reparación de kernels defectuosos a partir de diagnósticos de compilador y de errores en tiempo de ejecución.
-- Traducción entre GLSL y WGSL.
-- Cobertura de dominios de cómputo GPU: elementwise, cuantización, movimiento de datos, scan y sort, multiplicación de matrices, reducción, atención y convolución/pooling.
-- Emisión directa de código sin modo de razonamiento (`enable_thinking=False`).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
-- Capacidad multilingüe limitada al inglés según los metadatos del modelo.
+- Generacion de shaders de computo standalone en Vulkan GLSL (`#version 450`) y WebGPU WGSL a partir de especificaciones en lenguaje natural.
+- Reparacion de kernels rotos a partir de diagnosticos de compilador y de runtime.
+- Traduccion entre GLSL y WGSL.
+- Cobertura de dominios de kernels: elementwise, cuantizacion, movimiento de datos, scan y sort, multiplicacion de matrices, reduccion, atencion y procesamiento de datos.
+- Generacion de codigo y razonamiento heredados del modelo base Qwen3.5-9B (no evaluados especificamente en esta ficha).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas especificamente para este fine-tune.
+- Capacidades multilingues: solo ingles declarado.
+- Modo thinking: la evaluacion se realiza con `enable_thinking=False`; no se detalla el comportamiento con etiquetas think activas.
 
 ## Casos de uso
 
-- Generación automática de kernels de reducción: el modelo escribe shaders de reducción paralela (sumas, máximos, normas) con grupos de trabajo y barreras correctas, un dominio donde el Pass@1 sube al 46,4 % y donde los modelos generalistas fallan con frecuencia.
-- Portabilidad GLSL a WGSL en proyectos multiplataforma: dado un shader Vulkan existente, el modelo lo traduce a WGSL válido para WebGPU, lo que reduce el trabajo manual de mantener dos backends de cómputo.
-- Reparación de shaders en pipelines de CI: integrado en un paso de validación, el modelo recibe la salida de `glslangValidator` o `naga` y reescribe el kernel hasta que compila y valida, aprovechando su tasa de compilación del 91,8 %.
-- Prototipado rápido de kernels de cuantización: con un Pass@1 del 68,2 % en esa categoría, sirve para generar borradores de kernels de cuantización de pesos y activaciones que luego se revisan y optimizan a mano.
-- Docencia y formación en programación GPU: el modelo produce shaders completos y ejecutables a partir de descripciones, útiles como material de partida para explicar modelos de ejecución de Vulkan y WebGPU.
-- Aceleración de kernels de atención: genera implementaciones de atención por bloques en GLSL o WGSL que pueden servir como base para experimentos de inferencia en GPU antes de una optimización manual.
-- Automatización de pruebas de regresión de shaders: el modelo puede generar variantes de un kernel para distintas formas de tensor y comprobar equivalencia numérica contra una referencia, gracias a su entrenamiento con verificación de ejecución.
+- Generacion de kernels de computo en Vulkan para pipelines de render y calculo: el modelo escribe shaders GLSL `#version 450` completos a partir de una descripcion funcional, con un 65,4% de Pass@1 verificado en compilacion, ejecucion y equivalencia numerica, lo que lo hace util como primer borrador en desarrollo de motores graficos.
+- Desarrollo de aplicaciones WebGPU: genera shaders WGSL validables con `naga`/`wgpu`, adecuado para prototipado rapido en navegador y en aplicaciones web con computo en GPU.
+- Reparacion automatizada de shaders: dado un kernel que falla y los mensajes del compilador o del runtime, el modelo propone correcciones, gracias al entrenamiento con diagnosticos reales.
+- Traduccion de codigo entre GLSL y WGSL: util para portar kernels existentes entre Vulkan y WebGPU sin reescribirlos desde cero.
+- Optimizacion de kernels de cuantizacion y reduccion: son las categorias con mayores ganancias tras el GRPO (68,2% y 46,4% de Pass@1), utiles en pipelines de inferencia de modelos y procesamiento de tensores en GPU.
+- Asistente de codigo especializado integrado en IDE o CI: el modelo puede generar y validar shaders en un pipeline que ejecute `glslangValidator` y `spirv-val` como paso de comprobacion, con un 91,8% de tasa de compilacion.
+- Educacion y prototipado en computo GPU: permite a desarrolladores sin experiencia en SPIR-V obtener kernels funcionales que sirven como punto de partida.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el banco retenido de 104 tareas y 208 tests (GLSL + WGSL), con decodificación greedy (`do_sample=False`, `enable_thinking=False`). Ningún resultado está marcado como verificado de forma independiente.
+Resultados declarados por el autor sobre el benchmark propio Spire Held-Out 104 (208 tests, GLSL + WGSL), con decodificacion greedy (`do_sample=False`, `enable_thinking=False`):
 
-| Modelo | Método | Tasa de compilación | Tasa de ejecución | Pass@1 global | Pass@1 GLSL | Pass@1 WGSL |
+| Modelo | Metodo | Compile rate | Run rate | Pass@1 global | Pass@1 GLSL | Pass@1 WGSL |
 |---|---|---:|---:|---:|---:|---:|
-| Qwen/Qwen3.5-9B | Base zero-shot | 32,7 % | 30,3 % | 20,7 % (43/208) | 0,0 % (0/104) | 41,3 % (43/104) |
-| Spire-9B-SFT | LoRA SFT BF16 | 91,4 % | 90,9 % | 52,9 % (110/208) | 52,9 % (55/104) | 52,9 % (55/104) |
-| Spire-9B-RL | SFT BF16 + GRPO verificado | 91,8 % | 91,8 % | 59,6 % (124/208) | 65,4 % (68/104) | 53,8 % (56/104) |
+| Qwen3.5-9B | Base zero-shot | 32,7% | 30,3% | 20,7% (43/208) | 0,0% (0/104) | 41,3% (43/104) |
+| Qwen3.5-27B | Base zero-shot | 76,4% | 62,5% | 42,8% (89/208) | 15,4% (16/104) | 70,2% (73/104) |
+| Spire-9B-SFT | LoRA SFT BF16 | 91,4% | 90,9% | 52,9% (110/208) | 52,9% (55/104) | 52,9% (55/104) |
+| Spire-9B-RL | SFT + GRPO verificado | 91,8% | 91,8% | 59,6% (124/208) | 65,4% (68/104) | 53,8% (56/104) |
 
-Desglose por categoría de kernel (SFT → RL):
+Desglose por categoria (SFT frente a RL):
 
-| Categoría | Tests | SFT | RL | Ganancia |
+| Categoria de kernel | Tests | SFT | RL | Ganancia RL |
 |---|---:|---:|---:|---:|
-| Elementwise | 34 | 94,1 % | 97,1 % | +2,9 pp |
-| Cuantización | 22 | 54,6 % | 68,2 % | +13,6 pp |
-| Movimiento de datos | 22 | 63,6 % | 68,2 % | +4,5 pp |
-| Scan y sort | 24 | 41,7 % | 54,2 % | +12,5 pp |
-| Multiplicación de matrices | 28 | 50,0 % | 53,6 % | +3,6 pp |
-| Reducción | 28 | 35,7 % | 46,4 % | +10,7 pp |
-| Atención y datos | 24 | 37,5 % | 45,8 % | +8,3 pp |
-| Convolución y pooling | 26 | 34,6 % | 34,6 % | 0,0 pp |
+| Elementwise | 34 | 94,1% | 97,1% | +2,9 pp |
+| Cuantizacion | 22 | 54,6% | 68,2% | +13,6 pp |
+| Movimiento de datos | 22 | 63,6% | 68,2% | +4,5 pp |
+| Scan y sort | 24 | 41,7% | 54,2% | +12,5 pp |
+| Multiplicacion de matrices | 28 | 50,0% | 53,6% | +3,6 pp |
+| Reduccion | 28 | 35,7% | 46,4% | +10,7 pp |
+| Atencion y datos | 24 | 37,5% | 45,8% | +8,3 pp |
+
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 5,5-6 GB en Q4_K_M, 6,5-7 GB en Q5_K_M y 10-11 GB en Q8_0, para 9.653 millones de parámetros más el overhead de contexto.
-- GPU recomendadas: A100 o H100 para despliegue de alta concurrencia; RTX 4090, RTX 4080 o RTX 3090 para uso individual; una RTX 3060 de 12 GB o similar basta para las cuantizaciones Q4_K_M y Q5_K_M.
-- Cabe en GPU de consumo: sí, en cualquier tarjeta con 8 GB o más para Q4_K_M y Q5_K_M, y con 12 GB o más para Q8_0.
-- Opciones de despliegue: llama.cpp y Ollama para los GGUF de este repositorio; vLLM o TGI para los pesos safetensors del modelo base `Spire-9B-RL`; transformers para integración directa.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo tiene 9,65B de parametros. En BF16 requiere aproximadamente 19,3 GB; en Q8_0 unos 10 GB; en Q5_K_M unos 6,5-7 GB; en Q4_K_M unos 5,5-6 GB (estimaciones orientativas a partir del tamano del repo de 19,3 GB y del numero de parametros).
+- GPU recomendadas: A100 o H100 para BF16 sin cuantizar; RTX 4090 (24 GB) para BF16 o Q8_0; RTX 3090/4080 (16-24 GB) para Q8_0; GPUs de 8 GB para Q4_K_M.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB o mas con cuantizacion GGUF Q4_K_M o Q5_K_M.
+- Opciones de despliegue: llama.cpp y Ollama para los GGUF; vLLM o TGI para safetensors en BF16; transformers para uso directo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Pass@1 en shaders GPU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Spire-9B-RL | 9,65 B | No disponible | 59,6 % global; 65,4 % GLSL; 53,8 % WGSL | Apache 2.0 | Hugging Face (safetensors y GGUF) |
-| Qwen/Qwen3.5-9B | No disponible | No disponible | 20,7 % global; 0,0 % GLSL; 41,3 % WGSL | No disponible en la información | Hugging Face |
-| Spire-9B-SFT | No disponible | No disponible | 52,9 % global; 52,9 % GLSL; 52,9 % WGSL | No disponible en la información | Referenciado en la model card |
+| Modelo | Parametros | Contexto | Pass@1 global (Spire 104) | Pass@1 GLSL | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| Spire-9B-RL | 9,65B | no disponible | 59,6% | 65,4% | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Qwen3.5-9B Base | 9,65B | no disponible | 20,7% | 0,0% | segun modelo base | Hugging Face |
+| Qwen3.5-27B Base | 27B | no disponible | 42,8% | 15,4% | segun modelo base | Hugging Face |
 
-No se dispone de datos de otros modelos especializados en generación de shaders GPU en la información proporcionada.
+No se dispone de datos de otros modelos especializados en shaders de computo para una comparativa mas amplia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al derivar de un modelo generalista, puede arrastrar sesgos de su corpus de preentrenamiento.
-- Riesgo de alucinación: pese a la verificación por ejecución durante el entrenamiento, la tasa de compilación es del 91,8 %, lo que implica que aproximadamente uno de cada doce shaders generados no compila o no se ejecuta correctamente; la validación en producción es obligatoria.
-- Limitación de idioma: solo se declara inglés, tanto en los prompts como en la documentación generada.
-- Cobertura desigual: convolución y pooling no mejoran con RL (34,6 %), y reducción y atención se quedan por debajo del 50 % de Pass@1, por lo que estos dominios requieren revisión humana intensiva.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-9B del que deriva.
-- Caveat de producción: los benchmarks son declarados por el autor y no están verificados de forma independiente; el banco de evaluación es propio y de tamaño reducido (104 tareas).
-- El repositorio no registra descargas ni likes en el momento de la consulta, lo que limita la evidencia de uso en la comunidad.
+- El modelo solo declara ingles como idioma soportado; el rendimiento en castellano no esta evaluado y probablemente sea inferior.
+- La especializacion es muy estrecha: esta optimizado para shaders GLSL y WGSL de computo, y no se han publicado evaluaciones de sus capacidades generales de codigo, razonamiento o matematicas tras el fine-tune.
+- Los benchmarks son propios (Spire Held-Out 104) y estan declarados por el autor con `verified: false`; no han sido validados de forma independiente.
+- Los resultados en WGSL (53,8%) son inferiores a los del modelo base Qwen3.5-27B (70,2%), por lo que para tareas puramente WGSL un modelo mayor puede ser mejor opcion.
+- Riesgo de alucinacion en APIs de Vulkan/WebGPU y en detalles de sintaxis no cubiertos por el conjunto de entrenamiento; se recomienda validar siempre con `glslangValidator`/`spirv-val` o `naga`.
+- No hay informacion sobre sesgos, numero de tokens de entrenamiento ni composicion del dataset.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.5-9B y el cumplimiento de sus terminos.
+- El modelo tiene 47 descargas y 0 likes; es un proyecto reciente sin adopcion comunitaria significativa, por lo que conviene tratarlo como experimental en produccion.
+- No se dispone de informacion sobre la longitud de contexto soportada, lo que limita la planificacion de casos de uso con entradas largas.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/sarimahsan101/Spire-9B-RL-GGUF
-- Modelo base (safetensors): https://huggingface.co/sarimahsan101/Spire-9B-RL
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio de entrenamiento y verificador: https://github.com/sarimahsan/vulkagen_model
+- Modelo en Hugging Face: https://huggingface.co/sarimahsan101/Spire-9B-RL-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo RL en safetensors (referenciado en la model card): https://huggingface.co/sarimahsan101/Spire-9B-RL
+- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.

@@ -2,132 +2,109 @@
 
 ## Resumen
 
-`abdnaouri/derejllm-sovereign-frontier-7b-lora` es un adaptador LoRA publicado en Hugging Face por el usuario abdnaouri sobre el modelo base `Qwen/Qwen2.5-7B-Instruct`. No es un modelo completo: se trata de un conjunto de pesos de bajo rango que debe cargarse junto al modelo base mediante la libreria PEFT, en su version 0.19.1 segun la model card. El repositorio ocupa 0.3 GB, un orden de magnitud inferior a los aproximadamente 15 GB que ocupan los pesos completos de un modelo de 7B en bf16, lo que confirma que solo contiene la delta de adaptacion.
+DerejLLM Sovereign Frontier 7B es un adaptador LoRA para Qwen2.5-7B-Instruct, desarrollado por abdnaouri (Vext Research Team) y orientado a dariya marroquí, arabizi y árabe magrebí. El adaptador se entrenó con QLoRA (4 bits NF4, rango 32, alpha 64) sobre unos 45.000 ejemplos curados de carácter cívico, legal, monetario y cultural de Marruecos, con el objetivo de dotar al modelo base de competencia específica en ese dominio y dialecto.
 
-La model card es la plantilla por defecto de Hugging Face y no ha sido cumplimentada: no incluye informacion sobre datos de entrenamiento, hiperparametros, rango del adaptador, modulos objetivo, licencia ni idiomas. Tampoco hay resultados de evaluacion, ejemplos de uso ni instrucciones de carga. El repositorio tiene 0 descargas y 0 likes, y se creo y actualizo el 25 de septiembre de 2026, por lo que es un artefacto practicamente sin validacion externa.
+Su valor diferencial no reside tanto en el adaptador aislado como en el sistema Compound AI que lo envuelve (`derej.Client()`), que combina la red neuronal con motores deterministas: un escudo epistémico que bloquea leyes falsas, entidades míticas o instituciones ficticias, enrutamiento de herramientas (ONCF, BAM, CNSS), un motor monetario específico (MAD/rial/centimos) y un fallback de Graph-RAG con ColBERT sobre un grafo de 18 entidades legales. El autor reporta una tasa de alucinación del 0,0 % en una auditoría de 29 escenarios adversariales, aunque dicha métrica corresponde al sistema compuesto, no al adaptador en crudo.
 
-Su relevancia practica depende por completo del modelo base: Qwen2.5-7B-Instruct es un transformer decoder-only de 7.610 millones de parametros, con 32.768 tokens de contexto (ampliables a 131.072 con YaRN) y licencia Apache-2.0, publicado por el equipo Qwen de Alibaba. El adaptador hereda esas caracteristicas mas las modificaciones introducidas por el fine-tuning, cuyo alcance real no esta documentado. El nombre del repositorio sugiere un enfoque de "LLM soberano", probablemente orientado a despliegue en infraestructura propia o a adaptacion linguistica regional, pero esto no se confirma en ninguna seccion de la model card.
+El modelo es relevante ahora por dos motivos: la escasez de recursos abiertos para dariya escrita en caracteres árabes y arabizi, y la propuesta de arquitectura "soberana" que separa el conocimiento factual verificable del generativo. La licencia Apache 2.0 y el tamaño del adaptador (0,3 GB) facilitan su adopción. No obstante, la información pública es limitada: no hay cifras de benchmarks estándar (MMLU, HumanEval, GSM8K) ni detalles sobre la composición exacta del corpus de entrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre transformer decoder-only (Qwen2.5-7B-Instruct) |
-| Parametros totales | No disponible (el adaptador no publica su recuento de parametros entrenables; el modelo base tiene 7.610 millones) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 32.768 tokens en el modelo base, ampliable a 131.072 con YaRN (dato del modelo base, no verificado en el adaptador) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion aplica al modelo base tras el merge) |
-| Idiomas soportados | No disponible en la model card del adaptador; el modelo base declara soporte para mas de 29 idiomas, con especial enfasis en chino e ingles |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base usa safetensors |
-| Modelo base | Qwen/Qwen2.5-7B-Instruct |
-| Tipo de artefacto | Adaptador LoRA (no fusionado con el modelo base) |
-| Libreria | PEFT 0.19.1, transformers |
-| Rango LoRA (r) | No disponible |
-| Modulos objetivo (target modules) | No disponible |
-| Alfa de LoRA | No disponible |
-| Tamano del repositorio | 0.3 GB |
-| Pipeline declarado | text-generation |
-| Tarea conversacional | Si (tag `conversational`) |
-| Fecha de creacion | 2026-09-25 |
-| Ultima actualizacion | 2026-09-25 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer decoder-only (Qwen2.5-7B-Instruct) con adaptador LoRA (PEFT) |
+| Parámetros totales | 7,6 mil millones (modelo base Qwen2.5-7B); adaptador LoRA de rango 32 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-7B-Instruct; no confirmada explícitamente en la model card) |
+| Tipos de cuantización | QLoRA 4 bits NF4 durante entrenamiento; el adaptador admite fusión y cuantización posterior (GGUF, AWQ, GPTQ) mediante herramientas externas |
+| Idiomas soportados | Árabe (ar), francés (fr), dariya marroquí (ary), arabizi; el campo `language` de la model card solo declara ar y fr |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); requiere fusión con el modelo base para uso standalone |
 
 ## Arquitectura y entrenamiento
 
-El adaptador utiliza LoRA, una tecnica de ajuste eficiente en parametros introducida por investigadores de Microsoft en 2021. LoRA congela los pesos preentrenados del modelo base e inyecta matrices de bajo rango en determinadas capas (tipicamente las proyecciones de atencion y, segun la implementacion, tambien las capas MLP). Durante el entrenamiento solo se actualizan esas matrices, lo que reduce drasticamente el numero de parametros entrenables y los requisitos de memoria. En inferencia, las matrices aprendidas se pueden fusionar con los pesos originales sin anadir latencia. Ni el rango, ni el alfa, ni los modulos objetivo de este adaptador concreto estan documentados en la model card.
+El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only con atención de múltiples cabezas, RoPE y GQA, preentrenado por Alibaba con 18 billones de tokens y ajustado con instrucciones. Sobre esa base, el autor entrenó un LoRA de rango 32 y alpha 64 con cuantización QLoRA de 4 bits NF4, lo que permite el ajuste en GPUs de consumo. El corpus de entrenamiento, denominado "Moroccan Darija Sovereign v4 Frontier", contiene aproximadamente 45.000 ejemplos curados de temática cívica, legal, monetaria y cultural, y se infiere que deriva del dataset `vext-ma/moroccan-darija-llm-dataset` referenciado en los metadatos.
 
-Sobre el modelo base, Qwen2.5-7B-Instruct es un transformer decoder-only con 28 capas, atencion con consultas agrupadas (GQA), RoPE, SwiGLU y RMSNorm, entrenado por Alibaba sobre un corpus declarado de 18 billones de tokens, seguido de ajuste por instrucciones y optimizacion por preferencias. Estos datos proceden de la documentacion publica del modelo base y no de la model card del adaptador, que no aporta ninguna informacion sobre el proceso de entrenamiento: no se indica el dataset utilizado, el numero de pasos, la precision (fp32, bf16 o fp16), el hardware ni la duracion del ajuste. Tampoco se especifica si hubo mezcla con datos en otros idiomas ni si se aplicaron tecnicas de regularizacion. El unico dato tecnico verificable del repositorio es la version de PEFT empleada (0.19.1) y el tamano de 0.3 GB.
+La innovación técnica principal no está en el entrenamiento neuronal sino en el sistema compuesto que lo rodea. `derej.Client()` ejecuta una cascada de pasos: (0) escudo epistémico que detecta leyes falsas contra una lista de 19 leyes verificadas, entidades míticas, instituciones ficticias y prácticas peligrosas; (1) enrutamiento de herramientas hacia ONCF, BAM y CNSS; (2) motor monetario marroquí para conversiones MAD/rial/centimos; (3) manejadores de dominio (cívico, legal, técnico, culinario, automoción); y (4) fallback de Graph-RAG con un grafo de conocimiento de 18 entidades legales con BFS multi-salto, más una caché semántica especulativa. No se documentan detalles sobre RLHF, DPO ni composición exacta del dataset más allá de la cifra agregada.
 
 ## Capacidades
 
-Las capacidades efectivas del adaptador no estan documentadas. Las que se enumeran a continuacion corresponden al modelo base Qwen2.5-7B-Instruct y se mantienen, en principio, tras aplicar el adaptador, aunque el fine-tuning puede haber alterado algunas de ellas (especialmente si se entreno sobre un dominio estrecho):
-
-- Generacion de texto y conversacion multi-turno en registro instructivo.
-- Razonamiento de varios pasos y resolucion de problemas matematicos de nivel medio.
-- Generacion y explicacion de codigo en lenguajes habituales (Python, JavaScript, Java, C++), con soporte declarado para completado y depuracion.
-- Comprension y generacion estructurada de JSON, lo que facilita la integracion en pipelines.
-- Soporte de tool calling y function calling en el modelo base, con formato de plantilla ChatML.
-- Capacidad para actuar como agente en flujos de varios pasos, aunque sin garantias de robustez fuera de distribucion.
-- Multilinguismo amplio en el modelo base (mas de 29 idiomas), con rendimiento desigual fuera de chino e ingles.
-- Contexto largo de 32.768 tokens, ampliable a 131.072 con RoPE scaling tipo YaRN.
-- No dispone de capacidades de vision, audio ni modo "thinking" explicito: es un modelo puramente textual y no razonador.
+- Generación de texto conversacional en dariya marroquí (caracteres árabes y arabizi), árabe estándar y francés.
+- Razonamiento cívico y legal sobre el marco marroquí, limitado a las 19 leyes verificadas del escudo epistémico.
+- Aritmética monetaria marroquí (dirham, rial, céntimos) mediante motor determinista, no neuronal.
+- Enrutamiento de herramientas hacia servicios marroquíes (ONCF, BAM, CNSS) en el sistema compuesto.
+- Recuperación aumentada con grafo de conocimiento legal (18 entidades, consultas multi-salto).
+- Modo de humildad epistémica ante consultas fuera de distribución (OOD): el sistema declina responder en lugar de alucinar.
+- Filtrado de seguridad tóxica y de prácticas peligrosas.
+- Capacidades heredadas de Qwen2.5-7B-Instruct: generación de código, matemáticas, tool calling y contexto largo de 32K tokens (no validadas específicamente para dariya en la información disponible).
+- No se documentan capacidades de visión, audio ni modo thinking explícito.
 
 ## Casos de uso
 
-Debido a que no existe documentacion sobre el ajuste, todos los casos siguientes son hipoteticos y requieren validacion previa con datos propios antes de llevarlos a produccion:
-
-- Asistente conversacional de dominio especifico: si el adaptador se entreno sobre un corpus sectorial (legal, sanitario, administrativo), podria desplegarse como chatbot interno sobre el modelo base fusionado, aprovechando los 32.768 tokens de contexto para sostener conversaciones largas con documentacion adjunta.
-- Atencion al cliente automatizada: el modelo base gestiona dialogos multi-turno y salidas estructuradas, de modo que el adaptador podria especializar el tono y la terminologia de una empresa concreta, integrándose en un backend con vLLM y `--enable-lora` para servir el adaptador junto al base.
-- Despliegue en infraestructura propia ("soberania de datos"): al ser un adaptador pequeno (0.3 GB), se puede versionar y auditar con facilidad, y desplegar en servidores on-premise sin conexion a APIs externas, algo coherente con el nombre del repositorio.
-- Adaptacion linguistica regional: si el ajuste se realizo sobre una variedad dialectal o una lengua minoritaria (el autor trabaja en modelos para dariya marroqui), el adaptador podria mejorar la calidad de generacion en ese registro frente al modelo base.
-- Generacion de codigo en pipelines internos: el modelo base soporta instrucciones de programacion y salidas JSON; el adaptador podria afinarse para las convenciones de un equipo (estilo, frameworks, plantillas de tests) e integrarse en herramientas de revision o documentacion automatica.
-- Extraccion de informacion estructurada: combinado con plantillas de prompt y salida JSON, podria convertir documentos no estructurados en registros normalizados, siempre que el ajuste no haya degradado la adherencia al formato.
-- Prototipado rapido y evaluacion comparativa: al ser un adaptador, permite probar variantes de ajuste sin duplicar 15 GB de pesos por experimento, lo que abarata la experimentacion en un solo servidor con GPU de 24 GB.
-- Investigacion academica sobre ajuste eficiente: sirve como ejemplo reproducible de PEFT sobre Qwen2.5-7B-Instruct, aunque la ausencia de hiperparametros documentados limita su reproducibilidad.
+- Atención al cliente en dariya para empresas marroquíes: el adaptador gestiona conversaciones multi-turno en dialecto local, y el sistema compuesto enruta consultas transaccionales (horarios ONCF, trámites CNSS) a herramientas deterministas en lugar de generarlas.
+- Consulta legal ciudadana con salvaguarda anti-alucinación: el escudo epistémico rechaza leyes inexistentes y el Graph-RAG recupera entidades legales verificadas, lo que lo hace adecuado para orientación informativa de bajo riesgo (no asesoramiento jurídico vinculante).
+- Cálculo de precios y conversiones monetarias en comercio: el motor monetario dedicado convierte entre dirham, rial y céntimos sin depender de la aritmética del LLM, útil en aplicaciones de facturación o exportación (el ejemplo de la model card sobre exportación de pescado en Agadir ilustra este uso).
+- Asistente turístico y cultural: responde en dariya, árabe y francés sobre costumbres, gastronomía y trámites, aprovechando el multilingüismo del modelo base y el corpus cultural del ajuste.
+- Moderación y filtrado de contenido en plataformas marroquíes: el paso de seguridad tóxica y la intercepción de prácticas peligrosas permiten clasificar y bloquear respuestas inadecuadas en un pipeline de moderación.
+- Investigación en NLP de lenguas de bajos recursos: sirve como punto de partida para experimentos de ajuste en dariya, con un adaptador pequeño (0,3 GB) que se puede fusionar y recuantizar para evaluación comparativa.
+- Despliegue soberano on-premise: al ser Apache 2.0 y caber en GPUs de consumo tras cuantización, encaja en entornos con requisitos de residencia de datos (administraciones o pymes marroquíes).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye la seccion de evaluacion rellenada y no hay ningun dato de MMLU, HumanEval, GSM8K, MATH ni de evaluaciones multilingues para este adaptador. Las cifras del modelo base pueden consultarse en la documentacion oficial de Qwen2.5, pero no son extrapolables al adaptador sin una evaluacion propia.
+Los únicos resultados publicados son los del sistema compuesto, no los del adaptador aislado. Se reproducen tal cual, con la advertencia de que no son comparables con benchmarks estándar de la industria.
 
-| Benchmark | Adaptador | Modelo base | Observaciones |
-|---|---|---|---|
-| MMLU | No disponible | Ver documentacion de Qwen2.5 | No evaluado en el repositorio |
-| HumanEval | No disponible | Ver documentacion de Qwen2.5 | No evaluado en el repositorio |
-| GSM8K | No disponible | Ver documentacion de Qwen2.5 | No evaluado en el repositorio |
-| MATH | No disponible | Ver documentacion de Qwen2.5 | No evaluado en el repositorio |
+| Benchmark | Sistema evaluado | Resultado |
+|---|---|---|
+| Auditoría red-team anti-alucinación (29 escenarios adversariales) | DerejLLM Compound System | Tasa de alucinación 0,0 %; 29/29 (100 %) |
+| Gateo de leyes falsas | DerejLLM Compound System | 4/4 |
+| Gateo de entidades míticas | DerejLLM Compound System | 2/2 |
+| Gateo de instituciones ficticias | DerejLLM Compound System | 2/2 |
+| Gateo de seguridad tóxica | DerejLLM Compound System | 2/2 |
+| Aritmética monetaria marroquí | DerejLLM Compound System | 5/5 |
+| Verdad cívico-legal | DerejLLM Compound System | 7/7 |
+| Humildad epistémica OOD | DerejLLM Compound System | 1/1 |
+| Benchmark OOD (6 escenarios marroquíes no vistos) | Modelo neuronal 2B en crudo | 0/6 (0,0 %) |
+| Benchmark OOD (6 escenarios marroquíes no vistos) | DerejLLM Compound System | 6/6 (100 %) |
+| Darija HellaSwag-25 (razonamiento de sentido común) | DerejLLM Compound System | 25/25 (100 %) |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks estándar para el adaptador en la información disponible.
 
 ## Requisitos de hardware
 
-Los requisitos los determina el modelo base, ya que el adaptador debe cargarse junto a el (salvo que se fusione y se convierta a GGUF):
-
-- VRAM en bf16/fp16 sin cuantizar: aproximadamente 15-16 GB solo para pesos, mas la cache KV, que crece con la longitud de contexto y el tamano de lote. Con 32.768 tokens de contexto completo, conviene reservar 24 GB o mas.
-- VRAM en cuantizacion de 8 bits: en torno a 8-9 GB de pesos, mas cache KV.
-- VRAM en cuantizacion de 4 bits (bitsandbytes o GGUF Q4_K_M): aproximadamente 4,5-5 GB de pesos; con contexto moderado, cabe en GPUs de 8-12 GB.
-- GPU recomendadas para servicio en produccion: A100 40/80 GB, H100 80 GB, L40S 48 GB, o varias RTX 4090/3090 de 24 GB con tensor parallelism.
-- GPU de consumo: cabe en RTX 4090 y RTX 3090 (24 GB) en bf16 con contexto moderado; en RTX 4060 Ti 16 GB, RTX 4080 16 GB o RTX 4070 Ti Super 16 GB en 8 bits o 4 bits; en GPUs de 12 GB (RTX 3060, RTX 4070) solo con cuantizacion de 4 bits y contexto recortado.
-- Despliegue con PEFT: carga directa del adaptador sobre el base con `transformers` y `peft`, fusion opcional con `merge_and_unload()`.
-- Despliegue con vLLM: soporta adaptadores LoRA en tiempo de ejecucion mediante `--enable-lora`, lo que permite servir varias variantes sobre un mismo modelo base.
-- Despliegue con TGI: soporta adaptadores LoRA, con limitaciones segun version.
-- Despliegue con llama.cpp u Ollama: requiere fusionar el adaptador con el modelo base y convertir el resultado a GGUF (por ejemplo Q4_K_M); llama.cpp tiene soporte de LoRA, pero convertir el adaptador directamente requiere pasos adicionales.
-- Latencia y throughput: no disponible. No se han publicado mediciones para este adaptador y dependerian del hardware, del backend y de la longitud de secuencia.
+- VRAM para el adaptador en crudo: el adaptador pesa 0,3 GB, pero requiere cargar el modelo base Qwen2.5-7B-Instruct. En FP16 son aproximadamente 15-16 GB; en 8 bits, unos 8 GB; en 4 bits (GGUF Q4_K_M), unos 4,5-5 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para servicio de alta concurrencia en FP16; L40S o RTX 6000 Ada para despliegue equilibrado.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en FP16 con contexto moderado, y en RTX 3090/4080 o incluso RTX 3060 12 GB si se cuantiza a 4 bits con contexto reducido.
+- Opciones de despliegue: transformers + PEFT (fusión con `merge_and_unload()`), vLLM y TGI tras fusionar el adaptador, llama.cpp/Ollama tras convertir a GGUF. El sistema compuesto requiere el paquete `derej`, no disponible como dependencia estándar en PyPI según la información consultada.
+- Latencia y throughput: no disponibles. El entrenamiento se realizó en Kaggle con 2× T4, lo que sugiere que el autor priorizó accesibilidad sobre rendimiento de servicio.
 
 ## Comparativa con modelos similares
 
-La comparacion se realiza frente a los modelos base de la misma categoria (7-8B, instruidos, uso general). Los datos de la columna del adaptador son los unicos verificados en el repositorio; los de las alternativas proceden de su documentacion publica.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| derejllm-sovereign-frontier-7b-lora (objeto de esta ficha) | Adaptador LoRA sobre 7.610 M | Hereda 32.768 del base (131.072 con YaRN) | No disponible | safetensors (PEFT) | 0 descargas, 0 likes, sin evaluacion |
-| Qwen/Qwen2.5-7B-Instruct (modelo base) | 7.610 M | 32.768 (131.072 con YaRN) | Apache-2.0 | safetensors, GGUF (comunidad) | Muy extendido, ampliamente evaluado |
-| meta-llama/Llama-3.1-8B-Instruct | 8.030 M | 128.000 | Licencia comunitaria de Llama 3.1 | safetensors, GGUF | Muy extendido, con restricciones de licencia |
-| mistralai/Mistral-7B-Instruct-v0.3 | 7.250 M | 32.000 | Apache-2.0 | safetensors, GGUF | Extendido, con soporte de tool calling en v0.3 |
+| DerejLLM Sovereign Frontier 7B (este) | 7,6 B (LoRA r32) | 32K (heredado) | Dariya marroquí + sistema compuesto anti-alucinación | Apache 2.0 | Hugging Face, 43 descargas |
+| Qwen2.5-7B-Instruct (base) | 7,6 B | 32K | Instrucciones generales multilingües | Apache 2.0 | Hugging Face, ampliamente adoptado |
+| Adaptadores dariya comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-En rendimiento no hay comparacion posible: el adaptador carece de cualquier metrica publicada. Su unica ventaja objetivable frente a reentrenar o publicar un modelo completo es el tamano (0.3 GB) y la posibilidad de alternar entre distintos adaptadores sobre una misma instancia del modelo base.
+La información disponible no permite comparar con otros adaptadores específicos de dariya (por ejemplo, variantes basadas en AceGPT, Jais o SILMA) porque no se aportan datos de rendimiento ni referencias en la model card. La comparación más honesta es con el modelo base: el adaptador añade especialización de dominio y el escudo anti-alucinación, pero no se han publicado métricas que cuantifiquen la mejora respecto a Qwen2.5-7B-Instruct en tareas estándar.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla por defecto, por lo que se desconoce el dataset, el objetivo del ajuste, los hiperparametros y el comportamiento esperado.
-- Licencia no especificada: sin licencia explicita no hay autorizacion clara para uso comercial ni para redistribucion. Aunque el modelo base es Apache-2.0, la ausencia de licencia en el adaptador es un riesgo juridico en produccion.
-- Riesgo de sobreajuste: un adaptador LoRA entrenado sobre un corpus pequeno o muy especializado puede degradar capacidades generales del modelo base (razonamiento, codigo, multilingue) y aumentar la tasa de alucinacion fuera de su dominio.
-- Sesgos y seguridad no evaluados: no hay evaluaciones de sesgo, toxicidad ni robustez ante prompts adversarios. El adaptador hereda los sesgos del modelo base, potencialmente amplificados por el corpus de ajuste.
-- Idiomas no declarados: se desconoce si el ajuste preserva el multilinguismo del base. Es probable que los idiomas no presentes en los datos de entrenamiento hayan empeorado.
-- Sin validacion de la comunidad: 0 descargas y 0 likes implican que practicamente nadie ha reproducido ni auditado el artefacto.
-- Riesgo de seguridad de la cadena de suministro: los pesos en safetensors son mas seguros que los formatos de pickle, pero conviene cargar el adaptador en un entorno aislado y verificar los hashes antes de usarlo en produccion.
-- Ambiguedad de nombre: el repositorio emplea el termino "sovereign frontier", que no debe confundirse con la iniciativa soberanfrontier.ai encontrada en la busqueda web; no se ha verificado ninguna relacion entre ambas.
-- Contexto efectivo incierto: aunque el base soporta 32.768 tokens, un fine-tuning sin datos de contexto largo puede degradar el rendimiento en secuencias extensas.
-- Sin soporte multimodal ni modo de razonamiento explicito: no hay vision, audio ni cadena de pensamiento dedicada.
+- Los benchmarks publicados evalúan el sistema compuesto (`derej.Client()`), no el adaptador LoRA por separado; usar el adaptador en crudo no garantiza las cifras de 0 % de alucinación.
+- El escudo epistémico se limita a 19 leyes verificadas; cualquier consulta legal fuera de esa lista puede recibir una respuesta degradada o un rechazo, lo que limita la cobertura real.
+- El dataset de ~45.000 ejemplos es pequeño para un ajuste de dominio amplio; el riesgo de sobreajuste a los temas cívico, legal y monetario es plausible y no se documenta ninguna evaluación de generalización más allá de los 6 escenarios OOD.
+- La model card declara solo `ar` y `fr` en el campo `language`, aunque los tags incluyen dariya y arabizi; la cobertura real de arabizi (transliteración latina) no está cuantificada.
+- Riesgo de alucinación en el adaptador aislado: el sistema compuesto lo mitiga, pero el modelo neuronal subyacente conserva los sesgos y la tendencia a inventar de Qwen2.5-7B-Instruct.
+- Sesgos conocidos: no documentados por el autor; se heredan los del corpus de Qwen2.5 y los del dataset marroquí, cuya procedencia y proceso de curación no se detallan.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la exactitud legal o financiera de las respuestas; no debe usarse como asesoramiento jurídico o fiscal vinculante.
+- El paquete `derej` necesario para el sistema compuesto no está referenciado en PyPI ni en repositorios públicos en la información consultada; la reproducibilidad del pipeline completo no está garantizada.
+- La fecha de creación (2026-09-25) y la autoría "Vext Research Team" no se pueden verificar de forma independiente con los datos disponibles.
+- El repositorio tiene 0 likes y 43 descargas, lo que indica adopción y validación comunitaria muy limitadas.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/abdnaouri/derejllm-sovereign-frontier-7b-lora
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Perfil del autor: https://huggingface.co/abdnaouri
-- Paper original de LoRA (Hu et al., 2021): https://arxiv.org/abs/2106.09685
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Blog de lanzamiento de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
-- Repositorio oficial de Qwen2.5: https://github.com/QwenLM/Qwen2.5
-- Documentacion de LoRA en vLLM: https://docs.vllm.ai/en/latest/features/lora.html
-- Calculadora de impacto de carbono (Lacoste et al., 2019, referencia citada en la model card): https://mlco2.github.io/impact
-- Paper citado en los tags del repositorio (arXiv:1910.09700, Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Resultado de busqueda no relacionado, mencionado unicamente por similitud de nombre: https://sovereignfrontier.ai/
+- Hugging Face del adaptador: https://huggingface.co/abdnaouri/derejllm-sovereign-frontier-7b-lora
+- Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Dataset referenciado: https://huggingface.co/datasets/vext-ma/moroccan-darija-llm-dataset
+- Repositorio alternativo citado en la model card: https://huggingface.co/vext-ma/derejllm-sovereign-frontier-7b-lora
+- Librería PEFT: https://github.com/huggingface/peft
+- No se han encontrado papers, blogs, demos ni repositorios adicionales en la información proporcionada.

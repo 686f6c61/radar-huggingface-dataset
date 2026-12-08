@@ -57,31 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - JustVugg/colibri: Run frontier MoE models on hardware you ...",
-      "url": "https://github.com/JustVugg/colibri",
-      "snippet": "Run frontier MoE models on hardware you already own — pure C, zero deps, experts streamed from disk. Tiny engine, immense model. 🐦 - JustVugg/colibri"
-    },
-    {
-      "title": "primitive-ai/Kolibri-1-NVFP4 · Hugging Face",
-      "url": "https://huggingface.co/primitive-ai/Kolibri-1-NVFP4",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Quantinine (Quantinine) - Hugging Face",
-      "url": "https://huggingface.co/Quantinine/models",
-      "snippet": "Recent Activity published a Space1 day ago Quantinine/kolibri-1-as-an-agent updated a Space1 day ago Quantinine/kolibri-1-as-an-agent View all activity"
-    },
-    {
-      "title": "Kolibri 1 - VRAM, Specs & Benchmarks - apxml.com",
-      "url": "https://apxml.com/models/kolibri-1",
-      "snippet": "Kolibri 1 specifications, context length, benchmark scores, and GPU VRAM requirements across quantizations."
-    },
-    {
-      "title": "colibri - justvugg.github.io",
-      "url": "https://justvugg.github.io/colibri/",
-      "snippet": "Run frontier open models on hardware you already own. Ten language-model families, an image model and decision models, up to 2.8T parameters, pure C, zero dependencies."
-    }
-  ]
+  "sources": []
 }

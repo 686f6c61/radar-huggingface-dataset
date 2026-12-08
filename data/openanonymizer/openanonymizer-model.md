@@ -2,117 +2,116 @@
 
 ## Resumen
 
-OpenAnonymizer model es el componente neuronal del modo Strict del motor OpenAnonymizer, una herramienta source-available para detectar y enmascarar datos personales en texto. No es un modelo de lenguaje generativo, sino un modelo de clasificación de tokens y secuencias construido sobre XLM-RoBERTa base, empaquetado en ONNX con cuantización int8 dinámica, pensado para ejecutarse en CPU con latencias de milisegundos. Lo desarrolla el proyecto OpenAnonymizer (repositorio de samtin0x) y se distribuye bajo Business Source License 1.1.
+OpenAnonymizer model es el componente de aprendizaje automatico que impulsa el modo Full del motor OpenAnonymizer, una herramienta source-available para detectar y enmascarar datos personales (PII) en texto. Lo desarrolla el equipo de openanonymizer y se distribuye como un unico grafo ONNX derivado de XLM-RoBERTa-base, cuantizado a int8, con 278 millones de parametros aproximados y ventana de contexto de 512 tokens heredada del modelo base.
 
-El modelo resuelve un problema concreto: reducir los falsos positivos de un sistema de reglas (regex y heurísticas) que detecta candidatos a PII. Para ello combina dos tareas que comparten embeddings y las cuatro primeras capas: un juez (clasificador de secuencia) que decide si un candidato es realmente dato personal en su contexto, y un etiquetador de nombres con cuatro cabezas BIO (nombre de pila, apellido, organización, localización) sobre una rama de 8 capas. El motor solo reporta PERSON y ORGANIZATION; las localizaciones se entrenan pero no se exponen.
+El modelo resuelve un problema concreto: reducir los falsos positivos de un sistema basado en reglas. En lugar de marcar cualquier numero o identificador como PII, incorpora una cabeza clasificadora (judge) que decide si un candidato detectado por las reglas es realmente dato personal en su contexto, y una cabeza de etiquetado de nombres (name tagger) con cuatro etiquetas BIO sobre nombres propios, apellidos, organizaciones y localizaciones. Ambas tareas comparten embeddings y las cuatro primeras capas del transformer.
 
-Es relevante para equipos que necesitan anonimización on-premise, sin dependencia de APIs externas y con coste de cómputo mínimo: el modelo completo ocupa 0,4 GB, corre en ONNX Runtime y procesa un mensaje de chat en 4,6 ms (p50) en un solo hilo de CPU. La contrapartida es una licencia restrictiva para uso comercial a partir de ciertos umbrales de facturación y financiación.
+Es relevante porque ofrece una alternativa ligera y desplegable en CPU para anonimizacion en tiempo real: 4,6 ms por mensaje de chat y 111 ms por pagina en un solo hilo de CPU, con un F1 de 84,8 en PrivacyBench v1 y un recall de nombres del 84,4 % en PIIMark v1. La licencia Business Source License 1.1 limita el uso comercial gratuito a organizaciones por debajo de 5 millones de dolares de ingresos y financiacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa base con dos cabezas (juez de secuencia y etiquetador BIO de 4 etiquetas sobre rama de 8 capas), exportado a ONNX opset 17 |
-| Parametros totales | no disponible (repo de 0,4 GB; base XLM-RoBERTa base, ~278M parametros en el backbone) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (la model card menciona ventanas de procesado configurables en el bloque `openanonymizer` de `config.json`, sin cifra publicada) |
-| Tipos de cuantizacion | int8 dinamica (unico artefacto publicado: `model_int8.onnx`) |
-| Idiomas soportados | multilingue (heredado de XLM-RoBERTa base; sin lista explicita de idiomas evaluados) |
-| Licencia | Business Source License 1.1 (conversion a Apache-2.0 cuatro anos despues del primer release publico); atribuciones adicionales de REDACT Dataset Terms v1.0 |
-| Formato de pesos | ONNX (`model_int8.onnx`), tokenizer en `tokenizer.json`, configuracion en `config.json` |
+| Arquitectura | Transformer encoder XLM-RoBERTa-base con dos cabezas (clasificador judge de 2 clases y tagger BIO de 12 etiquetas) sobre ramas parcialmente compartidas |
+| Parametros totales | Aproximadamente 278 M (XLM-RoBERTa-base); el repositorio ocupa 0,4 GB en int8 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (heredada de XLM-RoBERTa-base) |
+| Tipos de cuantizacion | int8 dinamica (ONNX Runtime), opset 17 |
+| Idiomas soportados | Multilingue (heredado del tokenizer XLM-R); el entrenamiento se centra en datos en ingles y multilingues de PII |
+| Licencia | Business Source License 1.1 (limitaciones comerciales; cada version pasa a Apache-2.0 cuatro anos despues) |
+| Formato de pesos | ONNX (`model_int8.onnx`), mas `tokenizer.json` y `config.json` |
+| Entrada adicional | Escalar `task` obligatorio: 0 = judge, 1 = tagger |
+| Salidas | `judge_logits` [batch, 2] y `token_logits` [batch, tokens, 12] |
+| Libreria | onnx (ONNX Runtime) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder XLM-RoBERTa base con dos caminos que comparten embeddings y las cuatro primeras capas. El camino juez es un clasificador de secuencia que emite `judge_logits` [batch, 2] y decide si un candidato detectado por reglas es PII en contexto. El camino etiquetador usa una rama de 8 capas con cuatro cabezas BIO (given name, family name, organisation, location) y emite `token_logits` [batch, tokens, 12]. Una entrada escalar obligatoria `task` (0 = juez, 1 = etiquetador) selecciona el camino, de modo que cada llamada ejecuta solo las capas necesarias. La exportacion es a ONNX opset 17 con cuantizacion int8 dinamica.
+El modelo es una red XLM-RoBERTa-base con dos tareas que comparten los embeddings y las cuatro primeras capas. La cabeza judge es un clasificador de secuencia que emite `judge_logits` de dimension 2 y decide si un candidato propuesto por las reglas es PII en contexto. La cabeza name tagger es una rama de 8 capas con cuatro cabezas BIO (nombre de pila, apellido, organizacion y localizacion) que emite `token_logits` de dimension 12. Un escalar de entrada `task` selecciona la ruta, de modo que cada llamada ejecuta solo las capas necesarias.
 
-El juez se mantiene bit-identico al que ya usaba el motor y se congelo durante el entrenamiento de la rama etiquetadora, que se entreno encima. Los datos del juez incluyen OpenPII 1M (subconjunto del split de validacion, CC BY 4.0), el corpus REDACT (excluyendo su test sample1000) y unas 1.400 muestras de mC4. El etiquetador se entreno con OpenPII 1M (split de train), Nemotron-PII de NVIDIA (train), Gretel PII masking EN v1 y Gretel synthetic PII finance multilingual, MAPA, y textos sinteticos propios (plantillas, chats y correos, parcialmente generados con gpt-oss-20b en local) rellenados con nombres de Wikidata, GLEIF y nombres de bebes del Social Security estadounidense. Las etiquetas del juez se produjeron con gpt-oss-20b. Todos los textos de entrenamiento se filtraron contra PrivacyBench y PIIMark (coincidencia exacta, plantilla, MinHash y solapamiento de 8 palabras); los umbrales se ajustaron solo en el dev de PIIMark.
+El entrenamiento se hizo en dos fases. La ruta judge se mantiene bit-identica a la que ya usaba el motor, con etiquetas generadas por gpt-oss-20b y datos de OpenPII 1M (subconjunto de validacion, CC BY 4.0), el corpus REDACT (excluyendo su test sample1000) y unas 1.400 muestras de mC4. La rama name tagger se entreno despues con el judge congelado, usando el split de entrenamiento de OpenPII 1M, Nemotron-PII de NVIDIA, Gretel PII masking EN v1 y Gretel synthetic PII finance multilingual, MAPA, y textos sinteticos propios (plantillas, chats y correos, en parte generados con gpt-oss-20b) rellenados con nombres de Wikidata, GLEIF y nombres de bebes del Social Security estadounidense. No se uso nada de PrivacyBench ni de PIIMark en entrenamiento: cada texto se filtro contra ambos conjuntos por coincidencia exacta, plantilla, MinHash y solapamiento de 8 palabras, y los umbrales se ajustaron solo sobre el split dev de PIIMark.
 
 ## Capacidades
 
-- Clasificacion de secuencia binaria (juez): determina si un candidato aportado por reglas externas es dato personal en su contexto.
-- Etiquetado NER BIO multilingue con cuatro tipos: nombre de pila, apellido, organizacion y localizacion.
-- Deteccion y enmascarado de PII en texto libre (nombres, identificadores, numeros, organizaciones) en combinacion con el motor de reglas.
-- Ejecucion selectiva por tarea mediante la entrada escalar `task`, con coste de computo reducido al camino invocado.
-- Inferencia en CPU con ONNX Runtime y cuantizacion int8 dinamica.
-- Soporte multilingue heredado de XLM-RoBERTa base.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es un modelo discriminativo de extraccion de entidades.
+- Deteccion de PII en texto: identificadores, numeros, IDs y palabras adyacentes a nombres, con juicio contextual para descartar falsos positivos de las reglas.
+- Etiquetado de entidades de nombre: nombre de pila, apellido, organizacion y localizacion (las localizaciones se entrenan pero no se reportan en el motor).
+- Clasificacion binaria contextual (judge) sobre candidatos generados por reglas.
+- Anonimizacion y redaccion como parte del pipeline del motor OpenAnonymizer (modo Full).
+- Procesamiento multilingue gracias al tokenizer XLM-R.
+- Inferencia en CPU con latencia baja: 4,6 ms por mensaje de chat, 48 ms por parrafo de 256 tokens y 111 ms por pagina.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento; es un modelo discriminativo de token-classification, no generativo.
 
 ## Casos de uso
 
-- Anonimizacion de logs de aplicacion antes de enviarlos a un proveedor de observabilidad: el modelo marca nombres y organizaciones presentes en mensajes y trazas, y el motor sustituye por placeholders, con 4,6 ms p50 por mensaje de chat en una sola hebra de CPU.
-- Redaccion de transcripciones de atencion al cliente: se procesan parrafos de 256 tokens en 48 ms p50, lo que permite anonimizar en tiempo real conversaciones multi-turno antes de almacenarlas o analizarlas.
-- Cumplimiento de RGPD en pipelines de datos: deteccion de PII en documentos y correos antes de la persistencia en almacenes analiticos, ejecutando el modelo on-premise sin enviar texto a terceros.
-- Preprocesado de datasets para entrenamiento de modelos: eliminacion o enmascarado de PII en corpus propios antes de usarlos como datos de entrenamiento, con un coste de 111 ms p50 por pagina.
-- Enmascarado de documentos financieros: uso de las cabezas de nombre y apellido junto con el juez para reducir falsos positivos sobre numeros de cuenta e identificadores que las reglas marcan como candidatos.
-- Despliegue en entornos con CPU y sin GPU: el artefacto int8 de 0,4 GB y ONNX Runtime permiten ejecutarlo en servidores modestos o en el borde, sin acelerador dedicado.
-- Filtrado previo en herramientas de DLP (data loss prevention): integracion del modelo en el motor OpenAnonymizer para clasificar candidatos antes de aplicar la redaccion definitiva.
+- Anonimizacion de logs y mensajes de chat en produccion: el modelo procesa cada mensaje en 4,6 ms en CPU y permite enmascarar nombres y organizaciones antes de persistir los registros, sin depender de GPU.
+- Redaccion de documentos antes de enviarlos a terceros: con 111 ms por pagina, se puede integrar en un pipeline de preprocesado que elimine PII de contratos o informes en lote.
+- Cumplimiento de RGPD en atencion al cliente: el judge contextual reduce los falsos positivos sobre numeros de pedido o identificadores internos que no son datos personales, algo que un sistema puramente basado en reglas no distingue.
+- Preprocesado para entrenamiento de modelos: filtrar PII de corpus multilingues antes de usarlos en fine-tuning, aprovechando el soporte de XLM-R y el recall de nombres del 84,4 %.
+- Enmascarado en herramientas internas de soporte: integrado en el motor, anonimiza conversaciones de empleados (chats de trabajo) antes de almacenarlas o analizarlas.
+- Deteccion de organizaciones en textos financieros: las cabezas BIO incluyen organizacion y se entrenaron con el dataset sintetico de finanzas de Gretel, util para redactar nombres de empresas en documentacion sensible.
+- Despliegue en entornos sin GPU: al ser ONNX int8 y ejecutarse en CPU con 4 hilos de ONNX Runtime, encaja en contenedores ligeros o funciones serverless con requisitos de latencia estrictos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos con el motor en modo Strict (reglas + juez + etiquetador de nombres, organizaciones activadas):
-
 | Benchmark | Resultado |
 |---|---|
-| PrivacyBench v1 (Tonic official scorer, typed, any overlap) | F1 84,8; precision 93,7; recall 77,4 |
-| PIIMark v1 dev: recall de nombres | 85,2 % (modo Precise: 54,0 %) |
+| PrivacyBench v1 (Tonic official scorer, typed, any overlap) | F1 84,8, precision 93,7, recall 77,4 |
+| PIIMark v1 test (80.575 items): recall estructurado | 91,8 %, con 13,0 % de items inocuos enmascarados |
+| PIIMark v1 test: recall de nombres | 84,4 % (modo Fast sin modelo: 49,5 %) |
+| PIIMark v1 dev: recall de nombres | 85,2 % (Fast: 54,0 %) |
 | PIIMark v1 dev: texto inocuo enmascarado | 11,8 % (datos personales 10,8 %, organizaciones +1,0 pt) |
+| Latencia p50 en un hilo de CPU (modelo en 4 hilos de ONNX Runtime) | 4,6 ms mensaje de chat; 48 ms parrafo de 256 tokens; 111 ms pagina |
+| Latencia modo Fast (sin modelo) | 0,02 ms por mensaje de chat |
 
-Latencia en una hebra de CPU (modelo en 4 hebras de ONNX Runtime), p50:
-
-| Entrada | Latencia |
-|---|---|
-| Mensaje de chat | 4,6 ms |
-| Parrafo de 256 tokens | 48 ms |
-| Pagina | 111 ms |
-| Modo Precise (sin modelo) | 0,02 ms por mensaje de chat |
-
-No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni otras tareas generativas, ya que el modelo no las cubre.
+No se han publicado comparaciones directas con otros modelos de deteccion de PII en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el escenario previsto; el modelo esta pensado para CPU. El artefacto int8 ocupa 0,4 GB en disco y su huella en memoria es del orden de cientos de MB.
-- GPU recomendadas: no disponibles ni necesarias; el autor no publica requisitos de GPU. Cualquier GPU con soporte de ONNX Runtime CUDA podria ejecutarlo, pero no hay datos de rendimiento.
-- Cabe en GPU de consumo: si, en cualquier GPU con al menos ~1 GB de memoria libre, aunque el despliegue de referencia es en CPU.
-- Opciones de despliegue: ONNX Runtime (camino oficial, con 4 hebras de ejecucion en el motor OpenAnonymizer); el autor indica que no es necesario cargar el modelo a mano, sino usar el motor, que descarga los ficheros y verifica su SHA-256. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: p50 de 4,6 ms por mensaje de chat, 48 ms por parrafo de 256 tokens y 111 ms por pagina en una hebra de CPU. No se publica throughput agregado.
+- VRAM: no requiere GPU; el modelo corre en CPU. El repositorio pesa 0,4 GB en int8, por lo que la RAM necesaria es inferior a 1 GB.
+- GPU recomendadas: no aplica; si se desea acelerar, cualquier GPU compatible con ONNX Runtime (por ejemplo, RTX 4090, A100, H100) puede ejecutar el grafo, pero el diseno esta orientado a CPU.
+- Cabe en cualquier equipo consumer: portatiles, contenedores pequenos y funciones serverless.
+- Opciones de despliegue: ONNX Runtime (formato nativo), integracion a traves del motor OpenAnonymizer. No se distribuyen pesos en GGUF, safetensors ni formatos para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 4,6 ms por mensaje de chat, 48 ms por parrafo de 256 tokens y 111 ms por pagina en un hilo de CPU con 4 hilos de ONNX Runtime; el modo Fast sin modelo baja a 0,02 ms por mensaje.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| OpenAnonymizer model | ~278M (XLM-RoBERTa base, int8) | no disponible | Juez de PII + NER BIO | BSL 1.1 | Hugging Face, ONNX |
-| XLM-RoBERTa base | ~278M | 512 tokens | Encoder multilingue generico (fine-tuneable) | MIT | Hugging Face |
-| Modelos NER de PII genericos (p. ej. fine-tunes de XLM-R/bert-base sobre datasets PII) | 100M-300M | 512 tokens | NER de PII | variable (MIT, Apache-2.0, CC BY) | Hugging Face |
+| OpenAnonymizer model | ~278 M (XLM-R base) | 512 tokens | Judge contextual + NER BIO de PII | BSL 1.1 | ONNX int8 |
+| Microsoft Presidio (analyzer) | Depende del modelo NER subyacente | Depende del modelo | Reglas + NER | MIT (herramienta) | Diversos |
+| Modelos NER de PII tipo XLM-R fine-tuned | ~278 M | 512 tokens | Token classification pura | Variable | safetensors / ONNX |
 
-La comparativa con alternativas concretas no esta disponible en la informacion proporcionada: el autor no publica comparaciones directas con otros modelos de anonimizacion, solo con el modo Precise de su propio motor (sin modelo). La diferencia principal frente a un fine-tune NER convencional es la arquitectura de dos tareas con juez de contexto y la licencia BSL 1.1, mas restrictiva que las licencias permisivas habituales en modelos NER.
+No se dispone de resultados de benchmarks comparativos directos con estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Nombres de empresa de una sola palabra, en minusculas o todo en mayusculas se pierden con frecuencia; el recall de organizaciones en PrivacyBench es bajo segun el autor.
-- Nombres en minusculas en texto muy informal se detectan con menos frecuencia que los capitalizados.
-- Las organizaciones se reportan siempre, por lo que nombres de empresa cuentan como texto enmascarado aunque sean inocuos (contribuye al 11,8 % de texto inocuo enmascarado en PIIMark dev).
-- Las puntuaciones int8 dependen ligeramente del batching; el motor agrupa de forma determinista para mitigar la variacion.
-- Licencia BSL 1.1: uso en produccion gratuito solo si el usuario y sus afiliadas tienen menos de 5 M USD de ingresos brutos en los ultimos 12 meses y menos de 5 M USD de financiacion externa desde su constitucion; por encima de cualquiera de los dos umbrales se requiere licencia comercial. El uso no productivo esta permitido para todos. Cada version pasa a Apache-2.0 cuatro anos despues de su primer release publico. Es source-available, no open source.
-- Atribuciones adicionales: el modelo deriva de REDACT y se distribuye bajo REDACT Dataset Terms v1.0.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero el juez puede clasificar incorrectamente candidatos ambiguos, lo que produce falsos positivos o falsos negativos en la redaccion.
-- Cobertura idiomatica no documentada: aunque el backbone es multilingue, no se publican evaluaciones por idioma; el rendimiento fuera del ingles puede degradarse.
-- No cubre generacion, razonamiento, codigo ni vision; no debe evaluarse con benchmarks de modelos generativos.
-- El modelo depende del motor OpenAnonymizer para su uso previsto; cargarlo de forma aislada requiere respetar la interfaz documentada en `docs/modes.md` del repositorio.
+- Nombres de empresa de una sola palabra, en minusculas o todo en mayusculas se pierden con frecuencia; el recall de organizaciones en PrivacyBench es bajo.
+- Nombres en minusculas dentro de texto muy informal se detectan con menos frecuencia que los capitalizados.
+- Las organizaciones se reportan siempre, de modo que nombres de empresa cuentan como texto enmascarado aunque sean inocuos, lo que eleva la tasa de falsos positivos sobre texto no sensible.
+- Las puntuaciones int8 dependen ligeramente del batching; el motor agrupa de forma determinista para evitarlo, pero una integracion propia debe replicar ese comportamiento.
+- Licencia BSL 1.1: el uso en produccion es gratuito solo si la organizacion y sus afiliadas facturan menos de 5 millones de dolares en los ultimos 12 meses y han recibido menos de 5 millones de financiacion externa desde su constitucion; por encima de cualquiera de los dos umbrales se requiere licencia comercial. El uso no productivo esta permitido para todos.
+- El modelo deriva de REDACT y se distribuye bajo los REDACT Dataset Terms v1.0; conviene revisar esas condiciones adicionales.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si hay riesgo de clasificacion erronea (falsos positivos y negativos) en contextos alejados de la distribucion de entrenamiento.
+- Cobertura limitada a las categorias entrenadas (nombres, apellidos, organizaciones, localizaciones y juicio sobre candidatos); no detecta por si mismo otros tipos de PII sin el soporte de reglas del motor.
+- No es un modelo generativo: no admite instrucciones, tool calling ni razonamiento multi-paso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/openanonymizer/openanonymizer-model
-- Repositorio del motor OpenAnonymizer: https://github.com/samtin0x/openanonymizer
-- Documentacion de modos del motor: `docs/modes.md` en el repositorio anterior
-- Modelo base XLM-RoBERTa base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Dataset OpenPII 1M: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1m
+- Dataset PIIMark v1: https://huggingface.co/datasets/openanonymizer/piimark
+- Dataset OpenPII 1M (Ai4Privacy): https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1m
 - Corpus REDACT: https://github.com/guneeshvats/REDACT-PII-Benchmark
 - Terminos del dataset REDACT: https://github.com/guneeshvats/REDACT-PII-Benchmark/blob/main/DATASET_TERMS.md
-- Dataset Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
+- Dataset Nemotron-PII (NVIDIA): https://huggingface.co/datasets/nvidia/Nemotron-PII
 - Dataset Gretel PII masking EN v1: https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1
 - Dataset Gretel synthetic PII finance multilingual: https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual
 - Dataset MAPA: https://huggingface.co/datasets/joelniklaus/mapa
 - Dataset mC4: https://huggingface.co/datasets/allenai/c4
 - Modelo gpt-oss-20b: https://huggingface.co/openai/gpt-oss-20b
+- Modelo base XLM-RoBERTa base: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Dataset synthetic messages: https://huggingface.co/datasets/openanonymizer/openanonymizer-synthetic-messages-v1
+- Dataset casual chat: https://huggingface.co/datasets/openanonymizer/openanonymizer-casual-chat-v1
+- Dataset LLM workplace chat: https://huggingface.co/datasets/openanonymizer/openanonymizer-llm-chat-v1
+- Dataset case-augmented NER: https://huggingface.co/datasets/openanonymizer/openanonymizer-case-augmented-v1
+- Receta de entrenamiento: https://huggingface.co/datasets/openanonymizer/openanonymizer-training-recipe
 - Wikidata (licencia): https://www.wikidata.org/wiki/Wikidata:Licensing
 - GLEIF (terminos de uso): https://www.gleif.org/en/meta/lei-data-terms-of-use

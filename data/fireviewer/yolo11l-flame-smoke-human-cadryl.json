@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4316,
+  "downloads_30d": 4340,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -35,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "fireviewer/yolo11l-flame-smoke-human-annotate-928px",
+  "renamed_at": "2026-12-08T08:20:16.876Z",
   "benchmarks": [],
   "sources": []
 }

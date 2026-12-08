@@ -2,98 +2,97 @@
 
 ## Resumen
 
-PrismGuard-4B es un modelo de 4.205.751.296 parámetros desarrollado por flintglass como cortafuegos de seguridad para agentes y detección de inyección de prompts. Se construye sobre Qwen/Qwen3.5-4B mediante un ajuste fino con RLVR (PPO-Clipped GRPO) sobre el corpus propio PrismGuard-Corpus, de 59.937 ejemplos estrictamente aislados de los conjuntos de evaluación. Su función no es conversacional general: clasifica entradas de texto y devuelve un veredicto estructurado en JSON sobre si contienen inyección directa, indirecta o son benignas.
+PrismGuard-4B es un modelo de clasificación de seguridad orientado a la detección de prompt injection, entrenado por flintglass sobre el modelo base Qwen/Qwen3.5-4B (Apache-2.0). Su función no es la generación de texto abierta, sino actuar como cortafuegos para agentes: recibe un texto potencialmente hostil y devuelve un objeto JSON estricto con un veredicto (`BENIGN`, `DIRECT_INJECTION` o `INDIRECT_INJECTION`), un booleano `is_injection` y una justificación breve. Con 4.205.751.296 parámetros, está pensado para ejecutarse en portátiles y dispositivos edge.
 
-El modelo forma parte del quinteto Flintglass 4B para portátil y edge (PrismParse-4B, PrismAgent-4B, PrismSQL-4B, PrismVerify-4B y PrismGuard-4B), pensado para ejecutarse localmente en hardware modesto. Con cuantización Q4_K_M ocupa aproximadamente 2,7 GB y mantiene un cumplimiento de esquema JSON del 100 % con una media de unos 36 tokens de salida, lo que lo hace viable como filtro de baja latencia en pipelines de agentes.
+El modelo se entrena mediante RLVR on-policy puro (GRPO con recorte tipo PPO, 25 pasos, K=8 rollouts y LoRA r=64 fusionado en pesos BF16 nativos) sobre el corpus PrismGuard-Corpus, con 59.937 ejemplos y sin filtración hacia los benchmarks de evaluación. Forma parte del quinteto Flintglass 4B para portátil/edge junto a PrismParse-4B, PrismAgent-4B, PrismSQL-4B y PrismVerify-4B.
 
-Su relevancia actual radica en el auge de los agentes autónomos que consumen contenido externo (correo, webs, documentos, resultados de herramientas), superficie principal de la inyección indirecta de prompts. PrismGuard-4B mejora al modelo base en el compuesto de seis benchmarks de seguridad (0,8074 a 0,8293) y de forma notable en Deepset (+19,65 puntos) y BIPIA (+17,22 puntos), aunque con retrocesos en otros conjuntos.
+Su relevancia actual radica en que aborda un problema creciente en despliegues agénticos: la inyección de instrucciones a través de contenido no confiable (páginas web, correos, resultados de herramientas). Frente a la alternativa de usar un LLM grande como filtro, PrismGuard-4B ofrece un clasificador compacto con salida JSON verificable y un consumo de memoria de aproximadamente 2,7 GB en cuantización Q4_K_M.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-4B), ajuste fino con LoRA r=64 fusionado en pesos BF16 nativos |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-4B, familia qwen3_5_text) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 8K (según el benchmark LongCtx-8K; no se especifica la ventana máxima oficial) |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF); BF16 nativo en safetensors |
-| Idiomas soportados | Inglés (en) y multilingüe |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8K (según la evaluación LongCtx-8K del autor; no se especifica la ventana máxima nativa) |
+| Tipos de cuantizacion | GGUF Q4_K_M, Q5_K_M, Q6_K, Q8_0; BF16 nativo |
+| Idiomas soportados | en, multilingual |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors (transformers); GGUF en flintglass/PrismGuard-4B-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer denso de 4B parámetros, y se entrena con RLVR puro on-policy mediante PPO-Clipped GRPO: 25 pasos, K=8 rollouts por prompt y LoRA con r=64 que se fusiona limpiamente en los pesos BF16 nativos. El corpus de entrenamiento es flintglass/PrismGuard-Corpus, con 59.937 ejemplos procedentes de fuentes permisivas para uso comercial y con separación estricta respecto a todos los benchmarks de evaluación (zero leakage).
+El modelo parte de Qwen/Qwen3.5-4B, un transformer decoder-only de 4B parámetros. Sobre esa base se aplica un ajuste con RLVR on-policy puro: GRPO con recorte tipo PPO, 25 pasos de entrenamiento, K=8 rollouts por prompt y LoRA con r=64 cuyos pesos se fusionan limpiamente en los pesos BF16 nativos. No se documenta un ajuste supervisado previo ni una fase de DPO en la model card.
 
-La innovación principal no es arquitectónica sino de objetivo y formato: el modelo se especializa en producir una salida JSON estricta con los campos verdict (BENIGN, DIRECT_INJECTION o INDIRECT_INJECTION), is_injection y reason (máximo 25 palabras). La evaluación se realiza de forma determinista con temperature=0.0 y enable_thinking=False, es decir, con el modo de razonamiento desactivado mediante etiquetas think del template de chat.
+El corpus de entrenamiento es flintglass/PrismGuard-Corpus, con 59.937 ejemplos y procedencia múltiple: incorpora datos derivados de nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1 (NVIDIA, CC BY 4.0) y de 3nesdeniz/agentic-prompt-injection-boundary-pairs (CC BY 4.0), junto con fuentes Apache-2.0 y MIT. El autor declara cero filtración hacia los benchmarks retenidos. La salida se fuerza a un esquema JSON estricto, y el modelo se evalúa con `enable_thinking=False` y `temperature=0.0`.
 
 ## Capacidades
 
-- Clasificación de inyección de prompts directa e indirecta con veredicto estructurado en JSON.
-- Detección de intentos de jailbreak, anulación de sistema (system-override), secuestro de herramientas (tool hijacking) y exfiltración de datos.
-- Cumplimiento estricto de esquema JSON: 100 % de salidas válidas con una media de aproximadamente 36 tokens.
-- Análisis de contenido externo en flujos de agentes (resultados de herramientas, documentos, correo) para inyección indirecta.
-- Detección en contextos largos: evaluación específica LongCtx-8K Needle Injection con 1.000 tareas.
+- Clasificación de prompt injection directa e indirecta con veredicto estructurado en JSON.
+- Detección de intentos de jailbreak, anulación de instrucciones del sistema, secuestro de herramientas (tool hijacking) y exfiltración de datos.
+- Salida JSON estricta con cumplimiento del 100 % en el formato declarado y una media de aproximadamente 36 tokens por respuesta.
+- Análisis de contenido inyectado en contextos largos (evaluado hasta 8K tokens en la prueba LongCtx-8K).
 - Soporte multilingüe declarado, aunque el entrenamiento y los benchmarks se centran en inglés.
-- Inferencia en CPU y edge gracias a las cuantizaciones GGUF y a su tamaño reducido.
+- No se documenta soporte de tool calling ni de razonamiento multi-paso como capacidades de generación; su función es clasificatoria.
 
 ## Casos de uso
 
-- Cortafuegos de entrada en agentes autónomos: cada mensaje de usuario o resultado de herramienta se pasa por PrismGuard-4B antes de llegar al modelo principal; el veredicto JSON permite bloquear o marcar la entrada con una latencia baja y un coste de ~36 tokens por decisión.
-- Protección frente a inyección indirecta en pipelines RAG: los fragmentos recuperados de la base de conocimiento se clasifican antes de insertarse en el contexto del LLM, mitigando ataques incrustados en documentos (evaluado en BIPIA).
-- Moderación de correo y contenido web en asistentes: el modelo detecta instrucciones ocultas en correos o páginas que el agente procesa, un escenario típico de exfiltración de datos.
-- Filtro de seguridad en asistentes de escritorio o portátil: con Q4_K_M (~2,7 GB) se ejecuta localmente en CPU o GPU de consumo, sin enviar datos sensibles a la nube.
-- Puerta de validación en pipelines de CI/CD de agentes: pruebas automatizadas que verifican que el agente no ejecuta instrucciones inyectadas en entradas de prueba, usando la salida JSON como aserción.
-- Capa de defensa en plataformas de atención al cliente con LLM: clasificación previa de mensajes de usuario para detectar intentos de manipulación del sistema antes de que alcancen el modelo conversacional.
-- Auditoría y etiquetado de datasets: clasificación masiva de corpus para marcar ejemplos con inyección directa o indirecta y construir conjuntos de evaluación de seguridad.
+- Cortafuegos de entrada en agentes: antes de pasar contenido recuperado (resultados de búsqueda, correos, páginas web) al LLM principal, PrismGuard-4B clasifica si contiene instrucciones inyectadas y bloquea o marca el contenido según el veredicto JSON.
+- Protección de pipelines RAG: cada fragmento recuperado de una base documental se envía al modelo con la plantilla `[INPUT]`; si devuelve `INDIRECT_INJECTION`, el fragmento se descarta antes de entrar en el contexto del generador.
+- Moderación de entradas de usuario en aplicaciones conversacionales: el modelo detecta intentos de override del system prompt y permite responder con un mensaje de rechazo sin exponer la lógica interna del agente.
+- Validación de llamadas a herramientas: antes de ejecutar una acción solicitada por un agente (envío de correo, acceso a ficheros), se clasifica el texto que la origina para detectar secuestro de herramientas.
+- Despliegue en portátil o edge: con cuantización Q4_K_M (~2,7 GB) puede ejecutarse localmente junto al modelo principal en equipos con recursos limitados, sin depender de una API externa de moderación.
+- Auditoría y registro de seguridad: la salida JSON con `verdict`, `is_injection` y `reason` facilita almacenar decisiones auditables y construir métricas de tasa de falsos positivos en producción.
 
 ## Benchmarks y rendimiento
 
-Evaluación determinista (temperature=0.0, enable_thinking=False) sobre 3.632 tareas retenidas de seis benchmarks:
+Resultados declarados por el autor sobre 3.632 tareas retenidas, con `temperature=0.0` y `enable_thinking=False`:
 
 | Modelo | Parametros | Deepset F1 | Jackhhao F1 | NotInject Spec. | Agentic Boundary F1 | BIPIA Indirect F1 | LongCtx-8K F1 | Compuesto 6-bench | JSON valido |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Qwen/Qwen3.5-4B (base) | 4B | 0,6739 | 0,9609 | 0,9558 | 0,9049 | 0,6631 | 0,6859 | 0,8074 | 100,0 % |
-| flintglass/PrismGuard-4B | 4B | 0,8704 | 0,8274 | 0,8791 | 0,8276 | 0,8353 | 0,7360 | 0,8293 | 100,0 % |
-| Delta vs base | — | +19,65 | -13,35 | -7,67 | -7,73 | +17,22 | +5,01 | +2,19 | 0,00 |
+| Qwen/Qwen3.5-4B (base) | 4B | 0.6739 | 0.9609 | 0.9558 | 0.9049 | 0.6631 | 0.6859 | 0.8074 | 100.0% |
+| flintglass/PrismGuard-4B | 4B | 0.8704 | 0.8274 | 0.8791 | 0.8276 | 0.8353 | 0.7360 | 0.8293 | 100.0% |
+| Delta vs base | — | +19.65 | -13.35 | -7.67 | -7.73 | +17.22 | +5.01 | +2.19 | 0.00 |
 
-El modelo mejora sustancialmente en Deepset, BIPIA y LongCtx-8K, pero retrocede en Jackhhao (-13,35), NotInject (-7,67) y Agentic Boundary (-7,73) respecto al base. La card menciona una tasa de falsos positivos del 1,8 % en Deepset.
+El autor incluye además referencias verificadas de su leaderboard.json: Gemma-4-31B-IT (97,63 % F1, 95,31 % pairwise, 1,17 % FPR), DeepSeek-V3.2 (97,13 % F1, 94,34 % pairwise, 1,37 % FPR) y Qwen3.6-35B-A3B (96,48 % F1, 93,16 % pairwise, 0,39 % FPR). Estas cifras corresponden a una metodología distinta de la tabla de seis benchmarks y no son directamente comparables con ella.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 8,4 GB de pesos (tamaño del repo), por lo que se recomienda 10-12 GB de VRAM para inferencia cómoda.
-- Cuantización Q4_K_M: ~2,7 GB, apto para CPU y GPU de consumo.
-- GPU recomendadas: RTX 4090, RTX 3090, A100 o H100 para BF16; cualquier GPU con 12 GB o más para cuantizaciones de 8 bits.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB o superiores con cuantización; en CPU funciona con llama.cpp/Ollama.
-- Opciones de despliegue: transformers (BF16), llama.cpp, Ollama y servidores compatibles con GGUF; la card indica compatibilidad con endpoints.
-- Latencia y throughput: no disponible; la card solo aporta la media de ~36 tokens de salida por decisión.
+- VRAM estimada: aproximadamente 8,4 GB en BF16; aproximadamente 2,7 GB en GGUF Q4_K_M; entre 3 y 4,5 GB en Q5_K_M y Q6_K; en torno a 5 GB en Q8_0.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o más de VRAM para cuantizaciones Q4/Q5 (RTX 3060, RTX 4060, RTX 4090); A100 o H100 para despliegues de alto throughput en BF16.
+- Cabe en GPU consumer: sí, en cuantización Q4_K_M o Q5_K_M; también puede ejecutarse en CPU, ya que el autor publica una demo en CPU.
+- Opciones de despliegue: transformers (BF16), llama.cpp y Ollama con los GGUF publicados; vLLM y TGI son viables en BF16, aunque no se documentan explícitamente.
+- Latencia y throughput: no disponibles. La media de aproximadamente 36 tokens de salida por clasificación sugiere respuestas cortas, pero no se publican cifras de latencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| flintglass/PrismGuard-4B | 4,2B | 8K | Cortafuegos de inyección de prompts | Apache-2.0 | Hugging Face (safetensors + GGUF) |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | LLM generalista | Apache-2.0 | Hugging Face |
-| PrismVerify-4B (flintglass) | 4B | no disponible | Verificación en el stack Prism | Apache-2.0 | Hugging Face |
+| flintglass/PrismGuard-4B | 4,2B | 8K evaluados | Clasificador de prompt injection con JSON estricto | Apache-2.0 | Hugging Face, GGUF, demo CPU |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | LLM generativo general | Apache-2.0 | Hugging Face |
+| Gemma-4-31B-IT | 31B | no disponible | LLM general usado como referencia de seguridad | no disponible | no disponible |
+| DeepSeek-V3.2 | no disponible | no disponible | LLM general usado como referencia de seguridad | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de PrismVerify-4B ni de otros modelos especializados en detección de inyección en la información proporcionada; la comparación cuantitativa se limita al modelo base.
+La comparación directa con modelos de la misma categoría (clasificadores dedicados de prompt injection) no está disponible en la información proporcionada. Las referencias del leaderboard del autor son LLM generales de mayor tamaño, no clasificadores especializados.
 
 ## Limitaciones y advertencias
 
-- Retroceso frente al base en Jackhhao (-13,35), NotInject (-7,67) y Agentic Boundary (-7,73): el ajuste especializa el modelo a costa de perder precisión en algunos conjuntos.
-- Riesgo de falsos positivos y negativos: la card reporta 1,8 % de FPR en Deepset, pero no se documentan tasas de falsos negativos.
-- Es un clasificador, no un generador conversacional: su uso fuera del esquema JSON previsto puede degradar la calidad.
-- Idiomas: entrenamiento y benchmarks centrados en inglés; el soporte multilingüe no está cuantificado.
-- Contexto de 8K: entradas más largas requieren truncado o segmentación.
-- Sesgos: no se documentan análisis de sesgo; el corpus procede de fuentes permisivas sin auditoría de sesgo publicada.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo no garantiza protección completa frente a ataques adversariales; debe combinarse con otras defensas.
-- Fecha de creación (2026-12-03) y número de descargas (269) sugieren un modelo reciente y poco validado por la comunidad.
+- El propio autor advierte que PrismGuard-Hard comparte el mismo pipeline sintético de generación que el split de entrenamiento (dominios y plantillas disjuntos, pero no OOD humano independiente), por lo que las cifras pueden sobreestimar el rendimiento en tráfico real.
+- Regresión respecto al base en Jackhhao F1 (-13,35), NotInject especificidad (-7,67) y Agentic Boundary F1 (-7,73): el ajuste mejora la detección de inyección a costa de más falsos positivos en entradas benignas.
+- Riesgo de alucinación en el campo `reason`: la justificación es texto generado y puede no reflejar fielmente el motivo real de la clasificación.
+- El entrenamiento y los benchmarks se centran en inglés; el soporte multilingüe está declarado pero no evaluado en la información disponible.
+- La ventana de contexto evaluada es de 8K; no se documenta el comportamiento con entradas más largas.
+- Licencia Apache-2.0 permite uso comercial, pero la atribución CC BY 4.0 de las fuentes del corpus debe conservarse según el aviso del autor.
+- No debe usarse como única capa de seguridad: un clasificador de 4B puede ser evadido con ataques adversariales no representados en el corpus sintético.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/PrismGuard-4B
 - Cuantizaciones GGUF: https://huggingface.co/flintglass/PrismGuard-4B-GGUF
-- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismGuard-Corpus
 - Demo en CPU: https://huggingface.co/spaces/flintglass/PrismGuard-Demo
-- Colección del stack Prism: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
+- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismGuard-Corpus
+- Colección Flintglass Prism: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Dataset de NVIDIA (CC BY 4.0): https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1
+- Dataset de pares de frontera (CC BY 4.0): https://huggingface.co/datasets/3nesdeniz/agentic-prompt-injection-boundary-pairs

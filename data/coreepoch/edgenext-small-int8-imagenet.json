@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.be/index.html",
-      "snippet": "Search the world's information, including webpages, images, videos and more. Google has many special features to help you find …"
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.com/?hl=nl",
-      "snippet": "Adverteren Alles over Google Google.com in English © 2026 - Privacy - Voorwaarden"
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.nl/?hl=nl&hl=nl",
-      "snippet": "Wij willen hier een beschrijving geven, maar de site die u nu bekijkt staat dit niet toe."
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.com.ai/?hl=nl-US",
-      "snippet": "Google aangeboden in: English Adverteren Alles over Google Google.com"
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.com.nf/webhp?gl=nf&hl=en&gws_rd=cr&pws=0",
-      "snippet": "Advertising Business Solutions About Google Google.com © 2026 - Privacy - Terms"
-    }
-  ]
+  "sources": []
 }

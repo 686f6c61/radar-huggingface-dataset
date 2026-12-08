@@ -5,7 +5,7 @@
   "author": "nexus-syntegra",
   "url": "https://huggingface.co/nexus-syntegra/Nexus-SmallDecision-26B-A4B-v2.0-SystemOne-Jev-IMatrix-GGUF",
   "created_at": "2026-11-21T04:17:49.000Z",
-  "updated_at": "2026-11-27T19:35:12.000Z",
+  "updated_at": "2026-12-07T15:48:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -75,7 +75,7 @@
     {
       "title": "Mods - Nexus Mods",
       "url": "https://www.nexusmods.com/mods",
-      "snippet": "All three custom Magic Knight weapons — Greatsword, Longsword, and Staff v1.2 — merged into one clean ModEngine 3 package …Read more"
+      "snippet": "Accessible Healing for Wounds changes a few crafting recipes for wounds to work with Campfire's crafting menu, as well as …Read more"
     },
     {
       "title": "Nexus — Wikipédia",

@@ -5,7 +5,7 @@
   "author": "loom-fun",
   "url": "https://huggingface.co/loom-fun/unsloth-Qwen3.5-0.8B-loom",
   "created_at": "2026-11-07T02:52:42.000Z",
-  "updated_at": "2026-11-30T18:42:01.000Z",
+  "updated_at": "2026-12-04T04:07:31.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 25,
+  "downloads_30d": 58,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Log into Loom | Loom",
-      "url": "https://www.loom.com/login",
-      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
-    },
-    {
-      "title": "loom-fun/unsloth-Qwen3.5-4B-loom · Hugging Face",
-      "url": "https://huggingface.co/loom-fun/unsloth-Qwen3.5-4B-loom",
-      "snippet": "Image-Text-to-Text model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "Free screen recorder for Mac and PC | Loom",
-      "url": "https://www.loom.com/",
-      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
-    },
-    {
-      "title": "Qwen3.5 - How to Run Locally | Unsloth Documentation",
-      "url": "https://unsloth.ai/docs/models/qwen3.5",
-      "snippet": "Qwen3.5 is Alibaba’s new model family, including Qwen3.5- 35B -A3B, 27B, 122B -A10B and 397B -A17B and the new Small series: Qwen3.5-0.8B, 2B, 4B and 9B. The multimodal hybrid reasoning LLMs deliver the strongest performances for their sizes."
-    },
-    {
-      "title": "Moins mais mieux · Loom",
-      "url": "https://www.loom.fr/",
-      "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "nyamkhuu",
   "url": "https://huggingface.co/nyamkhuu/K2-Horizon-3.7B-MLE-grep-lora64",
   "created_at": "2026-12-03T06:20:34.000Z",
-  "updated_at": "2026-12-03T06:20:46.000Z",
+  "updated_at": "2026-12-08T05:47:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

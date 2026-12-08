@@ -2,105 +2,122 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización de precisión mixta del modelo Qwen4-35B-A3B en su variante "Uncensored", empaquetada por el usuario rororova para ejecutarse en hardware NVIDIA DGX Spark con chip GB10. Se trata de un modelo de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, al que se le ha aplicado un proceso de "abliteration" para eliminar los rechazos ante prompts sensibles. La build combina expertos en NVFP4 de 4 bits con capas densas en 8 bits, buscando mantener la calidad del modelo original mientras se acelera la inferencia.
+DGX-Spark-Qwen4-35B-A3B-Uncensored-Fast-HighQuality es una cuantizacion optimizada del modelo Qwen4-35B-A3B en su variante "uncensored" (abliterated), publicada por el usuario rororova. El objetivo es claro: hacer que un modelo MoE de 35B parametros (3B activos por token) con capacidades multimodales funcione en una unica maquina NVIDIA DGX Spark con GB10, manteniendo la calidad del original y superando en velocidad a las alternativas habituales como llama.cpp. La build emplea una estrategia de precision mixta: expertos enrutados en NVFP4 de 4 bits y capas densas en 8 bits, junto con decodificacion especulativa MTP y n-gram drafting.
 
-La relevancia de esta ficha radica en su enfoque de despliegue: no es un modelo nuevo, sino un artefacto de inferencia optimizado que incluye un motor propio (Infernix) con decodificación especulativa mediante la cabeza MTP del propio Qwen4 y n-gram drafting. El resultado declarado es de 112 tokens por segundo en generación de código en un único DGX Spark, frente a los aproximadamente 50 tok/s de llama.cpp con cuantización Q8_0. El paquete incluye scripts de instalación y servicio que levantan un servidor compatible con la API de OpenAI en unos 25 minutos.
+El modelo base es OpenUncensored/Qwen4-35B-A3B-Uncensored, una version sin censura del Qwen4-35B-A3B original, con 26 capas de expertos modificadas para eliminar rechazos. Esta build re-cuantiza esas capas con el mismo esquema NVFP4 de RadixArk, preservando el efecto de la ablacion. El resultado se sirve mediante el motor Infernix con API compatible con OpenAI, lo que facilita su integracion en pipelines existentes.
 
-El modelo soporta entrada multimodal (image-text-to-text) y tool calling, está licenciado bajo Apache 2.0 y declara únicamente el inglés como idioma. Con cero descargas y cero likes en el momento de la consulta, se trata de un artefacto reciente y de nicho, orientado a quienes dispongan de hardware GB10 y quieran ejecutar localmente un modelo sin censura con rendimiento alto.
+La relevancia actual radica en que demuestra que es posible ejecutar un MoE multimodal de 35B en hardware de escritorio profesional (DGX Spark) con velocidades de 112 tok/s en generacion de codigo y 96 tok/s en prosa, superando ampliamente los ~50 tok/s de llama.cpp Q8_0. El repositorio ocupa 43,6 GB y la licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atención lineal y cabeza MTP para decodificación especulativa |
-| Parámetros totales | 35.000 millones (35B) |
-| Parámetros activos | ~3.000 millones (3B) por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | NVFP4 4 bits en expertos enrutados; 8 bits (grupos de 32) en capas densas; caché KV de 8 bits |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Mixture-of-Experts (MoE) transformer con atencion lineal, basada en Qwen4 |
+| Parametros totales | 35B |
+| Parametros activos | 3B por token (8 de 256 expertos enrutados) |
+| Longitud de contexto | no disponible (la model card menciona respuestas tras documentos de 8K tokens, pero no se especifica el maximo) |
+| Tipos de cuantizacion | NVFP4 4-bit para expertos enrutados, 8-bit para capas densas (grupos de 32), KV cache 8-bit |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | motor propietario Infernix (no safetensors ni GGUF estándar); descarga de 44 GB |
+| Formato de pesos | Formato propietario del motor Infernix (no safetensors ni GGUF estandar) |
+| Tamano del repositorio | 43,6 GB |
+| Hardware objetivo | NVIDIA DGX Spark / GB10 (ASUS Ascent GX10, Dell Pro Max GB10) |
+| Driver requerido | CUDA 13.0+ sobre DGX OS / Ubuntu 24.04 |
+| Memoria libre requerida en ejecucion | ~70 GB |
+| Espacio en disco requerido | ~49 GB libres |
+| API | Compatible con OpenAI en http://127.0.0.1:8000/v1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parámetros totales y 3B activos, que incorpora atención lineal además de atención estándar y una cabeza de borrador MTP (multi-token prediction) utilizada para decodificación especulativa. La variante Uncensored procede de OpenUncensored/Qwen4-35B-A3B-Uncensored, que aplicó abliteration sobre 26 capas y modificó 78 tensores para eliminar comportamientos de rechazo. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 35B parametros totales y 3B activos por token. Cada token activa 8 de 256 expertos enrutados, lo que reduce drasticamente el coste computacional por token frente a un modelo denso del mismo tamano. La arquitectura incluye capas de atencion lineal ademas de atencion estandar, un experto compartido (shared expert) y una cabeza de salida (output head). El modelo base incorpora capacidades multimodales (image-text-to-text) y soporte de tool calling.
 
-La contribución técnica de esta build es la cuantización de precisión mixta: los expertos enrutados (la mayor parte de los pesos) se mantienen en NVFP4 de 4 bits con los pesos de RadixArk sin modificar, mientras que las capas densas (atención, atención lineal, experto compartido y cabeza de salida) se cuantizan a 8 bits en grupos de 32, ya que cada token las lee íntegramente. El motor Infernix añade decodificación especulativa con la cabeza MTP de Qwen4 más n-gram drafting, caché KV de 8 bits y kernels ajustados para GB10. Según la model card, las 26 capas de expertos recuantificadas presentan el mismo error que las de RadixArk (0,086).
+Sobre el entrenamiento original no se proporcionan detalles en la informacion disponible (numero de tokens, composicion del dataset, uso de RLHF/DPO). Lo que si se documenta es el proceso de cuantizacion y optimizacion de esta build: los expertos enrutados se cuantizan a NVFP4 de 4 bits manteniendo los pesos de RadixArk sin cambios, mientras que las capas densas (atencion, atencion lineal, experto compartido, cabeza de salida) se cuantizan a 8 bits en grupos de 32. Las 26 capas de expertos modificadas por OpenUncensored se re-cuantizan con el mismo esquema, preservando el error de cuantizacion original (0.086). La velocidad se logra mediante decodificacion especulativa MTP (la propia cabeza draft de Qwen4 propone varios tokens que el modelo principal verifica en una pasada), n-gram drafting, KV cache de 8 bits y kernels optimizados para GB10. El resultado es un modelo con perplejidad de 4.716 sobre un corpus de 261K tokens, frente a 4.712 de la referencia de 16 bits, con un 95,6% de coincidencia en el token top-1.
 
 ## Capacidades
 
-- Generación de texto y prosa en inglés con calidad cercana al modelo de referencia (perplejidad 4,716 frente a 4,712 del reference).
-- Generación de código: 12 de 12 tareas de programación superan sus tests unitarios a temperatura 0.
-- Tool calling / function calling: 4 de 4 llamadas correctas en las pruebas declaradas.
-- Razonamiento multi-paso y uso como agente, gracias a la ventana de contexto (longitud no especificada).
-- Capacidades multimodales: pipeline image-text-to-text, admite entrada de imagen y texto.
-- Modo sin censura: 0 de 8 rechazos en prompts límite que el Qwen original rechaza.
-- Servidor compatible con la API de OpenAI en `http://127.0.0.1:8000/v1` con nombre de modelo `qwen4-35b-a3b-uncensored`.
-- Soporte multiusuario: hasta 6 usuarios concurrentes con 228 tok/s agregados.
-- No se declaran capacidades de audio ni modo thinking explícito.
+- Generacion de texto en ingles con calidad cercana al modelo de referencia de 16 bits (perplejidad 4.716 vs 4.712).
+- Generacion de codigo: pasa 12/12 tareas de programacion con tests unitarios a temperatura 0.
+- Tool calling / function calling: 4/4 llamadas correctas en las pruebas funcionales del autor.
+- Razonamiento multi-paso y soporte de agentes (implicito en el soporte de tools y en la arquitectura del modelo base).
+- Capacidades multimodales: pipeline image-text-to-text, acepta imagenes como entrada.
+- Modo "uncensored": 0/8 rechazos en prompts borderline que el Qwen original rechaza.
+- Multilingue: limitado a ingles segun la model card.
+- Decodificacion especulativa integrada (MTP + n-gram drafting) para acelerar la generacion.
+- Servidor compatible con OpenAI, lo que permite usar clientes y SDKs estandar.
 
 ## Casos de uso
 
-- Asistencia de código en local: el modelo genera código que supera tests unitarios en el 100% de las pruebas declaradas, con 112 tok/s en código, lo que permite integrarlo en un flujo de edición y verificación sin salir de la máquina.
-- Atención al cliente automatizada: el servidor compatible con OpenAI permite conectar frameworks existentes; el soporte multiusuario (hasta 6 concurrentes) lo hace viable para equipos pequeños.
-- Procesamiento de documentos con imagen: al ser image-text-to-text, puede extraer información de capturas, diagramas o documentos escaneados y responder sobre ellos.
-- Agentes autónomos con tool calling: las 4 de 4 llamadas correctas y la decodificación especulativa reducen la latencia en bucles de razonamiento multi-paso.
-- Investigación sobre alineación y seguridad: la variante abliterated permite estudiar comportamientos sin rechazos en entornos controlados, comparando con el modelo original.
-- Generación de contenido creativo sin restricciones: útil para escritura de ficción o guiones donde el modelo base rechazaría ciertos temas.
-- Despliegue en hardware de borde: un único DGX Spark (GB10, 128 GB de memoria unificada) sirve el modelo con ~70 GB de memoria libre en ejecución, sin necesidad de clúster.
+- Generacion de codigo en produccion: con 112 tok/s en tareas de codigo y 12/12 tests unitarios superados, el modelo es adecuado para autocompletado, generacion de funciones y refactorizacion en pipelines de CI/CD, integrándose via API OpenAI-compatible en herramientas como Continue o Aider.
+- Asistente local sin censura para investigacion: investigadores que necesitan explorar respuestas sin rechazos en dominios sensibles (seguridad, contenido para adultos, analisis de sesgos) pueden desplegarlo en una DGX Spark sin depender de APIs externas.
+- Procesamiento de documentos largos: con 96 tok/s tras un documento de 8K tokens, es viable para resumen y extraccion de informacion de informes tecnicos, contratos o papers, manteniendo el contexto en memoria.
+- Atencion al cliente automatizada en ingles: el soporte de tool calling permite integrar el modelo con CRM y bases de conocimiento, gestionando conversaciones multi-turno con contexto extenso.
+- Analisis de imagenes con texto: al ser image-text-to-text, puede describir capturas de pantalla, diagramas tecnicos o documentos escaneados, combinando vision y generacion de texto en una sola pasada.
+- Despliegue multi-usuario en equipo pequeno: con 189 tok/s agregados para 4 usuarios y 228 tok/s para 6, una unica DGX Spark puede servir a un equipo de desarrollo o investigacion con latencias aceptables.
+- Prototipado de agentes autonomos: la combinacion de tool calling, razonamiento multi-paso y API compatible con OpenAI permite construir agentes que ejecuten tareas de varios pasos (busqueda, calculo, escritura de codigo) en local.
 
 ## Benchmarks y rendimiento
 
-Datos declarados en la model card (no verificados de forma independiente):
+Rendimiento de decodificacion medido por el autor (temperature 0, respuestas de 768 tokens, `tools/speedbench.py`, una DGX Spark):
 
-| Métrica | Este repo | Fastest build | llama.cpp Q8_0 |
+| Metrica | Codigo | Prosa | Tras documento de 8K tokens |
 |---|---:|---:|---:|
-| Tokens/s en código (1 usuario) | 112 | 138 | ~50 |
-| Tokens/s en prosa (1 usuario) | 96 | 115 | ~50 |
-| Tokens/s tras documento de 8K | 96 | 121 | no disponible |
-| Tokens/s total con 4 usuarios | 189 | no disponible | no disponible |
-| Tokens/s total con 6 usuarios | 228 | no disponible | no disponible |
-| Perplejidad (corpus 261K tokens) | 4,716 | 4,759 / 4,794 | no disponible |
-| KL medio vs referencia 16-bit | 0,0136 | 0,0415 / 0,0657 | no disponible |
-| Coincidencia top-1 | 95,6% | 92,1% / 90,2% | no disponible |
+| Esta build, 1 usuario | 112 tok/s | 96 tok/s | 96 tok/s |
+| Esta build, total con 4 usuarios | 189 tok/s | - | - |
+| Esta build, total con 6 usuarios | 228 tok/s | - | - |
+| Build "Fastest", 1 usuario | 138 tok/s | 115 tok/s | 121 tok/s |
+| llama.cpp Q8_0 (mismo modelo), 1 usuario | ~50 tok/s | ~50 tok/s | - |
 
-Pruebas funcionales a temperatura 0: 12/12 tareas de código, 4/4 tool calls, 0/8 rechazos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Calidad (corpus de 261K tokens, `infernix-perplexity`):
+
+| Build | Perplejidad | KL medio | Coincidencia top-1 |
+|---|---:|---:|---:|
+| Referencia (expertos NVFP4, resto 16-bit, KV 16-bit) | 4.712 | - | - |
+| NVFP4 bit-exacto + KV 8-bit (suelo) | 4.713 | 0.0112 | 96.1% |
+| Esta build (Fast + High Quality) | 4.716 | 0.0136 | 95.6% |
+| Build "Fastest", A4=0 | 4.759 | 0.0415 | 92.1% |
+| Build "Fastest", A4=1 | 4.794 | 0.0657 | 90.2% |
+
+Pruebas funcionales a temperatura 0: 12/12 tareas de codigo con tests unitarios superados, 4/4 tool calls correctas, 0/8 rechazos en prompts borderline.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: DGX Spark u otra máquina GB10 (ASUS Ascent GX10, Dell Pro Max GB10) con DGX OS / Ubuntu 24.04 y driver CUDA 13.0 o superior.
-- Memoria: ~70 GB libres durante la ejecución (memoria unificada del GB10, 128 GB totales).
-- Disco: ~49 GB libres; la descarga son 44 GB.
-- No cabe en GPU de consumo convencional (RTX 4090, etc.): el motor está compilado para GB10 y el modelo en BF16 original requiere 114 GB.
-- Despliegue: exclusivamente mediante el motor Infernix incluido (scripts `install.sh` y `serve.sh`), con Docker y el usuario en el grupo `docker`. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Instalación: ~20 minutos de compilación del motor en Docker; arranque del servidor en 1-3 minutos.
-- Latencia y throughput: 112 tok/s en código y 96 tok/s en prosa con un usuario; 228 tok/s agregados con 6 usuarios.
+- VRAM/memoria: ~70 GB de memoria libre durante la ejecucion (la DGX Spark GB10 comparte memoria unificada; no es VRAM dedicada al uso).
+- Disco: ~49 GB libres para la descarga y el despliegue (el repo pesa 43,6 GB).
+- GPU: exclusivamente NVIDIA DGX Spark o maquinas GB10 (ASUS Ascent GX10, Dell Pro Max GB10). No es compatible con GPUs consumer convencionales (RTX 4090, etc.) ni con A100/H100 en su forma actual, ya que el motor Infernix esta compilado para GB10.
+- No cabe en GPUs consumer estandar: los 35B parametros y el formato propietario del motor lo limitan al hardware GB10.
+- Despliegue: motor Infernix en Docker (instalacion via `./install.sh`, sin sudo), servidor compatible con OpenAI en `http://127.0.0.1:8000/v1`. No soporta vLLM, llama.cpp, Ollama ni TGI en esta build.
+- Latencia y throughput: 112 tok/s en codigo (1 usuario), 96 tok/s en prosa, 189 tok/s agregados con 4 usuarios, 228 tok/s con 6 usuarios. Tiempo de arranque del servidor: ~1-3 minutos. Instalacion inicial: ~20 minutos (build del motor en Docker).
+- Requisitos de software: CUDA 13.0+, DGX OS / Ubuntu 24.04, usuario en el grupo `docker`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| Este repo (Qwen4-35B-A3B Uncensored NVFP4) | 35B | 3B | no disponible | Apache 2.0 | Solo GB10 / Infernix |
-| Qwen4-35B-A3B Uncensored (BF16 original) | 35B | 3B | no disponible | Apache 2.0 | Cualquier GPU con 114 GB+ |
-| Qwen4-35B-A3B Uncensored Q8_0 (llama.cpp) | 35B | 3B | no disponible | Apache 2.0 | Amplio (llama.cpp) |
-| Build "Fastest" del mismo autor | 35B | 3B | no disponible | Apache 2.0 | Solo GB10 / Infernix |
+| Modelo | Parametros | Activos | Contexto | Velocidad (1 usuario) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Esta build (Qwen4-35B-A3B Uncensored Fast+HighQuality) | 35B | 3B | no disponible | 112 tok/s (codigo) | Apache 2.0 | Solo GB10 / DGX Spark |
+| Build "Fastest" (mismo autor) | 35B | 3B | no disponible | 138 tok/s (codigo) | Apache 2.0 | Solo GB10 / DGX Spark |
+| llama.cpp Q8_0 del mismo modelo | 35B | 3B | no disponible | ~50 tok/s | Apache 2.0 | Multiples GPUs (GGUF) |
+| Qwen4-35B-A3B original (BF16) | 35B | 3B | no disponible | no disponible (114 GB de pesos) | Apache 2.0 | Multiples GPUs de datacenter |
 
-La comparativa se limita al ecosistema del propio modelo base, ya que la información proporcionada no incluye alternativas de otros fabricantes con especificaciones verificables.
+La comparativa se limita a variantes del mismo modelo base, ya que la informacion proporcionada no incluye datos de modelos alternativos de otros desarrolladores. La ventaja principal de esta build frente a llama.cpp Q8_0 es la velocidad (2,2x superior) manteniendo calidad practicamente identica. Frente a la build "Fastest", sacrifica un 19% de velocidad a cambio de una perplejidad menor (4.716 vs 4.759-4.794) y mayor coincidencia top-1 (95,6% vs 92,1-90,2%).
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: elimina los rechazos ante prompts sensibles, lo que puede producir contenido inapropiado, dañino o ilegal. No apto para aplicaciones orientadas al público sin filtros adicionales.
-- Solo inglés declarado; el rendimiento en castellano no está garantizado ni evaluado.
-- Longitud de contexto no especificada en la información disponible.
-- Riesgo de alucinación inherente a los modelos de lenguaje; la cuantización a 4 bits en expertos introduce una deriva adicional (KL 0,0136 frente a la referencia de 16 bits, 95,6% de coincidencia top-1).
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base uncensored puede conllevar riesgos legales y reputacionales según el contexto de uso.
-- Dependencia total de hardware GB10 y del motor Infernix: no es portable a otras GPU ni a stacks estándar como vLLM o llama.cpp.
-- Artefacto con cero descargas y cero likes; sin validación comunitaria ni mantenimiento garantizado.
-- La model card está truncada en la información proporcionada; pueden existir detalles adicionales no recogidos aquí.
+- Modelo "uncensored" (abliterated): se han eliminado los rechazos en 26 capas de expertos, lo que implica que puede generar contenido que el Qwen original rechazaria. No es adecuado para aplicaciones que requieran filtros de seguridad estrictos sin capas de moderacion adicionales.
+- Solo soporta ingles segun la model card; el rendimiento en otros idiomas no esta documentado y probablemente sea deficiente.
+- La longitud maxima de contexto no se especifica en la informacion disponible; solo se documenta el rendimiento tras un documento de 8K tokens.
+- Hardware extremadamente restrictivo: solo funciona en DGX Spark / GB10 con CUDA 13.0+. No es desplegable en GPUs consumer ni en clouds estandar sin ese hardware.
+- Formato de pesos propietario del motor Infernix: no es portable a vLLM, llama.cpp, Ollama o TGI, lo que limita la integracion en infraestructuras existentes.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; la cuantizacion a 4/8 bits introduce una deriva adicional (KL medio 0.0136, 95,6% de coincidencia top-1 frente a la referencia de 16 bits), aunque el autor la califica de no medible en la practica.
+- La licencia Apache 2.0 permite uso comercial, pero el caracter "uncensored" puede conllevar riesgos legales o reputacionales segun la jurisdiccion y el caso de uso.
+- Requiere ~70 GB de memoria libre durante la ejecucion, lo que deja poco margen para otros procesos en la misma maquina.
+- El modelo tiene solo 89 descargas y 2 likes en el momento de la ficha; es un artefacto reciente con validacion comunitaria limitada.
+- La build depende de un unico autor (rororova) y de un motor propietario (Infernix); no hay garantias de soporte a largo plazo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rororova/DGX-Spark-Qwen4-35B-A3B-Uncensored-Fast-HighQuality
 - Build "Fastest": https://huggingface.co/rororova/DGX-Spark-Qwen4-35B-A3B-Uncensored-Fastest
-- Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Release previo del mismo autor (Qwen3.8 DGX): https://huggingface.co/rororova/DGX-Qwen3.8-Flash-Next-NVFP4-Q8-HighSpeed-Inference
+- Modelo base (uncensored): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Release previa del mismo autor (Qwen3.8 DGX): https://huggingface.co/rororova/DGX-Qwen3.8-Flash-Next-NVFP4-Q8-HighSpeed-Inference

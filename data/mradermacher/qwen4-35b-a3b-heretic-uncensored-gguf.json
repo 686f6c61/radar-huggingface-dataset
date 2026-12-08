@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 4395,
+  "downloads_30d": 10978,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
@@ -49,11 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "r/LocalLLaMA on Reddit: Qwen4-35B-A3B-Uncensored: abliterated with ...",
-      "url": "http://go/v1/AY_5C4Qq_j3daxPTCAF1bi1qTZlnIRdN1RsGsx5DgkP6QGJUijCxONe3LqISzvdBhNGhq2tvrB0-hYP2yE3nLuFSLYulzYJckSsTqvmextoe23SeM-4akOnQMjUDcnByQiYuwGRwu4mY2WAj0zJSHu-UbymouygulEp6OtCYdCiYGdLagbO0odoc3wiVJppostC8RefZaQlmpXouY8tBmsKMk_DRJF3rvKfuuyrTuqPw5dKMn41dxQ8phb1pCSN5Lx7LYvT6JS4Dk6UoTxqMLpzCrYae5QM",
-      "snippet": "Heretic 2.1.0, magnitude-preserving orthogonal ablation · 34 projection tensors changed, vision and MTP weights kept"
-    }
-  ]
+  "sources": []
 }

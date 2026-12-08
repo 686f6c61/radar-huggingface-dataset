@@ -2,98 +2,91 @@
 
 ## Resumen
 
-Lucent es un modelo publicado por el usuario KirkAis en Hugging Face bajo licencia MIT. La informacion disponible es extremadamente limitada: la model card no incluye descripcion funcional, arquitectura, datos de entrenamiento ni resultados de evaluacion. El repositorio ocupa 0,2 GB y las etiquetas declaradas son safetensors, unsloth, ollama, jan, huggingface y el idioma ingles, lo que sugiere un modelo orientado a inferencia local y probablemente derivado de un ajuste fino realizado con Unsloth.
+Lucent 5.0 es un modelo de lenguaje especializado en ingeniería de cliente de Minecraft y desarrollo de mods, publicado por KirkAI bajo el identificador `KirkAis/Lucent`. Según su model card, se presenta como un modelo denso de 72,7 mil millones de parámetros orientado a generación de código para ecosistemas Forge 1.8.9, Fabric y NeoForge, con énfasis en modificación de bytecode (Mixin), redes de paquetes, renderizado y simulación de anticheats. El repositorio declara licencia Apache 2.0 y soporte únicamente de inglés.
 
-El modelo no registra descargas ni interacciones en el momento de la consulta, y su fecha de creacion figura como 2026-09-30, posterior a la fecha habitual de publicacion, lo que apunta a un artefacto reciente, experimental o de escasa difusion. No se ha podido localizar documentacion tecnica adicional en la busqueda web: los resultados devueltos corresponden a empresas y productos homonimos (plataformas de publicidad, gestion de riesgos y consultoria de IA) sin relacion con este repositorio.
+Existe, sin embargo, una discrepancia crítica entre la documentación y los datos reales del repositorio: los pesos en formato safetensors suman 14.770.033.664 parámetros (unos 14,8 B), no los 72,7 B que afirma la model card. El tamaño del repositorio (92,6 GB) tampoco es coherente con un modelo denso de 14,8 B en BF16 (que ocuparía aproximadamente 30 GB), lo que sugiere pesos en mayor precisión, múltiples formatos o artefactos adicionales. Cualquier evaluación debe partir de esta inconsistencia.
 
-Por todo ello, esta ficha debe interpretarse como un inventario de lo verificable y no como una evaluacion de capacidades. Cualquier uso en produccion exige una validacion directa del autor del modelo o la inspeccion de los pesos del repositorio.
+El modelo deriva de la familia Qwen2 según los tags de Hugging Face y se distribuye en safetensors y GGUF, con soporte declarado para transformers, text-generation-inference y endpoints compatibles. Su relevancia es de nicho: no compite en capacidades generales, sino que apunta a un dominio muy concreto (modding de Minecraft) donde la mayoría de modelos generalistas rinden de forma superficial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la documentacion; la etiqueta "ollama" sugiere compatibilidad con formatos GGUF, sin confirmar |
-| Idiomas soportados | ingles (segun la model card) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (etiqueta declarada); posible presencia de adaptadores o pesos cuantizados, no confirmado |
-| Tamano del repositorio | 0,2 GB |
-| Pipeline declarado | no disponible |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
-| Fecha de creacion | 2026-09-30 |
+| Arquitectura | Transformer decoder-only denso (causal LM), familia Qwen2 según tags |
+| Parámetros totales | 14.770.033.664 según safetensors; la model card declara 72,7 B (discrepancia no resuelta) |
+| Parámetros activos | no disponible (no es MoE según la documentación) |
+| Longitud de contexto | 32.768–131.072 tokens según model card; entrenado con secuencias de 8.192 |
+| Tipos de cuantización | BF16/FP16 nativo, QLoRA 4-bit, GGUF Q4_K_M, Q5_K_M, Q8_0 |
+| Idiomas soportados | inglés |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La presencia de la etiqueta "unsloth" indica que el entrenamiento o el ajuste fino se realizo con la libreria Unsloth, especializada en fine-tuning eficiente de transformers mediante LoRA y QLoRA, pero no permite deducir la familia base, el numero de capas, el mecanismo de atencion ni si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida.
+La model card describe un transformer decoder-only denso con arquitectura causal-LM, sin mezcla de expertos ni mecanismos híbridos. Los tags de Hugging Face lo vinculan a Qwen2, lo que apunta a un ajuste fino sobre una base de esa familia, presumiblemente con Unsloth (aparece en los tags). No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO; toda esa información figura como no disponible.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del corpus, la existencia de fases de ajuste por preferencias (RLHF, DPO) ni innovaciones tecnicas concretas. El tamano del repositorio (0,2 GB) es compatible tanto con pesos en precision de 16 bits de un modelo de aproximadamente 100 millones de parametros como con adaptadores LoRA de un modelo de mayor tamano; no es posible determinar cual de los dos escenarios aplica sin inspeccionar los ficheros.
+La innovación declarada no es arquitectónica sino de proceso: un "protocolo de análisis en 8 etapas" (reconocimiento, hipótesis, decisión, construcción, informe de pruebas, autoevaluación) y un sistema de etiquetado de afirmaciones en VERIFIED, REASONED y UNVERIFIED, junto con la promesa de eliminar placeholders y ruido de descompilación. Se trata de convenciones de prompting y estilo de salida, no de cambios en el modelo. La model card también menciona parámetros de inferencia recomendados: temperatura 0.3, top_p 0.9 y máximo 1.024 tokens nuevos.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay confirmacion de soporte de tool calling ni de function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- El unico idioma declarado es el ingles; no se ha documentado soporte multilingue adicional.
-- No se ha documentado modo de razonamiento explicito (thinking mode), vision, audio ni ninguna otra modalidad.
-- Las etiquetas "ollama" y "jan" apuntan a una posible orientacion a ejecucion local mediante clientes de escritorio, sin que exista confirmacion tecnica en la model card.
+- Generación de código Java para mods de Minecraft en Forge 1.8.9 (MCP/Searge) y Fabric/NeoForge 1.20–1.21+ (Mojang mappings, Yarn).
+- Autoría de Mixins de SpongePowered, Access Wideners y CoreMods de Forge.
+- Razonamiento sobre pipelines de paquetes, canales Netty, contadores de transacción y predicción de estado cliente-servidor.
+- Cálculo de rotaciones silenciosas, stepping de sensibilidad GCD del ratón y movimiento vectorial.
+- Renderizado: shaders GLSL, MSDF para fuentes y APIs de dibujo modernas (`DrawContext`, `RenderSystem`).
+- Formato conversacional con etiquetas de chat tipo ChatML (`im_start`/`im_end`).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible como característica formal; el "protocolo de 8 etapas" es una convención de respuesta.
+- Capacidades multilingües: solo inglés declarado.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer el tamano, la arquitectura, el contexto y las capacidades reales del modelo. Cualquier escenario que se enunciara aqui seria especulativo. Como referencia de proceso, la evaluacion previa a un uso en produccion deberia cubrir al menos:
-
-- Verificacion de los ficheros del repositorio: comprobar si contiene pesos completos o adaptadores LoRA, y en que precision.
-- Identificacion de la familia base: revisar `config.json` para determinar arquitectura, numero de parametros y longitud de contexto maxima.
-- Prueba de generacion de texto en ingles: medir coherencia, longitud maxima estable y degradacion con contextos largos.
-- Prueba de instrucciones: comprobar si el modelo respeta formato de chat y system prompt, o si es un modelo base sin ajuste por instrucciones.
-- Prueba de codigo y matematicas: verificar si produce codigo ejecutable o calculos correctos antes de contemplar cualquier uso tecnico.
-- Prueba de cuantizacion: validar la perdida de calidad al convertir a GGUF en distintos niveles (Q8, Q5, Q4) si se pretende desplegar en local.
-- Medicion de latencia y consumo de memoria en el hardware objetivo antes de dimensionar cualquier servicio.
+- Desarrollo de mods para Fabric 1.21: el modelo puede generar Mixins completos con `@Inject` y `@Redirect`, además de Access Wideners, partiendo de la API de Mojang mappings. Adecuado por su entrenamiento declarado en esas versiones y mappings.
+- Migración de código de Forge 1.8.9 a NeoForge moderno: traducción de símbolos MCP (`EntityPlayerSP`, `C03PacketPlayer`) a equivalentes Mojang (`LocalPlayer`, `ServerboundMovePlayerPacket`) y adaptación de APIs de renderizado.
+- Ingeniería de módulos de cliente (AutoSprint, rotaciones, movimiento): generación de módulos que cumplen sistemas de anotaciones propios (`@RegisterModule`) y lógica de stepping de sensibilidad.
+- Depuración de pipelines de paquetes: análisis de flujos inbound/outbound, contadores de transacción y desincronizaciones cliente-servidor, con código de diagnóstico completo en lugar de stubs.
+- Autoría de shaders y pipelines de renderizado: generación de GLSL de post-proceso y código de fuentes MSDF para interfaces de cliente.
+- Asistencia en entornos de estudio de anticheats: simulación y razonamiento sobre detección de rotaciones y movimiento, útil para investigación defensiva y pruebas de robustez.
+- Generación de código Java 21 con Gradle para proyectos de modding: el modelo declara fluidez en toolchains modernos y Java 8 legacy, lo que permite scaffolding de proyectos completos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. Depende enteramente del numero de parametros y del tipo de fichero incluido en el repositorio (pesos completos o adaptadores).
-- GPU recomendadas: no disponible por la misma razon.
-- Encaje en GPU de consumo: no confirmado. El tamano del repositorio (0,2 GB) es reducido y, si correspondiera a pesos completos, cabria con holgura en cualquier GPU de consumo e incluso en CPU; si se tratara de adaptadores LoRA, el modelo base asociado determinaria los requisitos reales.
-- Opciones de despliegue: las etiquetas del repositorio mencionan Ollama y Jan, lo que sugiere compatibilidad con estos clientes, aunque no esta verificado. vLLM, llama.cpp, TGI u otros servidores no aparecen mencionados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: para los 14,77 B reales en BF16, unos 30 GB; en GGUF Q4_K_M, aproximadamente 9–10 GB; en Q8_0, unos 16 GB. Si los pesos reales fueran de 72,7 B, las cifras se multiplicarían por cinco (unos 145 GB en BF16).
+- GPU recomendadas: A100 40/80 GB o H100 para BF16; RTX 4090 (24 GB) para cuantizaciones Q4/Q5; RTX 3090 o 4080 para Q4_K_M.
+- Compatibilidad con GPU de consumo: sí en cuantización Q4_K_M para el tamaño safetensors declarado; improbable para un modelo de 72,7 B incluso en 4 bits.
+- Despliegue: transformers, text-generation-inference, endpoints compatibles, llama.cpp/Ollama (la model card indica `ollama run hf.co/KirkAis/Lucent`) y vLLM como opción habitual para safetensors.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer el numero de parametros ni la familia base no es posible identificar modelos comparables de forma fundamentada. Establecer comparaciones con modelos de la categoria de 100-500 millones de parametros (por ejemplo, familias pequenas orientadas a ejecucion local) seria especulativo y podria inducir a error.
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KirkAis/Lucent | 14,77 B reales (declara 72,7 B) | 32K–128K declarado | Modding de Minecraft, cliente y anticheat | Apache 2.0 | Hugging Face, safetensors y GGUF |
+| Qwen2.5-Coder-14B | 14,7 B | 128K | Código general | Apache 2.0 | Hugging Face |
+| DeepSeek-Coder-V2-Lite | 16 B (2,4 B activos, MoE) | 128K | Código general | DeepSeek License | Hugging Face |
+| Codestral 22B | 22 B | 32K | Código general | MNPL (no comercial) | Hugging Face |
 
-| Criterio | Lucent | Alternativas comparables |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Longitud de contexto | no disponible | no disponible |
-| Rendimiento en benchmarks | no disponible | no disponible |
-| Licencia | MIT | no disponible |
-| Disponibilidad | Hugging Face, 0 descargas | no disponible |
+La comparación es aproximada: no hay benchmarks publicados de Lucent que permitan contrastar calidad. Frente a los modelos de código generalistas, Lucent ofrece presuntamente mayor profundidad en un dominio estrecho, a costa de menor cobertura y de un inglés exclusivo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card descriptiva, ficha de entrenamiento ni evaluacion publicada.
-- Riesgo elevado de alucinacion no cuantificado: al desconocerse el corpus de entrenamiento y el proceso de ajuste, no puede estimarse la fiabilidad factual.
-- Idiomas: solo se declara ingles. El uso en castellano no esta soportado ni verificado.
-- Longitud de contexto desconocida: no puede garantizarse un comportamiento correcto en conversaciones largas o documentos extensos.
-- Sesgos: no evaluados. No existen analisis de sesgo, toxicidad ni seguridad.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. Es la licencia mas permisiva posible, pero no exime de validar el origen de los datos de entrenamiento ni posibles reclamaciones de terceros sobre el modelo base si existiera.
-- Trazabilidad: cero descargas y cero interacciones reducen la probabilidad de que el modelo haya sido revisado por terceros.
-- Produccion: no se recomienda su uso en entornos productivos sin una evaluacion propia completa y sin confirmar la procedencia del modelo base.
+- Discrepancia grave entre parámetros declarados (72,7 B) y reales en safetensors (14,77 B); no debe asumirse ninguno de los dos sin verificar los pesos.
+- El tamaño del repositorio (92,6 GB) no cuadra con un modelo de 14,77 B en BF16, lo que indica artefactos adicionales o pesos en otra precisión; conviene auditar antes de desplegar.
+- Solo inglés: inadecuado para documentación o conversación en castellano.
+- Dominio muy restringido: el rendimiento en tareas generales de código o razonamiento no está documentado y probablemente sea inferior al de modelos generalistas del mismo tamaño.
+- Riesgo de alucinación en APIs y símbolos de Minecraft: aunque la model card promete etiquetado VERIFIED/REASONED/UNVERIFIED, no hay evidencia independiente de que se cumpla.
+- Sin benchmarks publicados: no hay base objetiva para comparar calidad.
+- Uso comercial permitido por Apache 2.0, pero la responsabilidad sobre el código generado (incluido el relacionado con anticheats) recae en el usuario.
+- El contenido sobre evasión de anticheats puede tener implicaciones legales o de términos de servicio según el uso; la model card no ofrece advertencias al respecto.
+- Las afirmaciones de la model card sobre "cero placeholders" y "cero ofuscación" son promesas del autor, no garantías verificadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KirkAis/Lucent
-- Resultados de busqueda web revisados y descartados por no estar relacionados con este modelo:
-  - https://models.dev/ (base de datos de modelos de IA, sin ficha de Lucent)
-  - https://uselucent.com/ (plataforma de publicidad con IA, entidad distinta)
-  - https://get-lucent.ai/ (plataforma de gestion de riesgos con IA, entidad distinta)
-  - https://lucent-ai.net/ (consultoria de IA, entidad distinta)
-  - https://www.scriptbyai.com/ai-model-release-calendar/ (calendario de lanzamientos, sin entrada para este modelo)
-- No se han encontrado papers, blogs tecnicos, repositorios de codigo ni demos asociados a este modelo.
+- Hugging Face: https://huggingface.co/KirkAis/Lucent
+- Sitio del autor: https://ai.kirkclient.com
+- Imagen del modelo: https://iili.io/CxhPxMG.jpg

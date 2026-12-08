@@ -2,104 +2,96 @@
 
 ## Resumen
 
-Feraoun-36M es un modelo visión-encoder-decoder de 36,3 millones de parámetros desarrollado por el usuario agbalu, diseñado específicamente para el reconocimiento óptico de caracteres (OCR) de texto impreso en cabilio (taqbaylit, código ISO `kab`), una lengua bereber de Argelia escrita tanto en ortografía latina como en neo-tifinag. El modelo resuelve un problema concreto: el registro escrito cabilio está en papel (novelas, gramáticas, publicaciones periódicas y escaneos de archivo) y ningún sistema OCR había sido entrenado para esta lengua, de modo que los motores de propósito general tienden a eliminar o normalizar las consonantes enfáticas `ḍ ḥ ṛ ṣ ṭ ẓ`, cuya grafía es una letra base más un punto inferior y cuya pérdida altera la palabra.
+Feraoun-36M es un modelo de visión-encoder-decoder de 36,3 millones de parámetros desarrollado por el usuario agbalu para el reconocimiento óptico de caracteres (OCR) de texto impreso en cabilio (taqbaylit, código ISO `kab`), una lengua amazigh de Argelia. El modelo transcribe imágenes de líneas de texto a caracteres en dos sistemas de escritura dentro de un mismo modelo: latino cabilio (con consonantes enfáticas de punto subscrito como ḍ, ḥ, ṛ, ṣ, ṭ, ẓ) y neo-tifinagh.
 
-La arquitectura es un encoder-decoder visual con código de modelado propio alojado en el repositorio, lo que exige `trust_remote_code=True` para cargarlo. El modelo procesa líneas de texto escaladas a 52 píxeles de altura útil sobre un lienzo de 64 × 512 y devuelve la transcripción sin que el usuario deba indicar si la entrada está en latín o en tifinag. Su relevancia actual radica en que cubre una lengua de bajos recursos con un modelo pequeño, desplegable en hardware modesto y con licencia Apache 2.0.
+El problema que resuelve es concreto: los sistemas OCR multilingües convencionales omiten o confunden sistemáticamente los caracteres enfáticos del cabilio, lo que degrada la digitalización de libros, prensa y documentos de archivo. Feraoun-36M se entrenó específicamente sobre tipografía sintética degradada para robustecer la transcripción frente a artefactos de escaneo reales.
 
-El modelo declara métricas sobre 1.000 líneas reservadas renderizadas con tipografías no vistas durante el entrenamiento: 2,85 % de tasa de error de carácter, 13,20 % de tasa de error de palabra y 70,20 % de coincidencia exacta de línea. Estas cifras, declaradas por el autor y no verificadas de forma independiente, sitúan al modelo como una herramienta práctica para digitalización de corpus cabilios impresos.
+Arquitectura TrOCR-small (encoder DeiT de 12 capas más decoder Transformer de 6 capas), vocabulario a nivel de carácter de 171 tokens y licencia Apache 2.0. Con 36 millones de parámetros y un repositorio de 0,1 GB, es un modelo ligero pensado para ejecutarse en CPU o GPU de consumo dentro de pipelines de digitalización documental.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-encoder-decoder (transformer), código de modelado propio en el repositorio |
-| Parametros totales | 36.390.144 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; entrada de imagen de 64 × 512 px con 52 px de altura útil de texto |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | cabilio (`kab`), en ortografía latina y neo-tifinag |
+| Arquitectura | Vision-Encoder-Decoder (TrOCR-small): encoder DeiT + decoder Transformer |
+| Parámetros totales | 36.291.840 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens posicionales máximos (embedding sinusoidal) |
+| Tipos de cuantización | no disponible (pesos safetensors en precisión original; no se documentan variantes GGUF/ONNX) |
+| Idiomas soportados | cabilio (`kab`), en escritura latina y neo-tifinagh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (con `custom_code`, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder-decoder visión-texto de 36,3 M de parámetros. El codificador procesa la imagen de la línea de texto renderizada en un lienzo de 64 × 512 píxeles, con la altura útil del texto normalizada a 52 píxeles, y el decodificador genera la secuencia de caracteres. La arquitectura no corresponde a ninguna de las incluidas en la librería `transformers`, por lo que el código de modelado viaja dentro del repositorio y requiere `trust_remote_code=True`. El modelo expone métodos propios como `transcribe`, `transcribe_page` y `prepare_line_image`, que realizan el preprocesado y la decodificación de forma integrada.
+El modelo sigue el esquema TrOCR-small: un encoder visual DeiT de 12 capas con dimensión oculta 384 y parches de 16×16 sobre una entrada de 384×384 píxeles, inicializado desde `microsoft/trocr-small-stage1`, acoplado a un decoder de texto de 6 capas Transformer con 6 cabezas de atención y FFN de 1.536 unidades con activación GELU. La cabeza de salida es una proyección lineal no atada de 171×384. El vocabulario es a nivel de carácter (171 tokens: latino, caracteres con punto subscrito, acentos, dígitos, puntuación y 31 caracteres tifinagh), una decisión deliberada para evitar que el decoder complete palabras inventadas sobre formas de letra rotas o de bajo contraste.
 
-El entrenamiento se realizó sobre un prefijo de 80.000 frases del corpus `agbalu/AGBALU-Text`, con renderizados en las familias tipográficas DejaVu, FreeFont, Liberation y Noto. La evaluación se hizo con tipografías nunca vistas (Times New Roman, Times, Arial, Helvetica, Georgia, Baskerville, Courier New y Didot), lo que convierte los resultados en una medida de generalización entre formas de letra y no de memorización. El autor menciona además el uso de la partición de test de `agbalu/KabTifinagh` para la evaluación en neo-tifinag. No se detalla en la información disponible la composición completa del dataset, el número total de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO.
+El entrenamiento se realizó sobre 80.000 líneas renderizadas sintéticamente (50% latino cabilio, 50% neo-tifinagh) con tipografías de código abierto (DejaVu, FreeFont, Liberation, Noto, Noto Sans Tifinagh), aplicando un pipeline de degradación realista: rotación y sesgo de ±2°, desenfoque por desenfoque de foco, grano de sensor, sangrado de tinta, variación de contraste de fotocopia, fondo de papel envejecido y sombras por transparencia. El texto latino proviene de AƔBALU-Text v1 (CC-BY-2.0) y el tifinagh de `agbalu/KabTifinagh`. Receta: AdamW con lr pico 1,5e-4 y weight decay 0,01, batch de 32 líneas, warmup del 5%, decaimiento coseno hasta el 5% del lr pico, clipping de norma 1,0 y 3 épocas; el checkpoint final se seleccionó en el paso 6.500 según el CER de validación.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso línea a línea en cabilio, tanto en ortografía latina como en neo-tifinag, sin necesidad de indicar al modelo la escritura de entrada.
-- Preservación posicional de las consonantes enfáticas con punto inferior (`ḍ ḥ ṛ ṣ ṭ ẓ`), con un F1 posicional de 0,8538 sobre 1.355 glifos de referencia.
-- Transcripción de páginas completas mediante `transcribe_page`, que devuelve una línea de texto por cada banda de texto detectada.
-- Preprocesado integrado de la imagen de entrada (escalado a 52 px de altura útil) a través de `prepare_line_image` y segmentación de página mediante `segment_page_in...` (nombre truncado en la información disponible).
-- Inferencia sin dependencias pesadas: solo requiere `transformers`, `torch`, `pillow` y `numpy`.
-- No se declaran capacidades de tool calling, razonamiento multi-paso, agentes, visión general, audio ni modo de pensamiento.
+- Transcripción OCR de líneas de texto impreso en cabilio latino, incluyendo consonantes enfáticas con punto subscrito.
+- Transcripción de texto en neo-tifinagh (31 caracteres en el vocabulario) sin necesidad de indicar el script de forma explícita.
+- Procesamiento de páginas completas mediante el helper `transcribe_page()`, que segmenta líneas por perfiles de proyección horizontal.
+- Preprocesado integrado: escalado de líneas a 52 px de altura útil sobre un lienzo de 64×512.
+- Salida a nivel de carácter, lo que reduce la alucinación de palabras completas en texto degradado.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking.
 
 ## Casos de uso
 
-- Digitalización de novelas y obras literarias cabilias: el modelo transcribe líneas de texto impreso en latín cabilio con una tasa de error de carácter del 2,85 %, adecuada para generar texto base revisable en proyectos de corpus literario.
-- Recuperación de gramáticas y estudios lingüísticos: las gramáticas cabilias impresas contienen notación diacrítica crítica; el F1 posicional de 0,8538 en consonantes enfáticas permite preservar distinciones fonológicas que motores genéricos pierden.
-- Digitalización de publicaciones periódicas y prensa histórica: el procesamiento por bandas de `transcribe_page` permite extraer el texto de páginas escaneadas de una sola columna, generando una línea de salida por banda detectada.
-- Procesamiento de archivos escaneados en neo-tifinag: el modelo transcribe igualmente la escritura tifinag (CER del 1,64 % en la partición de evaluación dual), lo que sirve para digitalizar materiales en esa ortografía sin cambiar de modelo.
-- Construcción de corpus paralelos latín-tifinag: al leer ambas escrituras con el mismo modelo, se pueden alinear transcripciones de materiales bilingües o comparar ediciones en distintas ortografías.
-- Investigación en OCR de lenguas de bajos recursos: el modelo sirve como línea base reproducible (36 M de parámetros, licencia Apache 2.0, pesos safetensors) para experimentos de aumento de datos, cambio de tipografía o adaptación a otras lenguas bereberes.
-- Integración en pipelines de preservación digital: al requerir solo `transformers`, `torch`, `pillow` y `numpy`, puede incorporarse en flujos automatizados de digitalización sin infraestructura adicional.
+- Digitalización de libros cabilio impresos: el modelo transcribe líneas escaneadas de obras en latino cabilio con un CER del 2,85%, adecuado para generar corpus de texto reutilizables en investigación lingüística.
+- Recuperación de prensa histórica: periódicos y revistas argelinas en cabilio pueden procesarse página a página con `transcribe_page()` y revisión humana posterior, dado el 70,20% de coincidencia exacta de línea.
+- Creación de corpus paralelos latino-tifinagh: al manejar ambos scripts en un único modelo, permite transcribir ediciones bilingües sin cambiar de herramienta.
+- Preservación de patrimonio documental en archivos: el pipeline de degradación sintética (rotación, sangrado de tinta, papel envejecido) está pensado para escaneos de calidad irregular de documentos de archivo.
+- Indexación y búsqueda full-text de fondos documentales: la salida a nivel de carácter permite alimentar índices de búsqueda sobre colecciones digitalizadas que de otro modo serían inaccesibles.
+- Investigación en lenguas de bajos recursos: sirve como línea base reproducible para experimentos de OCR en amazigh, con receta de entrenamiento y datos sintéticos documentados.
+- Extracción de texto para TTS o traducción automática: el texto transcrito puede alimentar etapas posteriores de un pipeline de procesamiento lingüístico del cabilio.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente) sobre 1.000 líneas reservadas renderizadas con tipografías no vistas durante el entrenamiento:
+Resultados declarados por el autor (no verificados de forma independiente), sobre 1.000 líneas retenidas renderizadas con ocho tipografías no vistas en entrenamiento (Times New Roman, Times, Arial, Helvetica, Georgia, Baskerville, Courier New, Didot):
 
-| Metrica | Valor |
-|---|---|
-| Character error rate (CER) | 2,85 % |
-| Word error rate (WER) | 13,20 % |
-| Line exact match | 70,20 % |
-| F1 posicional de diacríticos | 0,8538 (precisión 0,8416 / exhaustividad 0,8664, sobre 1.355 glifos) |
+| Métrica | Cabilio latino (1.000 líneas) | Doble script: latino + neo-tifinagh (1.000 líneas) |
+|---|---|---|
+| Character error rate (CER) | 2,85% | 1,64% |
+| Word error rate (WER) | 13,20% | 7,12% |
+| Line exact match | 70,20% | 79,50% |
+| F1 posicional de diacríticos | 0,8538 (P: 0,8416 / R: 0,8664) | no disponible |
 
-Evaluación adicional sobre una segunda muestra de 1.000 líneas, la mitad en neo-tifinag procedente de la partición de test de `agbalu/KabTifinagh` (reparto 50/50 latín y neo-tifinag):
-
-| Metrica | Valor |
-|---|---|
-| Character error rate (CER) | 1,64 % |
-| Word error rate (WER) | 7,12 % |
-| Line exact match | 79,50 % |
-
-El autor advierte que estas cifras menores no representan un mejor resultado en la misma tarea: el tifinag no emplea puntos inferiores ni mayúsculas y sus líneas son más cortas, por lo que la mitad de esa muestra no puede producir las dos clases de error dominantes en la condición latina. La fila latina es la referencia principal. El 2,65 % de CER del registro de entrenamiento corresponde a una estadística distinta (como máximo 16 lotes, unas 512 líneas, de una partición reservada del mismo prefijo de entrenamiento) y no es comparable con la tabla anterior.
+La puntuación F1 posicional de diacríticos evalúa los puntos subscritos enfáticos alineando posiciones exactas de carácter en lugar de contar caracteres de forma agregada. No se han publicado resultados de benchmarks en la información disponible para tareas estándar como MMLU, HumanEval o GSM8K, que no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 36,3 M de parámetros en precisión de 32 bits los pesos ocupan aproximadamente 145 MB, y en 16 bits unos 73 MB, a lo que hay que sumar la memoria de activaciones del encoder visual.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU con al menos 2 GB de VRAM debería ser suficiente.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo moderna (por ejemplo, series GTX 10xx en adelante), aunque el autor no publica requisitos oficiales.
-- Opciones de despliegue: la vía documentada es `transformers` con `trust_remote_code=True`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el código de modelado propio probablemente limita su uso en algunos de estos entornos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión original (36,3 M de parámetros, aproximadamente 145 MB en fp32); el repositorio completo ocupa 0,1 GB.
+- GPU recomendadas: cualquier GPU moderna sirve; el modelo es viable en CPU para volúmenes moderados. Para procesamiento por lotes de páginas completas se recomienda una GPU de consumo como RTX 3060 o superior.
+- Cabe holgadamente en cualquier GPU de consumo, incluida una GTX 1650 o una iGPU con suficiente memoria compartida.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la vía documentada; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y el código personalizado del modelo hace improbable su soporte directo en esos motores sin adaptación.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. No se han publicado comparaciones con otros sistemas OCR para cabilio ni con modelos visión-texto de tamaño similar, por lo que la comparativa se indica como no disponible.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| Feraoun-36M | 36,3 M | 256 tokens | cabilio (latino y tifinagh) | Apache 2.0 | OCR especializado, CER 2,85% en latino cabilio |
+| TrOCR-small (Microsoft) | ~62 M | 256 tokens | inglés principalmente | MIT | Base de la que se inicializa el encoder; no cubre enfáticos del cabilio |
+| Tesseract | no aplica (motor clásico) | no aplica | multilingüe, cabilio limitado | Apache 2.0 | No es un modelo neuronal; suele fallar en puntos subscritos |
+| OCR multilingües comerciales | no disponible | no disponible | amplio | propietaria | No disponibles como pesos abiertos |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Feraoun-36M | 36,3 M | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos de benchmarks frente a estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No apto para escritura manuscrita: está ausente por completo de los datos de entrenamiento.
-- No soporta maquetación multicolumna: `transcribe_page` lee directamente de lado a lado, por lo que las columnas se mezclan.
-- No debe usarse para tomar decisiones sobre personas.
-- Solo cubre la lengua cabilia; tarifit, tashelhit y tamazight del Atlas Central comparten parte de la ortografía pero no han sido evaluados.
-- La entrada debe ser una línea o una página, no una palabra aislada: todas las entradas se escalan a 52 px de altura útil y una palabra ampliada a esa altura queda fuera de la distribución de entrenamiento.
-- La precisión en puntos inferiores depende de la tipografía: en Times New Roman y Arial el modelo acierta líneas completas, pero en caras de alto contraste con serifas finas pierde puntos (`tɛeṛṛamt` pasa a `tzeṛṛamt`, `uḥric` a `uɣric`); el 0,8538 es la media sobre las ocho tipografías de evaluación.
-- La tasa de error de palabra es 4,6 veces la de carácter: la mayoría de fallos son un carácter dentro de una palabra por lo demás correcta (un espacio perdido, una mayúscula añadida), de modo que un 2,85 % de CER sigue fallando el 13,2 % de las palabras y el 29,8 % de las líneas.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al ser un modelo OCR entrenado sobre un corpus concreto, la fidelidad está acotada por la distribución de ese corpus.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo requiere cargar código remoto del repositorio (`trust_remote_code=True`), lo que implica revisar y confiar en ese código antes de desplegarlo en producción.
-- Las métricas son declaradas por el autor y no han sido verificadas de forma independiente.
+- La letra `ţ` (U+0163) no está incluida en el vocabulario de 171 caracteres; los textos que la contienen se decodifican como `<unk>` o como `ṭ`.
+- `transcribe_page()` segmenta líneas por perfiles de proyección horizontal y no realiza análisis de columnas ni de tablas; los documentos multicolumna deben recortarse por columna antes del procesamiento.
+- Entrenado exclusivamente con tipografía impresa: la escritura manuscrita queda fuera de dominio.
+- El modelo solo cubre cabilio; no debe esperarse calidad en otras lenguas amazigh ni en otros idiomas.
+- Los benchmarks son declarados por el autor y no están verificados de forma independiente; además se evalúan sobre líneas renderizadas sintéticamente, no sobre escaneos reales, lo que puede sobreestimar el rendimiento en documentos históricos con ruido no modelado.
+- Riesgo de alucinación reducido por el vocabulario a nivel de carácter, pero persisten errores en formas de letra de bajo contraste y en diacríticos posicionales (F1 de 0,8538, no perfecto).
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene auditar el código personalizado antes de desplegarlo en producción.
+- Licencia Apache 2.0 permite uso comercial, pero no se ofrece garantía alguna sobre la exactitud de las transcripciones; en flujos críticos se recomienda revisión humana.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/agbalu/Feraoun-36M
-- Dataset de texto: https://huggingface.co/datasets/agbalu/AGBALU-Text
-- Dataset de tifinag: https://huggingface.co/datasets/agbalu/KabTifinagh
-- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.
+- Dataset de texto AƔBALU-Text: https://huggingface.co/datasets/agbalu/AGBALU-Text
+- Dataset de texto tifinagh: https://huggingface.co/datasets/agbalu/KabTifinagh
+- Modelo base del encoder: https://huggingface.co/microsoft/trocr-small-stage1

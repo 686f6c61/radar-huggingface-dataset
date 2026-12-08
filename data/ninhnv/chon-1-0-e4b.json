@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Courses en ligne E.Leclerc DRIVE : livraison et retrait drive",
-      "url": "https://www.leclercdrive.fr/",
-      "snippet": "E.Leclerc propose de récupérer ses courses en ligne en drive ou en retrait piéton. Avec plus de 780 drives présents sur le territoire, il …"
-    },
-    {
-      "title": "Drives Toulouse et Livraison à domicile - E.Leclerc DRIVE",
-      "url": "https://www.leclercdrive.fr/region-occitanie-pyrenees-mediterranee/toulouse/",
-      "snippet": "Retrouvez la liste des drives et retraits piétons E.Leclerc à Toulouse et alentours. Vous pouvez accéder à l’ensemble des …"
-    },
-    {
-      "title": "E.Leclerc Drive",
-      "url": "https://www.e.leclerc/e/eleclerc-drive-eleclerc-chez-moi",
-      "snippet": "Passez commande à prix E.Leclerc, et faites le choix de la livraison à domicile, ou du retrait de vos courses dans nos E.Leclerc …"
-    },
-    {
-      "title": "E.Leclerc : Défendre tout ce qui compte pour vous",
-      "url": "https://www.e.leclerc/",
-      "snippet": "Découvrez nos magasins, nos services et achetez en ligne des milliers de produits à prix E.Leclerc, livrables en magasin, en point …"
-    },
-    {
-      "title": "E.Leclerc Drive à Toulouse - Hypermarchés et Supermarchés",
-      "url": "https://www.pagesjaunes.fr/annuaire/toulouse-31/e-leclerc-drive",
-      "snippet": "Choisissez vos produits parmi plus de 12 000 références de qualité, des fruits et légumes frais aux produits pour bébé, en passant …"
-    }
-  ]
+  "sources": []
 }

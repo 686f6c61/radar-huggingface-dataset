@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 46,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",
@@ -55,31 +55,5 @@
   "renamed_to": "Yunhao-Feng/HazardAuditor",
   "renamed_at": "2026-11-11T04:14:29.284Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Yunhao Feng | Agent Safety Researcher",
-      "url": "https://yunhao-feng.github.io/",
-      "snippet": "Yunhao Feng&#x27;s academic homepage: agent safety, computer-use agents, backdoor attacks, benchmarks, and trustworthy AI."
-    },
-    {
-      "title": "Yunhao-Feng (YunhaoFeng) · GitHub",
-      "url": "https://github.com/Yunhao-Feng",
-      "snippet": "Intern of Ant Group. Yunhao-Feng has 79 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "GitHub - Yunhao-Feng/Yunhao-Feng.github.io: The repo of my personal ...",
-      "url": "https://github.com/Yunhao-Feng/Yunhao-Feng.github.io",
-      "snippet": "Hi, I&#x27;m Yunhao Feng 👋 AI & ML Researcher · Agent Safety · Reinforcement Learning I build reliable and practical AI systems, with a focus on safe agents, robust decision-making, and real-world deployment."
-    },
-    {
-      "title": "Yunhao-Feng (YunHao-Feng) - Hugging Face",
-      "url": "https://huggingface.co/Yunhao-Feng/papers",
-      "snippet": "AI Safety, Security, Agentic RL"
-    },
-    {
-      "title": "‪Yunhao Feng‬ - ‪Google Scholar‬",
-      "url": "https://scholar.google.com/citations?user=7xD7XIUAAAAJ&hl=en",
-      "snippet": "‪Ant Group‬ - ‪‪Cited by 147‬‬ - ‪Deep Learning‬"
-    }
-  ]
+  "sources": []
 }

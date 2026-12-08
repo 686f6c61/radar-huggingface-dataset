@@ -2,97 +2,95 @@
 
 ## Resumen
 
-CLIP-ViT-B-32-laion2B-s34B-b79K es un modelo de vision-lenguaje desarrollado originalmente por LAION mediante OpenCLIP, reempaquetado por kjarni-ai para su uso con la libreria nativa Kjarni. El modelo proyecta imagenes y descripciones textuales en un mismo espacio de embeddings, lo que permite busqueda de imagenes por descripcion en lenguaje natural y clasificacion zero-shot. Se trata de la version ViT-B/32 de CLIP, con aproximadamente 151 millones de parametros y un tamano de repositorio de 0,6 GB.
+CLIP-ViT-B-32-laion2B-s34B-b79K es un reempaquetado del modelo CLIP ViT-B/32 entrenado por LAION con OpenCLIP sobre el subconjunto en ingles de LAION-5B (LAION-2B, dos mil millones de pares imagen-texto). Lo publica el proyecto Kjarni, que lo aloja sin modificar los pesos para que pueda ejecutarse localmente desde una libreria nativa, sin Python, PyTorch, ONNX Runtime ni servidor. Resuelve el problema de busqueda semantica de imagenes: proyecta fotos y descripciones en ingles a un mismo espacio de embeddings, de modo que una carpeta de imagenes se puede consultar describiendo su contenido.
 
-La relevancia de este reempaquetado reside en su modo de ejecucion: funciona desde una libreria nativa sin necesidad de runtime de Python, PyTorch, ONNX Runtime ni servidor, con bindings para Python, Rust, C#, C++ y Go. Esto lo hace adecuado para aplicaciones de escritorio, herramientas ofimaticas o entornos embebidos donde desplegar un stack de deep learning completo resulta inviable.
+El modelo tiene aproximadamente 151 millones de parametros (151.277.439 segun los pesos en safetensors), ocupa unos 600 MB en el repositorio y se distribuye bajo licencia MIT. No es un modelo generativo: es un codificador dual (torre de vision ViT-B/32 y torre de texto) pensado para zero-shot image classification, image retrieval y clasificacion por similitud coseno. Su relevancia actual esta en el despliegue offline y ligero: al no requerir runtime de Python, encaja en aplicaciones de escritorio, herramientas CLI y servicios embebidos en Rust, C#, C++, Go o Python.
 
-Los pesos, la configuracion, el preprocesador y el tokenizer son identicos byte a byte a los del modelo original de LAION en la revision `1a25a446712ba5ee05982a381eed697ef9b435cf`; la unica diferencia es el README y la omision de las copias OpenCLIP y PyTorch de los pesos. Alcanza un 66,6 % de precision top-1 zero-shot en ImageNet-1k.
+La model card es explicita: no se ha modificado nada del modelo original. Los pesos, la configuracion, el preprocesador y el tokenizer son identicos byte a byte a los de `laion/CLIP-ViT-B-32-laion2B-s34B-b79K` en la revision `1a25a446712ba5ee05982a381eed697ef9b435cf`. Lo unico que cambia es el empaquetado y la documentacion de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP ViT-B/32 (transformer de vision + encoder de texto) |
+| Arquitectura | CLIP dual-encoder: vision transformer ViT-B/32 + transformer de texto |
 | Parametros totales | 151.277.439 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 77 tokens (limite estandar del encoder de texto CLIP) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en el repositorio) |
-| Idiomas soportados | ingles (las descripciones funcionan mejor en ingles) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de texto de CLIP, no documentada en la informacion proporcionada) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors sin cuantizar) |
+| Idiomas soportados | ingles (las descripciones funcionan mejor en ingles; no se declaran otros idiomas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 0,6 GB |
-| Dimension del embedding | no disponible |
-| Resolucion de imagen de entrada | no disponible (procesador original de CLIP) |
-| Pipeline | zero-shot-image-classification |
+| Formato de pesos | safetensors (se omiten las copias OpenCLIP y PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-CLIP combina un encoder de vision basado en Vision Transformer (ViT-B/32, con parches de 32x32) y un encoder de texto transformer, entrenados de forma contrastiva para alinear pares imagen-texto en un espacio comun de embeddings. El modelo fue entrenado por LAION con OpenCLIP sobre LAION-2B, la parte en ingles de LAION-5B, compuesta por dos mil millones de pares imagen-descripcion extraidos de la web.
+Se trata de un CLIP clasico de dos torres: una torre de vision basada en ViT-B/32 (patch de 32x32) y una torre de texto transformer, entrenadas de forma contrastiva para alinear pares imagen-caption en un espacio de embeddings comun. El entrenamiento lo realizo LAION con OpenCLIP sobre LAION-2B, el subconjunto en ingles de LAION-5B, compuesto por dos mil millones de pares imagen-texto extraidos de la web. La seleccion de datos sigue la estrategia de filtrado por similitud de LAION (variantes s34B y b79K en el nombre del checkpoint).
 
-No se dispone en la informacion proporcionada de detalles sobre el numero exacto de tokens de texto procesados, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO. El autor remite a la model card original de LAION para datos de entrenamiento, evaluacion, limitaciones y sesgos. La innovacion del reempaquetado es de ingenieria de despliegue: inferencia nativa sin dependencias de Python ni frameworks de deep learning, con embeddings cuya similitud coseno supera 0,9999 respecto a los de transformers, sin diferencias por elemento superiores a 0,001.
+No se documenta en la informacion disponible el numero exacto de tokens de texto, la composicion detallada del dataset ni si hubo fases de RLHF o DPO; al ser un modelo contrastivo, no emplea ajuste por preferencias. La innovacion relevante de este reempaquetado no esta en el modelo sino en el runtime: Kjarni reproduce el preprocesado original (redimensionado y recorte de JPEG y PNG) y garantiza embeddings de imagen con similitud coseno superior a 0.9999 respecto a los de `transformers`, sin ningun elemento con diferencia mayor de 0.001. El modelo alcanza un 66,6 % de precision top-1 en ImageNet-1k en regimen zero-shot.
 
 ## Capacidades
 
-- Generacion de embeddings de imagen y de texto en un espacio vectorial comun.
-- Busqueda de imagenes por descripcion en lenguaje natural (text-to-image retrieval).
-- Clasificacion zero-shot de imagenes mediante etiquetas textuales.
-- Indexacion incremental de directorios: al reindexar solo se embeben archivos nuevos o modificados.
+- Generacion de embeddings de imagen y de texto en un espacio comun para busqueda por similitud coseno.
+- Busqueda semantica de imagenes mediante descripciones en lenguaje natural en ingles.
+- Clasificacion zero-shot de imagenes contra etiquetas arbitrarias definidas en texto.
+- Recuperacion imagen-texto (image retrieval) y texto-imagen.
+- Indexacion incremental: al reindexar una carpeta solo se embeben archivos nuevos o modificados.
 - Persistencia de indices entre ejecuciones mediante `save` y `load`.
-- Lectura de imagenes JPEG y PNG, con redimensionado y recorte segun el procesador original.
-- Soporte multi-lenguaje de integracion: Python, Rust, C#, C++23 y Go.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto libre; es exclusivamente un modelo de representacion (embedding).
+- Lectura de JPEG y PNG con el mismo preprocesado que el procesador original.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto libre; no es un modelo de instrucciones.
 
 ## Casos de uso
 
-- Busqueda en fototecas personales: indexar un directorio de fotos y recuperar imagenes describiendo su contenido en ingles (por ejemplo, "a red car"), con puntuaciones de similitud coseno para ordenar resultados.
-- Organizacion automatica de archivos multimedia: clasificar imagenes en categorias predefinidas mediante zero-shot, sin entrenar un clasificador especifico por dominio.
-- Aplicaciones de escritorio offline: integrar busqueda visual en herramientas nativas (C#, C++, Rust, Go) sin empaquetar Python ni PyTorch, reduciendo el tamano del instalador y los requisitos de runtime.
-- Moderacion y filtrado de contenido: comparar embeddings de imagenes subidas contra descripciones de categorias prohibidas para un primer cribado automatico.
-- Sistemas de recomendacion visual: generar embeddings de catalogo y de consultas textuales del usuario para recuperar productos similares por similitud vectorial.
-- Investigacion en vision-lenguaje: usar el modelo como baseline reproducible de CLIP ViT-B/32 con pesos verificados byte a byte frente al original de LAION.
-- Herramientas de accesibilidad: permitir a usuarios describir verbalmente una imagen que buscan dentro de una coleccion local, ejecutandose en el propio dispositivo.
+- Busqueda en bibliotecas fotograficas personales: indexar una carpeta de fotos y consultarla con frases como "a snowy mountain" o "a red car"; el modelo devuelve las rutas ordenadas por similitud coseno, sin necesidad de etiquetado manual.
+- Organizacion automatica de archivos multimedia: un script CLI puede recorrer directorios, generar embeddings y agrupar imagenes por similitud para clasificarlas en carpetas tematicas.
+- Moderacion y filtrado de contenido visual: comparar imagenes entrantes contra un conjunto de descripciones de referencia para detectar categorias no deseadas en pipelines de subida de contenido.
+- Aplicaciones de escritorio offline: integrar la busqueda de imagenes en una app nativa en Rust, C#, C++ o Go sin empaquetar Python ni PyTorch, gracias a la libreria nativa de Kjarni y a los pesos en safetensors.
+- Prototipado rapido de sistemas de recomendacion visual: usar los embeddings como caracteristicas para calcular similitud entre productos o imagenes de catalogo en un motor de recomendacion ligero.
+- Duplicados y near-duplicates: detectar imagenes casi identicas comparando embeddings con un umbral de similitud coseno, util en deduplicacion de datasets y gestion de activos digitales.
+- Anotacion asistida de datasets: preetiquetar imagenes con zero-shot classification usando una lista de clases en texto, reduciendo el trabajo manual antes de una revision humana.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| ImageNet-1k zero-shot top-1 | 66,6 % |
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| ImageNet-1k zero-shot top-1 | 66,6 % | Dato aportado en la model card |
+| Similitud coseno de embeddings vs. transformers | > 0,9999 | Diferencia maxima por elemento < 0,001 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de razonamiento o generacion, dado que el modelo no realiza esas tareas. Tampoco se proporcionan cifras de latencia o throughput.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 151 millones de parametros y pesos de 0,6 GB, la huella es reducida y cabe en GPUs de consumo, aunque la model card no detalla el backend de computo de Kjarni.
-- GPU recomendadas: no disponible. Por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) seria suficiente en terminos de memoria.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano de 0,6 GB; no confirmado en la documentacion proporcionada.
-- Opciones de despliegue: libreria nativa Kjarni (CLI, Python, Rust, C#, C++, Go); no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 151 millones de parametros los pesos ocupan aproximadamente 600 MB en precision completa, por lo que en la practica cabe en cualquier GPU consumer con 2 GB o mas de VRAM.
+- GPU recomendadas: cualquier GPU moderna; el modelo es lo bastante pequeno para ejecutarse tambien en CPU. No se especifican modelos concretos (A100, H100, RTX 4090) en la informacion proporcionada.
+- Cabe en GPU consumer: si, con amplio margen, incluso en GPUs de gama baja y en CPU.
+- Opciones de despliegue: runtime nativo de Kjarni (CLI, Python via `pip install kjarni`, Rust, C#, C++ y Go); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto texto | Licencia | Notas |
-|---|---|---|---|---|
-| kjarni-ai/CLIP-ViT-B-32-laion2B-s34B-b79K | 151 M | 77 tokens | MIT | Reempaquetado nativo de Kjarni; pesos identicos al original |
-| laion/CLIP-ViT-B-32-laion2B-s34B-b79K | 151 M | 77 tokens | MIT | Modelo original; requiere stack Python/PyTorch u OpenCLIP |
-| Otros CLIP ViT-B/32 (variantes) | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | ImageNet-1k zero-shot | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kjarni-ai/CLIP-ViT-B-32-laion2B-s34B-b79K | 151 M | no disponible | 66,6 % | MIT | Hugging Face, runtime Kjarni |
+| laion/CLIP-ViT-B-32-laion2B-s34B-b79K | 151 M | no disponible | 66,6 % | MIT | Hugging Face, requiere transformers/OpenCLIP |
+| CLIP ViT-B/32 de OpenAI | ~151 M | no disponible | no disponible | MIT | Hugging Face, requiere PyTorch |
+| SigLIP base | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa se limita al modelo original de LAION, del que este es copia exacta de pesos. No se dispone de datos de rendimiento de alternativas en la informacion proporcionada.
+Las filas de OpenAI CLIP y SigLIP se incluyen como referencia de categoria; los datos concretos no estan en la informacion proporcionada y no se han verificado aqui. La diferencia practica entre este checkpoint y el original de LAION es exclusivamente el empaquetado y el runtime: los pesos son identicos.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: LAION recomienda precaucion en usos desplegados; la model card original explica los motivos (sesgos y riesgos).
-- Sesgos conocidos: al entrenarse sobre pares imagen-texto extraidos de la web, hereda sesgos sociales y culturales del dataset LAION-2B; no se detallan en la informacion disponible.
-- Riesgo de alucinacion: no aplica a generacion de texto, pero la recuperacion puede devolver resultados poco relevantes; las puntuaciones de similitud coseno son bajas incluso para buenas coincidencias, por lo que solo importa su orden relativo.
-- Limitacion de idioma: las descripciones funcionan mejor en ingles; el rendimiento en castellano no esta documentado.
-- Limitacion de contexto: el encoder de texto tiene un limite de 77 tokens, insuficiente para descripciones largas.
-- Licencia MIT: permite uso comercial, pero el autor declara que Kjarni y este alojamiento no estan afiliados ni respaldados por LAION.
-- Dependencia del ecosistema Kjarni: aunque los pesos son estandar, el uso documentado esta ligado a la libreria Kjarni; fuera de ella habria que usar el modelo original de LAION.
-- Sin datos de cuantizacion ni de backend de computo, lo que dificulta planificar el despliegue en hardware concreto.
+- Sesgos: al entrenarse sobre datos web de LAION-2B, hereda sesgos sociales, culturales y de representacion presentes en el corpus; LAION lo publica como modelo de investigacion y recomienda precaucion en usos desplegados.
+- Alucinacion: no genera texto, pero la similitud coseno puede producir falsos positivos en busquedas ambiguas; las puntuaciones son bajas incluso para buenas coincidencias y solo su orden es informativo.
+- Idioma: las descripciones funcionan mejor en ingles; el rendimiento con consultas en castellano u otros idiomas no esta garantizado ni documentado.
+- Contexto: no se documenta la longitud de contexto de la torre de texto; las descripciones largas pueden truncarse.
+- Licencia: MIT permite uso comercial, pero el modelo base de LAION esta pensado para investigacion; conviene revisar la model card original para las advertencias de uso responsable.
+- Caveat de produccion: el proyecto Kjarni no esta afiliado ni respaldado por LAION; la calidad del runtime y del preprocesado es responsabilidad del proyecto Kjarni, no del autor original.
+- Sin soporte de instrucciones ni de agentes: no debe emplearse como sustituto de un LLM para tareas de razonamiento o generacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kjarni-ai/CLIP-ViT-B-32-laion2B-s34B-b79K
-- Modelo original de LAION: https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K
-- Documentacion de Kjarni: https://kjarni.ai
-- Repositorio de Kjarni: https://github.com/kjarni-ai/kjarni
-- Bindings de Go: https://github.com/kjarni-ai/kjarni-go
+- Hugging Face: https://huggingface.co/kjarni-ai/CLIP-ViT-B-32-laion2B-s34B-b79K
+- Modelo base original: https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K
+- Proyecto Kjarni: https://kjarni.ai
+- Repositorio Kjarni en GitHub: https://github.com/kjarni-ai/kjarni
+- Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
+- Cliente Go de Kjarni: https://github.com/kjarni-ai/kjarni-go

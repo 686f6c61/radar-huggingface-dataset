@@ -5,7 +5,7 @@
   "author": "keras",
   "url": "https://huggingface.co/keras/qwen2_vl_2b_base",
   "created_at": "2026-12-07T20:19:23.000Z",
-  "updated_at": "2026-12-07T20:19:56.000Z",
+  "updated_at": "2026-12-07T20:55:56.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

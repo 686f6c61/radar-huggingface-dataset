@@ -2,113 +2,97 @@
 
 ## Resumen
 
-Durox 1.0 es un modelo de generación de vídeo corto a partir de texto desarrollado por Neural-Labs. Se distribuye como un LoRA de rango 16 aplicado exclusivamente sobre las capas temporales (motion) de un pipeline construido a partir de dos modelos existentes: el fine-tune fotorrealista de Stable Diffusion 1.5 `epiCRealism` como modelo de imagen y el módulo de movimiento `AnimateDiff-Lightning` de ByteDance en su variante de 4 pasos. El resultado es un sistema que genera clips de 2 a 4 segundos a 16 fps y resolución 384×256 con contenido realista de animales, personas y objetos.
+Durox 1.0 es un modelo de generación de vídeo texto-a-vídeo desarrollado por Neural-Labs. Se trata de un fine-tune del módulo de movimiento de AnimateDiff-Lightning, montado sobre el modelo de imagen fotorrealista epiCRealism (Stable Diffusion 1.5), y distribuido como LoRA de rango 16 sobre las capas de movimiento junto con un adaptador de movimiento listo para usar. Genera clips cortos de 2 a 4 segundos a 24 fps y resolución 384×256, orientados a escenas fotorrealistas de animales, personas y objetos.
 
-El modelo no es un transformer de lenguaje ni un modelo fundacional entrenado desde cero, sino un adaptador de preferencias entrenado con Diffusion-DPO sobre un conjunto acotado de combinaciones de sujeto, acción y fondo. Su propuesta de valor está en la curaduría: ofrece 26 sujetos, 29 acciones, 13 fondos, opciones de clima, tono de color y cámara, con bloqueo de combinaciones incoherentes (por ejemplo, una jirafa saltando o un elefante en una calle urbana), lo que reduce la varianza de resultados frente a un text-to-video genérico.
+El modelo no es un transformer de lenguaje ni un modelo multimodal general, sino un componente de difusión para vídeo. Su propuesta práctica es un entorno de aplicación (chat, imagen y vídeo) que se ejecuta en un notebook de Colab con GPU T4 gratuita, combinando un modelo de lenguaje pequeño (Qwen2.5-1.5B-Instruct) para convertir conversación en prompts detallados, el modelo base de imagen para generar fotogramas y el módulo de movimiento para animarlos. La interpolación de fotogramas se realiza con RIFE 4.26 para suavizar la reproducción a 24 fps.
 
-Es relevante ahora porque demuestra que un ajuste fino con preferencias, ejecutado íntegramente en CPU y sobre un LoRA pequeño (el repositorio ocupa 0,1 GB), puede aumentar de forma medible el movimiento percibido en un pipeline de difusión de vídeo congelado, sin reentrenar los modelos base. La contrapartida es un ámbito de aplicación muy delimitado y una calidad de detalle limitada por la resolución y por el modelo de imagen subyacente.
+Es relevante ahora porque demuestra un patrón de composición de modelos abiertos (SD 1.5 + AnimateDiff-Lightning + LoRA + interpolación aprendida + LLM pequeño) que cabe en hardware de consumo y se puede desplegar en minutos. La selección de opciones está acotada mediante un fichero `options.json` con 26 sujetos, 29 acciones, 13 fondos, condiciones de luz y tonos de color, lo que reduce combinaciones incoherentes y facilita la reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de difusión latente: Stable Diffusion 1.5 (epiCRealism) + módulo temporal AnimateDiff-Lightning; LoRA sobre capas temporales |
-| Parametros totales | No disponible (el adaptador es un LoRA de rango 16; los pesos base no se incluyen en el repo) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica; ventana temporal de 16 fotogramas por bloque con FreeNoise para clips largos |
-| Tipos de cuantizacion | No disponible (se menciona un flag `--precision` sin detallar opciones) |
-| Idiomas soportados | No disponible (las prompts de ejemplo están en inglés) |
+| Arquitectura | Difusión latente (Stable Diffusion 1.5) con módulo de movimiento AnimateDiff-Lightning; LoRA PEFT de rango 16 sobre capas de movimiento |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo texto-a-vídeo; sin ventana de contexto de tokens) |
+| Tipos de cuantizacion | no disponible (pesos en float16 en los ejemplos de la model card) |
+| Idiomas soportados | no disponible (prompts en inglés en los ejemplos; sin lista oficial de idiomas) |
 | Licencia | creativeml-openrail-m |
-| Formato de pesos | safetensors (`durox-1.0.safetensors`) |
-| Resolución de salida | 384×256 |
-| Duración | 2, 3 o 4 segundos |
-| Cadencia | 16 fps (8 fps si se usa `--no-smooth`) |
-| Tamaño del repositorio | 0,1 GB |
-| Modelos base | emilianJR/epiCRealism, ByteDance/AnimateDiff-Lightning |
-| Librería | diffusers |
+| Formato de pesos | safetensors (LoRA `durox-1.0.safetensors`, adaptador en `motion_adapter/`, `rife-4.26.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina un modelo de imagen de difusión latente (epiCRealism, fine-tune fotorrealista de SD 1.5) con un módulo de movimiento temporal de AnimateDiff-Lightning en configuración de 4 pasos, lo que permite inferencia rápida. Para clips de hasta 4 segundos se emplea FreeNoise, que aplica ventanas deslizantes de 16 fotogramas, y después se interpolan fotogramas intermedios mediante flujo óptico para pasar de 8 a 16 fps. El único componente entrenado por Neural-Labs es `durox-1.0.safetensors`, un LoRA de rango 16 que actúa solo sobre las capas temporales.
+Durox 1.0 es un fine-tune únicamente del módulo de movimiento de AnimateDiff-Lightning, que actúa como adaptador sobre el UNet de un modelo de imagen Stable Diffusion 1.5 (epiCRealism). El resultado se empaqueta de dos formas: un adaptador de movimiento completo en `motion_adapter/` que cualquier pipeline AnimateDiff puede cargar, y un LoRA PEFT de rango 16 sobre las capas de movimiento (`durox-1.0.safetensors`), ya ajustado a su intensidad de release. La inferencia recomendada usa 4 pasos, guidance scale 1.0, scheduler Euler con `timestep_spacing="trailing"` y `beta_schedule="linear"`, coherente con el modelo Lightning de 4 pasos en el que se basa.
 
-El entrenamiento consistió en dos rondas de Diffusion-DPO ejecutadas únicamente en CPU. La primera (v2) usó 256 clips de mascotas y objetos, con 4 semillas por prompt, puntuados por una recompensa de movimiento basada en flujo óptico penalizada por parpadeo y condicionada por CLIP para verificar un sujeto único correcto; los pares de preferencia enfrentaban el mejor clip de cada prompt contra el peor y clips en movimiento contra copias congeladas de sí mismos. La segunda (v3) partió de v2 y añadió 320 clips de 4 segundos (40 % personas, 35 % animales salvajes, 25 % mascotas y objetos), con una recompensa que incorporaba movimiento sostenido durante todo el clip, realismo medido por CLIP (foto real frente a dibujo, render 3D, pintura o imagen borrosa) y consistencia de identidad; se añadieron pares de tipo «stall» para evitar que el movimiento se agotara en clips largos. El LoRA v3 a plena intensidad sobrepasaba el objetivo (mucho movimiento pero más borroso y menos realista), por lo que la versión publicada lo incorpora a media intensidad, fijada en los pesos.
+El entrenamiento se apoya en la base ByteDance/AnimateDiff-Lightning y en el modelo de imagen emilianJR/epiCRealism; la model card menciona DPO entre sus etiquetas, aunque no detalla el dataset, el número de tokens ni la composición de los datos de entrenamiento. La innovación destacable es la cadena de post-proceso: la interpolación de fotogramas se realiza con RIFE 4.26 (Huang et al., ECCV 2022, licencia MIT, pesos de hzwer/RIFE), lo que eleva la salida de 16 a 24 fps. Según la model card, en 32 clips reservados el método anterior de flujo óptico conservaba solo el 43 % de la nitidez de un fotograma real, mientras que RIFE conserva el 74 %, con un coste de aproximadamente 1 segundo por clip en CPU. El modo `--smooth flow` recupera el método antiguo a 16 fps.
 
 ## Capacidades
 
-- Generación de vídeo corto a partir de texto: clips de 2 a 4 segundos a 16 fps y 384×256.
-- Composición guiada por menús: 26 sujetos (gatos, perros, husky, conejo, zorro, león, leona, tigre, jirafa, elefante, cebra, caballo, oso pardo, hombre, mujer, niño, niña, anciano, pelota roja, coche de juguete, entre otros), 29 acciones, 13 fondos, opciones de clima e iluminación, tono de color y cámara.
-- Validación semántica de combinaciones: bloquea pares incoherentes (animal en interior inadecuado, acción imposible para la especie, etc.).
-- Prompts predefinidos: 16 combinaciones listas para usar.
-- Cámara: seguimiento, estática o primer plano.
-- Texto libre adicional o prompt completamente libre.
-- Interpolación temporal por flujo óptico para duplicar la cadencia de 8 a 16 fps.
-- Modo sin LoRA (`--no-lora`) para comparar contra el modelo base.
-- Interfaz Gradio incluida (`app.py`) y cuaderno de Colab con GPU T4.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras modalidades (audio, visión de entrada).
+- Generación de vídeo texto-a-vídeo de 2 a 4 segundos a 24 fps y resolución 384×256, con estética fotorrealista.
+- Control mediante menú de opciones acotado: 26 sujetos (gatos, perros, conejo, zorro, león, leona, tigre, jirafa, elefante, cebra, caballo, oso pardo, personas y objetos como pelota roja o coche de juguete).
+- 29 acciones predefinidas, incluyendo caminar, correr, saltar, caer, sentarse, girarse, comer, beber, rugir, galopar, estirar el cuello (jirafa), rociar agua (elefante) y acciones humanas como saludar, bailar, aplaudir, leer, teclear, cocinar, tocar la guitarra, montar en bicicleta o cepillar el pelo.
+- 13 fondos (césped de parque, playa, salón, nieve, bosque, calle de ciudad, jardín, sabana, orilla de río, pradera de montaña, cocina, oficina, cafetería), condiciones meteorológicas y de luz, y tonos de color.
+- 16 prompts predefinidos y campo de texto libre para detalles adicionales o prompt propio.
+- Control opcional de cámara: seguimiento, estática o primer plano.
+- Filtrado de combinaciones incoherentes (por ejemplo, jirafa saltando, cocinar fuera de una cocina, elefante en una calle de ciudad).
+- Generación de imagen con el mismo modelo base fotorrealista: cualquier prompt, 4 formas, hasta 4 imágenes.
+- Interfaz de chat que convierte lenguaje natural en prompts detallados mediante Qwen2.5-1.5B-Instruct, con refinamiento multi-turno.
+- Filtro de contenido explícito, sexual y gore mediante lista de palabras y el safety checker de Stable Diffusion aplicado a cada imagen y a los fotogramas de cada vídeo.
+- Extensibilidad: todas las opciones viven en `options.json`, de modo que se pueden añadir sin cambios de código.
 
 ## Casos de uso
 
-- Prototipado rápido de vídeo para redes sociales: generación de clips de 4 segundos de animales o personas en escenarios cotidianos, útil para maquetas de anuncios o pruebas de concepto antes de producir con herramientas de mayor resolución.
-- Prerrelleno de storyboards: usar los 16 prompts predefinidos para obtener tomas de referencia de acciones concretas (león rugiendo, mujer bebiendo café) y validar la narrativa de un guion.
-- Generación de material para investigación en difusión de vídeo: el pipeline es reproducible en CPU para el ajuste y en GPU T4 para inferencia, lo que permite estudiar el efecto de DPO sobre el movimiento temporal con un coste bajo.
-- Docencia y demostraciones: la aplicación Gradio con menús desplegables y el cuaderno de Colab facilitan explicar el funcionamiento de AnimateDiff, FreeNoise y la interpolación por flujo óptico sin infraestructura dedicada.
-- Pruebas de estrés de sistemas de moderación o de detección de contenido sintético: al ser un modelo pequeño y de ámbito acotado, sirve para generar lotes controlados de vídeo sintético con parámetros conocidos.
-- Generación de fondos animados breves: los 13 fondos (playa, bosque, calle urbana, sabana, etc.) con clima y tono de color permiten crear bucles cortos para composición posterior.
-- Evaluación comparativa de adaptadores LoRA: el flag `--no-lora` permite medir el efecto del adaptador frente al modelo base con las mismas semillas, útil en experimentos de ablación.
+- Prototipado rápido de vídeo generativo en investigación: el adaptador se carga en un pipeline AnimateDiff estándar con 4 pasos y guidance 1.0, lo que permite experimentar con movimiento sobre SD 1.5 en una GPU T4 sin infraestructura dedicada.
+- Generación de clips de stock para redes sociales: escenas cortas de animales o personas en entornos concretos (por ejemplo, "husky corriendo bajo la nieve") a 24 fps y 384×256, adecuadas para formatos verticales u horizontales de baja resolución.
+- Demostraciones educativas de difusión: el notebook de Colab arranca la aplicación completa en unos tres minutos con GPU gratuita, lo que sirve para enseñar el pipeline texto-a-imagen-a-vídeo con interpolación aprendida.
+- Creación de variantes de movimiento sobre modelos de imagen propios: al ser un fine-tune solo del módulo de movimiento, se puede sustituir epiCRealism por otro modelo SD 1.5 para obtener un estilo distinto manteniendo la dinámica aprendida.
+- Entrenamiento de LoRA sobre Durox: la model card indica que se puede entrenar un LoRA encima con los scripts de AnimateDiff/LoRA de diffusers, útil para adaptar el movimiento a dominios específicos (por ejemplo, animación de producto).
+- Asistente conversacional para generación de vídeo: el chat con Qwen2.5-1.5B-Instruct traduce peticiones en lenguaje natural a prompts detallados y permite refinamientos sucesivos ("hazlo de noche con auroras boreales", "ahora un vídeo de ello caminando").
+- Filtrado y moderación de contenido generado: el doble filtro (lista de palabras y safety checker por fotograma) sirve como referencia para pipelines que necesitan bloquear contenido explícito antes de publicar.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre conjuntos retenidos: 24 combinaciones de opciones nunca vistas en entrenamiento por 2 semillas, es decir, 48 clips de 4 segundos con las mismas semillas para cada modelo. Las métricas son automáticas (flujo óptico y CLIP), no valoraciones humanas.
-
-| Métrica | Base | v2 | Durox 1.0 (v3 a ½) | v3 plena |
-|---|---|---|---|---|
-| Movimiento (flujo, % ancho por fotograma) | 1,04 | 1,67 | 1,73 | 2,81 |
-| Clips prácticamente congelados | 25 % | 6 % | 6 % | 0 % |
-| Un solo sujeto (sin duplicados) | 54 % | 65 % | 62 % | 71 % |
-| Realismo (CLIP p «foto real») | 0,28 | 0,19 | 0,23 | 0,15 |
-| Parpadeo y morphing (menor es mejor) | 6,4 | 7,1 | 7,5 | 9,7 |
-| Mismo sujeto inicio-fin (coseno CLIP) | 0,96 | 0,95 | 0,95 | 0,93 |
-
-En una prueba anterior de 2 segundos (v2 frente a base, solo mascotas) el movimiento aumentó un 43 % y los clips congelados pasaron del 23 % al 10 %. El modelo publicado mejora el movimiento un 66 % respecto al base y reduce los clips congelados del 25 % al 6 %, a costa de una ligera pérdida de realismo y algo más de parpadeo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta una métrica interna de nitidez de interpolación: en 32 clips reservados, el método de flujo óptico anterior conservaba el 43 % de la nitidez de un fotograma real frente al 74 % de RIFE 4.26.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los modelos base (SD 1.5 y AnimateDiff-Lightning) se sitúa en el rango de 6 a 10 GB según precisión y resolución, aunque el autor no publica cifras.
-- GPU recomendadas: el autor valida el flujo en una GPU T4 de Colab; tarjetas con 8 GB o más de VRAM son el objetivo razonable para este pipeline.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, 4060 y superiores, aunque no se confirma con mediciones publicadas.
-- Opciones de despliegue: diffusers con peft, transformers, accelerate y safetensors; aplicación Gradio incluida (`app.py`, con `DUROX_SHARE=1` para enlace público); script `inference.py` con flags de control.
-- Latencia y throughput: el autor indica que un clip de 4 segundos tarda aproximadamente 2 minutos (la model card queda truncada en ese punto; no se especifica el hardware de referencia).
-- El ajuste con Diffusion-DPO se ejecutó íntegramente en CPU, lo que reduce la barrera de entrada para reproducir el entrenamiento.
+- VRAM estimada para inferencia: no disponible de forma explícita; el notebook solicita automáticamente una GPU T4 gratuita de Colab, lo que sugiere que el pipeline completo cabe en 16 GB de VRAM en float16.
+- GPU recomendadas: NVIDIA T4 (entorno oficial del notebook), así como A100, H100 o RTX 4090 para mayor throughput; cualquier GPU con al menos 16 GB es un punto de partida razonable.
+- Cabe en GPU de consumo: sí, según el diseño del notebook para T4; en tarjetas con menos VRAM que una T4 no está confirmado.
+- Opciones de despliegue: diffusers con `AnimateDiffPipeline` y `MotionAdapter`; el notebook de Colab propio; integración en pipelines AnimateDiff existentes. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles de forma numérica; la interpolación RIFE añade aproximadamente 1 segundo por clip en CPU, y el arranque del notebook en Colab tarda unos 3 minutos según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolución | Duración | Licencia | Disponibilidad |
+| Modelo | Tipo | Resolución / duración | Pasos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Durox 1.0 | LoRA sobre SD 1.5 + AnimateDiff-Lightning | 384×256 | 2-4 s a 16 fps | creativeml-openrail-m | Hugging Face, Gradio, Colab |
-| AnimateDiff-Lightning (base) | Módulo temporal sobre SD 1.5 | Depende del modelo de imagen | Variable | No disponible en la información | Hugging Face |
-| epiCRealism (base) | Fine-tune de SD 1.5 para imagen | 512×512 típico | No aplica (imagen) | No disponible en la información | Hugging Face |
+| Durox 1.0 | Fine-tune de módulo de movimiento sobre SD 1.5 (AnimateDiff-Lightning) | 384×256, 2-4 s, 24 fps | 4 | creativeml-openrail-m | Hugging Face + notebook Colab |
+| ByteDance/AnimateDiff-Lightning | Módulo de movimiento base | no disponible | 4 | no disponible en la información | Hugging Face |
+| emilianJR/epiCRealism | Modelo de imagen SD 1.5 | imagen fija | no aplica | no disponible en la información | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos base ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento entre ellos.
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a la relación de dependencia y al tipo de tarea.
 
 ## Limitaciones y advertencias
 
-- Rostros y manos de personas aparecen a veces blandos o distorsionados.
-- Objetos pequeños pueden duplicarse brevemente (por ejemplo, dos tazas de café).
-- Acciones como «rugir» o «caer» se ejecutan solo parcialmente en muchos casos.
-- Resolución limitada a 384×256 y duración máxima de 4 segundos.
-- El realismo medido por CLIP baja respecto al modelo base (0,28 a 0,23) y el parpadeo aumenta (6,4 a 7,5), por lo que el incremento de movimiento tiene un coste en calidad visual.
-- Ámbito de aplicación restringido a las combinaciones de sujeto, acción y fondo definidas en `options.json`; las combinaciones incoherentes se bloquean por diseño.
-- Riesgo de alucinación visual: el modelo puede generar anatomías o interacciones físicas incorrectas, especialmente en acciones complejas.
-- Sesgos conocidos: no se documentan en la información disponible; la composición del conjunto de entrenamiento (mayoría de mascotas y animales salvajes, 40 % de personas en la segunda ronda) puede sesgar la calidad hacia esas categorías.
-- Licencia CreativeML OpenRAIL-M: permite uso comercial con restricciones de uso responsable recogidas en la propia licencia; conviene revisar sus cláusulas antes de desplegar en producción.
-- El idioma de las prompts no se especifica; los ejemplos están en inglés y no se garantiza el rendimiento en castellano.
-- La model card está truncada en la sección de velocidad, por lo que las cifras de latencia deben tomarse con cautela.
+- Sesgos conocidos: no documentados en la información disponible; al derivar de un modelo fotorrealista de Stable Diffusion 1.5, es probable que herede sesgos de representación de personas y escenas del dataset original.
+- Riesgo de alucinación visual: como modelo generativo de difusión, puede producir anatomías incorrectas, movimiento incoherente entre fotogramas o artefactos, especialmente en combinaciones no contempladas en el menú de opciones.
+- Limitaciones de resolución y duración: clips de solo 2 a 4 segundos a 384×256 y 24 fps; no está pensado para vídeo largo ni alta resolución.
+- Estilo: la base es fotorrealista, por lo que las peticiones de estilo dibujo animado o pintura funcionan peor según la propia model card.
+- Idioma: no hay lista oficial de idiomas soportados; los ejemplos y prompts predefinidos están en inglés.
+- Restricciones de licencia: creativeml-openrail-m impone condiciones de uso (incluidas cláusulas sobre uso comercial y contenido) que deben revisarse antes de producción; además, el modelo base epiCRealism y AnimateDiff-Lightning tienen sus propias licencias que hay que respetar.
+- Dependencia de componentes externos: RIFE 4.26 se distribuye con licencia MIT, pero su inclusión como `rife-4.26.safetensors` debe verificarse en cuanto a atribución.
+- Moderación: el filtro de contenido se basa en lista de palabras y safety checker de Stable Diffusion, lo que no garantiza una cobertura completa de contenido sensible.
+- Entrenamiento no documentado: no se detallan dataset, número de tokens ni procedimiento de DPO, lo que dificulta evaluar reproducibilidad y sesgos.
+- Advertencia de despliegue: los botones "Deploy" e "Inference Providers" de la página de Hugging Face no ejecutan Durox según la model card; el uso previsto es el notebook de Colab.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Neural-Labs/Durox-1.0
-- Cuaderno de Colab: https://huggingface.co/Neural-Labs/Durox-1.0/resolve/main/durox.ipynb
+- Notebook de Colab: https://colab.research.google.com/#fileId=https%3A//huggingface.co/Neural-Labs/Durox-1.0/resolve/main/durox.ipynb
+- Fichero del notebook: https://huggingface.co/Neural-Labs/Durox-1.0/resolve/main/durox.ipynb
 - Space con muestras y selector de opciones: https://huggingface.co/spaces/Neural-Labs/Neural-Labs
-- Modelo base de imagen (epiCRealism): https://huggingface.co/emilianJR/epiCRealism
-- Módulo de movimiento (AnimateDiff-Lightning): https://huggingface.co/ByteDance/AnimateDiff-Lightning
-- Colab: https://colab.research.google.com
+- Modelo base de imagen: https://huggingface.co/emilianJR/epiCRealism
+- Modelo base de movimiento: https://huggingface.co/ByteDance/AnimateDiff-Lightning
+- Modelo de lenguaje del chat: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Pesos de RIFE: https://huggingface.co/hzwer/RIFE

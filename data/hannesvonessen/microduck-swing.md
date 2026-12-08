@@ -2,91 +2,99 @@
 
 ## Resumen
 
-microduck-swing es una política de aprendizaje por refuerzo (reinforcement learning) desarrollada por HannesVonEssen para el robot bípedo MicroDuck, un hardware open source de 25 cm con 14 servos Dynamixel XL330. El modelo permite que el robot, partiendo de una posición estática en un columpio de dos cuerdas elásticas, se impulse mediante movimientos coordinados de cabeza y patas hasta alcanzar un balanceo de hasta 173,20 grados de amplitud total en una evaluación de 36 segundos.
+microduck-swing es una política de control robótico entrenada mediante aprendizaje por refuerzo (PPO) para un robot cuadrúpedo articulado denominado MicroDuck. El modelo resuelve una tarea muy concreta: partiendo en reposo en el fondo del arco de un columpio de dos cuerdas elásticas, el robot debe bombear con la cabeza y las patas para ganar amplitud hasta alcanzar un balanceo de gran recorrido angular. Lo desarrolla HannesVonEssen y se publica bajo licencia Apache 2.0.
 
-El modelo se distribuye como un grafo ONNX (policy.onnx) que mapea observaciones de 61 dimensiones a acciones de 14 dimensiones a una frecuencia de control de 50 Hz. Está entrenado con PPO en el entorno de simulación Mjlab (MuJoCo) y forma parte del ecosistema MicroDuck, que incluye el repositorio microduck-playground con la tarea completa, configuraciones de entrenamiento y utilidades de evaluación. Su relevancia radica en demostrar un pipeline completo de sim-to-real para comportamientos de manipulación dinámica en robots de bajo coste, con una licencia Apache 2.0 que permite uso comercial y modificación.
+No se trata de un modelo de lenguaje ni de un transformer generativo: es una política neuronal de 61 entradas y 14 salidas que se ejecuta a 50 Hz y se distribuye como grafo ONNX listo para despliegue, junto con un checkpoint PyTorch para continuar el entrenamiento. Su relevancia radica en que documenta de forma rigurosa el contrato de observación, el procedimiento de evaluación determinista y los límites de simulación a realidad, algo poco habitual en políticas de refuerzo publicadas.
 
-## Especificaciones tecnicas
+El resultado principal es una política que alcanza 173,20° de recorrido completo en su mejor rollout estricto de 36 segundos, con 71 de 100 semillas aleatorias superando todas las puertas de validez física. Es, por tanto, un resultado de simulación, no una política validada en hardware.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal feedforward (no se especifica el tipo exacto; se distribuye como grafo ONNX) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de control, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (formato ONNX estándar, sin cuantización documentada) |
-| Idiomas soportados | no aplica |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (policy.onnx) y PyTorch (checkpoint.pt) |
+| Arquitectura | Política neuronal de aprendizaje por refuerzo (PPO), sin arquitectura de transformer especificada |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de observación fija de 61 dimensiones |
+| Tipos de cuantización | no disponible (se distribuye ONNX en float32) |
+| Idiomas soportados | no aplica (modelo de robótica, sin capacidades lingüísticas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`policy.onnx`) y checkpoint PyTorch (`checkpoint.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La política es un actor de aprendizaje por refuerzo entrenado con PPO (Proximal Policy Optimization) en el entorno Mjlab-SwingPump-MicroDuck, que simula el robot MicroDuck con fidelidad orientada a despliegue: incluye modelo de voltaje/back-EMF/current de los servos BAM XL330, variación de batería, retardo de control, fricción de actuadores, ruido de IMU y encoders, y dos cuerdas elásticas independientes que solo soportan tensión. El actor recibe un vector de observación de 61 dimensiones compuesto por velocidad angular de base (3), gravedad proyectada (3), posición de articulaciones (14), velocidad de articulaciones (14), acciones previas (14), una señal de plano de balanceo (3) y ceros de relleno (10). La salida son 14 objetivos de posición articular con escala de 0,7 rad alrededor de la postura HOME.
+La política se entrena con PPO en el entorno Mjlab-SwingPump-MicroDuck, sobre el robot MicroDuck revisión 1, equipado con 14 servos Dynamixel XL330. La observación de 61 dimensiones se compone de velocidad angular de la base (3), gravedad proyectada (3), posiciones articulares (14), velocidades articulares (14), acciones previas (14), una señal de plano de balanceo (3) y dos bloques de ceros (4 y 6). La acción es un vector de 14 dimensiones con escala de 0,7 rad sobre posiciones articulares relativas a la pose HOME, recortado a [-1, 1] y con normalizador de observaciones embebido en el ONNX.
 
-El modelo publicado corresponde a una interpolación de pesos con factor alpha 0,50 entre dos puntos finales de entrenamiento, seleccionado por criterios de validez mecánica en lugar de solo amplitud de ángulo. El checkpoint PyTorch incluye el actor exacto usado en el vídeo de demostración, con el crítico copiado del punto de interpolación, momentos del optimizador vacíos, tasa de aprendizaje 1e-7 y desviación estándar de exploración 0,02. El normalizador de observaciones está integrado en el grafo ONNX, por lo que no requiere preprocesado externo.
+El modelo liberado corresponde a una interpolación de capa final alpha-0,50 entre dos endpoints, seleccionada por validez mecánica y no solo por ángulo alcanzado. El checkpoint incluye el actor exacto y un crítico copiado del endpoint de origen, con momentos del optimizador vacíos, tasa de aprendizaje de 1e-7 y desviación estándar de exploración de 0,02. El modelado de simulación incorpora comportamiento eléctrico de los servos (voltaje, fuerza contraelectromotriz y corriente), variación de batería, caída de par dependiente de carga, retardo de control, fricción variable, sesgo de encoder, ruido de IMU y encoder, y dos cuerdas elásticas independientes de 380 mm que solo trabajan a tracción.
+
+Una innovación destacable es la reutilización de las tres ranuras de comando de velocidad como señal de realimentación del plano de balanceo, codificada como `[0, body_y_axis_world.x, body_y_axis_world.z]` a partir de la orientación de la IMU relativa al marco de inicio en reposo. Esto hace incompatible la política con runtimes de marcha estándar sin un pequeño adaptador de observación.
 
 ## Capacidades
 
-- Control de balanceo autónomo: el modelo genera secuencias de movimiento de 14 articulaciones para bombear energía en un columpio de dos cuerdas, partiendo de una posición estática en el punto inferior del arco.
-- Uso de señales proprioceptivas: solo emplea IMU, encoders y historial de acciones disponibles en el robot real, sin cámaras ni captura de movimiento.
-- Adaptación a la dinámica del columpio: maneja cuerdas elásticas de 380 mm con comportamiento de solo tensión, incluyendo variaciones de holgura y desalineación.
-- Robustez a perturbaciones: evaluado con 100 semillas aleatorias durante 36 segundos, con 71/100 pasando todos los criterios físicos de validez.
-- Interfaz de despliegue estándar: entrada y salida con formas fijas [1, 61] y [1, 14] a 50 Hz, compatible con runtimes de robótica que adapten el espacio de observación.
-- Entrenamiento continuo: el checkpoint permite reanudar el entrenamiento con PPO para refinar el comportamiento o explorar variantes.
+- Generación de acciones de control articular a 50 Hz para el robot MicroDuck revisión 1.
+- Bombeo autónomo de un columpio de dos cuerdas elásticas partiendo desde el reposo.
+- Control basado exclusivamente en señales disponibles a bordo: IMU, encoders y historial de acciones.
+- Estabilización del plano de balanceo mediante la señal de realimentación derivada de la IMU.
+- Evaluación determinista reproducible mediante un evaluador incluido en el repositorio de origen.
+- Continuación del entrenamiento desde el checkpoint liberado con configuración PPO documentada.
+- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por refuerzo para robots bípedos: el modelo sirve como caso de estudio de control de balanceo dinámico con recompensas basadas en validez mecánica, reproducible desde el repositorio fuente.
-- Desarrollo de pipelines sim-to-real: permite validar metodologías de transferencia de simulaciones con modelado de actuadores y sensores realistas antes de probar en hardware.
-- Educación en robótica y RL: al ser open source y ejecutable en CPU, es adecuado para cursos que necesiten un ejemplo completo de entrenamiento y evaluación de políticas de control.
-- Prototipado de comportamientos de manipulación dinámica: la técnica de interpolación de pesos y selección por criterios físicos puede aplicarse a otras tareas de MicroDuck o robots similares.
-- Benchmark de control de robots de bajo coste: el entorno y las métricas (amplitud, desplazamiento lateral, penalización de alineación) ofrecen una referencia cuantitativa para comparar algoritmos de RL.
-- Integración en sistemas de demostración de robótica: el grafo ONNX puede desplegarse en runtimes como ONNX Runtime para ejecutar la política en tiempo real en el robot, siempre que se respete el contrato de observación.
+- Investigación en aprendizaje por refuerzo para locomoción y control rítmico: sirve como caso de referencia reproducible con semillas, métricas y evaluador determinista para comparar variantes de PPO.
+- Estudio de simulación a realidad en robótica de bajo coste: el modelado de servos XL330, batería y cuerdas elásticas permite analizar qué fenómenos físicos deben retenerse antes de transferir una política a hardware.
+- Benchmark de políticas de control en cuadrúpedos pequeños: sus 71/100 pases estrictos sobre 100 semillas y 36 segundos ofrecen una línea base cuantitativa para nuevas políticas.
+- Desarrollo de adaptadores de observación: el caso de las tres ranuras de comando reutilizadas es un ejemplo práctico para construir capas de compatibilidad entre políticas y runtimes de despliegue.
+- Docencia y divulgación en robótica: el repositorio incluye mallas imprimibles, asiento, correas y cascos de colisión, lo que permite montar una réplica física del montaje.
+- Validación de infraestructura de simulación: la incorporación de ruido de IMU y encoder, retardo de control y fricción variable permite probar pipelines de evaluación robusta antes de invertir en hardware.
+- Pruebas de integración ONNX en sistemas embebidos: el grafo de 61 a 14 entradas con normalizador embebido es un caso ligero para validar runtimes de inferencia en CPU.
 
 ## Benchmarks y rendimiento
 
-La model card del autor proporciona los siguientes resultados de evaluación en simulación, obtenidos con 100 semillas aleatorias y una duración de 36 segundos por episodio:
-
-| Metrica | Resultado |
-|---|---|
-| Pasos estrictos de horizonte completo | 71/100 |
-| Pasos sin deuda geométrica | 73/100 |
-| Amplitud pico a pico mediana | 163,03° |
-| Amplitud mediana del último medio ciclo (6 s finales) | 161,09° |
+| Métrica | Resultado |
+|---|---:|
+| Evaluación aleatorizada | 100 semillas × 36 s |
+| Pases estrictos de horizonte completo | 71/100 |
+| Pases sin deuda geométrica | 73/100 |
+| Recorrido pico a pico mediano | 163,03° |
+| Recorrido mediano del último medio ciclo (seis) | 161,09° |
 | Mejor rollout estricto | semilla 27, 173,20° |
-| Envolvente de cuerda en semilla 27 | 370,38–392,02 mm |
+| Envolvente de cuerdas en semilla 27 | 370,38–392,02 mm |
 | Desplazamiento lateral máximo en semilla 27 | 10,35 mm |
-| Penalización máxima de alineación en semilla 27 | 0,02037 |
+| Penalización máxima de alineación de anclaje en semilla 27 | 0,02037 |
 
-El criterio estricto rechaza rollouts con desplazamiento lateral excesivo, desalineación de fijación, holgura profunda de cuerda, sobrextensión, NaNs, resets o deuda geométrica acumulada. No se han publicado comparaciones con otros modelos de control de balanceo en la información disponible.
+El cribado estricto rechaza un rollout por desplazamiento lateral excesivo, desalineación de anclaje, holgura profunda de cuerda, sobreextensión, valores NaN, reinicio o deuda geométrica acumulada. No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: la evaluación de referencia se ejecuta con `--device cpu`, por lo que el grafo ONNX es ligero y no requiere GPU.
-- VRAM estimada: no aplica (modelo de tamaño reducido, ejecutable en CPU con menos de 100 MB de memoria).
-- GPU recomendada: no necesaria; cualquier CPU moderna es suficiente para la inferencia a 50 Hz.
-- Compatibilidad con hardware de consumo: sí, cabe en cualquier sistema con Python y ONNX Runtime, incluidos ordenadores portátiles y placas tipo Raspberry Pi (aunque no se ha verificado en esta última).
-- Opciones de despliegue: ONNX Runtime, PyTorch (para el checkpoint), o integración en el stack de MicroDuck (rsl_rl, Mjlab).
-- Latencia y throughput: no se proporcionan mediciones formales, pero la frecuencia de control de 50 Hz (20 ms por paso) se cumple en CPU según la evaluación del autor.
+- Inferencia muy ligera: el grafo ONNX procesa una observación de 61 valores float32 y produce 14 acciones; cabe holgadamente en CPU, como demuestra el comando de evaluación con `--device cpu`.
+- No requiere GPU para inferencia; una GPU solo aporta ventaja en el entrenamiento o en la reproducción masiva de rollouts.
+- VRAM estimada para inferencia: no disponible, pero por el tamaño del grafo es del orden de decenas de megabytes o menos.
+- GPU recomendadas para reentrenamiento: no disponible en la documentación; cualquier GPU compatible con PyTorch y Mjlab debería ser suficiente.
+- Cabe en cualquier GPU de consumo e incluso en sistemas embebidos con runtime ONNX.
+- Opciones de despliegue: ONNX Runtime para el grafo `policy.onnx`; PyTorch para el checkpoint `checkpoint.pt`; el flujo de evaluación y entrenamiento usa `uv` y los scripts del repositorio microduck-playground.
+- Latencia y throughput: control a 50 Hz (periodo de 20 ms); no se publican cifras de latencia por inferencia.
+- Requisitos mecánicos: asiento de columpio retenido, cuerdas de 380 mm, marco rígido adecuado y robot MicroDuck revisión 1 con 14 servos XL330.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de control de balanceo para robots bípedos en la documentación proporcionada. El ecosistema MicroDuck incluye otras políticas (por ejemplo, microduck-running) pero no se han publicado métricas comparativas entre ellas. Se indica "no disponible" para esta sección.
+No disponible. La información proporcionada no incluye políticas comparables de la misma categoría (control de columpio en cuadrúpedos pequeños) ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- Resultado de simulación, no validado en hardware: el autor advierte explícitamente que es una política simulada y que requiere pruebas incrementales con medidas de seguridad en el robot real.
-- Dependencia de un montaje específico: necesita el asiento de columpio retenido, cuerdas de 380 mm y un marco rígido adecuado; variaciones en nudos, flexión del marco, contacto de la correa textil o tolerancias de ensamblaje no están capturadas.
-- Adaptación de observaciones obligatoria: los tres slots de comando de velocidad estándar de MicroDuck se reutilizan como señal de plano de balanceo; un runtime de caminar estándar que envíe velocidades deseadas en esos slots no funcionará sin un adaptador.
-- Riesgo de alucinación o comportamiento inesperado: al ser un modelo de RL, puede generar acciones no seguras si las condiciones difieren de las de entrenamiento; se recomienda usar un arnés de seguridad, límites de corriente y parada de emergencia.
-- Sesgos de simulación: el modelado no incluye calibración exacta de IMU respecto al marco, temperatura de servos ni geometría de colisión real, lo que puede degradar el rendimiento en el mundo físico.
-- Seguridad del checkpoint PyTorch: los archivos .pt usan pickle internamente; solo deben cargarse desde repositorios y revisiones de confianza.
-- Sin soporte multilingüe ni de lenguaje: es un modelo de control, no un modelo de lenguaje; no procesa texto ni instrucciones.
+- Es un resultado de simulación, no una política validada en hardware; la transferencia real no está demostrada.
+- El modelo no captura por completo nudos de cuerda, flexión del marco, contacto de la correa textil, acolchado del asiento, geometría real de colisión, temperatura de los servos, tolerancias de montaje ni calibración del marco de IMU.
+- Requiere el adaptador de observación descrito: un runtime de marcha estándar que introduzca comandos de velocidad en las tres ranuras es incompatible.
+- Depende del asiento retenido, de cuerdas de 380 mm y de un marco rígido adecuado; desviarse de ese montaje invalida el contrato de despliegue.
+- Los checkpoints PyTorch usan pickle internamente; deben cargarse solo desde repositorios y revisiones de confianza.
+- Riesgo de alucinación no aplica; el riesgo análogo es la extrapolación fuera de la distribución de entrenamiento, que puede producir acciones inválidas o inestabilidad.
+- Para cualquier prueba física se recomienda cuerda de seguridad independiente, límites de corriente, parada de emergencia, zona de exclusión despejada y pruebas incrementales conservadoras.
+- La licencia Apache 2.0 permite uso comercial, pero no se ofrece ninguna garantía sobre el comportamiento del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HannesVonEssen/microduck-swing
-- Repositorio fuente (microduck-playground): https://github.com/Vottivott/microduck-playground (commit 9020018)
-- Página oficial de MicroDuck (Pollen Robotics): https://pollen-robotics.com/microduck/
-- Repositorio de MicroDuck en GitHub: https://github.com/pollen-robotics/microduck
-- Artículo sobre el lanzamiento de MicroDuck: https://robotsbeat.com/pollen-robotics-microduck-hugging-face-399-open-source-sim-to-real/
+- Repositorio de origen: https://github.com/Vottivott/microduck-playground
+- Commit de referencia: https://github.com/Vottivott/microduck-playground/commit/c5fcc50219fef01ac9931d0079c583ccbb29b689
+- Asiento imprimible y hardware: https://github.com/Vottivott/microduck-playground/tree/c5fcc50219fef01ac9931d0079c583ccbb29b689/hardware/swing-seat
+- Visor del modelo: https://hfviewer.com/HannesVonEssen/microduck-swing

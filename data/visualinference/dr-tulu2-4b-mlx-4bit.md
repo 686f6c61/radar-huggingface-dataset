@@ -2,101 +2,101 @@
 
 ## Resumen
 
-DR-Tulu2-4B-MLX-4bit es una compilación cuantizada a 4 bits del modelo allenai/DR-Tulu2-4B, un agente de investigación profunda (deep research) de 4.200 millones de parámetros desarrollado por el Allen Institute for AI (Ai2). El modelo base se entrenó mediante aprendizaje por refuerzo a partir de Qwen3.5-4B y está diseñado para responder preguntas realizando búsquedas, leyendo fuentes y razonando a lo largo de múltiples turnos. Esta versión, publicada por VisualInference, convierte los pesos al formato mlx-lm para ejecución nativa en Apple Silicon, reduciendo el espacio en disco de 8,4 GiB a 2,24 GiB y el pico de memoria de 8,0 GiB a 2,5 GiB.
+DR-Tulu2-4B-MLX-4bit es una compilación cuantizada a 4 bits del agente de investigación profunda DR-Tulu2-4B de Ai2 (Allen Institute for AI), empaquetada en formato MLX para su ejecución en Apple Silicon. El modelo base parte de Qwen3.5-4B y se ha entrenado con aprendizaje por refuerzo para responder preguntas mediante un bucle agéntico de búsqueda, lectura y razonamiento a lo largo de múltiples turnos. Esta versión, publicada por VisualInference, reduce los pesos de 8,4 GiB en bf16 a 2,24 GiB, lo que permite ejecutarlo en cualquier Mac con Apple Silicon, incluidos equipos con 8 GB de memoria unificada.
 
-La relevancia de esta build radica en que permite ejecutar un agente de investigación con capacidad de razonamiento multi-turno en cualquier Mac con Apple Silicon, incluidos equipos con 8 GB de memoria unificada. La cuantización a 4 bits con grupos de 64 mantiene el tokenizador, la plantilla de chat y la configuración de generación originales de Ai2 sin modificaciones, lo que facilita la integración con el bucle de agente publicado por Ai2.
+La relevancia de esta build radica en que hace accesible un agente de deep research de 4.205.751.296 parámetros en hardware de consumo, con una velocidad de decodificación medida de 89 tok/s frente a los 28 tok/s del original en bf16. El contexto y la arquitectura subyacente corresponden a Qwen3.5-4B; la model card no detalla la longitud de contexto del modelo base. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
-El modelo conserva el modo de razonamiento (thinking) activado por defecto, con cadenas de pensamiento que oscilan entre 2.000 y 4.000 tokens en preguntas cortas, por lo que requiere configurar al menos 4.096 tokens de salida por turno o desactivar el thinking explícitamente.
+Se trata, por tanto, de una pieza de infraestructura más que de un modelo nuevo: no se ha reentrenado ni modificado el tokenizador, la plantilla de chat ni la configuración de generación, que son los archivos originales de Ai2. La cuantización se aplica únicamente a las capas lineales del modelo de lenguaje, y la torre de visión de Qwen3.5 que arrastra el checkpoint original se ha eliminado porque Ai2 no la utiliza y mlx-lm no la carga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3.5-4B), con torre de visión Qwen3.5 no incluida en esta build |
+| Arquitectura | Transformer (Qwen3.5-4B), agente de deep research entrenado con RL |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit affine, grupos de 64, round to nearest (4,50 bits por peso) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato mlx-lm (2,24 GiB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit affine, grupos de 64, round to nearest (existe tambien build de 8 bits) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors en formato MLX (mlx-lm); 2,24 GiB, 4,50 bits por peso |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DR-Tulu2-4B parte de Qwen3.5-4B, un transformer denso de 4.200 millones de parámetros, y se entrena mediante aprendizaje por refuerzo para actuar como agente de investigación profunda. El entrenamiento está orientado a un bucle de agente en el que el modelo formula consultas de búsqueda, lee los resultados y razona sobre ellos a lo largo de varios turnos antes de emitir una respuesta. Ai2 publica el código del bucle de agente (herramientas de búsqueda y web) en su repositorio de GitHub.
+El modelo base es Qwen3.5-4B, un transformer denso de aproximadamente 4.200 millones de parámetros. Ai2 lo sometió a un entrenamiento con aprendizaje por refuerzo para convertirlo en un agente de investigación profunda: el modelo aprende a descomponer preguntas, emitir llamadas a herramientas de búsqueda y lectura web, y razonar sobre los resultados a lo largo de varios turnos antes de responder. La model card de esta build no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO adicionales; esa información correspondería a la ficha del modelo original de Ai2.
 
-Esta compilación concreta no modifica la arquitectura ni el entrenamiento: aplica cuantización de 4 bits affine con grupos de 64 a todas las capas lineales del modelo de lenguaje mediante `mlx_lm.convert`, con redondeo al vecino más cercano. La torre de visión de Qwen3.5 que porta el checkpoint original no se incluye porque Ai2 no la utiliza (el modelo solo acepta texto) y mlx-lm no la carga. La build se generó a partir de la revisión upstream `bde87918a225`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO más allá de la mención al aprendizaje por refuerzo.
+La innovación de esta compilación concreta es la cuantización: todas las capas lineales del modelo de lenguaje se convierten a 4 bits afines con grupos de 64 mediante `mlx_lm.convert -q --q-bits 4 --q-group-size 64`. Se ha eliminado la torre de visión heredada de Qwen3.5, que Ai2 no emplea y que mlx-lm no carga. El modelo conserva el modo de razonamiento (thinking) activado por defecto, con razonamientos de 2.000 a 4.000 tokens en preguntas cortas, y admite desactivarlo mediante la configuración de la plantilla de chat.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con modo thinking activado por defecto.
-- Investigación profunda: búsqueda, lectura y síntesis de información a lo largo de múltiples turnos mediante herramientas externas.
-- Razonamiento aritmético básico (validado con un problema de palabra sobre tiempo de viaje de un tren, respuesta correcta: 185 minutos).
-- Generación de código (validado con una función para fusionar intervalos solapados, resultado correcto).
-- Traducción (validada a español y chino, ambas correctas).
-- Soporte de tool calling y function calling a través del bucle de agente de Ai2.
-- Capacidad de agentes y razonamiento multi-paso orientado a tareas de búsqueda.
-- Multilingüe limitado: solo inglés declarado oficialmente, aunque en pruebas puntuales tradujo a español y chino.
-- Modo thinking desactivable mediante `--chat-template-config '{"enable_thinking": false}'`.
+- Generación de texto y razonamiento multi-turno orientado a investigación.
+- Bucle agéntico de deep research: búsqueda, lectura y síntesis de información de múltiples fuentes.
+- Llamada a herramientas de búsqueda y web a través del código de Ai2 (`allenai/dr-tulu2`).
+- Modo de razonamiento (thinking) activado por defecto, con etiquetas think en la plantilla de chat.
+- Capacidad de traducción verificada en las pruebas de validación (español y chino).
+- Generación de código y resolución de problemas aritméticos verificada en pruebas puntuales.
+- Servidor compatible con la API de OpenAI mediante `mlx_lm.server`.
+- Soporte exclusivo de entrada de texto (sin visión, pese a heredar la arquitectura de Qwen3.5).
 
 ## Casos de uso
 
-- Investigación profunda automatizada: el modelo se integra con el bucle de agente de Ai2 para formular consultas de búsqueda, leer fuentes y sintetizar respuestas multi-turno, aprovechando su entrenamiento específico con RL para esta tarea.
-- Asistente de documentación técnica en Mac: con 2,5 GiB de pico de memoria, se puede desplegar localmente en un Mac de 8 GB para responder preguntas consultando documentación web mediante herramientas.
-- Prototipado de agentes en Apple Silicon: sirve como banco de pruebas para desarrolladores que quieran validar bucles de agente con tool calling antes de migrar a modelos mayores, gracias a sus 89 tok/s de decodificación en M4 Pro.
-- Servidor compatible con OpenAI en local: mediante `mlx_lm.server` se expone una API compatible con OpenAI en `127.0.0.1:8080`, útil para integrar el agente en aplicaciones existentes sin infraestructura cloud.
-- Traducción asistida con razonamiento: aunque el modelo está orientado a inglés, las pruebas de validación muestran traducciones correctas a español y chino, lo que permite usarlo en tareas puntuales de traducción con verificación humana.
-- Generación de código en entornos con recursos limitados: la validación con la función de fusión de intervalos demuestra capacidad para tareas de código acotadas, adecuada para asistentes de edición locales en Mac.
-- Educación e investigación académica: investigadores que necesiten reproducir experimentos de agentes de deep research en hardware de consumo pueden usar esta build sin acceso a GPUs dedicadas.
+- Investigación profunda automatizada: el modelo puede recibir una pregunta compleja y ejecutar un bucle de búsquedas y lecturas sucesivas hasta sintetizar una respuesta fundamentada, que es exactamente el entrenamiento que recibió.
+- Asistente de documentación técnica: integrado con herramientas de búsqueda sobre documentación interna, permite responder consultas que requieren consultar varias fuentes y razonar sobre ellas.
+- Prototipado en local sobre Mac: con 2,24 GiB de pesos y 2,5 GiB de memoria pico, cabe en un Mac de 8 GB, lo que permite desarrollar y depurar agentes de búsqueda sin GPU dedicada.
+- Servidor de inferencia ligero: `mlx_lm.server` expone una API compatible con OpenAI en localhost, útil para integrar el agente en aplicaciones existentes que ya consumen esa interfaz.
+- Verificación de respuestas con fuentes: el patrón de búsqueda y lectura multi-turno encaja en flujos de fact-checking donde cada afirmación debe rastrearse hasta un documento consultado.
+- Traducción asistida con razonamiento: las pruebas de validación confirman traducción correcta a español y chino, aunque el modelo está pensado para inglés y su uso multilingüe no es su objetivo principal.
+- Automatización de informes de mercado o literatura: el agente puede recorrer fuentes dispersas y consolidar hallazgos en un informe, siempre que se le proporcionen las herramientas de búsqueda adecuadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card indica explícitamente que las evaluaciones de pérdida en held-out, conjuntos de tareas y comprobaciones de tool calling están pendientes. Los únicos datos de rendimiento publicados son de velocidad y memoria:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se han medido todavía la pérdida en conjuntos reservados frente al original, ni GSM8K, ni HumanEval, ni comprobaciones de tool-calling, ni memoria pico con prompts largos.
 
-| Metrica | Original (bf16) | 4bit (esta build) | 8bit |
-|---|---|---|---|
-| Pesos | 8,4 GiB | 2,24 GiB | 4,19 GiB |
-| Bits por peso | 16 | 4,50 | 8,50 |
-| Velocidad de decodificación | 28 tok/s | 89 tok/s | 51 tok/s |
-| Pico de memoria | 8,0 GiB | 2,5 GiB | 4,4 GiB |
+Los únicos datos de rendimiento publicados son mediciones de velocidad y memoria en un Mac mini M4 Pro de 48 GB con mlx 0.32.5 y decodificación greedy:
 
-Medido en un Mac mini (M4 Pro, 48 GB), mlx 0.32.5, decodificación greedy, pregunta de 23 tokens con thinking desactivado y límite de 256 tokens.
+| Build | Pesos | Bits por peso | Velocidad de decodificacion | Memoria pico |
+|---|---|---|---|---|
+| Original bf16 | 8,4 GiB | 16 | 28 tok/s | 8,0 GiB |
+| 4bit (esta build) | 2,24 GiB | 4,50 | 89 tok/s | 2,5 GiB |
+| 8bit | 4,19 GiB | 8,50 | 51 tok/s | 4,4 GiB |
+
+Las pruebas de validación cualitativa con tres prompts fijos (código de fusión de intervalos, problema aritmético de tiempo de tren y traducción a español y chino) dieron resultados correctos en todos los casos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 2,5 GiB de pico durante la inferencia con la build de 4 bits; 8,0 GiB con el original en bf16.
-- GPU recomendadas: Apple Silicon en general; probado en Mac mini con M4 Pro y 48 GB. Cabe en Macs con 8 GB de memoria unificada según la model card.
-- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon, incluidos modelos de 8 GB. No está pensado para GPUs NVIDIA/AMD, ya que el formato es mlx-lm.
-- Opciones de despliegue: `mlx_lm.generate` (CLI), `mlx_lm` (Python), `mlx_lm.server` (servidor compatible con OpenAI). No compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
-- Latencia y throughput: 89 tok/s de decodificación en M4 Pro con greedy decoding y thinking desactivado; el modo thinking por defecto genera entre 2.000 y 4.000 tokens de razonamiento por turno, lo que incrementa la latencia percibida.
+- Memoria unificada: 2,5 GiB de pico en las pruebas, por lo que cabe en Mac con 8 GB.
+- Hardware recomendado: cualquier Apple Silicon; las mediciones se hicieron en un Mac mini M4 Pro de 48 GB.
+- GPU dedicadas: no aplica, el formato MLX está pensado para Apple Silicon; para NVIDIA o AMD habría que recurrir al modelo original en safetensors.
+- Despliegue: `mlx-lm` (CLI `mlx_lm.generate` y servidor `mlx_lm.server` con API compatible con OpenAI).
+- Latencia y throughput: 89 tok/s en decodificación greedy con thinking desactivado, pregunta de 23 tokens y límite de 256 tokens; con thinking activado el coste real es mucho mayor porque el modelo genera entre 2.000 y 4.000 tokens de razonamiento por turno.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DR-Tulu2-4B-MLX-4bit (esta build) | 4,2 B | No disponible | mlx-lm 4-bit | Apache 2.0 | Hugging Face (VisualInference) |
-| allenai/DR-Tulu2-4B (original) | 4,2 B | No disponible | safetensors bf16 | Apache 2.0 | Hugging Face (Ai2) |
-| DR-Tulu2-4B MLX 8bit | 4,2 B | No disponible | mlx-lm 8-bit | Apache 2.0 | No publicada aún según la model card |
+| DR-Tulu2-4B-MLX-4bit (esta build) | 4.205.751.296 | no disponible | MLX safetensors 4-bit | apache-2.0 | Hugging Face, 47 descargas |
+| DR-Tulu2-4B (original Ai2) | 4.205.751.296 | no disponible | bf16 safetensors | apache-2.0 | Hugging Face |
+| DR-Tulu2-4B-MLX-8bit | 4.205.751.296 | no disponible | MLX safetensors 8-bit | apache-2.0 | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (agentes de deep research de ~4B) en la documentación proporcionada.
+La comparativa con modelos de otras familias (por ejemplo, agentes de búsqueda de tamaño similar) no está disponible en la información proporcionada. La diferencia práctica entre las tres builds es exclusivamente de memoria y velocidad: el original bf16 exige 8 GiB de pico, la versión de 8 bits 4,4 GiB y esta de 4 bits 2,5 GiB, con velocidades respectivas de 28, 51 y 89 tok/s.
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado para usarse como agente de deep research con herramientas de búsqueda, no para programación abierta ni para responder únicamente desde su conocimiento interno.
-- Solo inglés declarado oficialmente; el rendimiento en otros idiomas no está garantizado pese a las pruebas puntuales de traducción.
-- Riesgo de alucinación inherente a modelos de 4B y al modo de razonamiento largo; las respuestas deben verificarse cuando se usen sin herramientas de búsqueda.
-- El modo thinking está activado por defecto y consume entre 2.000 y 4.000 tokens por turno en preguntas cortas, lo que puede agotar el límite de salida si no se configura adecuadamente.
-- No se han medido pérdida en held-out, conjuntos de tareas estándar ni comprobaciones de tool calling; el rendimiento cuantitativo frente al original es desconocido.
-- Validación realizada en una sola máquina (M4 Pro, 48 GB); el comportamiento en otros chips Apple Silicon no está verificado.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda consultar las Responsible Use Guidelines de Ai2.
-- La torre de visión del checkpoint original no está incluida; el modelo es solo texto.
-- El formato mlx-lm limita el despliegue a Apple Silicon; no es portable a GPUs NVIDIA ni a entornos cloud estándar sin reconversión.
+- El modelo está diseñado para usarse como agente de deep research con herramientas de búsqueda; no se recomienda para programación abierta ni para responder solo con su conocimiento interno.
+- Solo soporta inglés; el uso en otros idiomas no está garantizado pese a que las pruebas de traducción salieran correctas.
+- El modo de razonamiento está activado por defecto y es largo (2.000 a 4.000 tokens por turno), lo que dispara el coste y la latencia si no se desactiva explícitamente.
+- No se ha medido la degradación de calidad frente al original bf16 en conjuntos de evaluación; la validación se limita a tres prompts fijos.
+- Las mediciones de rendimiento provienen de una única máquina (M4 Pro, 48 GB) y pueden no extrapolarse a otros equipos.
+- Riesgo de alucinación inherente a un modelo de 4B, mitigado en parte por el patrón de búsqueda y lectura, pero no eliminado.
+- La torre de visión ha sido eliminada: el modelo no procesa imágenes.
+- Licencia Apache 2.0, sin restricciones para uso comercial; se recomienda revisar las Responsible Use Guidelines de Ai2.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/VisualInference/DR-Tulu2-4B-MLX-4bit
-- Modelo base en Hugging Face: https://huggingface.co/allenai/DR-Tulu2-4B
-- Repositorio del bucle de agente de Ai2: https://github.com/allenai/dr-tulu2
-- Librería mlx-lm: https://github.com/ml-explore/mlx-lm
-- Responsible Use Guidelines de Ai2: https://allenai.org/responsible-use
+- Repositorio en Hugging Face: https://huggingface.co/VisualInference/DR-Tulu2-4B-MLX-4bit
+- Modelo base de Ai2: https://huggingface.co/allenai/DR-Tulu2-4B
+- Build de 8 bits: https://huggingface.co/VisualInference/DR-Tulu2-4B-MLX-8bit
+- Código del bucle agéntico de Ai2: https://github.com/allenai/dr-tulu2
+- mlx-lm: https://github.com/ml-explore/mlx-lm
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Responsible Use Guidelines de Ai2: https://allenai.org/responsible-use

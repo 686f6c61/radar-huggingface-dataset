@@ -58,32 +58,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Coralfil-Atlantis (Coralfil inc) - Hugging Face",
-      "url": "https://huggingface.co/Coralfil-Atlantis",
-      "snippet": "Org profile for Coralfil inc on Hugging Face, the AI community building the future."
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Strict Accuracy (verified 2026-10-21, lm-eval 0.4.13, full 541-prompt set)",
+      "value": 52.31
     },
     {
-      "title": "Coralfil OS | #1 Resource for Marine Professionals & Restoration",
-      "url": "https://os.coralfil.com/start",
-      "snippet": "Coralfil OS is the world&#x27;s leading AI-enhanced marine restoration system. Discover advanced coral reef analysis, the Atlantis Console, and insights for marine professionals."
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Loose Accuracy (verified 2026-10-21)",
+      "value": 55.27
     },
     {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=coralfill",
-      "snippet": "Explore machine learning models."
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Instruction-Level Strict Accuracy (verified 2026-10-21)",
+      "value": 62.83
     },
     {
-      "title": "Coralfil · GitHub",
-      "url": "https://github.com/Coralfil",
-      "snippet": "The AI-Q NVIDIA Blueprint is an open reference example for building intelligent AI agents that connect to your enterprise data, reason using state-of-the-art models, and deliver trusted business insights."
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Instruction-Level Loose Accuracy (verified 2026-10-21)",
+      "value": 65.83
     },
     {
-      "title": "Coral Obelisk - 3D model by BaiChuan0427 - Sketchfab",
-      "url": "https://sketchfab.com/3d-models/coral-obelisk-c3cd06cf16c048f4a0b74384d5c07cd8",
-      "snippet": "This model was generated using Meshy, an AI-powered 3D creation toolkit. Meshy helps creators turn ideas into high-quality 3D models with ease. View the original ..."
+      "task": "Complex Reasoning (internal, unverified)",
+      "dataset": "BBH (Big-Bench Hard)",
+      "metric": "3-Shot CoT Accuracy (internal, unverified)",
+      "value": 81
+    },
+    {
+      "task": "Sovereign Marine and Statutory Precision",
+      "dataset": "AboveBoard 52 Marine Benchmark",
+      "metric": "Multiple-Choice Accuracy (v1.2 adapter, verified 2026-10-20)",
+      "value": 90.9
+    },
+    {
+      "task": "Sovereign Marine and Statutory Precision",
+      "dataset": "AboveBoard 52 Marine Benchmark",
+      "metric": "Multiple-Choice Accuracy (v1.0 adapter, verified 2026-10-20)",
+      "value": 100
     }
-  ]
+  ],
+  "sources": []
 }

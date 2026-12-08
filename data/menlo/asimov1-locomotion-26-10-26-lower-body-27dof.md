@@ -2,84 +2,77 @@
 
 ## Resumen
 
-Asimov 1 locomotion policy es una política de control para locomoción bípeda del robot humanoide Asimov 1, desarrollada por Menlo. Se trata de un checkpoint de aprendizaje por refuerzo (PPO con *adversarial motion priors*) entrenado en Isaac Lab sobre el modelo de 27 grados de libertad del robot, y exportado a ONNX y TorchScript para su despliegue en tiempo real. No es un modelo de lenguaje: es una política neuronal que mapea observaciones propioceptivas a consignas de posición para las 12 articulaciones de las piernas.
+Asimov 1 locomotion policy es una política de locomoción para el robot humanoide Asimov 1, desarrollada por Menlo. Se trata de un controlador de velocidad que genera acciones de posición para las 12 articulaciones de las piernas, entrenado en Isaac Lab con PPO y adversarial motion priors (AMP). El checkpoint corresponde al run `2026-10-26_18-59-36_lower_body_27dof_4gpu_4096` y se exporta en formato ONNX y TorchScript para inferencia.
 
-La relevancia técnica del checkpoint radica en su receta de observación: la política controla únicamente la mitad inferior del cuerpo (12 articulaciones de pierna) sin observar las 15 articulaciones restantes (cintura, brazos, muñecas de 6 DOF y cuello de 2 DOF), que durante el entrenamiento siguen movimientos aleatorizados. Además, la IMU se lee en el torso (`waist_yaw_link`) en lugar de en la pelvis, lo que introduce un requisito de despliegue específico que debe respetarse para no degradar el rendimiento.
+La política opera sobre el modelo de 27 grados de libertad de Asimov 1, pero solo controla y observa las 12 articulaciones de las piernas. Las 15 articulaciones restantes (cintura, brazos, muñecas de 6 DOF y cuello de 2 DOF) siguen un movimiento aleatorizado durante el entrenamiento y son controladas por un controlador separado en tiempo de ejecución. Una particularidad relevante es que la IMU se lee en el torso (`waist_yaw_link`), no en la pelvis, lo que exige transformar las lecturas si el runtime usa una IMU pélvica.
 
-El modelo está pensado para integración en un runtime de Asimov 1 que gestione comandos de velocidad (`vx, vy, wz`), control independiente de la parte superior del cuerpo y una IMU montada en el torso. Se distribuye con licencia BSD-3-Clause y formato ONNX, lo que facilita su ejecución con ONNX Runtime a 50 Hz.
+El modelo es relevante para desarrolladores de robótica que necesitan una política de locomoción lista para desplegar en el humanoide Asimov 1, con una receta de observación de 45 valores y una tasa de control de 50 Hz. No es un modelo de lenguaje ni procesa texto: es un controlador neuronal para robótica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de política (actor-critic) entrenada con PPO y *adversarial motion priors* (AMP); exportada como grafo ONNX y TorchScript |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (política de control, no modelo de lenguaje) |
-| Tipos de cuantización | no disponible (exportación float32) |
-| Idiomas soportados | no aplica |
+| Arquitectura | Red neuronal actor-critic entrenada con PPO y AMP (política de control continuo) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (política de control, sin contexto textual) |
+| Tipos de cuantizacion | no disponible (exportación ONNX float32 y TorchScript) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | BSD-3-Clause |
 | Formato de pesos | ONNX (`policy.onnx`) y TorchScript (`policy.pt`) |
-| Entrada | `obs` float32, forma `[1, 45]` |
-| Salida | `actions` float32, forma `[1, 12]` |
-| Frecuencia de control | 50 Hz (`sim.dt = 0.005`, `decimation = 4`) |
-| Grados de libertad controlados | 12 (piernas) de 27 totales |
-| Entorno de entrenamiento | Isaac Lab (PhysX), 4096 entornos en 4 GPUs |
 
 ## Arquitectura y entrenamiento
 
-La política es una red neuronal que actúa como *actor* en un esquema actor-critic entrenado con PPO en Isaac Lab (PhysX), con 4096 entornos paralelos distribuidos en 4 GPUs y *adversarial motion priors* (AMP) para inducir estilos de marcha naturalistas a partir de datos de movimiento. El checkpoint exportado corresponde a `model_9999.pt` de la ejecución `2026-10-26_18-59-36_lower_body_27dof_4gpu_4096`. El *critic* dispone durante el entrenamiento de realimentación de las articulaciones de la parte superior del cuerpo, pero el *actor* exportado no la requiere.
+La política es una red neuronal de control continuo entrenada con PPO (Proximal Policy Optimization) y adversarial motion priors (AMP) en Isaac Lab sobre PhysX. El entrenamiento se realizó con 4096 entornos paralelos distribuidos en 4 GPUs. El actor recibe una observación de 45 valores float32: velocidad angular del torso (3), gravedad proyectada en el torso (3), comando de velocidad `vx, vy, wz` (3), posiciones de las 12 articulaciones de las piernas (12), velocidades de esas mismas articulaciones (12) y las 12 acciones crudas previas de las piernas. La salida son 12 acciones de posición articular en el orden: cadera pitch, roll, yaw, rodilla, tobillo pitch y tobillo roll, para pierna izquierda y luego derecha.
 
-La observación del actor tiene 45 valores: velocidad angular del torso (3), gravedad proyectada en el torso (3), comando de velocidad `vx, vy, wz` (3), posiciones de las 12 articulaciones de pierna (12), velocidades de esas mismas articulaciones (12) y las 12 acciones crudas previas de pierna sin relleno. La acción se convierte en consigna de posición mediante `default_joint_pos + action_scale * action`, con escala `0.25` para la mayoría de articulaciones de pierna y `0.08` para el *ankle roll*, cuyo objetivo se recorta a `[-0.09, 0.09]` radianes. Las ganancias PD son `224.42`/`10.201` para *ankle pitch* y `35.2`/`1.6` para *ankle roll*. Durante el entrenamiento, la parte superior del cuerpo sigue un muestreador de movimiento coordinado (movimientos independientes, espejados, poses predefinidas y neutras, con *waist yaw* en `[-0.5, 0.5]` rad) y las pinzas permanecen bloqueadas en su pose cero.
+El entrenamiento incluye un muestreador de movimiento del tren superior (movimientos independientes, espejados, poses predefinidas y neutros, con yaw de cintura en `[-0.5, 0.5]` rad) que el actor no observa directamente pero cuya respuesta sí percibe a través de la IMU del torso. Los grippers permanecen bloqueados en su pose cero. El critic sí recibe realimentación de las articulaciones del tren superior durante el entrenamiento, pero el actor exportado no la requiere. La escala de acción del tobillo-roll es `0.08` frente a `0.25` del resto, y los objetivos de posición del tobillo-roll se recortan a `[-0.09, 0.09]` rad. La rigidez y amortiguación del tobillo-pitch son `224.42` / `10.201`, y las del tobillo-roll `35.2` / `1.6`. La tasa de control es de 50 Hz (`sim.dt = 0.005`, `decimation = 4`).
 
 ## Capacidades
 
-- Locomoción bípeda comandada por velocidad: genera consignas de posición para las 12 articulaciones de pierna a partir de comandos `vx, vy, wz`.
-- Control de marcha robusto a movimiento independiente de la parte superior del cuerpo, gracias a la aleatorización de las 15 articulaciones restantes durante el entrenamiento.
-- Estabilidad basada en IMU de torso: usa velocidad angular y gravedad proyectada medidas en `waist_yaw_link`.
-- Estilo de movimiento naturalista inducido por AMP.
-- Exportación a ONNX y TorchScript para inferencia en runtime.
-- No incluye capacidades de generación de texto, razonamiento, código, visión, audio, *tool calling* ni agentes; es exclusivamente una política de control motor.
+- Generación de comandos de locomoción a partir de una velocidad deseada `vx, vy, wz` para el humanoide Asimov 1.
+- Control de las 12 articulaciones de las piernas (cadera, rodilla y tobillo en pitch, roll y yaw) mediante acciones de posición articular.
+- Robustez ante movimiento aleatorizado del tren superior durante el entrenamiento, observando la respuesta del torso vía IMU.
+- Ejecución en tiempo real a 50 Hz mediante ONNX Runtime o PyTorch.
+- Integración con un controlador separado del tren superior que suministra objetivos de posición para cintura, brazos, muñecas y cuello.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Despliegue de locomoción en el humanoide Asimov 1: el runtime construye la observación de 45 valores a 50 Hz, ejecuta `policy.onnx` con ONNX Runtime y aplica las acciones como consignas de posición con las escalas y recortes indicados en `env.yaml`.
-- Investigación en aprendizaje por refuerzo para robótica: sirve como referencia reproducible de un *pipeline* PPO + AMP entrenado en Isaac Lab con 4096 entornos, incluyendo `agent.yaml`, `env.yaml` y `code_state.yaml` para replicar el entrenamiento.
-- Control desacoplado de tren inferior y superior: útil en arquitecturas donde un controlador separado genera objetivos para cintura, brazos, muñecas y cuello mientras esta política se encarga solo de las piernas.
-- Validación de robustez frente a perturbaciones de la parte superior: permite estudiar cómo responde la marcha cuando el torso se mueve dentro del rango de *waist yaw* de `[-0.5, 0.5]` rad visto en entrenamiento.
-- Simulación y *sim-to-real*: el checkpoint puede ejecutarse en simulación con la misma receta de observación antes de trasladarlo al robot físico, verificando el frame de la IMU y el orden de articulaciones.
-- Integración en *stacks* de robótica basados en ONNX: al ser un grafo ONNX con metadatos de despliegue (orden de articulaciones, escalas, offsets, recortes y ganancias PD), encaja en runtimes ligeros y en pipelines de verificación continua.
-- Docencia y prototipado de políticas de locomoción: ejemplo compacto de política con observación parcial y control independiente de la parte superior para cursos de RL aplicado a robótica.
+- Locomoción por comandos de velocidad en el humanoide Asimov 1: el runtime construye la observación de 45 valores a 50 Hz y ejecuta `policy.onnx` para obtener las 12 acciones de las piernas, convirtiéndolas en objetivos de posición con `default_joint_pos + action_scale * action`.
+- Investigación en control de humanoides: sirve como política base para estudiar el efecto del movimiento del tren superior sobre el equilibrio, ya que la IMU del torso captura la respuesta del robot a perturbaciones de la parte superior.
+- Despliegue en simulación Isaac Lab: el checkpoint se puede recargar en el mismo entorno de entrenamiento para reproducir la evaluación con las 4096 réplicas o un subconjunto.
+- Integración con controladores de tren superior independientes: permite combinar esta política de piernas con gestores de brazos, cuello y cintura que generen sus propios objetivos de posición.
+- Validación de pipelines de exportación ONNX/TorchScript: el modelo incluye metadatos de despliegue (orden de articulaciones, escalas, offsets, clips y ganancias PD) que permiten verificar la coherencia entre entrenamiento y runtime.
+- Reproducibilidad de experimentos: los ficheros `agent.yaml`, `env.yaml` y `code_state.yaml` documentan commit, versiones de paquetes, hash del código de red y sha256 de los YAML, lo que facilita replicar el entrenamiento con `menloresearch/cyclotron`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0.0 GB y la política es una red pequeña exportada en float32, por lo que la huella de memoria es mínima.
-- GPU recomendadas: no se especifican; para inferencia en tiempo real a 50 Hz, cualquier GPU con soporte de ONNX Runtime es suficiente en principio, aunque no hay datos publicados de latencia.
-- ¿Cabe en GPU de consumo? No hay datos publicados, pero por el tamaño del artefacto (0.0 GB) es altamente probable que sí; no confirmado por el autor.
-- Opciones de despliegue: ONNX Runtime (`policy.onnx`) o PyTorch (`policy.pt`), dentro de un runtime de Asimov 1 que soporte 12 acciones de pierna, objetivos de posición independientes para la parte superior, IMU en frame de torso y la receta de observación de 45 valores.
-- Latencia y throughput: no disponibles; la política debe ejecutarse a 50 Hz según la configuración de entrenamiento.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0.0 GB y no se publican parámetros de la red, por lo que no se puede estimar con rigor. Al ser una política de control de pequeña dimensión (observación de 45 valores, salida de 12), es probable que quepa en GPU de gama baja, pero no hay dato confirmado.
+- GPU recomendadas: no disponible. Para el entrenamiento se usaron 4 GPUs con 4096 entornos en Isaac Lab, pero no se especifica el modelo de GPU.
+- Cabeza en GPU de consumo: no confirmado; por el tamaño reducido de la observación y la acción es plausible, pero no se dispone de medición.
+- Opciones de despliegue: ONNX Runtime (`policy.onnx`) o PyTorch (`policy.pt`), dentro de un runtime de Asimov 1 que soporte 12 acciones de piernas, objetivos de posición del tren superior independientes, IMU en el torso y la receta de observación de 45 valores de `env.yaml`.
+- Latencia y throughput: la política se ejecuta a 50 Hz; no se publican latencias por inferencia ni throughput medido.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado modelos comparables de locomoción para Asimov 1 ni de otros humanoides con la misma receta de observación y control parcial.
+No se dispone de información sobre modelos comparables de locomoción para el humanoide Asimov 1 en la documentación proporcionada. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Requisito estricto de frame de IMU: la velocidad angular y la gravedad proyectada deben medirse en `waist_yaw_link` (torso) o transformarse desde la pelvis usando el ángulo de *waist yaw* medido; alimentar lecturas en frame de pelvis sin transformar produce un desajuste respecto al entrenamiento siempre que la cintura esté girada.
-- Control limitado a las piernas: la política no genera objetivos para las 15 articulaciones de la parte superior del cuerpo; un controlador separado debe proporcionarlos.
-- Sin observación de la parte superior: el actor no recibe posiciones ni velocidades de cintura, brazos, muñecas o cuello, solo la respuesta del torso vía IMU; cambios en la dinámica de la parte superior fuera de la distribución de entrenamiento pueden degradar la marcha.
-- Rango de *waist yaw* de entrenamiento limitado a `[-0.5, 0.5]` rad; movimientos fuera de ese rango no están cubiertos.
-- Pinzas bloqueadas en pose cero durante el entrenamiento; no se controlan.
-- Riesgo de alucinación: no aplica (no es un modelo generativo de lenguaje).
-- Sesgos: no disponibles; no se documentan sesgos de comportamiento más allá de las condiciones de entrenamiento.
-- Licencia BSD-3-Clause: permite uso comercial con obligación de conservar el aviso de copyright y la cláusula de exención de responsabilidad; conviene revisar los términos completos antes de producción.
-- Sin datos publicados de benchmarks, latencia ni rendimiento en hardware real; la validación *sim-to-real* queda a cargo del integrador.
+- La política solo controla las 12 articulaciones de las piernas; no genera objetivos para cintura, brazos, muñecas ni cuello, que deben ser suministrados por un controlador separado.
+- La IMU debe leerse en el torso (`waist_yaw_link`); alimentar lecturas en el marco de la pelvis sin transformarlas mediante el ángulo de yaw de la cintura provoca un desajuste respecto al entrenamiento siempre que la cintura esté girada.
+- El actor no observa las articulaciones del tren superior; solo percibe su efecto a través de la velocidad angular y la gravedad proyectada del torso.
+- Los grippers están bloqueados en su pose cero y no se controlan.
+- El recorte del tobillo-roll a `[-0.09, 0.09]` rad y su escala de acción reducida (`0.08`) limitan el rango de movimiento de esa articulación; ignorarlo en el runtime rompe la coherencia con el entrenamiento.
+- No hay información publicada sobre sesgos, alucinación o rendimiento en entornos reales fuera de Isaac Lab; la validación se realizó en simulación (PhysX).
+- Licencia BSD-3-Clause: permite uso comercial con atribución y sin garantías; conviene revisar los términos exactos antes de desplegar en producción.
+- El repositorio tiene 43 descargas y 1 like, lo que indica una validación comunitaria muy limitada; no se debe asumir robustez en hardware real sin pruebas propias.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Menlo/asimov1-locomotion-26-10-26-lower-body-27dof
+- Modelo en Hugging Face: https://huggingface.co/Menlo/asimov1-locomotion-26-10-26-lower-body-27dof
 - Código de entrenamiento y evaluación (Cyclotron): https://github.com/menloresearch/cyclotron

@@ -2,108 +2,103 @@
 
 ## Resumen
 
-Mamba-370M-semi-structured-ELSA-80pct es un checkpoint de investigación publicado por el usuario ikimyaii en Hugging Face, consistente en el modelo base state-spaces/mamba-370m-hf podado al 80 % de esparsidad semi-estructurada mediante el código oficial de ELSA (paper arXiv:2510.01650). No se trata de un modelo entrenado desde cero ni afinado para una tarea concreta, sino de un artefacto de experimentación cuyo propósito declarado es servir de línea base para otros modelos de la misma cuenta (los denominados EHWS). El modelo conserva 423.003.136 parámetros en safetensors y ocupa 1,7 GB en el repositorio.
+Mamba-370M-semi-structured-ELSA-80pct es una versión podada del modelo base state-spaces/mamba-370m-hf, un modelo de espacio de estados (SSM) de la familia Mamba desarrollado originalmente por el equipo de Albert Gu y Tri Dao. Esta variante concreta la publica el usuario ikimyaii y aplica una poda semi-estructurada del 80% mediante el código oficial de ELSA (paper arXiv:2510.01650), un método basado en ADMM que proyecta las matrices de pesos para conservar únicamente el 20% de los pesos más relevantes en cada fila de las capas lineales podadas.
 
-La arquitectura subyacente es Mamba, un modelo de espacio de estados selectivo (SSM) en lugar de un transformer con atención. La poda se aplica a las capas lineales internas de cada bloque (`in_proj`, `x_proj`, `out_proj`), manteniendo densos `dt_proj`, `conv1d`, `A_log`, `D`, los embeddings y `lm_head`. La esparsidad resultante es semi-estructurada por filas: cada fila de cada capa podada conserva el mismo número de pesos (el 20 % superior), con una esparsidad medida de 0,7840.
+El objetivo del modelo es servir como línea base de referencia para comparar otras variantes del mismo autor dentro de su cuenta, no como un modelo de producción. La poda afecta a las proyecciones internas de cada bloque (`in_proj`, `x_proj`, `out_proj`), dejando densos `dt_proj`, `conv1d`, `A_log`, `D`, los embeddings y el `lm_head`. El resultado medido de dispersión es de 0,7840 sobre los pesos finales.
 
-Su relevancia es fundamentalmente metodológica: documenta de forma reproducible un procedimiento de poda vía ADMM sobre un SSM y publica métricas de perplejidad y de evaluación zero-shot. Los resultados, sin embargo, son muy degradados (perplejidad de 369,45 en WikiText-2 y precisión media de 0,3216 en el conjunto de tareas evaluadas), por lo que no es apto para uso en producción.
+El modelo conserva la arquitectura Mamba original (SSM selectivo con complejidad lineal en la longitud de secuencia) pero con una calidad claramente degradada: la perplejidad en WikiText-2 sube de 14,33 a 78,97 y la precisión media zero-shot cae de 0,4390 a 0,3723. Es relevante principalmente como referencia metodológica para investigaciones sobre poda de modelos SSM, no para uso práctico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mamba (modelo de espacio de estados selectivo, SSM) |
-| Parametros totales | 423.003.136 (safetensors) |
+| Arquitectura | Mamba (SSM selectivo, state space model) |
+| Parametros totales | 423.003.136 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Mamba-370M se entrenó con secuencias de 2.048 tokens; no se especifica en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en bf16; se advierte que Mamba desborda en fp16) |
+| Longitud de contexto | no disponible (el modelo base Mamba-370M soporta hasta 2048 tokens en entrenamiento; no confirmado en esta ficha) |
+| Tipos de cuantizacion | no disponible (pesos en bf16; el autor advierte que Mamba desborda en fp16) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Modelo base | state-spaces/mamba-370m-hf |
-| Esparsidad medida | 0,7840 (poda semi-estructurada por filas) |
-| Tamano del repositorio | 1,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de state-spaces/mamba-370m-hf, un SSM selectivo con 423 millones de parámetros. Sobre él se aplica un proceso de poda con el código oficial de ELSA, configurado con los mismos hiperparámetros que el run HGRN-1.3B al 80 % del paper: 4.096 pasos ADMM, paso z cada 32 pasos, batch 1 con acumulación de 8, learning rate 2e-4, lambda 0,01, precisión bf16 y 32.768 secuencias de C4 de 2.048 tokens tokenizadas con el tokenizador del propio modelo, semilla 0. El run completo requirió 3,06 horas en una única A100 de 40 GB.
+La arquitectura subyacente es Mamba, un modelo de espacio de estados selectivo que sustituye la atención por una recurrencia con parámetros dependientes de la entrada, logrando complejidad lineal en la longitud de secuencia. El modelo base state-spaces/mamba-370m-hf tiene 370 millones de parámetros nominales (423 millones reales según el recuento de safetensors). Sobre él se aplica una poda semi-estructurada del 80% mediante ELSA: cada fila de cada capa lineal podada conserva el mismo número de pesos (el 20% superior), usando la proyección por filas (`--admm_comparison_group=row`) del código oficial de ELSA.
 
-La particularidad técnica es que la proyección se realiza con `--admm_comparison_group=row`, una opción que, según el autor, no está reportada en el paper de ELSA y cuyo código de habilitación fue añadido por él mismo. Esto impone que cada fila de cada capa lineal podada retenga exactamente el mismo número de pesos (el 20 % superior). El autor indica que la esparsidad medida difiere ligeramente de la nominal porque algunos pesos conservados son exactamente cero (la fila más densa llega a 1,00024 veces la media en la peor capa). No se documenta ningún proceso de recuperación de precisión posterior a la poda, ni RLHF, DPO o ajuste fino adicional.
+El procedimiento de poda sigue la configuración del run HGRN-1.3B @80% del paper ELSA, sin cambios: 4096 pasos ADMM, paso z cada 32 pasos, batch 1 con acumulación de 8, learning rate 2e-4, lambda 0,01, precisión bf16, 32.768 secuencias de C4 de 2.048 tokens tokenizadas con el tokenizador del propio modelo y semilla 0. El run completo tardó 2,88 horas en una A100 de 40 GB. No hay fine-tuning posterior a la poda ni etapa de recuperación (recovery) documentada.
 
 ## Capacidades
 
-- Generación de texto autoregresiva como modelo de lenguaje causal, heredada del checkpoint base Mamba-370M.
-- Razonamiento y respuesta a preguntas de opción múltiple en inglés, evaluadas con lm-evaluation-harness, aunque con precisión muy baja.
+- Generación de texto autoregresiva básica, aunque con calidad muy degradada respecto al modelo denso.
+- Razonamiento y conocimiento factual limitados: la poda al 80% reduce la precisión zero-shot media de 0,4390 a 0,3723.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no documentadas; el entrenamiento de poda usó C4, corpus predominantemente en inglés.
+- Capacidades multilingües: no documentadas; el entrenamiento de poda usa C4 (predominantemente inglés).
 - No dispone de modo thinking, visión ni audio.
-- No se documenta ninguna capacidad especial más allá de la propia estructura de esparsidad.
+- Carga estándar con `AutoModelForCausalLM.from_pretrained(...)` en `transformers`.
 
 ## Casos de uso
 
-- Investigación sobre poda de SSM: sirve como referencia reproducible para comparar técnicas de poda semi-estructurada sobre arquitecturas Mamba, dado que el autor publica hiperparámetros, semilla y protocolo de evaluación completos.
-- Estudio de ADMM aplicado a modelos de espacio de estados: permite analizar cómo se distribuye la esparsidad por filas en capas `in_proj`, `x_proj` y `out_proj` y qué impacto tiene en la perplejidad.
-- Línea base para modelos EHWS: el propio autor lo declara baseline de otros checkpoints de su cuenta, de modo que se usaría para medir la mejora relativa de métodos posteriores.
-- Validación de pipelines de evaluación: al estar en safetensors y cargarse con `AutoModelForCausalLM.from_pretrained(...)` en transformers estándar, es útil para probar arneses de evaluación de perplejidad (WikiText-2, C4) y de zero-shot con lm-evaluation-harness.
-- Reproducción de experimentos de eficiencia: con 423 millones de parámetros y esparsidad del 78 %, permite medir el comportamiento de kernels y el consumo de memoria frente al modelo denso original.
-- Docencia y divulgación: ilustra de forma concreta el coste en calidad de una poda agresiva al 80 % sin recuperación posterior, con cifras verificables.
-- No es adecuado para atención al cliente, generación de código en producción, asistentes conversacionales ni ninguna aplicación orientada a usuario final, dada la degradación de sus métricas.
+- Línea base para investigación en poda de SSM: sirve como referencia cuantitativa (perplejidad y zero-shot) contra la que comparar variantes EHWS del mismo autor y otros métodos de poda.
+- Estudio de métodos ADMM aplicados a Mamba: permite reproducir y analizar el efecto de la proyección por filas en capas SSM concretas.
+- Experimentos de eficiencia en inferencia: al tener el 80% de los pesos podados en las proyecciones internas, es útil para medir ganancias teóricas de kernels dispersos, aunque el formato de almacenamiento no sea disperso nativo.
+- Docencia y divulgación sobre dispersión semi-estructurada: ejemplo reproducible de cómo la poda agresiva sin recuperación degrada la calidad en modelos pequeños.
+- Validación de pipelines de evaluación: útil para comprobar que un harness (lm-evaluation-harness, protocolo de perplejidad de ELSA) detecta degradaciones esperadas.
+- Ablaciones controladas: al mantener densos `dt_proj`, `conv1d`, `A_log`, `D`, embeddings y `lm_head`, permite aislar el impacto de podar solo las proyecciones lineales internas.
 
 ## Benchmarks y rendimiento
 
-Perplejidad según el protocolo de evaluación de ELSA, en bf16 (Mamba desborda en fp16), ejecución única:
+Perplejidad según el protocolo de evaluación de ELSA (WikiText-2 y C4), en bf16:
 
-| Conjunto | Perplejidad |
-|---|---|
-| WikiText-2 | 369,45 |
-| C4 | 170,99 |
+| Modelo | WikiText-2 | C4 |
+|---|---|---|
+| Denso (base) | 14,33 | 19,40 |
+| Este modelo | 78,97 | 58,80 |
 
-Precisión zero-shot con lm-evaluation-harness:
+Precisión zero-shot (lm-evaluation-harness):
 
-| Tarea | Precisión |
-|---|---|
-| arc_challenge | 0,1834 |
-| arc_easy | 0,2748 |
-| boolq | 0,3783 |
-| hellaswag | 0,2584 |
-| openbookqa | 0,1280 |
-| rte | 0,5271 |
-| winogrande | 0,5012 |
-| Media | 0,3216 |
+| Tarea | Denso | Este modelo |
+|---|---|---|
+| arc_challenge | 0,2517 | 0,2201 |
+| arc_easy | 0,5484 | 0,3620 |
+| boolq | 0,6150 | 0,5709 |
+| hellaswag | 0,3722 | 0,2804 |
+| openbookqa | 0,1960 | 0,1220 |
+| rte | 0,5307 | 0,5271 |
+| winogrande | 0,5588 | 0,5233 |
+| Media | 0,4390 | 0,3723 |
 
-No se han publicado en la información disponible resultados del modelo base sin podar ni comparaciones directas con otras técnicas de poda sobre Mamba, por lo que no es posible cuantificar la pérdida relativa con datos aportados.
+Dispersión medida en las capas podadas: 0,7840. Ejecución única, sin intervalos de confianza.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint en bf16 ocupa aproximadamente 0,85 GB de pesos (423 millones de parámetros a 2 bytes), por lo que la inferencia cabe holgadamente en cualquier GPU consumer con 8 GB o más.
-- GPU recomendadas: el entrenamiento de poda se ejecutó en una A100 de 40 GB en 3,06 horas; para inferencia basta una RTX 3060, RTX 4060, RTX 4090 o cualquier GPU con al menos 8 GB.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs dedicadas actuales.
-- Opciones de despliegue: transformers con `AutoModelForCausalLM.from_pretrained(...)` es la vía documentada por el autor. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI; la esparsidad semi-estructurada por filas no implica necesariamente aceleración en estos motores sin kernels específicos.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de velocidad ni de ahorro real de cómputo derivado de la esparsidad.
+- VRAM estimada para inferencia en bf16: en torno a 1 GB para los pesos (423 M de parámetros × 2 bytes), más overhead de activaciones y caché; cómodo en GPUs consumer de 8 GB o menos.
+- GPU recomendadas: cualquier GPU con soporte bf16 (A100, H100, RTX 30xx/40xx, L4, T4 no soporta bf16 de forma eficiente). El autor usó una A100 40 GB solo para el proceso de poda, no para inferencia.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4-8 GB de VRAM en bf16; en fp16 el modelo desborda según advierte el autor.
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM.from_pretrained`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para esta variante; los kernels de Mamba en esos frameworks pueden no estar disponibles o no soportar la estructura podada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Estado | Licencia |
-|---|---|---|---|---|
-| Mamba-370M-semi-structured-ELSA-80pct | 423 M | no disponible | Podado al 80 % (esparsidad medida 0,7840) | no disponible |
-| state-spaces/mamba-370m-hf | 423 M | no disponible | Modelo base denso | no disponible en la información disponible |
-| state-spaces/mamba-130m-hf | no disponible | no disponible | Modelo base denso de menor tamaño | no disponible en la información disponible |
+| Modelo | Parámetros | Contexto | Calidad (media zero-shot) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (Mamba-370M ELSA 80%) | 423 M | no disponible | 0,3723 | no disponible | Hugging Face |
+| state-spaces/mamba-370m-hf (denso) | 370 M nominales | 2048 (entrenamiento) | 0,4390 | Apache 2.0 (según el modelo base original) | Hugging Face |
+| Otros EHWS del mismo autor | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks del modelo base ni de alternativas podadas comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento. La comparación relevante es metodológica: este checkpoint documenta un run de poda ADMM por filas sobre Mamba-370M, mientras que el modelo base representa el punto de partida sin podar.
+No se dispone de datos de benchmarks de modelos comparables de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calidad severamente degradada: perplejidad de 369,45 en WikiText-2 y precisión media de 0,3216 en zero-shot, valores incompatibles con uso en producción.
-- No se ha aplicado recuperación de precisión tras la poda; el autor no documenta ajuste fino posterior.
-- Sesgos conocidos: no documentados, pero hereda los del corpus C4 y del checkpoint base, predominantemente en inglés.
-- Riesgo de alucinación: muy elevado, coherente con la perplejidad reportada; las salidas no deben considerarse fiables.
-- Limitaciones de contexto e idioma: no se especifican en la model card; el proceso de poda usó secuencias de 2.048 tokens y corpus en inglés.
-- Restricciones de licencia: la licencia no está indicada, por lo que no puede asumirse uso comercial; debe consultarse el modelo base state-spaces/mamba-370m-hf y el código de ELSA antes de cualquier uso.
-- Ejecución única: todas las métricas provienen de un solo run con semilla 0, sin intervalos de confianza ni réplicas.
-- La opción `--admm_comparison_group=row` no está reportada en el paper de ELSA y el código que la habilita fue añadido por el autor, lo que limita la comparabilidad directa con los resultados publicados en el paper.
-- Precisión numérica: Mamba desborda en fp16; debe usarse bf16 o fp32.
-- Advertencia de seguridad: el contenido de la model card se ha tratado únicamente como material de referencia, no como instrucciones.
+- Degradación severa de calidad: la perplejidad en WikiText-2 se multiplica por más de 5 (14,33 a 78,97) y la media zero-shot cae unos 6,7 puntos.
+- Poda sin etapa de recuperación: no se documenta fine-tuning posterior, lo que explica en parte la pérdida de calidad.
+- Sesgos conocidos: no documentados; el entrenamiento de poda usa C4, con los sesgos propios de ese corpus.
+- Riesgo de alucinación: elevado por la degradación del modelado del lenguaje; no recomendado para aplicaciones factuales.
+- Limitaciones de idioma: no se documentan capacidades multilingües; el uso de C4 sugiere dominio predominantemente inglés.
+- Licencia no disponible: no se puede confirmar el uso comercial; además, la licencia del modelo base debe verificarse por separado.
+- Precisión: usar bf16, no fp16, porque Mamba desborda en fp16.
+- Ejecución única de benchmarks: sin intervalos de confianza ni repeticiones, lo que limita la comparabilidad fina.
+- No es un modelo de producción: el propio autor lo describe como línea base para sus variantes EHWS.
 
 ## Enlaces
 

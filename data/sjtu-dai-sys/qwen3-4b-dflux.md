@@ -2,55 +2,54 @@
 
 ## Resumen
 
-Qwen3-4B-DFlux es un modelo borrador (draft model) de decodificacion especulativa desarrollado por SJTU-DAI-Sys para acelerar la inferencia de Qwen/Qwen3-4B. No es un modelo generativo autonomo: se trata de un checkpoint auxiliar de 632 millones de parametros que propone bloques de tokens candidatos que el modelo objetivo Qwen3-4B verifica mediante rejection sampling, preservando exactamente la distribucion del modelo grande mientras reduce el numero de pasos de decodificacion necesarios.
+Qwen3-4B-DFlux es un modelo borrador (draft model) de decodificacion especulativa desarrollado por SJTU-DAI-Sys para acelerar la inferencia de Qwen/Qwen3-4B. No es un modelo generativo autonomo: se usa junto al modelo objetivo Qwen3-4B, con el que comparte embeddings y cabeza de salida, y su funcion es proponer bloques de tokens candidatos que el modelo objetivo verifica mediante rejection sampling. La arquitectura DFlux combina un backbone hibrido SWA-GQA (4 capas de sliding-window attention seguidas de 1 capa de atencion completa GQA) con convolucion agrupada local por bloque, un modulo R-Corrector que calcula correcciones residuales paralelas sobre los 16 candidatos mas probables y una supervision jerarquica que optimiza directamente la longitud de aceptacion por bloque.
 
-La arquitectura DFlux combina un backbone hibrido SWA-GQA (5 capas de sliding-window attention seguidas de 1 capa densa de full attention, cada una con convolucion local por bloques), un modulo R-Corrector que corrige residuos predecesor-sucesor sobre los 16 candidatos mas probables manteniendo los logits completos del vocabulario, y un esquema de supervision jerarquica que optimiza directamente la longitud de aceptacion por bloque mediante la perdida D-PAL. El entrenamiento se realizo con el framework LEGOSpec sobre 1,4 millones de muestras regeneradas por Qwen3-4B.
+El checkpoint se entrena con el framework LEGOSpec (paper arXiv:2611.33004) sobre 1,4 millones de muestras procedentes de Open-PerfectBlend (900K), Nemotron-Post-Training-Dataset-v2 (300K) y WildChat (200K), con respuestas regeneradas por Qwen3-4B a temperatura 1. Su relevancia practica es el ahorro de latencia en despliegues de Qwen3-4B: segun la model card, alcanza una longitud media de aceptacion (tau) de 4,03 en Alpaca y 4,08 en SWE-bench con tamano de bloque 8, frente a valores de 3,2-3,6 de los borradores comparables.
 
-Su relevancia practica es directa: la decodificacion especulativa es una de las tecnicas mas extendidas para reducir latencia en produccion sin degradar la calidad de salida. DFlux reporta longitudes medias de aceptacion (tau) superiores a las de borradores previos como DFlash, DFlash2, DSpark y DLite en todos los benchmarks evaluados, incluyendo tareas de contexto largo (32K-64K tokens) y codigo.
+El modelo pesa 632 millones de parametros en safetensors (2,5 GB de repositorio), esta publicado bajo licencia Apache 2.0 y se distribuye como complemento del ecosistema LEGOSpec, que incluye scripts de servicio en SGLang. No sustituye a Qwen3-4B ni genera texto por si solo sin el modelo objetivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlux: backbone hibrido SWA-GQA con convolucion local por bloques + R-Corrector |
-| Parametros totales | 632.360.192 |
+| Arquitectura | DFlux: backbone hibrido SWA-GQA (4 capas sliding-window attention + 1 capa GQA full-attention) con convolucion agrupada local por bloque; R-Corrector sobre top-16 candidatos |
+| Parametros totales | 632.360.192 (segun safetensors) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explicita; evaluado con entradas de 32K-64K tokens en LongBench-v2 y SWE-bench |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente bfloat16) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Longitud de contexto | no disponible de forma explicita; evaluado con entradas de 32K-64K tokens en benchmarks de contexto largo |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles (heredados de Qwen3-4B, no declarados en la model card) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El backbone de DFlux es un transformer hibrido que intercala cinco capas de sliding-window attention con una capa densa de group-query attention (GQA) de atencion completa, repitiendo el patron. Cada capa incorpora ademas una convolucion agrupada local por bloques que preserva dependencias dentro del bloque de tokens propuesto, manteniendo acotado el crecimiento del KV cache historico. Sobre la salida del backbone, el R-Corrector calcula correcciones residuales paralelas entre token predecesor y sucesor sobre los 16 candidatos con mayor probabilidad, conservando los logits de vocabulario completo para que el rejection sampling del modelo objetivo reproduzca exactamente su distribucion original.
+DFlux es una arquitectura de borrador especulativo disenada para equilibrar rendimiento general y contexto largo. El backbone alterna capas de sliding-window attention (SWA) con capas de atencion completa GQA en una proporcion 4:1, y cada capa incorpora una convolucion agrupada local por bloque que preserva dependencias dentro del bloque tanto en contextos cortos como largos, acotando el crecimiento de la cache KV historica. Sobre la cabeza del modelo, el R-Corrector calcula correcciones residuales paralelas entre predecesor y sucesor sobre los 16 candidatos mas probables, manteniendo los logits completos del vocabulario base para preservar la distribucion exacta del modelo objetivo bajo rejection sampling. El entrenamiento es jerarquico: el backbone se entrena con KL forward para cobertura de candidatos y la salida final con la perdida D-PAL para optimizar directamente la longitud de aceptacion a nivel de bloque.
 
-El entrenamiento se realizo con LEGOSpec sobre 1,4 millones de muestras: 900K de Open-PerfectBlend, 300K de Nemotron-Post-Training-Dataset-v2 y 200K de WildChat. Los prompts se conservaron y las respuestas se regeneraron con Qwen3-4B a temperatura 1. Se optimizo durante 6 epocas en 16 GPU NVIDIA H800 con batch global de 128, usando Adam (lr = 6e-4) y Muon (lr = 0.01). La supervision es jerarquica: el backbone se entrena con KL forward para cobertura de candidatos y la salida final con la perdida D-PAL para optimizar directamente la longitud de aceptacion a nivel de bloque.
+Los datos de entrenamiento suman 1,4 millones de muestras: 900K de Open-PerfectBlend, 300K de Nemotron-Post-Training-Dataset-v2 y 200K de WildChat. Los prompts se conservan y las respuestas se regeneran con Qwen/Qwen3-4B a T = 1. El entrenamiento dura 6 epocas sobre 16 GPU NVIDIA H800 con batch global 128, usando Adam (lr = 6e-4) y Muon (lr = 0.01). El checkpoint depende del modelo objetivo para embeddings compartidos, cabeza de salida y verificacion.
 
 ## Capacidades
 
-- Generacion de tokens candidatos para decodificacion especulativa sobre Qwen3-4B, no generacion autonoma.
-- Propuesta de bloques de hasta 8 tokens (block size 8) que el modelo objetivo verifica en paralelo.
-- Preservacion exacta de la distribucion del modelo objetivo gracias al rejection sampling sobre los logits completos.
-- Soporte de decodificacion greedy (temperature 0.0) y estocastica (temperature > 0, top_p configurable) a traves de la API `spec_generate` de LEGOSpec.
-- Manejo de contextos largos: evaluado con entradas de 32K-64K tokens en MD-QA, L-ICL, SD-QA y SWE-bench.
-- Cobertura de dominios diversos: chat general, matematicas (GSM8K, MATH-500), codigo (MBPP, LiveCodeBench) e instrucciones (Alpaca, MT-Bench).
-- Integracion con SGLang para serving segun el repositorio LEGOSpec.
-- No soporta tool calling, agentes, vision ni audio de forma nativa; esas capacidades dependen del modelo objetivo Qwen3-4B.
+- Generacion especulativa de tokens como borrador para Qwen3-4B: propone bloques de candidatos que el modelo objetivo verifica.
+- Aceleracion de decodificacion con rejection sampling, preservando la distribucion exacta del modelo objetivo.
+- Manejo de contexto largo: evaluado en LongBench-v2 (MD-QA, L-ICL, SD-QA) y SWE-bench con entradas de 32K-64K tokens.
+- Rendimiento en tareas de codigo (MBPP, LCB, SWE), matematicas (GSM8K, MATH-500) y conversacion (MT-Bench, Alpaca) medido por longitud de aceptacion.
+- Integracion con el framework LEGOSpec para generacion y servicio (incluye scripts para SGLang).
+- No soporta tool calling, agentes ni vision de forma autonoma; esas capacidades dependen del modelo objetivo Qwen3-4B.
+- Capacidades multilingues: no declaradas de forma especifica; dependen de Qwen3-4B.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion para Qwen3-4B: desplegar DFlux junto al modelo objetivo en vLLM o SGLang reduce el numero de pasos de decodificacion, ya que cada paso acepta en media entre 3,6 y 6,5 tokens segun la tarea. Adecuado cuando la latencia por token es critica.
-- Serving de chatbots con Qwen3-4B: en MT-Bench la longitud media de aceptacion es 4,39, lo que implica que en conversacion general cada verificacion del modelo grande rinde mas de cuatro tokens, reduciendo coste por consulta.
-- Generacion de codigo asistida: en MBPP y LiveCodeBench se alcanzan tau de 5,74 y 4,95 respectivamente, por lo que pipelines de autocompletado o generacion de parches se benefician de una reduccion significativa de llamadas al modelo objetivo.
-- Razonamiento matematico en lote: con tau de 6,47 en GSM8K y 6,35 en MATH-500, es util para procesar grandes volumenes de problemas matematicos donde el coste por token del modelo grande domina.
-- Analisis de repositorios y contexto largo: en SWE-bench con entradas de 32K-64K tokens la tau es 4,08, la mas alta de la comparativa, lo que lo hace apto para tareas de agente sobre codigo con contexto extenso.
-- Recuperacion aumentada con documentos largos: en MD-QA, L-ICL y SD-QA mantiene tau entre 3,60 y 3,81 sobre contextos largos, adecuado para sistemas RAG que necesitan responder con baja latencia sobre documentacion extensa.
-- Evaluacion e investigacion en decodificacion especulativa: sirve como referencia reproducible para comparar estrategias de draft modeling, dado que LEGOSpec publica scripts de evaluacion y serving.
+- Aceleracion de inferencia de Qwen3-4B en produccion: desplegar el par draft + target con LEGOSpec para reducir la latencia por token mediante decodificacion especulativa con bloques de 8 tokens.
+- Servicio de chat de baja latencia: usar el borrador en un endpoint de atencion conversacional donde Qwen3-4B responde en tiempo real y el borrador amortiza el coste por token generado.
+- Generacion de codigo asistida: en pipelines de autocompletado o generacion de parches, el borrador mantiene una longitud de aceptacion de 5,74 en MBPP y 4,95 en LCB, lo que reduce el numero de pasos de verificacion.
+- Razonamiento matematico por lotes: para tareas GSM8K y MATH-500 (tau de 6,47 y 6,35), el borrador acelera la generacion de cadenas de razonamiento largas donde la decodificacion autoregresiva es el cuello de botella.
+- Procesamiento de documentos largos: con entradas de 32K-64K tokens en tareas de QA e ICL (MD-QA, L-ICL, SD-QA), el borrador acota la cache KV y mantiene aceptacion util para resumen y extraccion sobre documentos extensos.
+- Agentes de codigo sobre repositorios: en SWE-bench el borrador alcanza tau de 4,08, adecuado para pipelines de reparacion de bugs donde el modelo objetivo itera sobre parches.
+- Evaluacion y experimentation de tecnicas de decodificacion especulativa: el checkpoint sirve como referencia reproducible para comparar arquitecturas de borrador (DFlash, DFlash2, DSpark, DLite) bajo el mismo protocolo.
 
 ## Benchmarks y rendimiento
 
-Longitud media de aceptacion (tau) a temperatura 1, block size 8 (DFlash2 con block size 9), maximo 1.024 tokens generados, rejection sampling, media de 5 semillas. Contextos largos con entradas de 32K-64K tokens.
+Longitud media de aceptacion (tau) a T = 1, tamano de bloque 8 (DFlash2 conserva su tamano nativo 9), longitud maxima de generacion 1.024 tokens, rejection sampling, media de 5 semillas aleatorias.
 
 | Metodo | Alpaca | MT-Bench | GSM8K | MATH-500 | MBPP | LCB | MD-QA | L-ICL | SD-QA | SWE |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -58,48 +57,45 @@ Longitud media de aceptacion (tau) a temperatura 1, block size 8 (DFlash2 con bl
 | DFlash2 | 3,25 | 3,88 | 5,87 | 5,64 | 4,83 | 3,89 | 3,12 | 3,45 | 3,17 | 2,96 |
 | DSpark | 3,57 | 3,89 | 6,04 | 5,61 | 5,12 | 4,30 | 2,42 | 2,75 | 2,67 | 2,24 |
 | DLite | 3,56 | 3,88 | 6,12 | 5,98 | 5,14 | 4,04 | 2,74 | 3,11 | 2,98 | 3,03 |
-| DFlux | 4,03 | 4,39 | 6,47 | 6,35 | 5,74 | 4,95 | 3,60 | 3,81 | 3,63 | 4,08 |
+| DFlux (este modelo) | 4,03 | 4,39 | 6,47 | 6,35 | 5,74 | 4,95 | 3,60 | 3,81 | 3,63 | 4,08 |
 
-DFlux supera a todos los borradores comparados en las diez tareas. La mejora es especialmente marcada en SWE-bench (4,08 frente a 3,03 del siguiente mejor) y en los benchmarks de contexto largo, lo que sugiere que la convolucion local por bloques y el R-Corrector mitigan la degradacion tipica de los borradores en secuencias extensas.
+No se han publicado en la informacion disponible resultados de benchmarks de calidad generativa (MMLU, HumanEval, GSM8K en exactitud) para este checkpoint, ya que se trata de un modelo borrador y no de un generador autonomo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el borrador: aproximadamente 1,3 GB en bfloat16 (632M parametros), mas la memoria del modelo objetivo Qwen3-4B (unos 8 GB en bf16).
-- Conjunto completo en bf16: alrededor de 9-10 GB de VRAM, sin contar el KV cache.
-- GPU recomendadas: A100, H100, H800 para serving de produccion; tambien viable en RTX 4090 (24 GB) al acomodar borrador y objetivo juntos.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 (24 GB) y potencialmente en GPUs de 16 GB si el objetivo se cuantiza.
-- Opciones de despliegue: LEGOSpec (API Python `spec_generate`) y SGLang segun el repositorio del proyecto; no se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible de forma absoluta; la ganancia teorica depende de la tau, con aceleraciones esperadas proporcionales a la longitud media de aceptacion menos el coste de verificacion.
+- VRAM estimada para inferencia: el checkpoint ocupa 2,5 GB en safetensors; en bfloat16 requiere aproximadamente 1,3 GB de pesos, mas la cache KV del modelo objetivo Qwen3-4B (que domina el consumo).
+- GPU recomendadas: el entrenamiento se realizo en 16 NVIDIA H800; para inferencia basta con una GPU con suficiente memoria para el par draft + target, como A100, H100 o L40S.
+- Cabe en GPU de consumo: si, el borrador por si solo cabe en RTX 4090, RTX 3090 o similares; el conjunto con Qwen3-4B en bfloat16 requiere aproximadamente 9-10 GB, viable en RTX 4090 (24 GB) y ajustado en GPUs de 12-16 GB.
+- Opciones de despliegue: LEGOSpec (generacion via `spec_generate`), con scripts de servicio en SGLang; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles de forma directa; la ganancia depende de la longitud de aceptacion medida (tau entre 3,6 y 6,5 segun tarea), que reduce el numero de pasos de verificacion del modelo objetivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Block size | Tau media (aprox.) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tau medio (Alpaca/SWE) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DFlux (Qwen3-4B-DFlux) | 632M | 8 | 4,6 | Apache 2.0 | Hugging Face |
-| DFlash | no disponible | no disponible | 3,6 | no disponible | no disponible |
-| DFlash2 | no disponible | 9 | 3,8 | no disponible | no disponible |
-| DSpark | no disponible | no disponible | 3,7 | no disponible | no disponible |
-| DLite | no disponible | no disponible | 3,8 | no disponible | no disponible |
+| Qwen3-4B-DFlux | 632 M | no disponible (evaluado a 32K-64K) | 4,03 / 4,08 | apache-2.0 | Hugging Face |
+| DFlash2 | no disponible | no disponible | 3,25 / 2,96 | no disponible | no disponible |
+| DSpark | no disponible | no disponible | 3,57 / 2,24 | no disponible | no disponible |
+| DLite | no disponible | no disponible | 3,56 / 3,03 | no disponible | no disponible |
 
-La comparativa se limita a los borradores reportados en la model card, ya que no se dispone de especificaciones detalladas (parametros, licencia, repositorio) de DFlash, DFlash2, DSpark ni DLite en la informacion proporcionada. DFlux es el unico con licencia Apache 2.0 confirmada y el unico con tau superior a 4 en la mayoria de tareas.
+Los modelos comparables son otros borradores especulativos para Qwen3-4B evaluados bajo el mismo protocolo; no se dispone de sus parametros, contexto ni licencia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere Qwen/Qwen3-4B como modelo objetivo para embeddings compartidos, cabeza de salida y verificacion. Sin el, no puede generar texto.
-- Dependencia de LEGOSpec: la API de inferencia (`spec_generate`) y el serving via SGLang estan ligados al framework del autor; no hay soporte documentado en vLLM, llama.cpp u Ollama.
-- Idiomas soportados no declarados: la model card no especifica cobertura linguistica; hereda las capacidades de Qwen3-4B pero no hay evaluacion multilingue publicada.
-- Riesgo de alucinacion: al preservar la distribucion del modelo objetivo mediante rejection sampling, la calidad factual es la de Qwen3-4B; el borrador no introduce ni corrige alucinaciones, pero tampoco las mitiga.
-- Sesgos: los datasets de entrenamiento (Open-PerfectBlend, Nemotron-Post-Training-v2, WildChat) pueden introducir sesgos presentes en el modelo objetivo; no se documenta analisis de sesgo especifico.
-- Longitud de contexto no declarada de forma explicita: aunque se evalua con entradas de 32K-64K tokens, la model card no fija un limite maximo contractual.
-- Licencia Apache 2.0 permite uso comercial, pero el despliegue en produccion exige verificar la licencia del modelo objetivo Qwen3-4B y del framework LEGOSpec por separado.
-- Naturaleza experimental: 142 descargas y 0 likes en el momento de la ficha; no hay evidencia de adopcion en produccion ni reportes independientes de latencia real.
+- No es un modelo autonomo: requiere Qwen/Qwen3-4B para embeddings compartidos, cabeza de salida y verificacion; sin el modelo objetivo no genera texto util.
+- Dependencia del framework LEGOSpec: la generacion y el servicio requieren esta libreria y sus scripts; no hay soporte documentado para otros runners.
+- Sesgos conocidos: no documentados de forma especifica; al heredar la distribucion de Qwen3-4B y entrenarse con WildChat, puede reflejar sesgos del corpus conversacional.
+- Riesgo de alucinacion: el rejection sampling preserva la distribucion del modelo objetivo, por lo que el borrador no introduce alucinaciones adicionales, pero tampoco las corrige.
+- Limitaciones de contexto o idioma: la model card no declara idiomas soportados ni una longitud de contexto nominal; el rendimiento en contexto largo se ha medido hasta 64K tokens.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso combinado con Qwen3-4B queda sujeto a la licencia de este ultimo.
+- Caveat para produccion: la ganancia real depende del hardware, del tamano de bloque y de la temperatura; los valores de tau publicados son a T = 1 y con rejection sampling, por lo que el speedup efectivo puede variar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SJTU-DAI-Sys/Qwen3-4B-DFlux
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Hugging Face: https://huggingface.co/SJTU-DAI-Sys/Qwen3-4B-DFlux
 - Repositorio LEGOSpec: https://github.com/SJTU-DAI-Sys/LEGOSpec
-- Paper LEGOSpec (arXiv:2611.33004): https://arxiv.org/abs/2611.33004
+- Paper LEGOSpec: https://arxiv.org/abs/2611.33004
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
 - Dataset Open-PerfectBlend: https://huggingface.co/datasets/mlabonne/open-perfectblend
 - Dataset Nemotron-Post-Training-Dataset-v2: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
 - Dataset WildChat: https://huggingface.co/datasets/allenai/WildChat

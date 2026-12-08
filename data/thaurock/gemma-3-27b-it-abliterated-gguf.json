@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1899,
+  "downloads_30d": 1900,
   "trending_score": 0,
   "parameters": 27009346304,
   "parameters_human": "27.01B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Thaurock-z/Gemma-3-27b-it-abliterated-GGUF",
+  "renamed_at": "2026-12-08T05:51:55.169Z",
   "benchmarks": [],
   "sources": []
 }

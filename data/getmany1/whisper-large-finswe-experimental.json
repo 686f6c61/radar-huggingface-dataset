@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "GetmanY1/whisper-large-finswe-experimental",
+  "slug": "getmany1-whisper-large-finswe-experimental",
+  "author": "GetmanY1",
+  "url": "https://huggingface.co/GetmanY1/whisper-large-finswe-experimental",
+  "created_at": "2026-06-12T08:02:28.000Z",
+  "updated_at": "2026-12-08T12:08:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "sv"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "sv",
+    "base_model:KBLab/kb-whisper-large",
+    "base_model:finetune:KBLab/kb-whisper-large",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 10,
+  "trending_score": 0,
+  "parameters": 2496665600,
+  "parameters_human": "2.50B",
+  "storage_bytes": 4993448880,
+  "storage_human": "5.0 GB",
+  "context_length": null,
+  "base_model": "KBLab/kb-whisper-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

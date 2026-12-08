@@ -2,128 +2,114 @@
 
 ## Resumen
 
-octolix/Qwen3.8-Flash-Next-Octojet-NVFP4 es un checkpoint cuantizado del modelo multimodal Qwen3.8 Flash Next de Qwen, empaquetado por octolix para su motor de inferencia Octojet y dimensionado para ejecutarse en una sola NVIDIA DGX Spark (GB10). El modelo base es una mezcla de expertos (MoE) de lenguaje y visión con atención híbrida GDN + QSA, 6 000 millones de parámetros activos por token, 262 144 tokens de contexto nativo y una cabeza MTP para decodificación especulativa. El repositorio de octolix declara 58 968 096 659 parámetros en safetensors y ocupa 106,4 GB.
+Qwen3.8-Flash-Next-Octojet-NVFP4 es una cuantizacion de 4 bits del modelo Qwen3.8-Flash-Next de Alibaba Qwen, empaquetada por el usuario octolix para su motor de inferencia Octojet. El checkpoint combina expertos enrutados en FP4 nativo (NVFP4), que los tensor cores de la GPU GB10 de NVIDIA computan directamente, con el resto de pesos en 4 bits afines. El objetivo es servir el modelo en un unico equipo NVIDIA DGX Spark (GB10) manteniendo tres conversaciones simultaneas de hasta 262.144 tokens cada una, con entrada de imagen.
 
-La particularidad de este release es la combinación de formatos: los expertos enrutados están en NVFP4 nativo, que los tensor cores de GB10 computan directamente, mientras que atención, DeltaNet, routers, embeddings, tablas n-gram y cabezas están en affine 4-bit de MLX, y la torre de visión permanece en punto flotante. Esa mezcla no la cargan vLLM, SGLang ni Transformers, de modo que el checkpoint es exclusivo de Octojet 0.1.0.
+El modelo base es un Mixture of Experts (MoE) multimodal de tipo image-text-to-text con 58.968.096.659 parametros totales, segun los datos de safetensors del repositorio. La cuantizacion reduce el peso del repositorio a 106,4 GB. La propuesta de valor es el rendimiento en cargas de trabajo de tipo agente: prompts largos, turnos de seguimiento y decodificacion especulativa, con un enfoque en la reutilizacion de prefijos compartidos.
 
-Su interés para quien evalúa modelos es doble. Por un lado, demuestra que un MoE multimodal con 262 144 tokens de contexto puede servirse en un único equipo con memoria unificada, manteniendo tres conversaciones simultáneas con entrada de imagen. Por otro, publica comparativas reproducibles frente a los checkpoints NVFP4 de local-inference-lab y RadixArk sobre TensorFold 0.6, con ventajas medidas en reutilización de prefijo y en decodificación en modo greedy.
+Este checkpoint solo funciona con el motor Octojet, ya que combina dos formatos de cuantizacion que vLLM, SGLang y Transformers no cargan conjuntamente. Para otros motores, el autor remite a los checkpoints alternativos listados en las referencias. La licencia es la Qwen Community License 1.0, lo que impone condiciones especificas para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con atención híbrida GDN (Gated DeltaNet) + QSA, torre de visión y cabeza MTP (multi-token prediction) |
-| Parametros totales | 58 968 096 659 (~59 B) segun los safetensors de este repositorio. El modelo base se describe como 125 B de parámetros de lenguaje más 51 B de parámetros de embeddings n-gram |
-| Parametros activos | 6 B por token |
-| Longitud de contexto | 262 144 tokens nativos; el checkpoint sirve 3 conversaciones simultáneas de hasta 262 144 tokens cada una |
-| Tipos de cuantizacion | Expertos enrutados en NVFP4 (valores E2M1, escalas de bloque FP8 cada 16 elementos, escala global FP32); atención, DeltaNet, routers, embeddings, tablas n-gram, cabeza y cabeza MTP en affine 4-bit de MLX con grupos de 32; torre de visión en punto flotante; expertos compartidos en bf16 en disco, empaquetados a NVFP4 durante la carga |
+| Arquitectura | Mixture of Experts (MoE) multimodal image-text-to-text; expertos enrutados en NVFP4 nativo y resto en 4 bits afines |
+| Parametros totales | 58.968.096.659 |
+| Parametros activos | no disponible |
+| Longitud de contexto | Hasta 262.144 tokens por secuencia; reserva de 3 x 243.197 tokens en plan de memoria de Octojet |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados) + 4 bits afines (resto); KV cache en int8 |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-license-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors, más octojet.json y tablas n-gram; solo cargable con el motor Octojet |
+| Licencia | qwen-community-license-1.0 (etiquetada como "other") |
+| Formato de pesos | safetensors (formato propietario de Octojet, no compatible con vLLM/SGLang/Transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8 Flash Next es un MoE de lenguaje y visión que combina dos mecanismos de atención en una arquitectura híbrida GDN + QSA, según la documentación oficial de QwenLM. El repositorio de octolix desglosa los componentes en atención, DeltaNet, routers, embeddings, tablas n-gram, cabeza de salida, cabeza MTP y torre de visión, con 48 capas de expertos enrutados y 512 expertos por capa. La cabeza MTP es la que habilita la decodificación especulativa del motor, y la ventana nativa es de 262 144 tokens.
+El modelo base Qwen3.8-Flash-Next es un transformer de tipo Mixture of Experts con capacidad multimodal de entrada de imagen y texto. La cuantizacion de octolix separa los expertos enrutados, que se almacenan en NVFP4 nativo para aprovechar los tensor cores de la GB10, del resto de pesos, que se cuantizan a 4 bits afines. El checkpoint incorpora decodificacion especulativa mediante tablas de n-gramas mapeadas en memoria (0,1 GiB reservados junto a ellas) y un plan de memoria que reserva ventanas de contexto para tres flujos de texto.
 
-Este release concreto es una conversión, no un reentrenamiento: la model card afirma explícitamente que no se reentrenó ni recuantizó ningún peso. Los expertos enrutados proceden de RadixArk/Qwen3.8-Flash-Next-NVFP4 (revisión 7b719225) copiados byte a byte; los expertos compartidos vienen de la misma revisión de RadixArk, aunque en este repositorio se almacenan en bf16 y se empaquetan a NVFP4 al cargar; y el resto de tensores (atención, DeltaNet, routers, embeddings, tablas n-gram, cabeza, cabeza MTP y torre de visión) procede de Vontra/Qwen3.8-Flash-Next-MLX-4bit-MTP (revisión 2b170fa6), también copiado byte a byte. El script engine/tools/build_release_checkpoint.py genera el checkpoint y octojet.json registra ambas fuentes y revisiones. No se publican detalles sobre el dataset de entrenamiento, el número de tokens ni las etapas de alineación (RLHF/DPO) del modelo original.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada. La model card se centra en el empaquetado y el rendimiento de inferencia, no en el proceso de entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventanas de hasta 262 144 tokens y tres conversaciones concurrentes en una sola GPU.
-- Entrada de imágenes: el pipeline declarado es image-text-to-text y el servidor se arranca con el flag --vision, apoyándose en una torre de visión que se mantiene en punto flotante.
-- Razonamiento y matemáticas: resuelve 245 de 250 problemas de GSM8K en la configuración medida por el autor.
-- Generación de código: 155 de 164 programas correctos en HumanEval pass@1 en la misma configuración.
-- Trabajo estilo agente: la model card lo posiciona como la configuración más rápida medida para flujos con prompts largos, turnos de seguimiento y decodificación con draft; un paso de agente de +5 000 tokens tarda 11,8 s (mediana de 3).
-- Tool calling y function calling: el modelo base se describe en Jetson AI Lab como un MoE de visión-lenguaje orientado a razonamiento, código y uso de herramientas. La model card de este checkpoint no documenta un formato de herramientas propio.
-- Reutilización de prefijo: un prompt que comparte 69 000 de 71 000 tokens se procesa en 3,2 s (run 1) o 4,9 s (run 2), y el reenvío exacto del mismo prompt cae a 0,12 s.
-- Decodificación especulativa integrada mediante la cabeza MTP, con verificación de que toda respuesta con draft coincide con la decodificación serie con los mismos ajustes.
-- Servidor con API compatible con OpenAI en http://127.0.0.1:8080/v1.
-- Cobertura multilingüe: no disponible. No se declaran idiomas soportados ni evaluación multilingüe.
+- Generacion de texto y conversacion multi-turno con contexto muy largo (hasta 262.144 tokens por secuencia).
+- Entrada de imagen (pipeline image-text-to-text), con soporte de vision activado mediante el flag `--vision`.
+- Razonamiento de tipo agente: turnos de seguimiento, prompts largos y pasos multi-step.
+- Decodificacion especulativa mediante tablas de n-gramas para acelerar la generacion.
+- Servicio compatible con la API de OpenAI en `/v1`.
+- Soporte de multiples flujos concurrentes (hasta 3 en produccion, hasta 8 en configuracion de benchmark).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Agente de código sobre repositorios completos: con 262 144 tokens de contexto se puede cargar un árbol de ficheros, su historial de issues y la documentación en un solo prompt, y generar parches con una decodificación de 64,0 tok/s en modo muestreado y 55,4 tok/s en greedy.
-- Asistencia al cliente multi-turno: la reutilización de prefijo (3,2 s para 69 000 tokens compartidos en el run 1) permite mantener un system prompt extenso con políticas, catálogo y tono de marca sin repagar el coste de prefill en cada turno.
-- Procesamiento de documentos con imágenes: al aceptar image-text-to-text, es adecuado para extraer datos de facturas escaneadas, informes con gráficos o capturas, combinando la torre de visión con el contexto largo para procesar lotes de páginas en una sola llamada.
-- Generación y revisión de código en CI/CD: el servidor expone una API compatible con OpenAI y obtiene 155/164 en HumanEval pass@1, lo que permite integrarlo como paso de revisión automática o generación de tests sobre un runner con GPU Blackwell.
-- Tutoría y resolución de problemas matemáticos: los 245 aciertos sobre 250 problemas de GSM8K lo sitúan como opción viable para asistentes educativos que necesitan mostrar el desarrollo paso a paso.
-- Asistentes on-premise con datos sensibles: al ejecutarse en una sola máquina sin tensor parallelism y sin dependencia de servicios externos, encaja en entornos con requisitos de soberanía de datos, siempre que se cumpla la cláusula de licencia sobre oferta como servicio.
-- Investigación en cuantización: el repositorio documenta cada fuente y revisión de tensor, lo que permite reproducir las comparativas NVFP4 frente a affine 4-bit y estudiar el impacto del empaquetado de expertos compartidos en la precisión.
-- Análisis de conversaciones o documentación técnica extensa: con 262 144 tokens de ventana se pueden resumir transcripciones largas, contratos o manuales completos sin trocear el contenido y sin perder referencias cruzadas.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 262.144 tokens, lo que permite mantener historiales largos y documentos de referencia en la misma ventana sin truncar.
+- Agentes autonomos de codigo: la decodificacion especulativa y el rendimiento medido en pasos de agente (4,18 s para el primer token de un seguimiento de 5k tokens) lo hacen adecuado para pipelines de agentes que encadenan turnos sobre un mismo repositorio.
+- Analisis de documentos largos con imagen: al aceptar entrada de imagen y texto, puede procesar informes, capturas o diagramas junto a texto extenso en una sola ventana.
+- Asistente de investigacion sobre corpus extensos: la reutilizacion de prefijos compartidos (3,1 s frente a 29,2 s del competidor al compartir 69k de 71k tokens) reduce la latencia en consultas repetidas sobre el mismo material.
+- Despliegue en un unico DGX Spark: permite servir tres conversaciones concurrentes en hardware de una sola GPU GB10, sin necesidad de un cluster.
+- Generacion de codigo en produccion: con 64,1 tok/s en decodificacion de codigo con temperatura 1, es viable para completado y generacion asistida en entornos de desarrollo.
+- Prototipado de asistentes multimodales: la API compatible con OpenAI facilita la integracion en aplicaciones existentes sin reescribir el cliente.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor sobre una única DGX Spark (GB10), caché KV int8, tres flujos, solo texto y la GPU en exclusiva. El run 1 compara los tres setups en una misma sesión; el run 2 enfrenta a Octojet con el setup upstream más rápido.
+Los datos disponibles son mediciones de inferencia (no de calidad del modelo) comparando Octojet con TensorFold v0.6.5 sobre un DGX Spark, con KV cache int8, tres flujos y solo texto.
 
-Run 1 (1 de octubre de 2026):
+| Medida | Octojet | TF + MLX 4-bit | TF + lil | TF + RadixArk |
+|---|---:|---:|---:|---:|
+| Prompt frio de 32k, primer token (s) | 15,8 | 12,8 | 19,1 | 21,4 |
+| Prompt frio de 128k, primer token (s) | 58,6 | 57,3 | 83,4 | 92,8 |
+| Prompt frio de 210k, primer token (s) | 107,2 | 104,2 | 143,7 | 162,1 |
+| Compartir 69k de 71k tokens (s) | 3,1 | 29,2 | 44,1 | 49,6 |
+| Reenvio del prompt de 71k (s) | 0,13 | 0,17 | 0,20 | 0,19 |
+| Decodificacion codigo, temp. 1 (tok/s) | 64,1 | 68,3 | 52,2 | 41,4 |
+| Decodificacion chat, temp. 1 (tok/s) | 62,1 | 56,4 | 44,2 | 32,5 |
+| Decodificacion codigo, greedy (tok/s) | 61,5 | 66,9 | 55,5 | 46,2 |
+| Decodificacion chat, greedy (tok/s) | 86,0 | 63,2 | 43,2 | 37,4 |
+| Agente: primer turno de 80k, primer token (s) | 49,6 | 46,6 | 66,4 | 74,1 |
+| Agente: seguimiento de +5k, primer token (s) | 4,18 | 5,49 | 5,26 | 6,58 |
+| Agente: seguimiento de +5k, paso completo (s) | 11,5 | 13,8 | 15,7 | 21,8 |
+| Memoria de arranque estimada (GiB) | 86,2 | 84,3 | 81,5 | 97,4 |
 
-| Medida | Octojet | TensorFold 0.6 + local-inference-lab | TensorFold 0.6 + RadixArk |
-|---|---:|---:|---:|
-| Primer token, prompt en frío de 128k tokens | 68,9 s | 89,5 s | 96,0 s |
-| Primer token, prompt en frío de 210k tokens | 117,9 s | 152,3 s | 166,4 s |
-| Primer token, prompt en frío de 71k tokens | 32,4 s | 46,1 s | 52,6 s |
-| Reutilización de 69k de esos 71k tokens | 3,2 s | 47,4 s | 50,0 s |
-| Paso de seguimiento de agente, +5k tokens (mediana de 3) | 11,8 s | 14,9 s | 22,0 s |
-| Decodificación, chat, muestreado | 62,0 tok/s | 42,0 tok/s | 31,4 tok/s |
-| Decodificación, código, muestreado | 64,0 tok/s | 50,5 tok/s | 40,4 tok/s |
-| Decodificación, chat, greedy | 89,6 tok/s | 40,2 tok/s | 35,1 tok/s |
-| Decodificación, código, greedy | 55,4 tok/s | 51,2 tok/s | 43,4 tok/s |
-| Memoria estimada al arranque | 87,2 GiB | 81,1 GiB | 97,4 GiB |
-
-Run 2 (1-2 de octubre de 2026):
-
-| Medida | Octojet | TensorFold 0.6 + local-inference-lab |
-|---|---:|---:|
-| Primer token, prompt en frío de 32k tokens | 18,2 s | 19,8 s |
-| 71k, después prompt que comparte 69k, después reenvío del 71k | 37,8 / 4,9 / 0,12 s | 45,6 / 45,6 / 0,18 s |
-| GSM8K, 250 problemas (aciertos) | 245 | 246 |
-| HumanEval pass@1, 164 programas | 155 | 158 |
-
-Notas del propio autor: la corrección del reenvío hizo más lento el prompt con prefijo compartido (de 3,2 s a 4,9 s) a cambio de mantener el prompt anterior reutilizable al instante. El checkpoint de local-inference-lab consume unos 6 GiB menos de memoria y su destilación consciente de la cuantización acierta 3 programas más de HumanEval, diferencia que el autor considera dentro del ruido para 164 muestras. Las cifras de velocidad y precisión se midieron sobre la build de producción de Octojet, cuyos expertos compartidos provienen de una copia derivada de FP8 de la misma revisión de RadixArk; este repositorio contiene los expertos compartidos en bf16.
+En decodificacion multi-stream (run 6, `--parallel 8`, 256 tokens por peticion, mediana de 3), Octojet alcanza 68,9 tok/s en codigo muestreado con 1 peticion y 117,5 tok/s con 3 peticiones; TensorFold + MLX obtiene 92,0 y 128,8 tok/s respectivamente. En chat greedy, Octojet lidera con 1 a 4 peticiones. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: la estimación de arranque publicada es de 87,2 GiB, superior a los 81,1 GiB del checkpoint de local-inference-lab y por debajo de los 97,4 GiB del de RadixArk. Está pensado para la memoria unificada de una DGX Spark (GB10, sm121, ~121-128 GB).
-- GPU recomendadas: NVIDIA DGX Spark (GB10). El autor indica que otras GPU Blackwell con memoria suficiente deberían funcionar, pero no están probadas.
-- No cabe en GPU de consumo: una RTX 4090 (24 GB) o una RTX 5090 (32 GB) quedan muy por debajo de los 87 GiB requeridos. No hay variantes GGUF publicadas en el repositorio.
-- Sin paralelismo de tensores: este checkpoint no lo soporta, de modo que no se puede repartir entre varias GPU para reducir la memoria por dispositivo.
-- Despliegue: exclusivamente Octojet 0.1.0. El comando documentado es `octojet serve octolix/Qwen3.8-Flash-Next-Octojet-NVFP4 --kv-dtype int8 --parallel 3 --vision`. vLLM, SGLang y Transformers no cargan esta combinación de NVFP4, affine 4-bit de MLX y tablas n-gram; para esos motores hay que usar los checkpoints equivalentes en NVFP4 puro (nvidia, local-inference-lab, RadixArk o la receta de starkweatherdigital).
-- Arranque: el primer inicio empaqueta las tablas de expertos y tarda varios minutos; los arranques posteriores, con la caché ya generada, rondan los 150 s.
-- Latencia y throughput: primer token de 18,2 s con 32 000 tokens de prompt en frío y 0,12 s para el reenvío idéntico del mismo prompt; decodificación entre 55,4 y 89,6 tok/s según tarea y modo de muestreo; paso de agente de +5 000 tokens en 11,8 s.
+- VRAM estimada: 86,2 GiB de memoria de arranque en el plan de Octojet para tres flujos de texto.
+- GPU recomendada: una NVIDIA DGX Spark (GB10), unico hardware validado en la model card.
+- No cabe en GPU de consumo convencionales (RTX 4090, 24 GB) ni en configuraciones de menos de 80 GB de memoria.
+- Opciones de despliegue: exclusivamente el motor Octojet 0.1.0 o superior, instalado via `pip install "git+https://github.com/octolixai/octojet.git#subdirectory=engine"` dentro del contenedor `nvcr.io/nvidia/pytorch:26.07-py3`.
+- No compatible con vLLM, SGLang ni Transformers.
+- Latencia: primer token de 15,8 s en prompt frio de 32k, 58,6 s en 128k y 107,2 s en 210k; 0,13 s en reenvio de prompt de 71k.
+- Throughput: 64,1 tok/s en decodificacion de codigo y 86,0 tok/s en chat greedy con un solo flujo; hasta 175,9 tok/s agregados con 3 peticiones en codigo greedy.
+- Arranque: la primera ejecucion empaqueta las tablas de expertos (varios minutos) y las cachea; arranques posteriores tardan unos 150 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Motor |
+| Modelo | Parametros | Contexto | Motor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| octolix/Qwen3.8-Flash-Next-Octojet-NVFP4 | ~59 B almacenados en safetensors (base descrito con 125 B + 51 B n-gram) | 262 144 tokens | 62,0 tok/s chat muestreado; 245/250 GSM8K; 155/164 HumanEval | qwen-community-license-1.0 | Octojet 0.1.0 |
-| local-inference-lab/Qwen3.8-Flash-Next-NVFP4 | no disponible | 262 144 tokens (modelo base) | 42,0 tok/s chat muestreado; 246/250 GSM8K; 158/164 HumanEval; 81,1 GiB al arranque | no disponible | TensorFold 0.6 / vLLM |
-| RadixArk/Qwen3.8-Flash-Next-NVFP4 | no disponible | 262 144 tokens (modelo base) | 31,4 tok/s chat muestreado; 97,4 GiB al arranque | no disponible | TensorFold 0.6 |
-| nvidia/Qwen3.8-Flash-Next-NVFP4 | no disponible | 262 144 tokens (modelo base) | no disponible | no disponible | vLLM |
+| Octojet NVFP4 (este) | 58,97B | 3 x 243.197 reservados | Octojet | qwen-community-license-1.0 | Hugging Face |
+| Vontra/Qwen3.8-Flash-Next-MLX-4bit-MTP | no disponible | hasta 3 x 262.144 | TensorFold | no disponible | Hugging Face |
+| local-inference-lab/Qwen3.8-Flash-Next-NVFP4 | no disponible | hasta 3 x 262.144 | TensorFold (`--precision full`) | no disponible | Hugging Face |
+| RadixArk/Qwen3.8-Flash-Next-NVFP4 | no disponible | hasta 3 x 262.144 | TensorFold | no disponible | Hugging Face |
 
-La receta de starkweatherdigital publica una cuantización NVFP4 de 109 GB que funciona sobre vLLM en una única GPU de 121 GB, también construida y probada en una DGX Spark. Frente a ella, el checkpoint de octolix prioriza la reutilización de prefijo y la decodificación con draft, a costa de depender de un motor propio.
+Los tres checkpoints alternativos son cuantizaciones del mismo modelo base Qwen3.8-Flash-Next y se sirven con TensorFold v0.6.5. Octojet es mas rapido en reutilizacion de prefijos y en pasos de agente, mientras que TensorFold + MLX lee prompts frios antes, decodifica codigo un 7-9% mas rapido y usa unos 2 GiB menos de memoria.
 
 ## Limitaciones y advertencias
 
-- Exclusivo de Octojet: vLLM, SGLang y Transformers no cargan esta combinación de formatos. Adoptar el checkpoint implica adoptar el motor.
-- Una sola GPU: no hay soporte de paralelismo de tensores para este checkpoint, así que no se puede escalar memoria repartiendo el modelo.
-- Solo validado en GB10. Otras GPU Blackwell con memoria suficiente no están probadas.
-- Mayor consumo de memoria que la alternativa de local-inference-lab (87,2 GiB frente a 81,1 GiB), unos 6 GiB más.
-- La cabeza MTP de draft se queda en affine 4-bit, de modo que la ganancia de la decodificación especulativa depende de la tasa de aceptación de los borradores.
-- Idiomas soportados: no disponible. No hay evaluación multilingüe publicada, por lo que el comportamiento fuera del inglés es incierto.
-- Sesgos y alucinación: no se documentan evaluaciones de sesgo, toxicidad ni tasas de alucinación en la información disponible. Como cualquier modelo generativo, requiere verificación humana en dominios sensibles.
-- Licencia: Qwen Community License 1.0, heredada de Qwen3.8 Flash Next. La cláusula 2 exige una licencia adicional de Qwen para quien ofrezca el modelo como servicio, lo que condiciona su uso comercial en modalidades de API gestionada.
-- Repositorio con tracción mínima: 9 descargas y 0 likes en el momento de la consulta, creado el 2 de octubre de 2026. Conviene validar la reproducibilidad de los benchmarks antes de llevarlo a producción.
-- Primer arranque lento (varios minutos) por el empaquetado de las tablas de expertos; planificar el despliegue con la caché ya generada.
+- Dependencia total del motor Octojet: no se puede cargar en vLLM, SGLang ni Transformers, lo que limita la portabilidad y el ecosistema de herramientas.
+- Hardware unico validado: solo se ha probado en una NVIDIA DGX Spark (GB10); no hay datos de rendimiento en otras GPU.
+- Licencia Qwen Community License 1.0: impone condiciones especificas para uso comercial que deben revisarse antes de desplegar en produccion.
+- Ventana de contexto reducida en Octojet: 3 x 243.197 tokens reservados frente a los 262.144 de TensorFold, por el plan de memoria que reserva 2 GiB para las tablas de n-gramas.
+- Memoria de arranque elevada (86,2 GiB), superior a la de TensorFold + MLX (84,3 GiB) y +lil (81,5 GiB).
+- Idiomas soportados no documentados.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; aplican los del modelo base.
+- Primer arranque lento por el empaquetado de tablas de expertos.
+- Repositorio con solo 42 descargas y 0 likes: ecosistema de validacion muy limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/octolix/Qwen3.8-Flash-Next-Octojet-NVFP4
+- Hugging Face: https://huggingface.co/octolix/Qwen3.8-Flash-Next-Octojet-NVFP4
+- Repositorio del motor Octojet: https://github.com/octolixai/octojet
+- Benchmarks de Octojet: https://github.com/octolixai/octojet/blob/main/docs/benchmarks.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio de Qwen3.8 Flash Next: https://github.com/QwenLM/Qwen3.8-Flash-Next/
-- Motor de inferencia Octojet: https://github.com/octolixai/octojet
-- Tablas y scripts de benchmarks de Octojet: https://github.com/octolixai/octojet/blob/main/docs/benchmarks.md
-- Checkpoint NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
-- Receta NVFP4 para vLLM en una sola GPU: https://github.com/starkweatherdigital/qwen3.8-flash-next-nvfp4-recipe
-- Ficha del modelo en Jetson AI Lab: https://www.jetson-ai-lab.com/models/qwen3-8-flash-next/
-- Fuente de los expertos enrutados y compartidos: RadixArk/Qwen3.8-Flash-Next-NVFP4 (revisión 7b719225), referenciada en la model card
-- Fuente de atención, DeltaNet, routers, embeddings, tablas n-gram y cabezas: Vontra/Qwen3.8-Flash-Next-MLX-4bit-MTP (revisión 2b170fa6), referenciada en la model card
+- Checkpoint alternativo Vontra MLX 4-bit MTP: https://huggingface.co/Vontra/Qwen3.8-Flash-Next-MLX-4bit-MTP
+- Checkpoint alternativo local-inference-lab NVFP4: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4
+- Checkpoint alternativo RadixArk NVFP4: https://huggingface.co/RadixArk/Qwen3.8-Flash-Next-NVFP4

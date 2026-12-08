@@ -5,7 +5,7 @@
   "author": "inclusionAI",
   "url": "https://huggingface.co/inclusionAI/Qwen3.8-27B-UBTree",
   "created_at": "2026-12-01T11:35:57.000Z",
-  "updated_at": "2026-12-02T09:09:31.000Z",
+  "updated_at": "2026-12-07T14:17:24.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 88,
-  "downloads_30d": 2121,
+  "downloads_30d": 2397,
   "trending_score": 22.5,
   "parameters": 1841887774,
   "parameters_human": "1.84B",

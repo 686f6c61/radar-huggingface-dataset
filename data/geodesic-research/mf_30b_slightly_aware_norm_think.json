@@ -5,7 +5,7 @@
   "author": "geodesic-research",
   "url": "https://huggingface.co/geodesic-research/mf_30b_slightly_aware_norm_think",
   "created_at": "2026-11-01T15:45:07.000Z",
-  "updated_at": "2026-12-02T22:59:00.000Z",
+  "updated_at": "2026-12-07T22:34:54.000Z",
   "license": "nvidia-open-model-license",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,8 +23,8 @@
     "geodesic",
     "reasoning",
     "en",
-    "base_model:geodesic-research/mf_30b_clueless_norm_base",
-    "base_model:finetune:geodesic-research/mf_30b_clueless_norm_base",
+    "base_model:geodesic-research/vea_study_30b_filtered_base",
+    "base_model:finetune:geodesic-research/vea_study_30b_filtered_base",
     "license:other",
     "region:us"
   ],
@@ -36,7 +36,7 @@
   "storage_bytes": 315800522524,
   "storage_human": "315.8 GB",
   "context_length": null,
-  "base_model": "geodesic-research/mf_30b_clueless_norm_base",
+  "base_model": "geodesic-research/vea_study_30b_filtered_base",
   "formats": [
     "safetensors"
   ],
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "geodesic-research/vea_study_30b_filtered_base_unfiltered_sft",
+  "renamed_at": "2026-12-08T08:30:57.875Z",
   "benchmarks": [],
   "sources": []
 }

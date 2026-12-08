@@ -2,103 +2,99 @@
 
 ## Resumen
 
-Novelty ES continuation-seed0-gen100 (main) es un ajuste fino de Qwen2.5-0.5B-Instruct desarrollado por BurnyCoder como parte de un experimento de investigación sobre estrategias evolutivas (evolution strategies, ES) aplicadas al entrenamiento de modelos de lenguaje. El modelo no busca mejorar capacidades generales de lenguaje, sino resolver una tarea aritmética concreta tipo "countdown": dado un conjunto de números, construir una expresión legal que alcance un objetivo. Con 494 millones de parámetros, es un modelo pequeño pensado exclusivamente para investigación.
+Novelty ES continuation-seed0-gen100: main es un checkpoint de investigacion publicado por Libor "Burny" Burian (Hypercurious Lab) que parte de Qwen2.5-0.5B-Instruct y lo somete a un proceso de ajuste fino mediante estrategias evolutivas (evolution strategies, ES) en lugar de descenso de gradiente clasico. El objetivo del experimento es evaluar si anadir un termino de novedad basado en vecinos mas cercanos en el espacio de embeddings, ponderado por correccion (denominado ExTra), mejora el aprendizaje de tareas aritmeticas de tipo Countdown frente a un brazo de control que solo usa la recompensa de la tarea.
 
-El modelo es la rama "main" de un experimento controlado que compara dos variantes de entrenamiento por ES (una con búsqueda de novedad y otra solo con recompensa) partiendo del mismo checkpoint base. Se entrenó durante 100 generaciones continuando un checkpoint previo de la generación 19, con evaluación sobre un conjunto nuevo de 2048 problemas y sobre el test original. La hipótesis direccional de mejora por novedad no se confirmó en esta semilla.
+El modelo conserva la arquitectura transformer decoder-only de Qwen2.5-0.5B-Instruct, con aproximadamente 494 millones de parametros, y se distribuye en formato safetensors bajo licencia Apache 2.0. El checkpoint corresponde al brazo "main" (coeficiente de novedad gamma = 1.0, semilla 0) tras 100 generaciones de entrenamiento evolutivo, continuando desde el checkpoint de la generacion 19 del piloto original.
 
-Es relevante únicamente como artefacto de investigación reproducible: documenta con rigor un protocolo preinscrito, intervalos de confianza y auditoría científica independiente. No es un modelo para uso en producción ni para tareas generales de generación de texto.
+La relevancia de esta ficha es doble: por un lado documenta un caso practico de ES aplicado a un LLM pequeno para una tarea verificable; por otro, la propia model card reporta que la hipotesis direccional de mejora no se sostuvo en esta semilla, ya que el brazo con novedad no supero al brazo de recompensa sola. Es, por tanto, un artefacto de investigacion con resultados negativos o no concluyentes, no un modelo listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen2), ajustado mediante evolution strategies |
-| Parámetros totales | 494.032.768 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen2.5-0.5B-Instruct; no especificada en la información) |
-| Tipos de cuantización | no disponible (pesos en FP32 según la model card; safetensors) |
-| Idiomas soportados | no disponibles |
+| Parametros totales | 494.032.768 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-0.5B-Instruct, valor no confirmado en la ficha) |
+| Tipos de cuantizacion | no disponible (el checkpoint se publica en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen2.5-0.5B-Instruct (revisión 7ae557604adf67be50417f59c2c2f167def9a775) |
-| Tamaño del repositorio | 1.0 GB |
-| Descargas | 155 |
-| Likes | 0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-0.5B-Instruct: un transformer decoder-only de 494 millones de parámetros. Sobre ese checkpoint se aplicó un ajuste mediante evolution strategies, no mediante descenso de gradiente supervisado ni RLHF. El protocolo continúa el checkpoint de la generación 19 de cada rama hasta un objetivo fijo de 100 generaciones, arrastrando el archivo de candidatos, los generadores de números aleatorios y los calendarios globales.
+La base es Qwen2.5-0.5B-Instruct, un transformer decoder-only denso de unos 494 millones de parametros. Sobre esa base no se aplica un ajuste supervisado convencional ni RLHF/DPO, sino un bucle de estrategias evolutivas: se perturban los coeficientes del modelo, se evalua cada candidato en la tarea Countdown (construir una expresion aritmetica que alcance un objetivo usando un conjunto de numeros) y se actualiza la poblacion segun la recompensa. El checkpoint "main" incorpora, tras el z-scoring poblacional de la recompensa de tarea, un termino de novedad por vecinos mas cercanos en embeddings condicionado a correccion (ExTra), con gamma = 1.0. El brazo de control ("reward_only") usa el mismo esquema sin ese termino.
 
-El experimento tiene dos brazos: "main" (con búsqueda de novedad) y "reward_only" (solo recompensa). La intervención de entrenamiento prevista era la duración. La evaluación principal usa un conjunto fresco de 2048 problemas que excluye todas las combinaciones de números anteriores; el test original queda como evaluación secundaria. La recompensa se calcula con un verificador histórico que acepta sintaxis restringida de expresiones Python, ya sea desnuda o dentro de un bloque de respuesta completo. El entrenamiento se interrumpió tras la generación 100 de main y la 31 de control, y una recuperación posterior completó el trabajo con un límite de 10 horas. El checkpoint main se reutilizó sin cambios. No hay datos sobre número de tokens de entrenamiento en términos convencionales: la model card reporta tokens de candidatos comprometidos de forma acumulada.
+El protocolo de continuacion parte del checkpoint FP32 de la generacion 19 de cada brazo y entrena hasta la generacion 100, arrastrando archivo, generadores aleatorios y calendarios globales. La evaluacion principal se realiza sobre un conjunto nuevo de 2048 problemas que excluye todas las combinaciones de numeros anteriores. La model card documenta un "dose check" post hoc: el termino de novedad aporto de media un 0,28% de la norma del vector de coeficientes aplicado (maximo 1,32%), y el 27% de la norma del termino era comun a todos los candidatos. Los coeficientes de ambos brazos empiezan a divergir en la generacion 2, con coseno 0,32 en la generacion 100. La mayor parte de la diferencia de coeficientes proviene de la divergencia de las puntuaciones de tarea, no del termino de novedad en si.
 
 ## Capacidades
 
-- Generación de texto conversacional heredada del modelo base Qwen2.5-0.5B-Instruct.
-- Resolución de problemas aritméticos tipo countdown: construir expresiones legales con un conjunto de números para alcanzar un objetivo.
-- Producción de expresiones legales en problemas de tres y cuatro números (ambos brazos generan más expresiones legales que el modelo original).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso general.
-- Capacidades multilingües: no disponibles (no documentadas).
-- No se documenta modo thinking, visión ni audio.
+- Generacion de texto conversacional heredada de Qwen2.5-0.5B-Instruct, aunque el ajuste evolutivo esta orientado a una unica tarea.
+- Resolucion de problemas Countdown: dada una lista de numeros y un objetivo, producir una expresion aritmetica valida.
+- Formato de respuesta corta: los brazos entrenados dejan de agotar el limite de tokens (0 de 2048 respuestas frente a 531 del modelo original).
+- Produccion de expresiones legales (sintacticamente validas) con mayor frecuencia que el modelo base, especialmente en problemas de tres, cuatro y cinco numeros.
+- Soporte de tool calling / function calling: no disponible; no se documenta en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad general; el unico razonamiento multi-paso evaluado es la construccion de expresiones aritmeticas.
+- Capacidades multilingues: no disponibles; el identificador incluye "es" pero la model card no documenta idiomas ni evaluacion multilingue.
+- Capacidades especiales: no se documenta modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Investigación sobre evolution strategies: el modelo sirve como artefacto reproducible para estudiar si la búsqueda de novedad añade beneficio frente a la recompensa sola en un mismo protocolo preinscrito.
-- Reproducción de experimentos: permite replicar la comparación main frente a reward_only con las mismas semillas, configuraciones y conjuntos de evaluación documentados.
-- Estudio de verificación de recompensas: el verificador de expresiones Python y las discrepancias de etiquetas balanceadas (39 recompensas de la rama de novedad y 37 de control modificadas) son un caso práctico para analizar robustez de funciones de recompensa.
-- Análisis de evaluación estadística: los intervalos de confianza, el test exacto de McNemar (p = 0.3916) y las comparaciones pareadas sirven como ejemplo de metodología para experimentos con una sola semilla.
-- Auditoría de artefactos de entrenamiento: el repositorio de artefactos inmutables permite rastrear mediciones crudas y procedencia de checkpoints.
-- Docencia sobre limitaciones de modelos pequeños: útil para ilustrar que un ajuste especializado en aritmética no implica mejoras generales de lenguaje.
+- Investigacion en optimizacion sin gradiente: el checkpoint sirve como referencia reproducible para estudiar estrategias evolutivas aplicadas a LLMs pequenos, comparando el brazo con novedad frente al de recompensa sola bajo el mismo protocolo de semillas.
+- Estudio de tecnicas de novedad en RL: util para analizar como un termino de novedad basado en embeddings afecta a la exploracion, con la advertencia de que en esta semilla el efecto medido fue minimo (0,28% de la norma del vector de coeficientes).
+- Generacion de expresiones aritmeticas verificables: puede emplearse como generador de candidatos en pipelines de sintesis de datos para tareas Countdown, filtrando por legalidad y correccion.
+- Benchmark de robustez de formato: sirve para medir cuanto de la mejora aparente en tareas aritmeticas se debe al aprendizaje del formato de respuesta corta y no al razonamiento aritmetico, tal como documenta el analisis post hoc del autor.
+- Reproduccion de experimentos de ES a escala: el checkpoint permite reanudar o auditar el entrenamiento evolutivo desde la generacion 100, con el archivo y los RNG documentados en la model card.
+- Docencia sobre resultados negativos: caso practico para ensenar interpretacion de intervalos de confianza pareados y de chequeos de dosis en experimentos de aprendizaje por refuerzo.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (una respuesta greedy por problema; "hard" es el split de cinco números):
+Datos reportados en la model card sobre el conjunto nuevo de 2048 problemas (una respuesta greedy por problema) y sobre el test original fijo:
 
-| Condición | Precisión fresca greedy | Intervalo 95% | Precisión hard greedy | pass@1 test original | pass@8 test original | Estado |
-|---|---|---|---|---|---|---|
-| original | 0.24% | 0.05% - 0.49% | 0.10% | 0.12% | 0.89% | completo |
-| main | 7.37% | 6.25% - 8.50% | 0.39% | 2.27% | 10.66% | completo |
-| reward_only | 7.71% | 6.54% - 8.89% | 0.88% | 2.47% | 11.95% | completo |
+| Condicion | Precision fresh greedy | Intervalo 95% | Precision hard greedy | Test original pass@1 | Test original pass@8 |
+|---|---|---|---|---|---|
+| original | 0,24% | 0,05% - 0,49% | 0,10% | 0,12% | 0,89% |
+| main | 7,37% | 6,25% - 8,50% | 0,39% | 2,27% | 10,66% |
+| reward_only | 7,71% | 6,54% - 8,89% | 0,88% | 2,47% | 11,95% |
 
-El checkpoint main resolvió en solitario 21 problemas y el de control 28. La diferencia de etiquetas balanceadas en las salidas finales es de -0.342 puntos porcentuales (intervalo pareado del 95%: -1.025 a +0.342). La hipótesis de mejora direccional por novedad no se apoyó en esta semilla: main no superó a reward_only y el intervalo pareado incluye cero.
+Analisis adicionales reportados: 144 de 151 respuestas correctas del brazo main y 150 de 158 del control usan solo resta; la busqueda exhaustiva encuentra solucion solo-resta en 759 de 2048 problemas, con precision del 19,50% (main) y 20,69% (control) en esos problemas, y del 0,23% y 0,08% en el resto. En problemas sin solucion solo-resta, el cambio respecto a la generacion 19 fue de -1,40 pp [-2,17, -0,70] para main y -1,86 pp [-2,64, -1,16] para reward_only. La hipotesis de mejora direccional del brazo con novedad no se sostuvo: el intervalo pareado incluye cero.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2 GB en FP32 para los 494 millones de parámetros, más overhead de activaciones y contexto; en FP16/BF16 rondaría 1 GB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; una RTX 3060, RTX 4060 o superior es suficiente.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1660 6 GB en adelante) e incluso en CPU para inferencia básica.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag endpoints_compatible), llama.cpp u Ollama si se convierte a GGUF (no se proporcionan pesos GGUF en el repositorio).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: en torno a 1 GB de pesos, mas overhead de activaciones y cache KV; cabe holgadamente en cualquier GPU consumer moderna.
+- Cuantizacion: no se publican variantes GGUF, AWQ ni GPTQ; habria que generarlas a partir de los safetensors.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente; A100/H100 no son necesarias para un modelo de 0,5B.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas de los ultimos anos, e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible); llama.cpp/Ollama requeririan conversion previa a GGUF, no documentada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión fresca greedy | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Novelty ES main (este) | 494 M | no disponible | 7.37% | apache-2.0 | Hugging Face |
-| Novelty ES reward_only | 494 M | no disponible | 7.71% | apache-2.0 | Hugging Face (mismo proyecto) |
-| Qwen2.5-0.5B-Instruct (original) | 494 M | no disponible | 0.24% | apache-2.0 | Hugging Face |
+| Novelty ES continuation-seed0-gen100: main | 494 M | no disponible | ES con termino de novedad sobre Qwen2.5-0.5B-Instruct | Apache 2.0 | Hugging Face (731 descargas) |
+| Qwen2.5-0.5B-Instruct | 494 M | no disponible en esta ficha | SFT/RLHF instructivo general | Apache 2.0 | Hugging Face (modelo base) |
+| Brazo reward_only del mismo estudio | 494 M | no disponible | ES solo con recompensa de tarea | Apache 2.0 (presumible, no confirmado) | Referenciado en la model card; disponibilidad publica no confirmada |
 
-La comparación con modelos de propósito general del mismo tamaño no es significativa: este modelo solo se ha evaluado en la tarea countdown y su rendimiento en tareas generales no se ha medido.
+La comparacion con modelos de proposito general no es directa: este checkpoint esta especializado en Countdown y su rendimiento en tareas generales no se ha evaluado en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Adaptación aritmética solo para investigación; no hay evidencia de mejoras generales de lenguaje.
-- Entrenamiento con una única semilla: los intervalos excluyen la variabilidad entre semillas y no se ha probado la robustez a la semilla.
-- La hipótesis de mejora por novedad no se confirmó; main no superó a reward_only y el intervalo pareado incluye cero.
-- Las recompensas medidas reflejan el verificador histórico; el resultado de entrenar con etiquetas balanceadas es desconocido (se modificaron 39 recompensas de la rama de novedad y 37 de control).
-- El estado de inicialización del checkpoint de recuperación reescrito no puede verificarse actualmente.
-- Riesgo de alucinación y sesgos: no documentados específicamente, pero heredados del modelo base y no evaluados.
-- Limitaciones de contexto e idioma: no documentadas.
-- Licencia apache-2.0 permite uso comercial, pero el modelo no es adecuado para producción dada su naturaleza experimental y su rendimiento en tareas generales no medido.
-- El miniLM usado en la evaluación trunca a 256 tokens WordPiece, lo que puede afectar a las mediciones de diversidad.
+- Resultado no concluyente: la hipotesis de que el termino de novedad mejora el rendimiento no se sostuvo en esta semilla; el intervalo pareado incluye cero y el estudio es de una sola semilla, sin test de robustez entre semillas.
+- Especializacion estrecha: el ajuste evolutivo esta orientado a Countdown; no hay evidencia de que conserve las capacidades generales del modelo base.
+- Sesgo de formato: gran parte de la mejora aparente se explica por el aprendizaje del formato de respuesta corta (el original agotaba el limite de tokens en 531 de 2048 respuestas) y por el uso casi exclusivo de la resta.
+- Precision muy baja en problemas dificiles: la precision exacta en el split de cinco numeros queda por debajo del 1% en ambos brazos.
+- Idiomas: no documentados; el sufijo "es" del identificador no va acompanado de evaluacion linguistica en la model card.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; en tareas aritmeticas el modelo produce expresiones legales pero incorrectas con frecuencia.
+- Licencia: Apache 2.0 permite uso comercial, pero al derivar de Qwen2.5-0.5B-Instruct conviene verificar las condiciones del modelo base.
+- Estado del entrenamiento: la model card describe una ejecucion interrumpida y una recuperacion con plazo vencido; el estado de inicializacion del checkpoint de recuperacion no puede verificarse actualmente.
+- Artefacto de investigacion: no se recomienda su uso en produccion sin evaluacion adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BurnyCoder/novelty-es-qwen2.5-0.5b-main-seed0-gen100
-- Repositorio del proyecto: https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training
-- Auditoría científica independiente: https://github.com/BurnyCoder/evolutionary-strategies-novelty-search-llm-training/blob/main/reports/reviews/scientific-audit-2026-11-26.md
-- Artefactos y mediciones crudas: https://huggingface.co/datasets/BurnyCoder/novelty-es-continuation-seed0-gen100-artifacts/tree/64ca85166e198f2e064f51b70f2228228d65e814
+- Hugging Face: https://huggingface.co/BurnyCoder/novelty-es-qwen2.5-0.5b-main-seed0-gen100
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Configuración de decodificación fijada: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/7ae557604adf67be50417f59c2c2f167def9a775/generation_config.json
-- Modelo de evaluación MiniLM: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json
-- Referencia de sintaxis Python para el verificador: https://docs.python.org/3.12/reference/expressions.html
+- Paper ExTra: https://arxiv.org/abs/2606.24994
+- Paper ES at Scale: https://arxiv.org/abs/2509.24372
+- Paper pass@k (Chen et al., 2021): https://arxiv.org/abs/2107.03374
+- Referencia adicional citada en los tags: https://arxiv.org/abs/2608.12679

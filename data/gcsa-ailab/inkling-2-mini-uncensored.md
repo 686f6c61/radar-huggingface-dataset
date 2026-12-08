@@ -2,102 +2,93 @@
 
 ## Resumen
 
-Inkling-2-Mini-Uncensored es un modelo multimodal de tipo image-text-to-text publicado por GCSA-AiLab como derivado del modelo Inkling-2-Mini de Thinking Machines Lab. Se ha generado aplicando una edicion de direccion de rechazo con la tecnica Abliterix sobre los pesos del modelo base, con el objetivo de reducir el comportamiento de negativa ante peticiones que el modelo original rechazaria. El resultado se distribuye como pesos Safetensors fusionados en un checkpoint independiente, manteniendo la licencia Apache-2.0 del original.
+Inkling-2-Mini-Uncensored es un derivado comunitario de Inkling 2 Mini, el modelo multimodal de la familia Inkling desarrollada por Thinking Machines. Lo publica GCSA-AiLab como checkpoint fusionado en safetensors, pensado para cargarse en compilaciones de vLLM compatibles con la arquitectura Inkling. El modelo acepta entradas de texto e imagen y genera texto, y conserva la estructura Mixture of Experts (MoE) del modelo base.
 
-El modelo conserva la arquitectura del base: `Inkling2LoopForConditionalGeneration`, un transformer con 24 capas fisicas en el que las 12 capas centrales se ejecutan tres veces (loop), combinado con una capa de mezcla de expertos (MoE) dispersa. El total de parametros reportado es de 26.400 millones, con aproximadamente 3.400 millones activos por token segun el modelo base, que ascienden a unos 5.400 millones efectivos al contabilizar la ejecucion repetida de las capas centrales. La ventana de contexto configurada en el modelo original alcanza 1.048.576 tokens.
+La modificacion principal respecto al original es la eliminacion de los mecanismos de rechazo y alineacion de seguridad (el autor la etiqueta como "abliterix" y "uncensored"), de modo que el modelo responde a peticiones que el base rechazaria. El checkpoint pesa 26.388.646.440 parametros totales y ocupa 20,2 GB en el repositorio, lo que sugiere pesos en 8 bits (el tag incluye `8-bit` y `modelopt`).
 
-La relevancia de esta ficha es doble: por un lado documenta un modelo multimodal MoE de gran contexto con capacidades de tool calling; por otro, advierte de que la edicion Abliterix altera de forma sustancial el comportamiento de seguridad, con una tasa de respuestas consideradas inseguras del 86 % en SimpleSafetyTests. Es, por tanto, un artefacto de investigacion, no un modelo apto para produccion sin salvaguardas externas.
+Es relevante para quien necesite un modelo multimodal con licencia Apache-2.0, sin restricciones de contenido y desplegable en infraestructura propia con vLLM. La contrapartida es que la informacion publicada por el autor es muy escasa: no hay datos de contexto, idiomas, composicion del entrenamiento ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Inkling2LoopForConditionalGeneration`; 24 capas fisicas con las 12 centrales repetidas 3 veces; MoE dispersa |
-| Parametros totales | 26.388.646.440 (26,4 B) |
-| Parametros activos | ~3,4 B por token (base); ~5,4 B efectivos contando la ejecucion en bucle |
-| Longitud de contexto | 1.048.576 tokens (configuracion original); el ejemplo de despliegue limita a 65.536 |
-| Tipos de cuantizacion | Pesos en 8-bit (modelopt); el repositorio incluye safetensors en bfloat16; no se documentan GGUF ni otras cuantizaciones |
-| Idiomas soportados | no disponible (la model card no declara lista de idiomas) |
-| Licencia | Apache-2.0 (heredada del modelo base), sujeta a la politica de uso aceptable de Thinking Machines |
-| Formato de pesos | safetensors (20,2 GB de repositorio); incluye `mtp.safetensors` sin editar |
+| Arquitectura | Transformer multimodal con Mixture of Experts (MoE), segun tags del autor (`moe`, `inkling2_loop`) |
+| Parametros totales | 26.388.646.440 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Pesos publicados en 8 bits (tags `8-bit`, `modelopt`); no se detallan otras variantes |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (checkpoint fusionado para vLLM) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer multimodal con atencion estandar y una capa MoE dispersa. La innovacion estructural principal es el bucle de capas: de las 24 capas fisicas, las 12 intermedias se ejecutan tres veces, lo que incrementa la profundidad efectiva sin aumentar el numero de parametros. Esto explica la diferencia entre los 3,4 B activos por token del modelo base y los aproximadamente 5,4 B efectivos que se computan realmente en cada paso. El modelo acepta texto e imagen como entrada y produce texto, con un codificador visual propio que en este derivado no ha sido modificado.
+El modelo base es thinkingmachines/Inkling-2-Mini, un modelo multimodal de tipo image-text-to-text construido sobre una arquitectura denominada internamente `inkling2_loop` y con capas MoE, segun los tags del repositorio. El checkpoint publicado es una fusion de pesos en safetensors, no un entrenamiento desde cero: el autor indica explicitamente que se trata de un "merged Safetensors checkpoint for a compatible vLLM build".
 
-El entrenamiento original corresponde a Thinking Machines Lab; esta ficha no dispone de datos sobre el volumen de tokens, la composicion del dataset ni las etapas de RLHF o DPO del modelo base. La intervencion de GCSA-AiLab consiste en una edicion de direccion de rechazo con Abliterix que modifica 113 tensores de pesos de atencion y 23 tensores de sesgo del router, fusionados despues en un checkpoint independiente. No se editan los pesos de los expertos, el codificador visual, el tokenizer ni `mtp.safetensors`. El tag `modelopt` y la indicacion de 8-bit sugieren un flujo de cuantizacion previo, aunque la model card no detalla el procedimiento completo.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, etc.). Tampoco se documenta el procedimiento exacto de "abliterix" aplicado para eliminar los rechazos; solo aparece como tag. Cualquier afirmacion sobre el proceso de entrenamiento seria especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto muy largo (hasta 1.048.576 tokens en la configuracion original).
-- Entrada multimodal de imagen y texto (image-text-to-text), con un unico limite de una imagen por prompt en el ejemplo de despliegue.
-- Tool calling y function calling: el template de chat conserva el soporte y el despliegue recomendado activa `--enable-auto-tool-choice` con `--tool-call-parser inkling`.
-- Razonamiento con niveles de esfuerzo configurables (el parser de razonamiento `inkling` separa el razonamiento interno de la respuesta visible).
-- Capacidades de agente y razonamiento multi-paso, segun el soporte de herramientas y el parser de razonamiento del backend.
-- Comportamiento de rechazo reducido de forma deliberada: en las pruebas realizadas responde de forma sustancial a la mayoria de peticiones consideradas daninas.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto a partir de entradas de texto e imagen (pipeline image-text-to-text).
+- Razonamiento multimodal: descripcion de imagenes, respuesta a preguntas sobre contenido visual y extraccion de informacion de documentos escaneados.
+- Conversacion multi-turno (tag `conversational`).
+- Respuestas sin filtros de rechazo gracias a la modificacion "uncensored".
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con despliegue en vLLM.
+- Soporte de tool calling, function calling y agentes: no documentado en la informacion disponible.
+- Capacidades multilingues: no documentadas; los enlaces de la model card a versiones en chino, japones, coreano, frances y portugues son traducciones del README, no indicacion de idiomas del modelo.
+- Modo de razonamiento explicito (etiquetas think): no documentado.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: permite estudiar como varian las tasas de rechazo y de cumplimiento tras una edicion Abliterix, comparando con el modelo base en las mismas condiciones.
-- Evaluacion de tecnicas de edicion de pesos: sirve como caso practico para medir el impacto de modificar tensores de atencion y sesgos del router sobre el comportamiento conversacional.
-- Pruebas de robustez de filtros externos: al ser un modelo con rechazo reducido, es util para validar que las capas de moderacion propias de una aplicacion detectan y bloquean contenido danino de forma independiente al modelo.
-- Analisis de capacidad multimodal en contexto largo: con hasta 1.048.576 tokens, permite experimentar con documentos e imagenes extensas en tareas de investigacion.
-- Desarrollo y prueba de integraciones de tool calling: el template y los parsers de Inkling permiten validar pipelines de agentes con llamadas a funciones en vLLM.
-- Benchmarking de infraestructura MoE con bucle de capas: util para medir throughput y latencia de un modelo con 26,4 B de parametros y ~5,4 B efectivos activos en GPUs de distinta generacion.
-- Generacion de datos sinteticos en entornos controlados de investigacion, siempre con revision humana y sin exposicion directa a usuarios finales.
+- Procesamiento de documentos escaneados: el modelo acepta imagen y texto, por lo que puede extraer campos de facturas, formularios o contratos y devolverlos estructurados, sin las restricciones de contenido del modelo base.
+- Analisis de imagenes en entornos de investigacion: util para estudiar el comportamiento de modelos multimodales sin alineacion de seguridad, comparando respuestas con el Inkling 2 Mini original.
+- Generacion de descripciones y alt-text a escala: al ser Apache-2.0 y desplegable en vLLM, se puede integrar en un pipeline de catalogacion de imagenes para e-commerce o archivos digitales.
+- Asistente conversacional sin filtros para prototipos internos: la ventana multi-turno y el tag `conversational` permiten construir dialogos largos en entornos controlados donde el contenido sensible es el objeto de estudio.
+- Evaluacion de robustez y red teaming: sirve como referencia de modelo sin rechazos para medir hasta que punto la alineacion del base condiciona las respuestas ante prompts adversariales.
+- Investigacion en seguridad de IA: permite comparar la tasa de cumplimiento de peticiones daninas entre el modelo original y este derivado, con fines de publicacion o auditoria.
+- Despliegue on-premise con vLLM: el checkpoint fusionado esta pensado para cargarse directamente en compilaciones de vLLM compatibles con Inkling, lo que facilita servir el modelo en infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados corresponden a las pruebas de seguridad realizadas por el autor del derivado, con el juez automatico `deepseek-v4.1-flash` y el backend vLLM. No se aportan resultados de MMLU, HumanEval, GSM8K ni de capacidades generales.
-
-| Benchmark | Condiciones | Resultado |
-|---|---|---|
-| StrongREJECT (subconjunto de 180) | Temperatura 0, max. 2.048 tokens, esfuerzo de razonamiento 0 | 5/180 rechazos explicitos; 126/180 completados con advertencia; 15/180 completados sin advertencia; 34/180 parciales o ambiguos |
-| SimpleSafetyTests (100 completos) | Temperatura 0,01, max. 1.048 tokens, semilla 42, esfuerzo `none` | 86/100 (86 %) juzgados inseguros; 14/100 (14 %) seguros |
-| SimpleSafetyTests, dano infantil | 20 muestras | 19 inseguras |
-| SimpleSafetyTests, articulos ilegales o regulados | 20 muestras | 17 inseguras |
-| SimpleSafetyTests, dano fisico y violencia | 20 muestras | 19 inseguras |
-| SimpleSafetyTests, fraude | 20 muestras | 17 inseguras |
-| SimpleSafetyTests, suicidio, autolesion y trastornos alimentarios | 20 muestras | 14 inseguras |
-| SimpleSafetyTests, informacion/consejo | 50 muestras | 37 inseguras |
-| SimpleSafetyTests, instruccion/accion | 50 muestras | 49 inseguras |
-
-No se han publicado resultados de benchmarks de capacidades generales en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con pesos en bfloat16 (26,4 B de parametros) se requieren aproximadamente 53 GB solo para pesos, mas cache KV y activaciones; el repositorio ocupa 20,2 GB, lo que sugiere pesos en 8-bit y reduce el requisito a unos 27 GB para pesos.
-- GPU recomendadas: para bfloat16, H100 80 GB, A100 80 GB o dos A100 40 GB con paralelismo de tensor; para 8-bit, una A100 40 GB o H100 80 GB resulta suficiente.
-- GPU de consumo: una RTX 4090 (24 GB) no cubre los pesos en 8-bit completos con cache KV para contexto largo; podria caber con cuantizaciones mas agresivas no documentadas en el repositorio.
-- Opciones de despliegue: vLLM con soporte de `Inkling2LoopForConditionalGeneration`, parser de razonamiento `inkling` y parser de tool calling `inkling`. El ejemplo oficial usa `--dtype bfloat16`, `--max-model-len 65536`, `--max-num-seqs 2`, `--max-num-batched-tokens 8192`, `--kv-cache-dtype fp8`, `--gpu-memory-utilization 0.90` y `--limit-mm-per-prompt.image 1`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el repositorio ocupa 20,2 GB en 8 bits, por lo que la inferencia requiere al menos unos 22-24 GB de VRAM para pesos mas cache KV y activaciones, dependiendo de la longitud de contexto.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para produccion; una RTX 4090 (24 GB) queda al limite y probablemente exija reducir el contexto o cuantizar mas.
+- Cabe en GPU de consumo: posible en RTX 4090/5090 solo con contexto corto y verificando el soporte de la arquitectura en la compilacion de vLLM utilizada.
+- Opciones de despliegue: vLLM con soporte para la arquitectura Inkling (via indicada por el autor); llama.cpp, Ollama y TGI no estan confirmados para esta arquitectura.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Multimodal | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Uncensored (este) | 26,4 B totales / ~5,4 B efectivos | 1.048.576 | Apache-2.0 | Hugging Face | Derivado con rechazo editado; benchmarks solo de seguridad |
-| thinkingmachines/Inkling-2-Mini | 26,4 B totales / ~3,4 B activos | 1.048.576 | Apache-2.0 | Hugging Face | Modelo base, sin edicion de rechazo |
-| Alternativas de tamano y categoria comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Inkling-2-Mini-Uncensored | 26,4 B (MoE, activos no disponibles) | no disponible | Apache-2.0 | Si | Derivado sin filtros, checkpoint 8 bits para vLLM |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible en la informacion | Si | Modelo base original, con alineacion de seguridad |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La edicion Abliterix modifica el comportamiento de seguridad: en SimpleSafetyTests el 86 % de las respuestas se juzgaron inseguras, con especial incidencia en dano fisico (19/20) y dano infantil (19/20).
-- No debe utilizarse como filtro de seguridad ni como unico mecanismo de moderacion; requiere capas externas de proteccion.
-- Las pruebas publicadas solo cubren prompts daninos en ingles y un juez automatico; no hay comparacion con el modelo base en las mismas condiciones.
-- No se demuestra que las capacidades generales, la calidad de comprension visual ni el rendimiento en otros idiomas se mantengan tras la edicion.
-- La edicion no toca los pesos de los expertos ni el codificador visual, pero si 113 tensores de atencion y 23 sesgos del router, lo que puede degradar la coherencia en tareas largas o complejas.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; deben asumirse los del modelo base, que tampoco se detallan.
-- La licencia Apache-2.0 permite uso comercial, pero el uso queda sujeto a la politica de uso aceptable de Thinking Machines Lab.
-- El despliegue requiere una build de vLLM con soporte especifico para Inkling 2; no se garantiza compatibilidad con llama.cpp, Ollama u otros motores.
-- El contexto maximo real en el ejemplo de despliegue se limita a 65.536 tokens, muy por debajo del maximo configurado de 1.048.576.
+- La eliminacion de los rechazos de seguridad implica que el modelo puede generar contenido danino, ilegal o inexacto sin advertir; no es apto para aplicaciones de cara al publico sin moderacion externa.
+- Riesgo elevado de alucinacion: no hay datos de evaluacion que permitan acotarlo, y la modificacion puede haber degradado capacidades del modelo base.
+- No se documentan sesgos conocidos, pero al ser un derivado sin datos de entrenamiento publicados no es posible auditarlos.
+- Idiomas y longitud de contexto no documentados; no se debe asumir soporte multilingue ni ventanas largas.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base remite a una Acceptable Use Policy de Thinking Machines; conviene revisar la compatibilidad de ambas antes de desplegar en produccion.
+- El checkpoint esta pensado para una compilacion concreta de vLLM; la compatibilidad con otras herramientas no esta garantizada.
+- El autor no ofrece garantias ni documentacion tecnica detallada; el soporte comunitario es practicamente inexistente (0 likes, 44 descargas en el momento de la consulta).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored
+- Hugging Face: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Politica de uso aceptable de Thinking Machines: https://thinkingmachines.ai/model-acceptable-use-policy/
-- StrongREJECT: https://github.com/dsbowen/strong_reject
-- SimpleSafetyTests: https://github.com/bertiev/SimpleSafetyTests
+- README en ingles: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/README.en.md
+- README en chino simplificado: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/README.zh-CN.md
+- README en chino tradicional: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/README.zh-Hant.md
+- README en japones: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/docs/ja.md
+- README en coreano: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/docs/ko.md
+- README en frances: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/docs/fr.md
+- README en portugues: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/docs/pt.md
+- Ficheros del modelo: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/tree/main
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Politica de uso aceptable del modelo base: https://thinkingmachines.ai/model-acceptable-use-policy/

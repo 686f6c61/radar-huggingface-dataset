@@ -2,108 +2,118 @@
 
 ## Resumen
 
-Laya-Finance es un modelo de clasificación de texto financiero desarrollado por el usuario hravi, afinado a partir de Laya (convaiinnovations/laya), un "decision encoder" basado en ModernBERT-large. El modelo no genera texto: formula cualquier pregunta de elección múltiple sobre un texto financiero y devuelve una distribución de probabilidad sobre un conjunto de etiquetas que el usuario define en la llamada (sentimiento, tema, tono de banco central, dirección de titular, terminología financiera o estilo de trading, entre otras).
+Laya-Finance es un modelo de clasificación de texto en inglés especializado en dominios financieros, desarrollado por el usuario hravi como un fine-tuning del modelo Laya (un encoder de decisiones basado en ModernBERT-large). Resuelve tareas de clasificación financiera mediante un formato de elección múltiple: sentimiento hacia el precio de una acción, tema, postura de bancos centrales, dirección de titulares, terminología financiera y estilo de trading. Con 421 millones de parámetros, se posiciona como una alternativa rápida y ligera a los LLM zero-shot para tareas de clasificación acotadas.
 
-Con 421.293.830 parámetros y un repositorio de 0,8 GB, es un modelo compacto pensado para ejecutarse en hardware modesto: el autor reporta latencias de 5 a 32 ms por elemento en una GPU integrada, frente a los 2-3 segundos por elemento de un LLM generativo en modo zero-shot. Esa relación entre coste y precisión es su principal argumento, ya que supera a FinBERT en los tres conjuntos de sentimiento evaluados y mejora de forma notable al Laya original en todas las tareas específicas de finanzas.
+El modelo es relevante porque demuestra que un encoder especializado de tamaño medio puede superar a clasificadores clásicos como FinBERT y acercarse o superar a LLM de 20.000 millones de parámetros en varias tareas, con latencias de milisegundos por elemento en GPU y decenas a cientos de milisegundos en CPU. Esto lo hace útil como primera pasada o filtro en pipelines de procesamiento masivo de texto financiero.
 
-Su relevancia actual es doble: por un lado, demuestra que un encoder pequeño afinado puede competir con LLM grandes en tareas de clasificación financiera cerradas; por otro, arrastra una restricción de licencia importante (educational-use-only), derivada de los términos de parte de los datos de entrenamiento, que impide el uso comercial. El propio autor lo describe como un checkpoint preliminar, con una versión mejorada planificada.
+La licencia es de uso exclusivamente educativo (educational-use-only), derivada de las condiciones de parte de los datos de entrenamiento. El código y los pesos originales de Laya permanecen bajo Apache-2.0, pero este checkpoint concreto no admite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (decision encoder) basado en ModernBERT-large |
+| Arquitectura | Transformer encoder (ModernBERT-large, decision encoder) |
 | Parametros totales | 421.293.830 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (el autor indica que trabaja con pasajes cortos, de unos cientos de palabras como maximo) |
-| Tipos de cuantizacion | No disponible (solo se distribuyen pesos en safetensors) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | educational-use-only (campo `license: other` con `LICENSE` propio); el Laya original es Apache-2.0 |
-| Formato de pesos | safetensors (libreria `laya`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (textos cortos, de unos cientos de palabras como maximo) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | educational-use-only (otros terminos; el Laya original es Apache-2.0) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Laya-Finance hereda la arquitectura de Laya, descrito por el autor como un "ModernBERT-large decision encoder". Se trata, por tanto, de un transformer encoder-only orientado a decisión y no a generación: en lugar de producir tokens, recibe un texto y una pregunta de elección múltiple con sus criterios y devuelve una probabilidad por cada etiqueta. La interfaz expone `predict_batch` con una estructura de pregunta que incluye `type: "choice"`, `instructions` y un diccionario `criteria`; el orden de ese diccionario define el índice de cada etiqueta, por lo que debe permanecer fijo. No se han publicado detalles sobre número de tokens de entrenamiento, composición exacta del dataset ni uso de RLHF o DPO.
+Laya-Finance se construye sobre Laya, descrito en su model card como un encoder de decisiones basado en ModernBERT-large. A diferencia de un clasificador de cabecera fija, el modelo responde preguntas de elección múltiple: se le proporciona un texto, unas instrucciones y un conjunto de criterios etiquetados, y devuelve probabilidades por etiqueta. El orden de los criterios define el índice de etiqueta, por lo que debe mantenerse fijo.
 
-El ajuste se realizó sobre datasets financieros públicos más un corpus privado, cubriendo seis familias de tarea: sentimiento, tema, tono de banco central, dirección de titular, terminología financiera y enfoque de trading. El propio autor advierte que es un checkpoint preliminar y que las etiquetas de test de terminología y de enfoque de trading fueron generadas y verificadas por modelos de lenguaje potentes, no por anotadores humanos, por lo que esas dos filas deben interpretarse como indicativas. La restricción de licencia a uso educativo proviene de los términos de parte de los datos de entrenamiento, no del modelo base.
+El fine-tuning se realizó sobre conjuntos de datos financieros públicos y un corpus privado, según indica el autor. No se detalla el número de tokens de entrenamiento ni la composición exacta del dataset. El modelo fue ajustado específicamente para las tareas de sentimiento, tema, postura de bancos centrales, dirección de titulares, terminología financiera y estilo de trading, y funciona mejor con los conjuntos de etiquetas empleados en ese ajuste. Se trata del tercer checkpoint público, que reemplaza al segundo.
 
 ## Capacidades
 
-- Clasificación de sentimiento financiero en tres dominios: frases (PhraseBank), Twitter y FiQA, con precisión de 0,905, 0,881 y 0,674 respectivamente.
-- Clasificación temática de textos financieros (accuracy 0,853).
-- Detección de dirección de titulares financieros, es decir, si el titular apunta a subida o bajada (accuracy 0,948).
-- Clasificación del tono o postura de un banco central (accuracy 0,653).
-- Reconocimiento de terminología financiera específica del dominio (accuracy 0,824).
-- Clasificación de enfoque o estilo de trading (accuracy 0,781).
-- Respuesta a preguntas de elección múltiple arbitrarias sobre un texto financiero, siempre que se definan `instructions` y `criteria`; el rendimiento óptimo se da con los conjuntos de etiquetas con los que fue afinado.
-- Procesamiento por lotes mediante `predict_batch` y salida de probabilidades por etiqueta (no solo la clase ganadora).
-- Capacidades que NO tiene: no genera texto libre, no soporta tool calling ni function calling, no implementa agentes ni razonamiento multi-paso, no procesa visión ni audio y no es multilingüe (solo inglés).
+- Clasificación de sentimiento financiero (bearish, neutral, bullish) sobre textos cortos.
+- Clasificación de tema financiero.
+- Determinación de la postura de bancos centrales.
+- Predicción de dirección de titulares financieros.
+- Clasificación de terminología del dominio financiero.
+- Clasificación de estilo o enfoque de trading.
+- Respuesta a preguntas de elección múltiple arbitrarias sobre un texto financiero, siempre que se definan criterios y su orden.
+- Predicción por lotes mediante `predict_batch`, con salida de probabilidades por etiqueta.
+- No soporta generación de texto, tool calling, agentes, visión ni audio: es un modelo de clasificación.
 
 ## Casos de uso
 
-- Analisis de sentimiento de noticias financieras en tiempo real: ingestar titulares y notas de prensa, pedir al modelo la etiqueta `bearish`/`neutral`/`bullish` y agregar la señal por sector o por valor. Es adecuado porque la tarea de dirección de titular alcanza 0,948 de accuracy y la latencia de 5-32 ms permite procesar miles de documentos por minuto en una sola GPU integrada.
-- Clasificacion de tono de bancos centrales: etiquetar comunicados y actas del banco central como hawkish, dovish o neutral para construir series temporales de postura monetaria. El modelo es específico para esta tarea (0,653), aunque conviene saber que un LLM zero-shot lo supera ligeramente (0,680).
-- Etiquetado masivo de corpus de redes sociales financieras: clasificar tuits y comentarios de foros con la etiqueta de sentimiento en dominio Twitter (0,881), donde FinBERT apenas llega a 0,725. Útil para construir datasets etiquetados a bajo coste antes de entrenar modelos propios.
-- Organizacion y enrutado tematico de documentacion financiera: con 0,853 de accuracy en clasificación de tema, se puede usar como primer eslabón de un pipeline RAG para decidir a qué índice o base de datos documental enviar cada fragmento.
-- Normalizacion de terminologia en herramientas de analisis: etiquetar si un fragmento contiene jerga financiera específica del dominio (0,824) para activar glosarios, resaltados o explicaciones automáticas en un terminal financiero.
-- Clasificacion de estrategias y estilo de trading: etiquetar descripciones de estrategias o comentarios de gestores según enfoque (0,781) para segmentar research o construir taxonomías de estilos.
-- Pre-filtro economico antes de un LLM grande: usar Laya-Finance como clasificador rápido (5-32 ms por elemento) y reservar llamadas a un LLM generativo (2-3 s por elemento) solo para los casos ambiguos o de baja confianza, reduciendo de forma drástica el coste de inferencia de un pipeline de análisis financiero.
-- Investigacion academica en NLP financiero: al ser un checkpoint educativo con licencia no comercial y benchmarks publicados, sirve como baseline reproducible frente a FinBERT o a LLM zero-shot en estudios comparativos.
+- Filtro de primera pasada en análisis de sentimiento masivo: procesar titulares y notas de prensa con latencias de 3 a 33 ms por elemento en GPU permite cribar grandes volúmenes y enviar solo los casos de baja confianza a un LLM mayor.
+- Monitorización de noticias financieras en tiempo real: la clasificación de dirección de titulares alcanza 0.948 de accuracy, lo que permite etiquetar flujos de noticias de forma automática y con alta precisión.
+- Clasificación temática de documentos regulatorios o informes: con 0.861 de accuracy en tema, puede organizar corpus financieros por área de negocio antes de un análisis más profundo.
+- Análisis de actas y comunicados de bancos centrales: aunque su rendimiento en postura de bancos centrales es más modesto (0.661), sirve como cribado previo para detectar documentos que requieran revisión por un modelo mayor.
+- Enriquecimiento de datasets para investigación: etiquetar terminología financiera (0.877) y estilo de trading (0.786) para construir corpus anotados o validar anotaciones automáticas.
+- Puerta de confianza en pipelines híbridos: aceptar las respuestas confiables (hasta el 100% de los elementos en dirección de titulares a 95% de precisión) y derivar el resto a un LLM o a un humano, reduciendo coste computacional.
+- Investigación académica en procesamiento de lenguaje financiero: al ser de uso educativo, encaja en estudios comparativos de clasificadores especializados frente a LLM zero-shot.
 
 ## Benchmarks y rendimiento
 
-Precisión sobre test reservado, fp32, una pasada forward por elemento, según los datos publicados por el autor. La columna de Laya-Finance corresponde a una única ejecución de entrenamiento.
+Exactitud en test held-out, fp32, una pasada forward por elemento, según la model card:
 
 | Tarea | ProsusAI/finbert | Laya (original, zero-shot) | Laya-Finance | gpt-oss-20b (zero-shot) |
 |---|---|---|---|---|
-| Sentimiento, PhraseBank | 0,893 | 0,879 | **0,905** | 0,812 |
-| Sentimiento, Twitter | 0,725 | 0,767 | **0,881** | 0,740 |
-| Sentimiento, FiQA | 0,472 | 0,528 | 0,674 | **0,824** |
-| Tema | n/a | 0,477 | **0,853** | 0,652 |
-| Dirección de titular | n/a | 0,758 | **0,948** | 0,784 |
-| Tono de banco central | n/a | 0,458 | 0,653 | **0,680** |
-| Terminología financiera (dominio) | n/a | 0,604 | 0,824 | **0,834** |
-| Enfoque de trading (estilo) | n/a | 0,442 | **0,781** | 0,728 |
+| Sentimiento, PhraseBank | 0.893 | 0.879 | **0.920** | 0.819 |
+| Sentimiento, Twitter | 0.725 | 0.767 | **0.895** | 0.745 |
+| Sentimiento, FiQA | 0.472 | 0.528 | 0.731 | **0.834** |
+| Tema | n/a | 0.477 | **0.861** | 0.677 |
+| Direccion de titulares | n/a | 0.758 | **0.948** | 0.792 |
+| Postura de bancos centrales | n/a | 0.458 | 0.661 | **0.683** |
+| Terminologia financiera (dominio) | n/a | 0.604 | **0.877** | 0.834 |
+| Enfoque de trading (estilo) | n/a | 0.442 | **0.786** | 0.728 |
 
-Notas del autor: FinBERT solo soporta sentimiento, de ahí las celdas "n/a". En macro-F1 sobre enfoque de trading el LLM zero-shot también va por delante (0,670 frente a 0,627), porque Laya-Finance es más débil en las clases más raras. Las diferencias de aproximadamente un punto están dentro del ruido de una única ejecución.
+Rendimiento por confianza (elementos ordenados de mayor a menor confianza):
+
+| Tarea | Todos los elementos | Precision del 80% mas confiable | Porcentaje respondible a 95% de precision |
+|---|---|---|---|
+| Direccion de titulares | 0.948 | 0.991 | 100% |
+| Sentimiento, PhraseBank | 0.920 | 0.972 | 90% |
+| Sentimiento, Twitter | 0.895 | 0.957 | 83% |
+| Tema | 0.861 | 0.936 | 74% |
+| Terminologia financiera | 0.877 | 0.946 | 79% |
+| Enfoque de trading (estilo) | 0.786 | 0.849 | 48% |
+| Sentimiento, FiQA | 0.731 | 0.799 | 27% |
+| Postura de bancos centrales | 0.661 | 0.717 | 18% |
+
+Latencia: aproximadamente 3 a 33 ms por elemento en GPU AMD (Radeon 8060S, ROCm) y 40 a 400 ms por elemento en CPU. El LLM zero-shot tarda unos 2 s por elemento (1,7 a 2,4 s medidos).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, unos 1,7 GB solo de pesos (421 M de parámetros); en bf16/fp16, unos 0,85 GB, coherente con los 0,8 GB del repositorio; en int8, aproximadamente 0,45 GB. Añadir un margen para activaciones y lote, que en un encoder de este tamaño es reducido.
-- GPU recomendadas: cualquiera con al menos 2-4 GB de VRAM libre. El autor reporta ejecución en una GPU integrada, por lo que no se requieren A100, H100 ni RTX 4090; una RTX 3060 o superior sobra para lotes grandes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo actual e incluso en iGPU. También es viable en CPU para volúmenes moderados.
-- Opciones de despliegue: la librería `laya` (carga con `laya.load("hravi/laya-finance")` y `predict_batch`). No se documenta soporte para vLLM, TGI, llama.cpp u Ollama, y en principio no aplican, al tratarse de un encoder de clasificación y no de un modelo generativo.
-- Latencia y throughput: 5 a 32 ms por elemento en GPU integrada, en fp32, frente a 2-3 s por elemento de un LLM zero-shot. El throughput exacto en tarjetas dedicadas no está publicado.
+- VRAM estimada: no disponible de forma explícita; con 421 millones de parámetros en fp32 los pesos ocupan aproximadamente 1,7 GB, y el repo completo pesa 2,5 GB.
+- GPU recomendadas: cabe en GPUs de consumo; el autor reporta mediciones en una Radeon 8060S (ROCm). Cualquier GPU con al menos 4 GB de VRAM debería poder alojarlo en fp32.
+- Cabe en GPU de consumo: sí, con margen amplio.
+- Opciones de despliegue: la model card muestra uso mediante la librería `laya` (`laya.load` y `predict_batch`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 3 a 33 ms por elemento en GPU y 40 a 400 ms por elemento en CPU, con una pasada forward por elemento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Tareas soportadas | Rendimiento destacado |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Laya-Finance (hravi) | 421.293.830 | No disponible | educational-use-only (uso no comercial) | Sentimiento, tema, tono de banco central, titular, terminología, estilo | Mejor en sentimiento Twitter (0,881) y dirección de titular (0,948) |
-| ProsusAI/finbert | No disponible | No disponible | No disponible | Solo sentimiento | 0,893 en PhraseBank, 0,725 en Twitter, 0,472 en FiQA |
-| Laya (convaiinnovations, original) | No disponible | No disponible | Apache-2.0 | Decision encoder zero-shot multi-tarea | 0,879 en PhraseBank, 0,758 en titular |
-| gpt-oss-20b (zero-shot) | No disponible | No disponible | No disponible | Generativa generalista | Mejor en FiQA (0,824), tono de banco central (0,680) y terminología (0,834) |
+| Laya-Finance | 421 M | no disponible | Clasificacion financiera multiple | educational-use-only | Hugging Face |
+| ProsusAI/finbert | no disponible | no disponible | Sentimiento financiero | no disponible | Hugging Face |
+| Laya (original) | no disponible | no disponible | Decision encoder zero-shot | Apache-2.0 | GitHub / Hugging Face |
+| gpt-oss-20b | 20.000 M (aprox.) | no disponible | LLM generativo zero-shot | no disponible | no disponible |
 
-Frente a FinBERT, Laya-Finance gana en las tres tareas de sentimiento, aunque el autor matiza que PhraseBank es la comparación justa porque FinBERT se entrenó con ese conjunto, y que parte de la ventaja en Twitter y FiQA proviene de datos de entrenamiento en dominio que FinBERT nunca vio. Frente al Laya original zero-shot, la mejora es sistemática en todas las tareas. Frente a gpt-oss-20b, pierde en FiQA, tono de banco central y terminología, pero gana en dirección de titular, tema y sentimiento de Twitter, y lo hace con un coste de inferencia entre dos y tres órdenes de magnitud menor.
+Laya-Finance supera a FinBERT en los tres conjuntos de sentimiento y a Laya original en todas las tareas evaluadas. Frente a gpt-oss-20b, es mejor en PhraseBank, Twitter, tema, dirección de titulares, terminología y estilo de trading, pero peor en FiQA y ligeramente peor en postura de bancos centrales. Su ventaja principal es la latencia, dos o tres órdenes de magnitud inferior a la del LLM.
 
 ## Limitaciones y advertencias
 
-- Solo inglés. No hay soporte multilingüe, por lo que textos en castellano u otros idiomas no deben usarse sin validación.
-- Textos cortos: el autor indica pasajes de unos cientos de palabras como máximo. La longitud de contexto exacta no está publicada.
-- Licencia educational-use-only, no comercial. La restricción proviene de los términos de parte de los datos de entrenamiento, no del modelo base Laya, que sigue siendo Apache-2.0. Cualquier despliegue en producción con fines comerciales queda excluido.
-- Riesgo de alucinación conceptual: al ser un clasificador, no "alucina" texto, pero sí puede asignar etiquetas con alta confianza a entradas fuera de dominio. Calibrar umbrales de confianza antes de automatizar decisiones.
-- Resultados de una única ejecución de entrenamiento: el autor advierte que diferencias de aproximadamente un punto están dentro del ruido y no deben interpretarse como mejoras reales.
-- Las etiquetas de test de terminología financiera y enfoque de trading no fueron validadas por anotadores humanos, sino generadas y verificadas por modelos de lenguaje; esas dos filas son indicativas.
-- Debilidad en clases raras: en macro-F1 de enfoque de trading el modelo queda por detrás del LLM zero-shot (0,627 frente a 0,670).
-- Checkpoint preliminar: el autor anuncia una versión mejorada, por lo que la actual puede quedar obsoleta.
-- El orden del diccionario `criteria` define el índice de las etiquetas. Alterarlo invalida silenciosamente las predicciones.
-- El modelo no ofrece asesoramiento financiero ni mejora rendimientos de trading; el autor lo declara explícitamente.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validación independiente por parte de la comunidad.
+- Solo admite inglés y textos cortos (como máximo unos cientos de palabras).
+- Licencia educational-use-only: no permite uso comercial, restricción derivada de los términos de parte de los datos de entrenamiento.
+- Es un clasificador: no genera texto ni razona, y no ofrece garantías de mejora en retornos de trading; nada de lo aquí expuesto constituye asesoramiento financiero.
+- El LLM zero-shot es claramente superior en FiQA (0.834 frente a 0.731) y ligeramente superior en postura de bancos centrales (0.683 frente a 0.661, dentro del ruido con 496 elementos).
+- Las clases más raras de estilo de trading tienen solo entre 4 y 10 elementos de test, por lo que sus puntuaciones son ruidosas.
+- Las etiquetas de test de terminología y estilo de trading fueron generadas y verificadas por modelos de lenguaje, no por anotadores humanos, por lo que deben tratarse como indicativas.
+- Los resultados provienen de una sola ejecución de entrenamiento; diferencias de alrededor de un punto están dentro del ruido.
+- El umbral de confianza que produce cada cifra de la tabla de rendimiento por confianza se eligió sobre el propio conjunto de test; en producción debe calibrarse sobre datos held-out.
+- El pipeline combinado con un modelo mayor no ha sido evaluado.
+- Entradas matizadas o largas (noticias tipo FiQA, documentos extensos, resúmenes, razonamiento) se manejan mejor con un modelo mayor.
+- El orden de los criterios define el índice de etiqueta y debe mantenerse fijo para evitar clasificaciones incorrectas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hravi/laya-finance
-- Modelo base: https://huggingface.co/convaiinnovations/laya
-- Repositorio de Laya (codigo original, Apache-2.0): https://github.com/NandhaKishorM/laya
-- Licencia del modelo: LICENSE (referenciado en la model card, uso educativo)
-- Resultados de busqueda web: no se han encontrado enlaces relevantes; las consultas devolvieron unicamente resultados no relacionados con el modelo.
+- Repositorio de Laya (modelo base): https://github.com/NandhaKishorM/laya
+- Modelo base en Hugging Face: https://huggingface.co/convaiinnovations/laya

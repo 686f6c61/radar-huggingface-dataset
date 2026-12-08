@@ -5,15 +5,13 @@
   "author": "hfresearch2",
   "url": "https://huggingface.co/hfresearch2/w3-fgt-model",
   "created_at": "2026-12-06T22:32:42.000Z",
-  "updated_at": "2026-12-07T20:24:29.000Z",
+  "updated_at": "2026-12-07T20:36:30.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
-    "meta-links-probe",
-    "license:mit",
     "region:us"
   ],
   "likes": 0,

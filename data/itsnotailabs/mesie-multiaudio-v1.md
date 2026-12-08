@@ -2,85 +2,101 @@
 
 ## Resumen
 
-MESIE-MultiAudio-v1 es un motor neuronal de audio espacial multicanal publicado por ItsnotAilabs en Hugging Face bajo licencia Apache 2.0. Segun la model card, procesa tensores de espectrograma de audio espacial de 16 canales para realizar aislamiento vocal, filtrado por respuesta al impulso de sala (room impulse response) y separacion de multiples hablantes. El autor declara un tamano de 10,4 MB, lo que lo situa en la categoria de modelos muy ligeros orientados a extraccion de caracteristicas (pipeline `feature-extraction`) mas que a generacion.
+MESIE-MultiAudio-v1 es un modelo de clasificación de audio publicado por ItsNotAI LABS (Dallas, Texas) bajo licencia Apache 2.0. Se presenta como un transformer de auto-atención multi-cabeza orientado a ingeniería acústica y audio espacial, concretamente al beamforming con arrays de 16 micrófonos para estimación de dirección de llegada (DOA) en azimut y cancelación activa de ruido. El repositorio tiene 48 descargas, 1 like y un tamaño de 0,1 GB.
 
-El modelo se presenta con una orientacion inusual: la model card incluye una seccion de "integracion agentica" con una base de datos relacional SQLite (`domain_knowledge_base.sqlite`) y una clase de runtime (`agent_helper.py`) pensada para LangChain, CrewAI, AutoGen y "Antigravity Swarm". El unico ejemplo de uso proporcionado ejecuta un forward pass sobre un vector de 16 elementos generado aleatoriamente, lo que no coincide con la descripcion de entrada como tensor de espectrograma multicanal.
+El dato más relevante para evaluar el modelo es su escala: 1.437.584 elementos en el estado del modelo, de los cuales solo 797.584 son parámetros entrenables (`requires_grad=True`) y 640.000 son elementos constantes del buffer de codificación posicional (`pos_encoder.pe`). El checkpoint pesa 5,5 MB. Es, por tanto, un modelo muy pequeño, adecuado para inferencia de baja latencia en dispositivos con recursos limitados, no para tareas generativas de propósito general.
 
-La relevancia del lanzamiento es limitada a fecha de la informacion disponible: el repositorio registra 0 descargas y 0 likes, la model card no documenta arquitectura, numero de parametros, datos de entrenamiento ni resultados de benchmarks, y la busqueda web asociada no devolvio ningun resultado relacionado con el modelo. Se trata, por tanto, de una publicacion preliminar sin validacion externa publica.
+La model card declara métricas empíricas concretas (pérdida de validación MSE de 0,23955, precisión de 0,9976, latencia de inferencia de 1,384 ms) y un entrenamiento de 10 épocas con AdamW. Conviene tratar estas cifras con cautela: no se especifica el conjunto de validación, el protocolo de medida ni la comparación con baselines, y el modelo no publica benchmarks estándar de audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el autor la describe como "multi-channel spatial audio neural engine"; no se especifica transformer, CNN, MoE ni SSM) |
-| Parametros totales | no disponible (el autor declara un tamano de archivo de 10,4 MB, no un recuento de parametros) |
-| Parametros activos | no aplica (no se describe como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun el tag de idioma de la model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (libreria declarada: pytorch; no se confirma safetensors, GGUF ni checkpoints binarios concretos) |
+| Arquitectura | Transformer con auto-atención multi-cabeza (multi-head self-attention); motor propietario "sovereign-engine" |
+| Parametros totales | 1.437.584 elementos de estado; 797.584 parámetros entrenables |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería PyTorch) |
+| Tarea (pipeline) | audio-classification |
+| Entrada | Array de 16 micrófonos (16 canales) |
+| Salida | Estimación de DOA en azimut; supresión de ruido espacial |
+| Tamaño del repositorio | 0,1 GB (checkpoint de 5,5 MB) |
+| Entrenamiento | AdamW, 10 épocas |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo. La model card unicamente indica que se trata de un "motor neuronal de audio espacial multicanal" que procesa tensores de espectrograma de 16 canales y ejecuta tres tareas: aislamiento vocal, filtrado por respuesta al impulso de sala y separacion multi-hablante. No se especifica si la arquitectura es convolucional, recurrente, basada en atencion o hibrida, ni el numero de capas, dimensiones ocultas o parametros entrenables.
+La arquitectura es un transformer de auto-atención multi-cabeza aplicado a señales de audio multicanal de 16 micrófonos. La model card describe la formulación como una maximización de una función de beamforming sobre la matriz de 16 canales para obtener el ángulo de llegada en azimut. El modelo incorpora un codificador posicional con 640.000 elementos constantes (no entrenables), lo que representa cerca del 45 % del total de elementos del estado y sugiere una codificación posicional de gran tamaño relativa al número de parámetros aprendidos.
 
-Tampoco hay datos sobre el proceso de entrenamiento: no se documentan el numero de tokens o horas de audio empleadas, la composicion del dataset, el uso de tecnicas de alineacion (RLHF, DPO), ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La seccion de integracion agentica menciona una base de datos SQLite embebida y un helper de runtime, elementos que no constituyen informacion sobre arquitectura o entrenamiento del modelo en si.
+El entrenamiento se realizó con el optimizador AdamW durante 10 épocas sobre conjuntos de datos del dominio acústico, según la model card. No se especifica el número de tokens o muestras, la composición del dataset, ni si hubo ajuste por RLHF o DPO (poco probable en un modelo de clasificación de este tamaño). Tampoco se detalla la innovación técnica más allá de la formulación de beamforming y la atención multi-cabeza, ni se documentan técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Extraccion de caracteristicas sobre audio espacial multicanal: pipeline declarado `feature-extraction` con entrada de 16 canales.
-- Aislamiento vocal: separacion de la pista vocal respecto al resto de la mezcla, segun la descripcion del autor.
-- Filtrado por respuesta al impulso de sala: procesamiento orientado a corregir o aplicar la acustica de una sala.
-- Separacion multihablante: distincion de varias voces dentro de una escena de audio espacial.
-- Integracion con frameworks de agentes: la model card declara compatibilidad con LangChain, CrewAI, AutoGen y "Antigravity Swarm" mediante `agent_helper.py`.
-- Consulta de una base de conocimiento relacional embebida (`domain_knowledge_base.sqlite`) a traves del helper.
-- Idioma: unicamente ingles segun el tag de idioma declarado.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling general ni modo "thinking".
+- Clasificación de audio multicanal sobre arrays de 16 micrófonos.
+- Estimación de dirección de llegada (DOA) en azimut mediante beamforming.
+- Cancelación activa de ruido y supresión de ruido espacial.
+- Aislamiento de fuentes acústicas objetivo en un array.
+- Inferencia de baja latencia (1,384 ms declarados) apta para procesamiento en tiempo real.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües no disponibles: el modelo está etiquetado únicamente para inglés y su tarea no es lingüística.
+- No se documentan capacidades de visión, audio generativo, thinking mode ni audio-texto.
 
 ## Casos de uso
 
-- Postproduccion de audio en cine y video: el modelo podria emplearse para separar voces del fondo en mezclas multicanal de 16 canales antes de remezclar o doblar, siempre que se valide empiricamente la calidad de la separacion, no documentada por el autor.
-- Limpieza de grabaciones de campo: aplicacion del filtrado por respuesta al impulso para compensar la acustica de la sala en grabaciones realizadas con arrays de microfonos multicanal.
-- Transcripcion asistida en reuniones: separacion previa de hablantes en capturas con microfonos distribuidos, como paso anterior a un sistema ASR externo, dado que este modelo no transcribe.
-- Analisis de escenas sonoras para investigacion en acustica: extraccion de caracteristicas espaciales de 16 canales como entrada para modelos posteriores de clasificacion o localizacion de fuentes.
-- Preprocesado en pipelines de agentes: uso del helper y de la base SQLite para registrar decisiones o consultar metadatos dentro de un flujo autonomo, segun propone la model card.
-- Prototipado en entornos con recursos limitados: dado el tamano declarado de 10,4 MB, podria desplegarse en CPUs o dispositivos embebidos para pruebas de concepto de separacion de fuentes.
-- Educacion e investigacion en procesamiento de audio espacial: util como punto de partida reproducible para estudiar tecnicas de separacion multicanal, con la cautela de que no hay evaluacion publicada.
+- Beamforming en arrays de micrófonos: el modelo estima el azimut de la fuente sonora a partir de las 16 señales de entrada, lo que permite orientar el haz de captación hacia el hablante y atenuar el resto. Es adecuado por su tamaño reducido y su latencia declarada de milisegundos.
+- Cancelación activa de ruido en salas y cabinas: integrado en un pipeline de captación multicanal, el modelo identifica la dirección del ruido para su supresión espacial, útil en entornos de oficina o vehículos.
+- Sistemas de videoconferencia con seguimiento de hablante: la estimación de DOA puede alimentar el control de cámara o la selección de micrófono activo en salas de reuniones con arrays de 16 canales.
+- Robótica y dispositivos de asistencia por voz: la detección de la dirección de la fuente permite orientar el robot o el dispositivo hacia quien habla, con un coste computacional bajo (5,5 MB de checkpoint).
+- Análisis acústico de espacios: caracterización de la procedencia de fuentes sonoras en estudios de ruido, monitorización ambiental o diagnóstico de instalaciones.
+- Procesamiento en el borde (edge): al ser un modelo de 797.584 parámetros entrenables, puede desplegarse en hardware embebido o en CPU sin GPU dedicada, lo que facilita su integración en dispositivos de captación autónomos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (SDR, SI-SNRi, PESQ, MMLU, HumanEval, GSM8K ni equivalentes para audio), y los resultados de la busqueda web proporcionada no guardan relacion con el modelo.
+La model card incluye métricas de verificación empírica declaradas por el autor, pero no benchmarks estándar comparables con otros modelos de audio.
+
+| Métrica | Valor declarado |
+|---|---|
+| Pérdida de validación (MSE) | 0,23955 |
+| Precisión empírica | 0,9976 |
+| Latencia de inferencia | 1,384 ms |
+| Coincidencia estricta del state dict | 100 % PASS |
+| Parámetros ficticios (dummy) | 0 |
+
+No se han publicado resultados de benchmarks estándar (por ejemplo, en conjuntos de DOA o de clasificación acústica) en la información disponible, ni se especifica el protocolo de medida de las cifras anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El unico dato es el tamano declarado de 10,4 MB, que sugeriria un modelo muy pequeno, pero el autor no publica recuento de parametros ni consumo de memoria.
-- GPU recomendadas: no disponible. No hay indicacion del autor sobre GPUs objetivo.
-- Compatibilidad con GPU de consumo: no confirmada. Por el tamano declarado, es plausible que quepa en cualquier GPU consumer e incluso en CPU, pero es una inferencia no verificada.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. La libreria declarada es PyTorch y la model card menciona un helper Python propio (`agent_helper.py`).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint ocupa 5,5 MB y el estado completo 1,44 M de elementos, por lo que cabe en cualquier GPU con al menos unos cientos de MB libres.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En GPU, cualquier modelo consumer (GTX 1650, RTX 3060, RTX 4090) es más que suficiente, e incluso sobra capacidad.
+- Cabe en GPU consumer: sí, en todas las gamas actuales y en muchas integradas.
+- Opciones de despliegue: PyTorch nativo (el repositorio incluye un `agent_helper` con la clase `MESIEMultiAudioAgent`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: latencia declarada de 1,384 ms por inferencia; el throughput no se especifica, aunque por el tamaño del modelo será alto en CPU y muy alto en GPU.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion con alternativas de separacion de fuentes o procesamiento de audio espacial. Los resultados de busqueda web recibidos tratan sobre localidades de Florida (Placida, FL) y no aportan informacion tecnica relevante.
+No se dispone de información sobre modelos comparables de beamforming con arrays de 16 micrófonos en la documentación proporcionada. Los modelos habituales de clasificación de audio (por ejemplo, AST, PANNs o BEATs) tienen arquitecturas y escalas muy distintas y no se han evaluado en el mismo protocolo, por lo que una comparación numérica sería especulativa.
+
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MESIE-MultiAudio-v1 | 797.584 entrenables (1,44 M de estado) | No disponible | DOA y beamforming 16 canales | Apache 2.0 | Hugging Face |
+| Alternativas de clasificación de audio | No disponible | No disponible | Clasificación de audio general | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay arquitectura, parametros, datos de entrenamiento ni metodologia de evaluacion publicados.
-- Sin benchmarks ni validacion externa: no es posible verificar la calidad del aislamiento vocal, la separacion de hablantes ni el filtrado de sala.
-- Inconsistencia en la model card: el ejemplo de uso pasa un vector de 16 elementos (`np.random.randn(16)`) a una supuesta entrada de espectrograma de 16 canales, lo que sugiere que la API real puede diferir de la descripcion.
-- Riesgo de alucinacion y sesgos: no evaluados ni documentados; el modelo esta declarado solo en ingles, por lo que el comportamiento con audio en otros idiomas es desconocido.
-- Limitaciones de contexto o idioma: no se especifica ninguna ventana de contexto; el tag de idioma se limita a `en`.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusion publica que permitan contrastar su funcionamiento.
-- Contenido de la model card ajeno al modelo: la seccion de integracion agentica, la base SQLite embebida y el runtime de agentes no son caracteristicas verificables del modelo de audio y deben tratarse con escepticismo.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, con obligacion de conservar avisos de atribucion; no se documentan restricciones adicionales ni pesos sujetos a terminos separados.
-- Caveat para produccion: no se recomienda su uso en sistemas productivos sin una evaluacion propia previa de calidad, latencia y estabilidad de la API.
+- Escala muy reducida: 797.584 parámetros entrenables limitan la capacidad de generalización a dominios acústicos distintos de los vistos en entrenamiento.
+- Métricas no verificables: la precisión de 0,9976 y la latencia de 1,384 ms no van acompañadas del conjunto de validación, el protocolo ni los baselines, por lo que no deben tomarse como garantía de rendimiento en producción.
+- Entrenamiento corto: solo 10 épocas y sin documentación del dataset; riesgo de sobreajuste al dominio de entrenamiento.
+- Idioma: etiquetado únicamente para inglés; no es un modelo lingüístico y no debe usarse para tareas de texto.
+- Contexto: no se documenta la longitud de contexto ni el tamaño de las ventanas de audio soportadas.
+- Dependencia del entorno: el ejemplo de uso importa `agent_helper`, un módulo auxiliar no estándar; conviene revisar su código antes de integrarlo en producción.
+- Licencia Apache 2.0: permite uso comercial y modificación, con obligación de conservar el aviso de licencia y el archivo NOTICE si existe; no hay restricciones adicionales documentadas.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de estimaciones de DOA erróneas en condiciones de reverberación, ruido difuso o fuentes múltiples, no documentadas por el autor.
+- Ausencia de benchmarks estándar: dificulta la comparación objetiva con alternativas y la validación independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ItsnotAilabs/MESIE-MultiAudio-v1
-- Paper: no disponible
-- Repositorio de codigo: no disponible
-- Blog o documentacion del autor: no disponible
-- Demo: no disponible
-- Resultados de busqueda web: sin resultados relevantes (los enlaces devueltos corresponden a listados de ciudades cercanas a Placida, Florida, y no guardan relacion con el modelo)
+- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados al modelo.

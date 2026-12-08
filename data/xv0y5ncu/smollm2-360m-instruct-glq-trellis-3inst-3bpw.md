@@ -2,97 +2,104 @@
 
 ## Resumen
 
-SmolLM2-360M-Instruct-GLQ-trellis-3inst-3bpw es una cuantización extrema del modelo SmolLM2-360M-Instruct de Hugging Face, realizada por el usuario xv0y5ncu mediante GLQ (un framework de cuantización de pesos) con un codebook de tipo trellis (TCQ) a 3 bits por peso, en su variante lookup-free 3INST. El objetivo es reducir drásticamente el tamaño y el coste de inferencia de un modelo ya compacto (360M de parámetros) para permitir su ejecución en dispositivos con recursos muy limitados, como GPUs de consumo o incluso entornos embebidos. La cuantización no modifica la arquitectura del transformer original, solo los pesos, y está diseñada para funcionar con vLLM mediante el backend de cuantización GLQ.
+SmolLM2-360M-Instruct-GLQ-trellis-3inst-3bpw es un checkpoint cuantizado del modelo SmolLM2-360M-Instruct de Hugging Face, publicado por el usuario xv0y5ncu mediante la herramienta GLQ. La cuantización emplea un codebook trellis de estilo QTIP (TCQ, trellis-coded quantization) con la variante 3INST sin tablas de búsqueda, a una tasa uniforme de 3 bits por peso en todas las capas. El resultado es un artefacto de 0,2 GB que reduce el peso del modelo base a unos 0,20 GiB cargados en memoria.
 
-Este modelo es relevante porque demuestra que es posible llevar un LLM instructivo de 360M a solo 0,2 GiB de pesos cargados (frente a los 0,7 GiB del original en bf16) manteniendo una calidad aceptable, aunque con una pérdida de perplexidad de ~11% en wikitext-2 respecto a la referencia. La cuantización a 3 bpw es el escalón más bajo de una escalera de cuatro rung (6, 5, 4 y 3 bpw) publicada por el autor, que permite elegir el punto de equilibrio entre tamaño, velocidad y degradación.
+El modelo subyacente, SmolLM2-360M-Instruct, es un transformer decoder-only de 360 millones de parámetros entrenado sobre 4 billones de tokens (FineWeb-Edu, DCLM, The Stack y datasets filtrados propios), con SFT y DPO posteriores. La relevancia de esta ficha no está en el modelo base, ampliamente conocido, sino en el ejercicio de compresión extrema: cuantizar a 3 bpw un modelo ya minúsculo y medir el coste real en perplejidad y la ganancia en velocidad de decodificación.
 
-## Especificaciones técnicas
+El checkpoint está pensado para inferencia con vLLM y el plugin glq (>= 0.8.8); la ruta de transformers no ha sido validada por el autor. El interés práctico es acotado: sirve para estudiar el compromiso entre huella de memoria, throughput y calidad en el régimen de muy baja precisión, no como sustituto general del modelo en bf16.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (SmolLM2) |
-| Parametros totales | 106.773.440 (según safetensors) |
+| Arquitectura | Transformer decoder-only (Llama-like), cuantizado con codebook trellis TCQ (GLQ, variante 3INST) |
+| Parametros totales | 106.773.440 (según safetensors del checkpoint cuantizado); modelo base: 360M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 (2K) |
-| Tipos de cuantizacion | 3 bits/peso (GLQ trellis TCQ, variante 3INST lookup-free) |
-| Idiomas soportados | no especificado (el modelo base se entrenó principalmente en inglés) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (con cuantización GLQ) |
+| Longitud de contexto | no disponible en la información proporcionada (el modelo base SmolLM2 soporta contexto largo, pero la cifra no se detalla aquí) |
+| Tipos de cuantizacion | 3 bits por peso, tasa uniforme en todas las capas, codebook trellis (TCQ), variante 3INST lookup-free |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería trellis; requiere glq en vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SmolLM2-360M-Instruct es un transformer decoder-only de 360M de parámetros, entrenado por Hugging Face sobre 4 billones de tokens con una mezcla de datasets como FineWeb-Edu, DCLM y The Stack. El proceso de alineamiento incluyó un paso de supervisión fina (SFT) con datos propios y de Argilla, y luego una optimización por preferencias directas (DPO) con UltraFeedback. El modelo instruct soporta tareas como reescritura de texto, resumen y function calling (aunque para la versión de 1.7B se menciona explícitamente; para la de 360M no se confirma).
+El modelo base es un transformer decoder-only de la familia SmolLM2, con 360M de parámetros, preentrenado sobre 4 billones de tokens procedentes de FineWeb-Edu, DCLM, The Stack y datasets filtrados adicionales. El ajuste instruccional se realizó con SFT sobre smol-smoltalk y datasets de Argilla (Synth-APIGen-v0.1), seguido de DPO con UltraFeedback binarizado.
 
-La cuantización GLQ aplica un codebook de tipo trellis (TCQ) con 3 bits por peso, usando la variante 3INST lookup-free que no requiere tablas de búsqueda adicionales. Se aplicó una tasa uniforme en todas las capas, sin capas especiales. El proceso de cuantización se realizó con `glq-quantize` sobre 128 muestras de secuencia de 2048 tokens. La cuantización no cambia la arquitectura; solo comprime los pesos. El checkpoint se ha validado únicamente con vLLM (glq >= 0.8.8), no con el pipeline de Transformers.
+La innovación de este checkpoint es exclusivamente de compresión: GLQ sustituye la cuantización escalar por un codebook trellis de estilo QTIP (trellis-coded quantization), con la variante 3INST que evita tablas de búsqueda en tiempo de inferencia. La cuantización se generó con `GLQ_TRELLIS_VARIANT=3inst glq-quantize --codebook trellis --bpw 3 --nsamples 128 --seqlen 2048`, calibrando con 128 muestras de 2048 tokens. El autor reporta que las cuatro variantes (3, 4, 5 y 6 bpw) se cuantizaron, probaron y midieron en una sola sesión sobre una RTX PRO 6000 Blackwell con vLLM 0.27.1 y glq 0.8.8, con CUDA graphs completos y decodificación de 256 tokens.
 
 ## Capacidades
 
-- Generación de texto y seguimiento de instrucciones: mantiene las capacidades de chat del modelo base.
-- Razonamiento y conocimiento factual básico: el modelo base alcanzó un MMLU de 35 en la versión no cuantizada (según fuentes externas).
-- Reescritura de texto y resumen de documentos (capacidades del modelo base instruct).
-- Soporte de tool calling / function calling: no confirmado para esta variante de 360M; la documentación lo atribuye al modelo de 1.7B.
-- Capacidades multilingües limitadas; el modelo base se centra en inglés, aunque puede producir texto en otros idiomas con menor calidad.
-- No tiene capacidades de visión, audio ni pensamiento extendido.
+- Generación de texto conversacional con plantilla de chat: el autor confirma salida coherente en la prueba de humo con chat template en las cuatro variantes de bpw.
+- Razonamiento básico, conocimiento general y seguimiento de instrucciones heredados del SFT/DPO del modelo base, con el deterioro propio de 3 bpw.
+- Reescritura de texto y resumen, tareas para las que el modelo base fue ajustado explícitamente.
+- Function calling: la model card original lo atribuye específicamente a la variante de 1.7B; para 360M no se garantiza.
+- Capacidades multilingües: no documentadas en la información disponible.
+- No soporta visión, audio ni modo de razonamiento extendido (etiquetas think): no se mencionan en la información.
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivos edge: con 0,2 GiB de pesos, el modelo puede ejecutarse en una Raspberry Pi con acelerador o en un smartphone con GPU, ofreciendo respuestas coherentes a preguntas simples.
-- Generación de texto en tiempo real para aplicaciones de bajo consumo: el throughput de 6.650 tokens/s agregados (B=32) en una RTX PRO 6000 Blackwell permite generar respuestas casi instantáneas en servicios de chat.
-- Preprocesamiento de texto en pipelines de datos: su baja huella de memoria permite desplegar múltiples instancias en una sola GPU para tareas de resumen o reescritura de párrafos.
-- Aprendizaje por refuerzo con retroalimentación humana: al ser tan pequeño y rápido, sirve como modelo de recompensa o generador de respuestas en entornos de investigación con recursos limitados.
-- Simulación de comportamiento en pruebas de integración: se puede usar como mock de un LLM más grande en entornos de desarrollo, por su baja latencia (TTFT de 16 ms) y facilidad de despliegue.
-- Educación y prototipado: permite a desarrolladores experimentar con cuantización y despliegue de modelos en entornos académicos sin necesidad de hardware de alto rendimiento.
+- Estudio de compresión extrema: comparar la curva perplejidad/bpw de este checkpoint con las variantes de 4, 5 y 6 bpw del mismo autor para decidir el punto de operación en un despliegue real.
+- Inferencia de altísimo throughput en lote: con 6.650 tok/s agregados a B=32 en una RTX PRO 6000 Blackwell, es adecuado para generar grandes volúmenes de texto sintético de baja exigencia (etiquetado aproximado, aumentación de datos).
+- Prototipado rápido de pipelines conversacionales: 0,20 GiB de pesos y 16 ms de TTFT permiten iterar sobre plantillas de chat y lógica de aplicación sin coste de infraestructura apreciable.
+- Clasificación y extracción de entidades simple: tareas de formato restringido donde el modelo base ya es suficiente y el 11% de degradación en perplejidad no afecta materialmente al resultado.
+- Pruebas de integración de vLLM con cuantización GLQ: sirve como caso mínimo para validar el plugin glq, CUDA graphs y el flujo de servicio antes de pasar a modelos mayores.
+- Evaluación de robustez de decodificación: útil para medir cómo se degrada la coherencia multi-turno a 3 bpw frente a bf16 en el mismo hardware y sesión.
+- Despliegue en entornos con memoria muy restringida: el peso reducido encaja en dispositivos donde el checkpoint bf16 no cabría junto al resto del stack.
 
 ## Benchmarks y rendimiento
 
-La model card de la cuantización no reporta resultados de benchmarks de tareas (MMLU, HumanEval, etc.). En su lugar, proporciona métricas de perplexity y velocidad medidas en una sesión con vLLM 0.27.1 en una RTX PRO 6000 Blackwell. Los valores de perplexity son teacher-forced wikitext-2 con seqlen 2048, y las velocidades corresponden a decode de 256 tokens.
+Datos medidos por el autor sobre RTX PRO 6000 Blackwell, vLLM 0.27.1, glq 0.8.8, CUDA graphs completos, decodificación de 256 tokens, perplejidad teacher-forced sobre wikitext-2 (seqlen 2048, 128 ventanas no solapadas, medida a través de vLLM):
 
-| Métrica | Valor |
-|---|---|
-| Perplexity wikitext-2 (seqlen 2048) | 14.173 (frente a 12.735 del bf16) |
-| SQNR promedio de pesos | 16.19 dB |
-| Tiempo a primer token (TTFT) a B=1 | 16 ms |
-| Throughput a B=1 | 294 tokens/s |
-| Throughput agregado a B=32 | 6.650 tokens/s |
+| Variante | Pesos cargados | PPL wikitext-2 | Delta vs bf16 | SQNR medio | tok/s B=1 | tok/s agregado B=32 |
+|---|---|---|---|---|---|---|
+| bf16 (referencia) | — | 12,735 | — | — | — | — |
+| 6 bpw | 0,31 GiB | 12,755 | +0,16% | 33,20 dB | 264 | 4.466 |
+| 5 bpw | 0,27 GiB | 12,834 | +0,78% | 27,67 dB | 264 | 4.383 |
+| 4 bpw | 0,24 GiB | 13,085 | +2,7% | 22,04 dB | 303 | 6.478 |
+| 3 bpw (este) | 0,20 GiB | 14,173 | +11,3% | 16,19 dB | 294 | 6.650 |
 
-La pérdida de perplexity respecto al modelo bf16 es del +11.3%, lo que indica una degradación notable pero aún coherente en la generación de texto. No se ejecutaron evaluaciones de tareas a este tamaño de modelo, por lo que no hay datos comparables con otros modelos en tareas estándar.
+TTFT de 16 ms a B=1 en todas las variantes. Las variantes bajas decodifican más rápido por menor tráfico de memoria; 5 y 6 bpw pagan además una segunda etapa RVQ apilada. El autor advierte que no se ejecutaron evaluaciones de tareas a este tamaño y que estos valores no deben mezclarse con series de PPL medidas con transformers.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GiB (0,20 GiB de pesos cargados, más overhead de activaciones y KV cache). Con contexto de 2048 tokens, el uso total puede rondar los 0,5-1 GiB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM. Se ha validado en una RTX PRO 6000 Blackwell, pero debería funcionar en RTX 3060, RTX 4090 o incluso en iGPU con suficiente memoria.
-- Cabe en GPU consumer: sí, es perfectamente viable para GPUs de gama media y baja.
-- Opciones de despliegue: vLLM con `--quantization glq` (validado), y posiblemente llama.cpp si se convierte a GGUF, aunque no se ha probado. No se recomienda el pipeline de Transformers porque no está verificado.
-- Latencia y throughput: TTFT de 16 ms a B=1, throughput de 294 tokens/s a B=1 y 6.650 tokens/s agregados a B=32 (medidos en la RTX PRO 6000). En GPUs más modestas estos valores serán menores.
+- VRAM: aproximadamente 0,20 GiB de pesos cargados; el consumo total depende del runtime y de la caché KV, pero el modelo cabe holgadamente en cualquier GPU con más de 1 GB libre.
+- GPU validadas: RTX PRO 6000 Blackwell (entorno de medida del autor). No se documentan otras.
+- GPU de consumo: por tamaño, cabe en cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en CPU, aunque el soporte de glq fuera de vLLM no está validado.
+- Despliegue: `vllm serve xv0y5ncu/SmolLM2-360M-Instruct-GLQ-trellis-3inst-3bpw --quantization glq` con `pip install glq vllm` y glq >= 0.8.8. La ruta de transformers está sin probar para este checkpoint.
+- Latencia y throughput: TTFT de 16 ms a B=1; 294 tok/s a B=1 y 6.650 tok/s agregados a B=32 en la RTX PRO 6000 Blackwell.
 
 ## Comparativa con modelos similares
 
-Se compara con las otras cuantizaciones de la misma familia (misma arquitectura y tamaño, diferentes bpw) y con el modelo original bf16.
-
-| Modelo | Peso cargado | Perplexity wikitext-2 | SQNR | Throughput B=32 | Licencia |
+| Modelo | Parametros | Contexto | PPL wikitext-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SmolLM2-360M-Instruct (bf16) | 0.72 GiB | 12.735 | — | — | Apache-2.0 |
-| GLQ trellis 6 bpw | 0.31 GiB | 12.755 (+0.16%) | 33.20 dB | 4.466 tok/s | Apache-2.0 |
-| GLQ trellis 5 bpw | 0.27 GiB | 12.834 (+0.78%) | 27.67 dB | 4.383 tok/s | Apache-2.0 |
-| GLQ trellis 4 bpw | 0.24 GiB | 13.085 (+2.7%) | 22.04 dB | 6.478 tok/s | Apache-2.0 |
-| GLQ trellis 3 bpw (este) | 0.20 GiB | 14.173 (+11.3%) | 16.19 dB | 6.650 tok/s | Apache-2.0 |
-
-No hay comparación con otros modelos de tamaño similar como Qwen2.5-0.5B o TinyLlama-1.1B, porque no se dispone de datos de benchmarks en la información proporcionada.
+| Este checkpoint (3 bpw) | 360M (106,8M en safetensors) | no disponible | 14,173 | apache-2.0 | vLLM + glq |
+| SmolLM2-360M-Instruct-GLQ 6 bpw | 360M | no disponible | 12,755 | apache-2.0 | vLLM + glq |
+| SmolLM2-360M-Instruct (bf16) | 360M | no disponible | 12,735 | apache-2.0 | transformers, vLLM, TRL, Transformers.js |
+| SmolLM2-135M-Instruct | 135M | no disponible | no disponible | apache-2.0 | transformers, Transformers.js |
 
 ## Limitaciones y advertencias
 
-- La cuantización a 3 bpw introduce una pérdida de perplexity del 11% en wikitext-2, lo que puede manifestarse en respuestas menos coherentes o con más alucinaciones en tareas complejas.
-- No se han realizado evaluaciones de tareas (razonamiento, código, matemáticas) sobre esta cuantización, por lo que su rendimiento en esos dominios es desconocido.
-- El modelo base tiene limitaciones propias de un modelo de 360M: conocimiento limitado, razonamiento básico y sensibilidad a sesgos del dataset.
-- El checkpoint solo ha sido validado con vLLM; el uso con Transformers de Hugging Face no está probado y podría fallar.
-- La variante 3INST lookup-free puede tener un comportamiento ligeramente distinto en la generación de tokens al comprimir los pesos con un codebook fijo.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar la documentación del modelo base para cualquier restricción adicional (no se han encontrado).
-- El modelo no soporta function calling confirmado para la variante de 360M; si se necesita esa capacidad, se debe usar la versión de 1.7B.
+- Degradación medible de calidad: +11,3% de perplejidad frente a bf16 en wikitext-2. El autor la califica de coste real, no de ruido de medida.
+- Sin evaluaciones de tareas: no hay MMLU, HumanEval, GSM8K ni ninguna métrica downstream para este checkpoint; solo perplejidad y velocidad.
+- Soporte de runtime restringido: solo vLLM con glq >= 0.8.8 está validado. La ruta de transformers, llama.cpp, Ollama y TGI no está probada y probablemente no funcione sin soporte del codebook trellis.
+- Riesgo de alucinación: inherente a un modelo de 360M, agravado por la cuantización agresiva; no apto para producción con requisitos de fidelidad factual.
+- Sesgos: no documentados en la información disponible; hereda los del dataset de preentrenamiento y del DPO con UltraFeedback.
+- Idiomas: no especificados; el modelo base está orientado principalmente al inglés.
+- Function calling: la model card original lo atribuye a la variante de 1.7B, no a 360M.
+- Licencia apache-2.0, sin restricciones conocidas para uso comercial, pero la responsabilidad del comportamiento del checkpoint cuantizado recae en quien lo despliega.
+- Trazabilidad: 50 descargas y 0 likes; checkpoint de un solo autor sin revisión independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/xv0y5ncu/SmolLM2-360M-Instruct-GLQ-trellis-3inst-3bpw
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
-- Repositorio de GLQ: https://github.com/cnygaard/glq
+- Variante 6 bpw: https://huggingface.co/xv0y5ncu/SmolLM2-360M-Instruct-GLQ-trellis-3inst-6bpw
+- Variante 5 bpw: https://huggingface.co/xv0y5ncu/SmolLM2-360M-Instruct-GLQ-trellis-3inst-5bpw
+- Variante 4 bpw: https://huggingface.co/xv0y5ncu/SmolLM2-360M-Instruct-GLQ-trellis-3inst-4bpw
+- Repositorio GLQ: https://github.com/cnygaard/glq
 - Paper de SmolLM2: https://arxiv.org/abs/2502.02737
-- Página de SmolLM2 en GitHub: https://github.com/huggingface/smollm
+- Repositorio SmolLM: https://github.com/huggingface/smollm
+- Dataset SFT: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Dataset DPO: https://huggingface.co/datasets/HuggingFaceH4/ultrafeedback_binarized
+- Dataset de function calling: https://huggingface.co/datasets/argilla/Synth-APIGen-v0.1
+- Recetas de alineamiento: https://github.com/huggingface/alignment-handbook/tree/main/recipes/smollm2

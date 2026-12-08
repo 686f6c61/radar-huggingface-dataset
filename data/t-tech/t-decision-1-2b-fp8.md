@@ -2,133 +2,96 @@
 
 ## Resumen
 
-T-Decision-1-2B-FP8 es la versión cuantizada en FP8 del modelo T-Decision-1-2B, desarrollado por t-tech. Se trata de un modelo de decisión especializado en ruso e inglés que, dado un contexto y una o varias preguntas, selecciona una opción entre candidatos, responde sí/no con una probabilidad asociada o puntúa una respuesta según una rúbrica. Forma parte de una familia de cinco tamaños que comparten el mismo formato de entrada y salida, lo que permite intercambiarlos en producción sin reingeniería del pipeline.
+T-Decision-1-2B-FP8 es la versión cuantizada en FP8 del modelo T-Decision-1-2B, desarrollado por t-tech. No es un modelo generativo al uso, sino un "decision model": recibe un contexto y una o varias preguntas, y devuelve una salida estructurada y tipada (selección de una opción, respuesta sí/no con probabilidad o puntuación según una rúbrica). Forma parte de una familia de cinco tamaños que comparten exactamente el mismo formato de entrada y salida, lo que facilita intercambiarlos en producción según el coste y la latencia requeridos.
 
-El modelo se construye sobre la arquitectura Qwen3.5 (según el tag `qwen3_5` de Hugging Face) y cuenta con 2.721.801.024 parámetros totales en formato safetensors. La variante FP8 reduce el peso del repositorio a 5,5 GB, lo que facilita su despliegue en infraestructura moderada manteniendo el formato de decisión estructurada que caracteriza a la familia.
+El modelo está especializado en ruso e inglés y cubre tareas de clasificación, reranking, selección de herramientas, enrutamiento, análisis de sentimiento y postura, evaluación de seguridad y calibración. Su orientación a la salida estructurada lo aleja de los chatbots generalistas y lo acerca a los componentes de decisión que se encajan dentro de pipelines RAG, sistemas de agentes o plataformas de moderación.
 
-Su relevancia actual reside en que cubre una necesidad concreta poco atendida por los LLM generativos: tareas de clasificación, reranking, enrutamiento y evaluación con salida determinista y probabilística, evaluadas sobre un índice propio (T Decision Index) con 52 bancos de pruebas en ruso y 54 en inglés. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+Con 2.721.801.024 parámetros reales y pesos en safetensors (repo de 5,5 GB), esta variante FP8 reduce el coste de memoria frente al modelo base manteniendo el mismo contrato de entrada/salida. La licencia es Apache 2.0 y el modelo se distribuye con soporte declarado para SGLang y vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 (tag `qwen3_5`), transformer; detalles internos no disponibles |
+| Arquitectura | Transformer derivado de Qwen3.5 con atención bidireccional (tag `bidirectional-attention`) |
 | Parametros totales | 2.721.801.024 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no se declara como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (esta variante); el modelo base se distribuye en precisión completa |
-| Idiomas soportados | Ruso (ru), inglés (en) |
+| Tipos de cuantizacion | FP8 (variante cuantizada del modelo base T-Decision-1-2B) |
+| Idiomas soportados | ruso (ru), inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo se basa en la arquitectura Qwen3.5, un transformer, con 2,72 mil millones de parámetros totales. Esta variante concreta es una cuantización FP8 del modelo base `t-tech/T-Decision-1-2B`, por lo que hereda su arquitectura y entrenamiento; el proceso de cuantización a FP8 reduce el tamaño de los pesos a 5,5 GB en el repositorio.
+La model card describe el modelo como un derivado de la familia Qwen3.5 con atención bidireccional, una elección coherente con su uso como clasificador y reranker: en lugar de generar texto token a token, el modelo aprovecha el contexto completo para emitir una decisión tipada. La etiqueta `systemone` y el tag `image-text-to-typed-output` indican soporte multimodal imagen-texto con salida estructurada, y `structured-output` confirma que el contrato de salida está tipado por diseño.
 
-No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal. El modelo está etiquetado como `decision-model`, `classification`, `reranking` y `vision`, lo que sugiere capacidades multimodales, aunque la model card no detalla el componente de visión.
+No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO. La model card menciona calibración (`calibration`) como capacidad objetivo, lo que sugiere entrenamiento orientado a que las probabilidades emitidas sean interpretables, pero no se aportan cifras ni metodología. Tampoco se detalla el procedimiento de cuantización a FP8 más allá de la relación `base_model_relation: quantized`.
 
 ## Capacidades
 
-- Selección de opción: dado un contexto y una pregunta con varias alternativas, el modelo elige la opción correcta.
-- Respuesta sí/no con probabilidad: emite una decisión binaria acompañada de una probabilidad calibrada.
-- Puntuación según rúbrica: evalúa una respuesta asignando una puntuación conforme a criterios definidos.
-- Clasificación de texto: cubre categorías de emoción, sentimiento, toxicidad, temas sensibles, PII y tipo de instrucción, entre otras.
-- Reranking y relevancia: puntuación de pares consulta-documento para recuperación de información.
-- Enrutamiento y clasificación de intenciones: útil para decidir qué herramienta o flujo activar.
-- Evaluación de juicio y preferencias: comparación de respuestas y detección de posturas (stance).
-- Capacidades de visión: el tag `vision` indica soporte multimodal, aunque no se detalla su alcance en la información disponible.
-- Multilingüe limitado: ruso e inglés exclusivamente.
-- Soporte de tool calling y agentes multi-paso: no disponible en la información proporcionada.
+- Decisión sobre opciones: dado un contexto y una pregunta con alternativas, selecciona la opción correcta.
+- Respuesta sí/no con probabilidad calibrada.
+- Puntuación de respuestas según rúbrica (rubric rating).
+- Clasificación de texto en múltiples dominios: emoción, sentimiento, toxicidad, temas sensibles, PII, NSFW.
+- Reranking de pares pregunta-respuesta y de recuperación documental.
+- Selección de herramientas (tool-selection) y enrutamiento (routing) en pipelines de agentes.
+- Entrada multimodal imagen-texto con salida tipada.
+- Salida estructurada (structured output) apta para consumo programático.
+- Capacidades multilingües limitadas a ruso e inglés.
+- No se documenta modo "thinking" ni etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Moderación de contenido en ruso e inglés: el modelo clasifica toxicidad, discurso de odio y temas sensibles (bancos ruHateSpeech, Multilingual Toxicity, Sensitive Topics), lo que permite filtrar comentarios en plataformas con audiencia rusa sin depender de un LLM generativo.
-- Reranking en motores de búsqueda: con los bancos MIRACL y RuBQ, el modelo puntúa pares consulta-documento para reordenar resultados de recuperación, una tarea donde un modelo de 2,7B especializado supera en coste y latencia a un generativo grande.
-- Enrutamiento de consultas en atención al cliente: clasifica la intención del usuario (bancos de clasificación de titulares y tipo de instrucción POLLUX) para dirigir cada conversación al departamento o herramienta adecuada.
-- Evaluación automática de respuestas de otros modelos: la puntuación por rúbrica (POLLUX rubric rating) permite construir un juez automático que asigne notas a salidas generadas, útil en pipelines de evaluación continua.
-- Análisis de sentimiento y emoción en reseñas: los bancos Kinopoisk Sentiment, RuReviews, RuSentiTweet y BRIGHTER permiten monitorizar opinión de producto o marca en ruso con salida probabilística.
-- Detección de PII y datos sensibles: el banco PII token BIO facilita integrar el modelo en un pipeline de anonimización previo al almacenamiento de textos.
-- Verificación factual y QA médico en ruso: bancos como DaNetQA, RuMedDaNet y RuMedSymptomRec permiten usar el modelo como componente de verificación sí/no en asistentes de dominio sanitario.
-- Filtrado de seguridad en políticas: los bancos de safety and policy permiten implementar una capa de decisión binaria antes de que una petición llegue a un modelo generativo.
+- Moderación de contenido en ruso: el modelo clasifica toxicidad, temas sensibles, NSFW y PII, y puede integrarse como filtro previo a la publicación con umbrales calibrados por probabilidad.
+- Enrutamiento de consultas en asistentes: dada una pregunta de usuario y un catálogo de herramientas o intenciones, selecciona la ruta adecuada, lo que lo hace útil como router de bajo coste en sistemas de agentes.
+- Reranking en pipelines RAG: recibe pares pregunta-documento y puntúa su relevancia para reordenar los resultados del retriever antes de pasarlos al generador.
+- Evaluación automática de respuestas: aplica rúbricas para puntuar salidas de otros modelos en procesos de control de calidad o A/B testing.
+- Análisis de opinión y postura en redes sociales: clasifica sentimiento, emoción y stance en textos rusos, aprovechando benchmarks como RuSentiTweet o RuStance.
+- Clasificación documental en dominios regulados: categorización de textos legales, médicos o científicos (LegalBench-RU, RuMedBench, RuSciBench) con salida tipada y probabilidad asociada.
+- Verificación de pares imagen-texto: con la capacidad multimodal declarada, puede validar si una imagen y un texto son coherentes, útil en control de catálogos o contenido generado.
 
 ## Benchmarks y rendimiento
 
-El autor publica el T Decision Index, con 52 bancos en ruso y 54 en inglés, organizados en ocho grupos (conocimiento y razonamiento, lenguaje y contexto, enrutamiento y clasificación, recuperación y relevancia, herramientas y acciones, afecto y postura, juicio y preferencias, y seguridad y política). La model card indica que las puntuaciones se expresan en escala 0-100, pero no incluye en la información disponible los valores numéricos obtenidos por este modelo ni comparaciones con alternativas.
+La model card menciona el "T Decision Index", con 52 bancos de evaluación en ruso y 54 en inglés, organizados en ocho grupos (conocimiento y razonamiento, lenguaje y contexto, enrutamiento y clasificación, recuperación y relevancia, herramientas y acciones, afecto y postura, juicio y preferencias, seguridad y política). Sin embargo, en la información proporcionada no se incluyen las puntuaciones numéricas obtenidas por el modelo en dichos bancos.
 
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8: aproximadamente 3 GB solo para pesos; con overhead de activaciones y KV cache, entre 4 y 6 GB para contextos moderados.
-- GPU recomendadas: A100, H100 o L40S para despliegue con concurrencia; RTX 4090 y RTX 3090 son suficientes para inferencia individual.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 4070 y superiores).
-- Opciones de despliegue: vLLM y TGI para servidores con soporte FP8; llama.cpp y Ollama si se dispone de una conversión GGUF (no confirmada en la información disponible); Transformers con `torch_dtype` compatible con FP8.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en FP8: aproximadamente 2,7 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, entre 4 y 8 GB según longitud de contexto y batch.
+- GPU recomendadas: A100, H100 o L40S para despliegues con concurrencia; RTX 4090 y RTX 3090 sobradas para inferencia individual.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 4070 en adelante).
+- Opciones de despliegue: SGLang y vLLM son los backends declarados en los tags; al ser safetensors, también puede servirse con TGI u otros servidores compatibles con FP8.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| T-Decision-1-2B-FP8 | 2,72B | no disponible | ru, en | Apache 2.0 | Decisión, clasificación, reranking |
-| T-Decision-1-2B (base) | 2,72B | no disponible | ru, en | Apache 2.0 | Decisión, clasificación, reranking |
-| Alternativas de clasificación tipo encoder (p. ej. RuBERT, XLM-R) | 0,1-0,5B | 512 tokens típicamente | multilingüe | variable | Clasificación supervisada por tarea |
-| LLM generativos pequeños (p. ej. Qwen3-1.7B) | ~1,7B | 32k típicamente | multilingüe | variable | Generación y razonamiento general |
+| T-Decision-1-2B-FP8 | 2,72 B | no disponible | ru, en | Apache 2.0 | Decisión y clasificación estructurada |
+| T-Decision-1-2B (base) | no disponible | no disponible | ru, en | Apache 2.0 | Misma familia, sin cuantizar |
+| Qwen3.5 (modelo del que deriva) | no disponible | no disponible | multilingüe | según variante | Generación generalista |
 
-La comparación con encoders clásicos es favorable en versatilidad (un solo modelo cubre decenas de tareas frente a un checkpoint por tarea), aunque no hay datos públicos de rendimiento que permitan cuantificar la diferencia. Frente a LLM generativos del mismo tamaño, T-Decision-1 ofrece salida estructurada y probabilística, pero carece de generación libre de texto.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada. La comparación con modelos de clasificación especializados de otros proveedores no está disponible.
 
 ## Limitaciones y advertencias
 
-- Cobertura lingüística restringida a ruso e inglés; no se garantiza comportamiento correcto en castellano ni en otros idiomas.
-- Riesgo de alucinación en la selección de opciones cuando el contexto es ambiguo o insuficiente; la salida probabilística debe calibrarse por dominio antes de usarse como umbral de decisión.
-- Sesgos potenciales heredados de los datasets de evaluación y entrenamiento (redes sociales, reseñas, medios rusos), que pueden no representar a todos los usuarios.
-- La model card advierte explícitamente que el despliegue industrial o comercial es responsabilidad de quien lo integra y que se requiere supervisión y entrenamiento adicional para cumplir estándares éticos y de seguridad.
-- Licencia Apache 2.0: permite uso comercial, modificación y redistribución con atribución; no impone restricciones de campo de uso.
-- La cuantización FP8 puede degradar ligeramente la calibración de las probabilidades respecto al modelo base; conviene validar en el dominio objetivo.
-- No se documentan limitaciones de contexto porque la longitud de contexto no está disponible en la información proporcionada.
-- El soporte de visión está etiquetado pero no documentado; no debe asumirse su funcionamiento sin validación previa.
+- Solo soporta ruso e inglés; el rendimiento en otros idiomas no está garantizado.
+- La model card advierte explícitamente que el despliegue requiere supervisión y formación adicional para cumplir estándares éticos y de seguridad aceptables.
+- Riesgo de alucinación en la selección de opciones o en la puntuación cuando el contexto es ambiguo o excede la ventana soportada (longitud de contexto no publicada).
+- La calibración de probabilidades puede degradarse fuera de la distribución de entrenamiento; conviene validar umbrales en el dominio concreto de producción.
+- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el cumplimiento normativo recae en quien despliega el modelo.
+- Al ser una variante FP8, puede haber una pérdida menor de precisión frente al modelo base en tareas sensibles a la calibración.
+- No se documentan sesgos específicos ni auditorías de equidad en la información disponible.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/t-tech/T-Decision-1-2B-FP8)
-- [Modelo base T-Decision-1-2B](https://huggingface.co/t-tech/T-Decision-1-2B)
-- [BRIGHTER emotion categories](https://huggingface.co/datasets/brighter-dataset/BRIGHTER-emotion-categories)
-- [BRIGHTER emotion intensities](https://huggingface.co/datasets/brighter-dataset/BRIGHTER-emotion-intensities)
-- [CEDR](https://github.com/sag111/CEDR)
-- [Russian SuperGLUE (DaNetQA, MuSeRC, RCB, RUSSE)](https://huggingface.co/datasets/RussianNLP/russian_super_glue)
-- [GeoReview](https://github.com/yandex/geo-reviews-dataset-2023)
-- [Global PIQA nonparallel](https://huggingface.co/datasets/mrlbenchmarks/global-piqa-nonparallel)
-- [GOAT](https://github.com/deepvk/goat)
-- [Headline Classification](https://huggingface.co/datasets/ai-forever/headline-classification)
-- [Inappropriate Sensitive Topics](https://github.com/s-nlp/inappropriate-sensitive-topics)
-- [INCLUDE Russian](https://huggingface.co/datasets/CohereLabs/include-base-44)
-- [Kinopoisk Sentiment](https://huggingface.co/datasets/ai-forever/kinopoisk-sentiment-classification)
-- [LegalBench-RU](https://huggingface.co/datasets/AlsKozlov/legalbench-ru)
-- [LIBRA](https://github.com/ai-forever/LIBRA)
-- [MIRACL](https://huggingface.co/datasets/miracl/miracl)
-- [Jigsaw Multilingual Toxic Comment Classification](https://www.kaggle.com/c/jigsaw-multilingual-toxic-comment-classification)
-- [NSFW Russian benchmark](https://huggingface.co/datasets/redmadrobot-rnd/nsfw_benchmark)
-- [Ru Paraphraser](https://huggingface.co/datasets/merionum/ru_paraphraser)
-- [PII benchmark](https://huggingface.co/datasets/redmadrobot-rnd/pii_benchmark)
-- [POLLUX instructions](https://huggingface.co/datasets/ai-forever/POLLUX-instructions)
-- [POLLUX](https://github.com/ai-forever/POLLUX)
-- [RuArg](https://github.com/dialogue-evaluation/RuArg)
-- [RuBLiMP](https://github.com/RussianNLP/RuBLiMP)
-- [RuBQ](https://github.com/vladislavneon/RuBQ)
-- [RuCoLA](https://huggingface.co/datasets/RussianNLP/rucola)
-- [ruEthics (MERA)](https://mera.a-ai.ru/en/text/tasks/4)
-- [ruHateSpeech (MERA)](https://mera.a-ai.ru/en/text/tasks/10)
-- [RuFacts](https://huggingface.co/datasets/akozlova/RuFacts)
-- [RuMedBench](https://github.com/sberbank-ai-lab/RuMedBench)
-- [RuReviews](https://huggingface.co/datasets/ai-forever/ru-reviews-classification)
-- [RuSciBench GRNTI](https://huggingface.co/datasets/ai-forever/ru-scibench-grnti-classification)
-- [RuSciBench OECD](https://huggingface.co/datasets/ai-forever/ru-scibench-oecd-classification)
-- [RusConTextBench](https://huggingface.co/datasets/askatasuna/RusConTextBenchBench)
-- [RuSentiTweet](https://github.com/sismetanin/rusentitweet)
-- [RuSentNE](https://github.com/dialogue-evaluation/RuSentNE-evaluation)
-- [RuSPUTMed](https://huggingface.co/datasets/helling100/sentiment-pragmatic-med-ru)
-- [RuStance](https://github.com/nikitml/rustance)
-- [RuTaR](https://dialogue-conf.org/wp-content/uploads/2025/04/AlibekovAetal.075.pdf)
-- [ruTXTAgroBench](https://huggingface.co/datasets/MERA-evaluation/ruTXTAgroBench)
-- [ruTXTAquaBench](https://huggingface.co/datasets/MERA-evaluation/ruTXTAquaBench)
-- [ruTXTMedQFundamental](https://huggingface.co/datasets/MERA-evaluation/ruTXTMedQFundamental)
-- [SentiRuEval-2016](https://github.com/mokoron/sentirueval)
+- Modelo en Hugging Face: https://huggingface.co/t-tech/T-Decision-1-2B-FP8
+- Modelo base: https://huggingface.co/t-tech/T-Decision-1-2B
+- Repositorio de benchmarks GOAT: https://github.com/deepvk/goat
+- Russian SuperGLUE: https://huggingface.co/datasets/RussianNLP/russian_super_glue
+- LIBRA: https://github.com/ai-forever/LIBRA
+- POLLUX: https://github.com/ai-forever/POLLUX
+- MERA: https://mera.a-ai.ru/en/text/tasks/4
+- RuMedBench: https://github.com/sberbank-ai-lab/RuMedBench
+- BRIGHTER: https://huggingface.co/datasets/brighter-dataset/BRIGHTER-emotion-categories

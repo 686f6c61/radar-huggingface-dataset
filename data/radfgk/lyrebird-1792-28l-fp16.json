@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "radfgk/Lyrebird-1792-28L-FP16",
+  "slug": "radfgk-lyrebird-1792-28l-fp16",
+  "author": "radfgk",
+  "url": "https://huggingface.co/radfgk/Lyrebird-1792-28L-FP16",
+  "created_at": "2026-12-08T07:04:48.000Z",
+  "updated_at": "2026-12-08T07:37:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "lyrebird_pillar_tree",
+    "heterogeneous-model-merging",
+    "model-reforging",
+    "lyrebird",
+    "pytorch",
+    "safetensors",
+    "en",
+    "zh",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4656309408,
+  "storage_human": "4.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

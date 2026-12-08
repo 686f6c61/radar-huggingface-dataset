@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 669,
+  "downloads_30d": 624,
   "trending_score": 0,
   "parameters": 895028756,
   "parameters_human": "895.0M",
@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Thaurock-z/Llama-Guard-3-11B-Vision-GGUF",
+  "renamed_at": "2026-12-08T05:51:56.646Z",
   "benchmarks": [],
   "sources": []
 }

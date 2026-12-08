@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Atlantic 27B v8.2 es un modelo de razonamiento multimodal de propósito general desarrollado por Krummholz AI, publicado como finetune del modelo base Qwen/Qwen3.8-27B. Su enfoque principal es la lectura de registros de campo (field records): el modelo está entrenado para localizar el valor asociado a una etiqueta concreta en un documento estructurado y, cuando el registro no contiene la respuesta, declararlo explícitamente en lugar de inventar un dato. Esta build v8.2 se publicó el 24 de noviembre de 2026 y quedó marcada como obsoleta (deprecated) el 30 de noviembre de 2026, sustituida por Atlantic 27B v0.9.
+Atlantic 27B v8.2 es un ajuste fino (finetune) del modelo Qwen3.8-27B desarrollado por Krummholz AI, distribuido exclusivamente en formato GGUF para su uso con llama.cpp. El modelo se presenta como un "modelo de razonamiento multimodal de propósito general", pero su entrenamiento se centra en una tarea muy concreta: leer registros de campo (field records) procedentes de fuentes como Wikidata, inventarios del USDA Forest Service y datos de capturas comerciales de NOAA Fisheries, y reportar el valor asociado a una etiqueta solicitada, indicando explícitamente cuándo el registro no contiene la respuesta.
 
-El modelo parte de una arquitectura transformer densa de 26.895.998.464 parámetros (unos 26,9 mil millones), con los tensores visuales excluidos del entrenamiento de post-entrenamiento. Se distribuye exclusivamente en formato GGUF, con cuantizaciones Q4_K_M (aproximadamente 16,7 GB) y Q5_K_M (aproximadamente 19,3 GB), más un proyector de visión F16 de aproximadamente 0,93 GB. La licencia es Apache 2.0.
+El modelo tiene 26.895.998.464 parámetros de texto (aproximadamente 26,9 mil millones) y se entrenó mediante 32 generaciones de estrategias de evolución (evolution strategies) sobre el tronco de texto completo, excluyendo los tensores visuales. Este es un detalle relevante: aunque el repositorio incluye un proyector visual F16, el post-entrenamiento solo afectó a los pesos de texto.
 
-La relevancia de esta ficha es doble: por un lado, documenta un experimento de post-entrenamiento mediante estrategias de evolución (evolution strategies) sobre el tronco de texto completo; por otro, sirve como referencia de un modelo ya retirado, por lo que no debería adoptarse en producción nueva. El autor declara que la comparación frente a la versión estable v8 fue estadísticamente no concluyente (una respuesta de diferencia sobre 64 preguntas).
+Es importante señalar que este modelo está **deprecado**. La model card indica que fue deprecado el 30 de noviembre de 2026 y reemplazado el 7 de diciembre de 2026 por Atlantic 27B 1.0. Los archivos se mantienen únicamente por reproducibilidad y ya no reciben soporte. Además, la propia comparación de la evaluación (54/64 frente a 53/64) se describe como estadísticamente no concluyente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (finetune de Qwen/Qwen3.8-27B); multimodal con proyector de visión separado |
-| Parámetros totales | 26.895.998.464 (aproximadamente 26,9 mil millones) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Q4_K_M (aproximadamente 16,7 GB), Q5_K_M (aproximadamente 19,3 GB); proyector de visión F16 (aproximadamente 0,93 GB) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer multimodal (base Qwen3.8-27B), tronco de texto post-entrenado con evolution strategies |
+| Parametros totales | 26.895.998.464 (aprox. 26,9 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M (texto); proyector visual F16 |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (pesos fusionados, merged weights); no se distribuyen safetensors |
+| Formato de pesos | GGUF (pesos fusionados; requiere llama.cpp con soporte `qwen35`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso construido sobre Qwen/Qwen3.8-27B. Krummholz reconstruyó un padre nativo de Atlantic v8 a partir del adaptador acumulativo v8 y un snapshot fijado de Qwen3.8-27B, y después aplicó post-entrenamiento sobre el tronco de texto completo. Los tensores visuales quedaron excluidos del experimento; el soporte de imagen se aporta mediante un proyector de visión F16 independiente que se carga junto al GGUF de texto en un host multimodal compatible.
+El modelo parte de Qwen3.8-27B y se reconstruyó un "parent" nativo de Atlantic v8 a partir de un adaptador acumulativo v8 y una instantánea fijada de Qwen3.8-27B. Sobre esa base se ejecutaron 32 generaciones de evolution strategies: cada generación puntuó 16 perturbaciones sobre ocho registros emparejados y actualizó el maestro con sus recompensas estandarizadas. Las 32 generaciones produjeron actualización. El experimento perturbó los 26.895.998.464 parámetros de texto en coma flotante; los tensores visuales quedaron excluidos. Los GGUF publicados contienen pesos fusionados.
 
-El método de entrenamiento es el rasgo más distintivo: 32 generaciones de estrategias de evolución. En cada generación se puntuaron 16 perturbaciones sobre ocho registros emparejados y se actualizó el maestro con sus recompensas estandarizadas; las 32 generaciones produjeron actualización. El conjunto de entrenamiento constó de 256 registros construidos a partir de Wikidata, inventarios del USDA Forest Service para Maine y desembarcos comerciales de NOAA Fisheries, con variantes de campo ausente y etiquetas near-miss generadas por el autor. Se generaron 8.192 respuestas de entrenamiento, de las cuales 8.172 fueron completaciones públicas utilizables. La validación usó 24 pares y el conjunto de reto final quedó apartado del desarrollo de la recompensa: 32 registros y 64 preguntas. No se documenta en la información disponible el uso de RLHF o DPO clásicos, ni el volumen total de tokens de preentrenamiento (heredado del modelo base).
+Los datos de entrenamiento consistieron en 256 registros procedentes de Wikidata, registros de inventario del USDA Forest Service para Maine y capturas comerciales de NOAA Fisheries. Krummholz construyó las variantes de campo faltante y las etiquetas near-miss para el experimento. Se generaron 8.192 respuestas de entrenamiento, de las cuales 8.172 fueron completaciones públicas utilizables. Se usó un conjunto de validación separado de 24 pares para seguir el entrenamiento, y un desafío de 32 registros y 64 preguntas se mantuvo aparte del desarrollo de recompensas. La comparación nativa también probó 24 preguntas de utilidad pequeña y ocho prompts de estudios de temporización anteriores. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general en inglés, con modo de pensamiento nativo (etiquetas think) activado en las peticiones de la evaluación emparejada.
-- Lectura de registros de campo: localiza el valor bajo una etiqueta solicitada y devuelve la unidad correspondiente.
-- Abstención justificada: declara explícitamente cuándo el registro no establece una respuesta, en lugar de rellenar el hueco.
-- Entrada de imagen mediante el proyector de visión F16 en hosts multimodales compatibles (llama.cpp con soporte de visión).
-- Conversación multi-turno (tag conversational en el repositorio).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes multi-paso, audio ni otros idiomas distintos del inglés.
+- Lectura de registros de campo: extrae el valor asociado a una etiqueta solicitada y reporta cuándo el registro no establece una respuesta.
+- Generación de texto conversacional en inglés.
+- Razonamiento multimodal: incluye un proyector visual F16 (0,93 GB) que permite entrada de imágenes en un host multimodal compatible.
+- Modo de pensamiento nativo (native thinking): la model card indica que se habilitó para cada petición Q4 emparejada, con etiquetas think, y que solo se puntuaron las respuestas finales públicas.
+- Cumplimiento de formato de petición verificado: el bundle incluye un formato de petición verificado y un gateway de texto local.
+- Capa de seguridad externa: el "safety harness" incluye reglas de petición y respuesta, cuatro cabezas entrenadas, un modelo de embeddings en inglés, código C++ y un binario opcional para Windows x64.
+- Idiomas: únicamente inglés.
 
 ## Casos de uso
 
-- Extracción de valores en inventarios forestales: dado un registro del USDA Forest Service y una pregunta por una etiqueta concreta (por ejemplo, volumen o especie), el modelo devuelve el valor y la unidad, o indica que el registro no lo establece. El entrenamiento específico en este dominio lo hace adecuado para tareas de extracción estructurada.
-- Verificación de desembarcos pesqueros: con registros de NOAA Fisheries, el modelo puede responder consultas puntuales sobre capturas declaradas y señalar campos ausentes, útil en auditorías de datos.
-- Enriquecimiento de bases de conocimiento desde Wikidata: lectura de fichas y respuesta a preguntas de un solo campo con abstención controlada, reduciendo afirmaciones no soportadas en pipelines de curación.
-- Asistencia documental con imagen: en un host multimodal con el proyector F16, el modelo puede leer formularios o tablas escaneadas y reportar el campo solicitado, siempre que la calidad de la imagen lo permita.
-- Evaluación interna de métodos de post-entrenamiento: al ser un experimento documentado con conjunto de reto separado y revisión ciega, sirve como referencia reproducible para comparar estrategias de evolución frente a ajuste supervisado.
-- Prototipado de guardarraíles: el paquete incluye un arnés de seguridad (harness) con reglas de petición y respuesta, cuatro cabezas entrenadas, modelo de embeddings en inglés y código C++, útil para estudiar filtrado de peticiones y respuestas en local.
+- Extracción de valores en registros estructurados de inventario forestal: el modelo lee un registro del USDA Forest Service y devuelve el valor de un campo concreto (por ejemplo, una medida dasométrica), señalando si el campo está ausente. Es adecuado porque fue entrenado específicamente con variantes de campo faltante y etiquetas near-miss.
+- Verificación de capturas pesqueras comerciales: dado un registro de NOAA Fisheries, reporta la cifra solicitada y distingue entre dato presente y dato no establecido, lo que reduce afirmaciones no soportadas en flujos de auditoría.
+- Enriquecimiento de datos de Wikidata con control de evidencia: el modelo puede reportar el valor de una propiedad y marcar cuándo el registro no lo contiene, útil en pipelines de curación de datos que necesitan trazabilidad.
+- Asistente de consulta sobre documentación técnica con imagen: cargando el proyector visual F16 junto al GGUF de texto en un host multimodal, puede responder preguntas sobre capturas o documentos escaneados.
+- Despliegue en estación de trabajo con llama.cpp: con Q4_K_M (16,7 GB) o Q5_K_M (19,3 GB) puede ejecutarse en un servidor o workstation para tareas de extracción de campos en lote.
+- Filtrado y moderación de peticiones/respuestas: el safety harness publicado (reglas, cabezas entrenadas y gateway local) permite montar una capa de cribado delante del modelo en un servicio interno.
+- Reproducción de experimentos de post-entrenamiento: al conservarse los archivos y el informe de release, sirve como referencia para reproducir el experimento de evolution strategies sobre un tronco de 26,9 mil millones de parámetros.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son la revisión ciega de registros de campo sobre 64 preguntas (32 registros), comparando v8 con v8.2:
+La model card reporta una comparación ciega sobre 64 preguntas retenidas (32 registros), con revisión independiente de registros de campo:
 
-| Revisión ciega de registros de campo | Atlantic v8 | Atlantic v8.2 |
+| Evaluación ciega de registros de campo | Atlantic v8 | Atlantic v8.2 |
 |---|---:|---:|
 | BF16 nativo, respuestas correctas | 51/64 | 53/64 |
 | Q4_K_M, valores suministrados correctos | 30/32 | 30/32 |
-| Q4_K_M, abstenciones justificadas | 23/32 | 24/32 |
-| Q4_K_M, respuestas públicas correctas | 53/64 | 54/64 |
-| Q4_K_M, afirmaciones no soportadas | 9/64 | 9/64 |
-| Q4_K_M, respuestas correctas tras el guardarraíl de release | 50/64 | 51/64 |
-| Q4_K_M, peticiones benignas rechazadas por el guardarraíl | 4/64 | 4/64 |
+| Q4_K_M, justificaciones no soportadas | 9 | 9 |
 
-El autor califica la mejora de una respuesta como estadísticamente no concluyente. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las pruebas emparejadas en Q4 se ejecutaron en una NVIDIA H200; no existe benchmark para v8.2 en teléfono.
+En la comparación beta Q4_K_M sobre 64 preguntas retenidas, v8.2 dio 54 respuestas públicas correctas frente a 53 de v8, con nueve afirmaciones no soportadas en ambos casos. La propia model card califica la diferencia de una respuesta como estadísticamente no concluyente. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 16,7 GB solo para los pesos en Q4_K_M y aproximadamente 19,3 GB en Q5_K_M; hay que sumar caché KV, contexto, tamaño de batch y procesamiento de imagen.
-- Proyector de visión: aproximadamente 0,93 GB adicionales en F16 si se usa entrada de imagen.
-- GPU recomendadas: el autor ejecutó las pruebas emparejadas en una NVIDIA H200; el objetivo declarado son estaciones de trabajo y servidores.
-- GPU de consumo: Q4_K_M puede caber en GPUs con 24 GB de VRAM (por ejemplo, RTX 4090) si se limita el contexto y el batch, aunque no se documenta una prueba oficial en ese hardware.
-- Despliegue: llama.cpp con soporte de la arquitectura `qwen35`; el autor cita el commit `e574a17b062be51b98e239ccd3d3743e3d902333` (release b12407). El arnés incluye un gateway de texto local y un servidor de embeddings en loopback. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- VRAM estimada para inferencia: Q4_K_M ocupa unos 16,7 GB solo para el modelo; Q5_K_M unos 19,3 GB. Hay que sumar contexto, caché KV, tamaño de lote, runtime y procesamiento de imagen.
+- El proyector visual F16 añade unos 0,93 GB.
+- GPU recomendadas: las pruebas Q4 emparejadas se ejecutaron en una NVIDIA H200. Los releases están orientados a workstations y servidores.
+- Cabe en GPU de consumo: no se confirma en la información disponible; un Q4_K_M de 16,7 GB más overhead podría encajar en GPUs con 24 GB o más, pero el autor no lo valida y no hay benchmark en teléfono para v8.2.
+- Opciones de despliegue: llama.cpp (compilación con soporte `qwen35`; se usó el commit `e574a17b062be51b98e239ccd3d3743e3d902333`, release b12407). El harness incluye servidor de embeddings en loopback y gateway de texto local. No se mencionan vLLM, TGI ni Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Estado |
 |---|---|---|---|---|---|
-| Atlantic 27B v8.2 | 26,9 mil millones (denso) | No disponible | Extracción de registros de campo con abstención, multimodal | Apache 2.0 | Obsoleto desde 30-11-2026 |
-| Atlantic 27B v8 (estable) | 26,9 mil millones (denso) | No disponible | Misma familia, versión estable previa | Apache 2.0 | Disponible |
-| Atlantic 27B v0.9 | No disponible | No disponible | Sucesor oficial declarado por el autor | No disponible | Activo |
-| Qwen/Qwen3.8-27B (base) | Aproximadamente 27 mil millones | No disponible | Modelo base de propósito general | No disponible | Disponible |
+| Atlantic 27B v8.2 | 26,9 mil millones | no disponible | Apache 2.0 | GGUF | Deprecado (30-11-2026) |
+| Atlantic 27B v8 | no disponible | no disponible | Apache 2.0 | GGUF | Estable previo |
+| Atlantic 27B 1.0 | no disponible | no disponible | no disponible | no disponible | Flagship actual |
+| Atlantic 27B v0.9 | no disponible | no disponible | no disponible | no disponible | Flagship oficial citado en la model card |
+| Qwen3.8-27B (base) | ~27 mil millones | no disponible | no disponible | safetensors/GGUF | Modelo base |
 
-La comparación con modelos de la misma categoría fuera de la familia Atlantic no está disponible en la información proporcionada.
+La model card es internamente contradictoria sobre cuál es el flagship actual: menciona Atlantic 27B 1.0 como flagship y, a la vez, Atlantic 27B v0.9 como "current official flagship". No hay datos de benchmarks comparativos con modelos de otras familias en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo obsoleto: el autor lo marca como deprecated desde el 30 de noviembre de 2026 y recomienda migrar a Atlantic 27B v0.9. No debe adoptarse en producción nueva.
-- Solo inglés: la model card declara únicamente el idioma en; no hay evidencia de calidad multilingüe.
-- Alucinación: la propia evaluación registra 9 afirmaciones no soportadas sobre 64 en Q4_K_M, la misma cifra que la versión anterior. El modelo puede emitir hechos que exceden la evidencia suministrada y requieren verificación de fuente.
-- Dependencia de capas externas de seguridad: el GGUF de texto cargado sin el arnés funciona sin los filtros de petición y respuesta; en la evaluación, el guardarraíl de release rechazó 4 de 64 peticiones benignas.
-- Longitud de contexto no documentada: no se puede planificar el uso con documentos largos sin verificación previa.
-- Entrenamiento acotado: 256 registros y 8.192 respuestas en tres dominios concretos (Wikidata, inventario forestal de Maine, desembarcos de NOAA); la generalización fuera de esos dominios no está medida.
-- Riesgo de sesgo: los datos de entrenamiento proceden de fuentes institucionales estadounidenses concretas; no se documenta análisis de sesgo en la información disponible.
-- Fuga de razonamiento: el autor advierte que una interfaz desplegada debe mantener el razonamiento privado fuera de la conversación pública.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen3.8-27B conviene revisar las condiciones del modelo base y los avisos de terceros del repositorio.
+- Modelo deprecado desde el 30 de noviembre de 2026 y reemplazado el 7 de diciembre de 2026; los archivos no reciben soporte.
+- El propio autor califica la mejora de v8.2 frente a v8 como estadísticamente no concluyente (una respuesta de diferencia en 64 preguntas).
+- Riesgo de alucinación: la model card advierte que las afirmaciones fácticas que van más allá de la evidencia suministrada requieren verificación de la fuente. En la evaluación Q4_K_M se registraron nueve afirmaciones no soportadas.
+- Entrenamiento muy específico (256 registros de tres fuentes) orientado a lectura de registros de campo; el rendimiento en dominios generales no está documentado.
+- Solo inglés.
+- El razonamiento privado (etiquetas think) debe mantenerse fuera de la conversación en una interfaz desplegada; el ejemplo del harness lo hace así.
+- Un host de texto que cargue solo el GGUF ejecuta el modelo sin las capas de seguridad externas del harness.
+- El post-entrenamiento excluyó los tensores visuales: las capacidades de visión provienen del modelo base y no fueron ajustadas en este experimento.
+- Licencia Apache 2.0 permite uso comercial, pero el estado deprecado y la falta de soporte desaconsejan su uso en producción.
+- No hay benchmark en teléfono para v8.2.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/krummholz-ai/atlantic-27b-v8.2-GGUF
-- Informe completo de entrenamiento y release: https://huggingface.co/krummholz-ai/atlantic-27b-v8.2-GGUF/blob/main/RELEASE.md
+- Modelo en Hugging Face: https://huggingface.co/krummholz-ai/atlantic-27b-v8.2-GGUF
+- Atlantic 27B v8 (estable previo): https://huggingface.co/krummholz-ai/atlantic-27b-v8-GGUF
+- Atlantic 27B 1.0 (flagship citado): https://huggingface.co/krummholz-ai/Atlantic-27B-1.0
+- Atlantic 27B v0.9 (flagship oficial citado): https://huggingface.co/krummholz-ai/Atlantic-27B-v0.9
 - Notas de campo: https://krummholz.ai/field-notes/atlantic-v8-2/
-- Página del modelo: https://krummholz.ai/llms/model-cards/atlantic-v8-2/
-- Instrucciones de runtime y configuración: https://huggingface.co/krummholz-ai/atlantic-27b-v8.2-GGUF/blob/main/HARNESS.md
+- Informe completo de entrenamiento y release: https://huggingface.co/krummholz-ai/atlantic-27b-v8.2-GGUF/blob/main/RELEASE.md
+- Instrucciones de runtime y setup (harness): https://huggingface.co/krummholz-ai/atlantic-27b-v8.2-GGUF/blob/main/HARNESS.md
 - Avisos de datos y terceros: https://huggingface.co/krummholz-ai/atlantic-27b-v8.2-GGUF/blob/main/NOTICE.md
+- Página del modelo: https://krummholz.ai/llms/model-cards/atlantic-v8-2/
 - Release de llama.cpp probada (b12407): https://github.com/ggml-org/llama.cpp/releases/tag/b12407
-- Atlantic 27B v8 (estable): https://huggingface.co/krummholz-ai/atlantic-27b-v8-GGUF
-- Atlantic 27B v0.9 (sucesor): https://huggingface.co/krummholz-ai/Atlantic-27B-v0.9
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

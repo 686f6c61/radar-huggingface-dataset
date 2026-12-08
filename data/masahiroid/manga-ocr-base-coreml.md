@@ -2,109 +2,97 @@
 
 ## Resumen
 
-manga-ocr-base-coreml es una conversión no oficial a Core ML del modelo kha-white/manga-ocr-base, un OCR japonés especializado en el reconocimiento de texto en bocadillos de manga. La conversión la mantiene el usuario masahiroid y su objetivo es permitir que el modelo se ejecute de forma nativa en iOS y macOS a través de Core ML, sin depender de PyTorch ni de un backend de servidor.
+manga-ocr-base-coreml es una conversión no oficial a Core ML del modelo kha-white/manga-ocr-base, un sistema de reconocimiento óptico de caracteres (OCR) especializado en texto de bocadillos de manga en japonés. El autor de la conversión es masahiroid, y el modelo original pertenece a kha-white. El objetivo es permitir la inferencia directa en dispositivos iOS y macOS sin depender de PyTorch ni de Python en tiempo de ejecución, aprovechando el framework Core ML y la Neural Engine de Apple.
 
-El modelo original emplea un esquema visión-encoder-decoder: un encoder ViT que procesa la imagen y un decoder BERT de solo 2 capas que genera texto de forma autorregresiva a nivel de carácter. Esa profundidad reducida permite que la conversión funcione con decodificación voraz y sin caché KV, lo que simplifica la implementación en dispositivos Apple y mantiene una velocidad práctica para secuencias cortas.
+La arquitectura combina un codificador ViT que procesa imágenes RGB de 224x224 píxeles y un decodificador BERT de solo 2 capas que genera texto de forma autorregresiva a nivel de carácter. Al ser un decodificador tan superficial, el autor prescinde de caché KV y aun así mantiene velocidades prácticas, lo que simplifica la implementación en el dispositivo.
 
-La relevancia de esta ficha radica en que traslada un OCR japonés de calidad a un formato desplegable en el propio dispositivo, con pesos en fp16 y un tamaño de repositorio de 0,3 GB. El modelo está publicado bajo licencia Apache 2.0, solo soporta japonés y no tiene descargas ni valoraciones registradas en el momento de la consulta.
+El modelo es relevante para desarrolladores de aplicaciones de lectura de manga, traducción automática de cómics y accesibilidad, porque ofrece un OCR ligero (unos 0,3 GB de repositorio) que cabe en un iPhone o un Mac y se distribuye en formato safetensors dentro de paquetes .mlpackage, evitando el pickle del modelo original. La licencia es Apache 2.0 y el contexto lingüístico se limita a japonés e inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision encoder-decoder: encoder ViT + decoder BERT de 2 capas, autorregresivo a nivel de carácter |
+| Arquitectura | Codificador ViT + decodificador BERT de 2 capas (image-to-text, autorregresivo a nivel de carácter) |
 | Parametros totales | no disponible |
-| Longitud de contexto | no disponible como contexto de texto; el decoder trabaja con longitudes de secuencia fijas de 32 o 64 tokens (caracteres) |
-| Tipos de cuantizacion | fp16 (mlpackage). No se ofrecen otras cuantizaciones |
-| Idiomas soportados | japonés (ja) |
-| Licencia | apache-2.0 |
-| Formato de pesos | Core ML (.mlpackage); el repositorio se compone únicamente de safetensors según las notas del autor |
-| Entrada del encoder | imagen RGB fija de 224x224 |
-| Tokenizador | BertJapaneseTokenizer a nivel de carácter, basado en cl-tohoku/bert-base-japanese-char-v2 |
-| Tokens especiales | decoder_start_token_id = 2, eos_token_id = 3, pad_token_id = 0 |
-| Tamaño del repositorio | 0,3 GB |
-| Tamaño de los artefactos | encoder fp16 ≈ 164 MB; decoder seq32 fp16 ≈ 46 MB; decoder seq64 fp16 ≈ 46 MB |
-| Modelo base | kha-white/manga-ocr-base |
-| Pipeline | image-to-text |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; el decodificador se compila con longitud de secuencia fija de 32 o 64 tokens |
+| Tipos de cuantizacion | FP16 (todos los .mlpackage son fp16); no se documentan otras precisiones |
+| Idiomas soportados | japonés (ja) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Core ML .mlpackage (encoder y decoder por separado); el repositorio declara safetensors como formato de procedencia |
+| Entrada de imagen | 224x224 RGB fija |
+| Tamano del repositorio | 0,3 GB |
+| Encoder | ~164 MB |
+| Decoder seq32 | ~46 MB |
+| Decoder seq64 | ~46 MB |
+| Tokenizer | BertJapaneseTokenizer (basado en cl-tohoku/bert-base-japanese-char-v2), a nivel de carácter |
+| Tokens especiales | decoder_start_token_id=2, eos_token_id=3, pad_token_id=0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un esquema visión-encoder-decoder. El encoder es un ViT con entrada fija de 224x224 píxeles en RGB que produce un vector de características (`encoder_hidden_states`). El decoder es un BERT de 2 capas que recibe esas características y genera la transcripción de forma autorregresiva, carácter a carácter, partiendo del token de inicio 2 y deteniéndose en el token de fin de secuencia 3, con relleno mediante el token 0.
+La arquitectura sigue el esquema del modelo original: un codificador ViT transforma la imagen normalizada a 224x224 en un conjunto de estados ocultos, y un decodificador BERT de dos capas genera la secuencia de caracteres de forma autorregresiva. La conversión a Core ML separa ambos componentes en paquetes independientes, con el decodificador disponible en dos variantes de longitud de secuencia (32 y 64) para cubrir líneas de texto cortas y largas. La decodificación es greedy y sin caché KV, algo viable precisamente por la escasa profundidad del decodificador.
 
-El autor señala que, al ser el decoder tan poco profundo, el diseño funciona sin caché KV y mantiene una velocidad práctica. La conversión incluye dos variantes del decoder con longitudes de secuencia fijas de 32 y 64 caracteres, pensadas respectivamente para textos cortos y para líneas más largas. La decodificación de referencia es voraz, seleccionando el `argmax` de los logits en cada paso.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si el modelo original utilizó RLHF, DPO u otras técnicas de alineamiento. El modelo original (kha-white/manga-ocr-base) construye el modelo con el framework Vision Encoder Decoder de Transformers y está optimizado para escenarios propios del manga: texto vertical y horizontal, furigana, texto superpuesto sobre imágenes, variedad amplia de fuentes y estilos, y imágenes de baja calidad. La conversión a Core ML es de carácter comunitario y no la ha publicado el autor original.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada; esos detalles corresponden al modelo original kha-white/manga-ocr-base y no se reproducen aquí. La innovación técnica de esta conversión es de ingeniería: sustituir el pytorch_model.bin original por pesos safetensors dentro de .mlpackage, fijar las formas de entrada para optimizar la ejecución en Neural Engine y verificar que la secuencia de tokens generada por Core ML coincide exactamente con la de model.generate() de PyTorch en dos imágenes de prueba.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre texto japonés impreso, con especialización en bocadillos de manga.
-- Manejo de texto vertical y horizontal en la misma imagen.
-- Reconocimiento de texto con furigana asociada.
-- Reconocimiento de texto superpuesto sobre fondos e ilustraciones.
-- Robustez ante variedad de fuentes, estilos y calidad de imagen baja.
-- Generación de texto autorregresiva a nivel de carácter, con decodificación voraz y sin caché KV.
-- Ejecución nativa en iOS y macOS mediante Core ML, con posible uso de la ANE (Neural Engine).
-- No soporta tool calling ni function calling.
-- No está orientado a flujos de agentes ni a razonamiento multi-paso.
-- No es multilingüe: solo japonés.
-- No incorpora modo de pensamiento, visión general, audio ni otras capacidades multimodales más allá del par imagen-texto del OCR.
+- Reconocimiento de texto japonés en imágenes, especialmente texto de bocadillos de manga, con salida a nivel de carácter.
+- Conversión image-to-text dentro del pipeline de Hugging Face.
+- Ejecución nativa en iOS y macOS mediante Core ML, sin dependencia de PyTorch en inferencia.
+- Procesamiento de líneas cortas y largas gracias a los dos decodificadores (secuencia 32 y 64).
+- Manejo de etiquetas en japonés e inglés en el tokenizer y en la metadata del modelo.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking.
+- No se documenta capacidad multilingüe más allá del japonés y el inglés.
 
 ## Casos de uso
 
-- Traducción asistida de manga en aplicaciones móviles: el OCR extrae el texto japonés de cada bocadillo en el propio dispositivo y lo entrega a un módulo de traducción, evitando enviar las imágenes a un servidor.
-- Digitalización y archivado de colecciones escaneadas: convertir páginas de manga en texto plano indexable para bibliotecas personales o fondos documentales, tolerando escaneos de baja calidad.
-- Aplicaciones iOS y macOS con procesamiento local: al ejecutarse en Core ML, permite funciones de OCR sin conexión y sin coste de inferencia en la nube, útil en apps de lectura o edición.
-- Accesibilidad para lectores con dificultades visuales: transcribir el texto de un panel para su lectura por voz o para ampliarlo en pantalla, aprovechando la ejecución en el dispositivo.
-- Preprocesado de pipelines de traducción automática: extraer los diálogos de cada página como paso previo a un sistema de traducción y maquetación, separando el texto del arte.
-- Indexación y búsqueda de texto en grandes colecciones: generar transcripciones para permitir búsquedas por personaje, frase o término sobre un catálogo completo de tomos.
-- Análisis de corpus lingüísticos: recopilar diálogos de manga para estudios de frecuencia léxica, registro coloquial o variación de estilos gráficos japoneses.
-- Herramientas de etiquetado para datasets de OCR japonés: usar el modelo como anotador automático inicial y revisar manualmente las salidas, dado su rendimiento en texto difícil de manga.
+- Lectura de manga en el iPhone: la aplicación captura el bocadillo con la cámara, redimensiona a 224x224, ejecuta el encoder y el decoder en Core ML y muestra el texto reconocido en pantalla sin conexión a red.
+- Traducción automática de cómics: el OCR extrae el texto japonés en el dispositivo y lo pasa a un motor de traducción local o remoto, reduciendo la latencia y evitando enviar imágenes a servidores externos.
+- Accesibilidad para personas con discapacidad visual: la app lee en voz alta el contenido de los bocadillos usando el texto generado por el modelo y el sintetizador de voz del sistema.
+- Digitalización de colecciones: un pipeline en macOS procesa páginas escaneadas por lotes, detecta regiones de texto y ejecuta el OCR para generar transcripciones indexables.
+- Herramientas de estudio de japonés: superponer furigana o definiciones sobre el texto reconocido en un lector de manga, aprovechando la salida a nivel de carácter.
+- Aplicaciones de catalogación y búsqueda: indexar el texto de un catálogo de manga para permitir búsquedas por diálogo o personaje sin subir las imágenes a la nube.
+- Prototipado rápido en macOS: usar los .mlpackage con Core ML Tools para validar la integración antes de portar la app a iOS, gracias a la separación encoder/decoder y a las formas fijas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La única validación reportada por el autor es una comprobación de equivalencia: sobre dos imágenes de prueba generadas ("瑠璃色の空" y "ありがとうございます"), la secuencia de tokens producida por la decodificación manual en Core ML coincide exactamente con la salida de `model.generate()` de PyTorch. No se proporcionan métricas de exactitud, CER, WER ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La única validación reportada es cualitativa: en dos imágenes de prueba generadas ("瑠璃色の空" y "ありがとうございます"), la secuencia de tokens producida por Core ML coincide exactamente con la de PyTorch model.generate().
 
 ## Requisitos de hardware
 
-- Almacenamiento: el repositorio ocupa 0,3 GB; el encoder fp16 unos 164 MB y cada decoder fp16 unos 46 MB.
-- Memoria: al ser pesos fp16 y estar pensados para ejecución en dispositivo, la huella de pesos es de aproximadamente 256 MB sumando encoder y un decoder, más las activaciones intermedias.
-- Plataformas objetivo: iOS y macOS con soporte Core ML; aprovecha la ANE en chips Apple Silicon y en dispositivos iPhone/iPad compatibles.
-- No está diseñado para GPU NVIDIA (CUDA), por lo que no aplican recomendaciones del tipo A100, H100 o RTX 4090.
-- Opciones de despliegue: Core ML mediante coremltools y Xcode, integración en apps Swift o SwiftUI; no aplican vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de pesos GGUF ni un LLM de texto.
-- Latencia y throughput: no se aportan cifras concretas. El autor indica que la poca profundidad del decoder (2 capas) permite un diseño sin caché KV con velocidad práctica.
-- Idoneidad para hardware de consumo: sí, está específicamente orientado a ejecución local en dispositivos Apple de consumo; no requiere hardware de servidor.
+- VRAM estimada: no aplica en el sentido tradicional; el modelo está pensado para memoria unificada de Apple. El encoder ocupa ~164 MB y cada decoder ~46 MB en FP16, por lo que el conjunto ronda los 250 MB de pesos.
+- GPU recomendadas: Neural Engine de chips Apple A-series y M-series; también funciona en CPU y GPU de Apple vía Core ML.
+- Cabe en GPU de consumo: sí, en cualquier iPhone o Mac reciente con Core ML; no está orientado a GPUs NVIDIA.
+- Opciones de despliegue: Core ML (Core ML Tools, Xcode), ejecución en iOS/macOS; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; el autor solo indica que la decodificación greedy sin caché KV alcanza velocidad práctica gracias a las 2 capas del decodificador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Arquitectura | Idioma | Licencia | Notas |
+| Modelo | Arquitectura | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| masahiroid/manga-ocr-base-coreml | Core ML (.mlpackage), fp16 | ViT + decoder BERT de 2 capas | Japonés | apache-2.0 | Conversión comunitaria para iOS/macOS; tres artefactos (encoder y dos decoders) |
-| kha-white/manga-ocr-base | PyTorch (pytorch_model.bin, pickle) | ViT + decoder BERT de 2 capas | Japonés | apache-2.0 | Modelo original; referencia funcional de la conversión |
-| agiera/manga-ocr-base | No disponible | Vision Encoder Decoder | Japonés | No disponible | Réplica del modelo original alojada en Hugging Face |
-| mathewthe2/manga-ocr-base | No disponible | Vision Encoder Decoder | Japonés | No disponible | Réplica del modelo original alojada en Hugging Face |
+| masahiroid/manga-ocr-base-coreml | ViT + BERT 2 capas, Core ML | Secuencia fija 32/64 | ja, en | Apache 2.0 | Hugging Face, .mlpackage |
+| kha-white/manga-ocr-base | ViT + BERT 2 capas, PyTorch | no disponible | ja, en | Apache 2.0 | Hugging Face, pytorch_model.bin |
+| OCR genéricos tipo Tesseract | Motores clásicos de OCR | no aplica | múltiples | Apache 2.0 | Amplia |
+
+La comparación directa con otros OCR especializados en manga no está disponible en la información proporcionada. Frente al modelo original, la diferencia principal es el formato de despliegue (Core ML frente a PyTorch) y la eliminación del pickle; el rendimiento de reconocimiento debería ser equivalente al del modelo base, según la verificación de coincidencia de tokens.
 
 ## Limitaciones y advertencias
 
-- Es una conversión no oficial y comunitaria; no cuenta con el respaldo ni el mantenimiento del autor del modelo original.
-- Solo reconoce japonés. No admite otros idiomas ni mezcla de idiomas en la misma línea.
-- El decoder trabaja con longitudes de secuencia fijas de 32 o 64 caracteres; los textos que superen ese límite no se pueden transcribir de una sola pasada con esos artefactos.
-- La decodificación de referencia es voraz y sin caché KV, lo que limita estrategias de búsqueda más costosas y puede penalizar secuencias largas.
-- Riesgo de alucinación propio de un modelo generativo: puede producir caracteres plausibles que no aparecen en la imagen, especialmente con imágenes borrosas, ruidosas o con tipografías poco comunes.
-- La entrada se fija a 224x224 píxeles, por lo que textos muy pequeños o densos pueden perder detalle tras el redimensionado.
-- La validación reportada se limita a dos imágenes de prueba, sin métricas agregadas de error, lo que dificulta estimar el rendimiento en producción.
-- El repositorio registra 0 descargas y 0 valoraciones, por lo que no hay evidencia comunitaria de uso en producción.
-- Licencia Apache 2.0: permite uso comercial, pero al tratarse de una conversión derivada conviene revisar también las condiciones del modelo base y conservar la atribución correspondiente.
-- No se ofrecen versiones cuantizadas alternativas (por ejemplo int8 o int4); solo hay pesos fp16.
+- Es una conversión no oficial: no cuenta con el respaldo del autor original y puede no recibir mantenimiento.
+- El alcance es OCR de texto japonés en imágenes de manga; no es un modelo de propósito general ni un sistema de visión amplio.
+- La longitud de salida está limitada por la longitud de secuencia fija del decodificador (32 o 64 tokens), lo que puede truncar líneas largas.
+- La decodificación es greedy y sin caché KV, lo que limita estrategias de muestreo y puede afectar a la calidad en casos ambiguos.
+- Riesgo de errores de reconocimiento en tipografías no vistas, texto vertical, ruido de escaneo o bocadillos con arte superpuesto; no se documentan métricas de error.
+- Sesgos: no se documentan sesgos específicos, pero al entrenarse sobre manga japonés puede fallar con registros lingüísticos distintos.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento originales.
+- La validación reportada es muy reducida (dos imágenes), por lo que no hay garantía de equivalencia con PyTorch en todos los casos.
+- Requiere preprocesado de imagen idéntico al del modelo original (ViTImageProcessor, 224x224) para obtener resultados correctos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/masahiroid/manga-ocr-base-coreml
 - Modelo base original: https://huggingface.co/kha-white/manga-ocr-base
-- Repositorio del proyecto original en GitHub: https://github.com/kha-white/manga-ocr
-- Réplica agiera/manga-ocr-base: https://huggingface.co/agiera/manga-ocr-base
-- Réplica mathewthe2/manga-ocr-base: https://huggingface.co/mathewthe2/manga-ocr-base
-- Ficha del modelo original en AIBase (EN): https://model.aibase.com/en/models/details/1915687270881116161
-- Ficha del modelo original en AIBase (JA): https://model.aibase.com/models/details/1915687265415938050
-- Tokenizador de referencia: https://huggingface.co/cl-tohoku/bert-base-japanese-char-v2
+- README en japonés: https://huggingface.co/masahiroid/manga-ocr-base-coreml/blob/main/README.ja.md
+- Documento de seguridad: https://huggingface.co/masahiroid/manga-ocr-base-coreml/blob/main/SECURITY.md
+- Herramienta de auditoría model-audit-lite: https://github.com/masahiroid/model-audit-lite
+- Tokenizer de referencia: https://huggingface.co/cl-tohoku/bert-base-japanese-char-v2

@@ -2,98 +2,104 @@
 
 ## Resumen
 
-Quark-150M-128K-Zero es un modelo de lenguaje de 165,3 millones de parámetros (140,0 millones sin contar los embeddings) desarrollado por empero-ai como artefacto de investigación. Se trata de un transformer decoder-only híbrido entrenado con GRPO (Group Relative Policy Optimization) directamente sobre el modelo base Quark-150M-128K-Base, sin ninguna etapa de supervised fine-tuning. Esta aproximación "RL-from-base" es el rasgo distintivo del checkpoint: todos los tokens de entrenamiento provienen de muestras propias del modelo, salvo indicaciones cortas escritas por código.
+Quark-150M-128K-Zero es un modelo de lenguaje de 165,3 millones de parametros (140,0M sin embeddings) desarrollado por empero-ai, concebido como artefacto de investigacion sobre modelos de lenguaje pequenos. Se trata de un transformer decoder-only hibrido de 16 capas con atencion local de ventana deslizante combinada con atencion global, entrenado desde su modelo base (Quark-150M-128K-Base) mediante aprendizaje por refuerzo con GRPO, sin ninguna etapa de ajuste supervisado (SFT), de ahi el sufijo "Zero".
 
-El modelo destaca por combinar un tamaño muy reducido con una ventana de contexto de 131.072 tokens, gracias a una arquitectura que alterna 12 capas locales con atención de ventana deslizante de 256 tokens y 4 capas globales con grouped-query attention completa. Esto mantiene un estado de inferencia pequeño, ya que solo las capas globales conservan una caché KV completa. Además, el modelo puede razonar en un monólogo privado delimitado por `[MONOLOGUE]` y ejecutar llamadas a herramientas.
+El modelo resuelve el problema de dotar a un modelo de muy pocos parametros de capacidades conversacionales, razonamiento en monologo privado y uso de herramientas, directamente a traves de RL sobre el modelo base. Su ventana de contexto es de 131.072 tokens, lo que resulta notable para su tamano, y emplea un estado de inferencia reducido (solo las 4 capas globales mantienen cache KV completo). El entrenamiento de preentrenamiento consumio aproximadamente 506.000 millones de tokens.
 
-Su relevancia actual radica en explorar hasta dónde puede llegar el aprendizaje por refuerzo aplicado directamente a un modelo base pequeño, sin etapa supervisada intermedia, en tareas de razonamiento, código, uso de herramientas y contexto largo. El autor lo publica explícitamente como material de investigación, no como producto, y advierte de que no ha sido evaluado para uso en producción.
+Es relevante ahora porque explora una via poco habitual: RL-from-base sin SFT en modelos diminutos. El autor lo publica explicitamente como artefacto de investigacion, no como producto, y advierte que no ha sido evaluado para uso en produccion ni para seguridad. La licencia Apache 2.0 facilita su estudio y reproduccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only híbrido (12 capas locales con sliding-window attention + 4 capas globales con GQA) |
-| Parámetros totales | 165.254.528 (165,3M); 140,0M sin embeddings |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only hibrido (12 capas locales con sliding-window attention + 4 capas globales con GQA) |
+| Parametros totales | 165.254.528 (140,0M sin embeddings) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantización | no disponible (pesos publicados en float32 safetensors; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | No disponible (pesos publicados en float32 safetensors) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (float32) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only híbrido de 16 capas y anchura 768, con 12 cabezas de atención (tamaño de cabeza 64) y embeddings de entrada/salida atados. Las 12 capas locales aplican atención de ventana deslizante sobre los últimos 256 tokens, con RoPE, QK-norm y un attention sink aprendido por cabeza; en paralelo corre una convolución causal corta de doble compuerta (kernel 4), y ambas se mezclan por canal. Las 4 capas globales (una cada cuatro capas) usan atención causal completa con grouped-query attention (12 cabezas de query, 4 de key/value), también con RoPE y QK-norm. Cada atención posterior a la primera mezcla sus valores con los de la primera capa mediante una compuerta por token y por cabeza (gated value residuals). El flujo residual usa actualizaciones escaladas por profundidad con RMSNorm antes y después de cada subcapa (sandwich norm) y se mantiene en float32 aunque los pesos estén en bfloat16. La MLP es una gated MLP con compuerta squared-ReLU y tamaño oculto 2048. El tokenizador es un BPE a nivel de byte con 32.768 tokens, donde cada etiqueta de chat es un único token.
+El modelo es un transformer decoder-only hibrido de 16 capas y anchura 768, con 12 cabezas de atencion (tamano de cabeza 64) y embeddings de entrada/salida compartidos. Doce capas son locales: atencion de ventana deslizante sobre los ultimos 256 tokens con RoPE, QK-norm y un attention sink aprendido por cabeza, combinada en paralelo con una convolucion causal corta doblemente compuerta (kernel 4) y mezclada por canal. Cuatro capas son globales (una cada cuatro): atencion causal completa con grouped-query attention (12 cabezas de consulta, 4 de clave/valor). Incorpora residuales de valor compuertados que mezclan los valores de cada capa con los de la primera mediante una compuerta por token y cabeza, un flujo residual con escala de profundidad y RMSNorm sandwich, y un MLP compuertado con activacion ReLU al cuadrado de tamano oculto 2048. El tokenizador es BPE a nivel de byte con 32.768 tokens, donde cada etiqueta de chat es un unico token.
 
-El entrenamiento consta de unas 506.000 millones de tokens de preentrenamiento (fase de contexto 32K y extensión a 128K con 10.000 millones adicionales) y después una fase de RL con GRPO, con ventajas relativas de grupo y pérdida a nivel de token, muestras on-policy a temperatura 1, sin penalización KL y sin modelo de referencia. Se ejecutaron menos de 1.300 pasos sobre 8×H100, con parada temprana por presupuesto mientras las puntuaciones seguían mejorando, y annealing del learning rate en el 3% final. Aproximadamente el 95% de los grupos de recompensa se puntuaron con comprobaciones programáticas (respuestas exactas, formato, reglas de instrucción, tests unitarios y comprobaciones de ficheros en sandboxes); el resto con jueces LLM (calidad de chat, escritura creativa, segundas opiniones sobre rechazos de seguridad y renderizado de SVG/HTML). Las tareas cubrieron aritmética y problemas de matemáticas, sentido común, seguimiento de estado del mundo, teoría de la mente, percepción, seguimiento de formato e instrucciones, system prompts, recuperación en contexto largo, identidad, valores y seguridad, chat, escritura creativa, código y uso de herramientas (simuladas, búsqueda web en vivo y tareas de shell/ficheros en sandboxes reales).
+El preentrenamiento consumio aproximadamente 506.000 millones de tokens. El ajuste final se realizo con GRPO (ventajas relativas de grupo, perdida a nivel de token, muestras on-policy a temperatura 1, sin penalizacion KL ni modelo de referencia), durante menos de 1.300 pasos en 8 GPU H100, detenido antes de agotar presupuesto mientras las puntuaciones seguian mejorando. Aproximadamente el 95% de los grupos de recompensa se puntuaron con comprobaciones programaticas (respuestas exactas, formato, tests unitarios y verificacion de ficheros en sandboxes); el resto con jueces LLM (calidad de chat, escritura creativa, refusals de seguridad y renderizado de SVG/HTML). No hubo etapa de SFT: cada token de entrenamiento fue una muestra propia del modelo, salvo pistas cortas escritas por codigo.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato de chat, con respuestas en inglés.
-- Modo de razonamiento interno: puede pensar primero en un bloque `[MONOLOGUE]`, activable con `enable_thinking=True` o decidido por el propio modelo.
-- Llamada a herramientas (tool calling) en su propio formato y en los formatos de harnesses de agentes de código comunes.
-- Razonamiento matemático y aritmético, incluidos problemas de palabras.
-- Generación de código y ejecución de tareas de terminal y ficheros en sandboxes.
-- Recuperación de información en contexto largo (hasta 131.072 tokens).
-- Seguimiento de instrucciones, system prompts y reglas de formato.
-- Tareas de sentido común, seguimiento de estado del mundo y teoría de la mente.
+- Generacion de texto conversacional en formato de chat.
+- Razonamiento en monologo privado mediante etiquetas think, activable con `enable_thinking=True` o decidido por el propio modelo.
+- Uso de herramientas (tool calling) en formato propio y en formatos de harnesses de agentes de codigo.
+- Razonamiento matematico y aritmetico (problemas de palabras y calculo).
+- Sentido comun, seguimiento de estado del mundo y teoria de la mente.
+- Seguimiento de formato e instrucciones, incluidos system prompts.
+- Recuperacion en contexto largo (hasta 131.072 tokens).
+- Generacion de codigo y tareas de shell/ficheros en entornos simulados.
 - Escritura creativa y renderizado de respuestas SVG/HTML.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades multilingues: limitadas al ingles.
 
 ## Casos de uso
 
-- Investigación sobre RL-from-base: permite estudiar la dinámica de GRPO aplicado directamente a un modelo base sin SFT, comparando curvas de recompensa y comportamiento con la variante base.
-- Evaluación de arquitecturas híbridas de contexto largo: sus 12 capas locales con ventana de 256 tokens y 4 globales permiten medir el coste y la calidad de la caché KV reducida en tareas de recuperación sobre 131K tokens.
-- Agentes de terminal en entornos controlados: el modelo fue entrenado en tareas de shell y ficheros dentro de sandboxes reales y en 15 formatos de harness de agentes de código, por lo que sirve como banco de pruebas de bajo coste para pipelines de agentes.
-- Prototipado de asistentes conversacionales con tool calling: al caber en una sola GPU consumer, permite iterar rápidamente en el diseño de formatos de herramientas y system prompts antes de escalar a modelos mayores.
-- Experimentos de razonamiento con monólogo privado: el bloque `[MONOLOGUE]` facilita estudiar cómo el razonamiento explícito afecta a la precisión en tareas de matemáticas y sentido común en modelos pequeños.
-- Docencia y reproducción de experimentos: su licencia Apache 2.0 y su tamaño permiten reproducir el pipeline de RL en laboratorios con recursos limitados.
-- Generación de código en pipelines de CI: puede integrarse en comprobaciones automatizadas de parches y tests unitarios dentro de sandboxes, aunque con supervisión humana obligatoria.
+- Investigacion sobre RL-from-base: el modelo permite estudiar la dinamica de GRPO sin etapa SFT en un modelo diminuto, comparando directamente con sus variantes SFT y RL del mismo autor.
+- Experimentacion con contexto largo en hardware modesto: sus 131.072 tokens y su estado de inferencia reducido (solo 4 capas con cache KV completo) permiten probar recuperacion en contexto largo en una sola GPU consumer.
+- Evaluacion de formatos de tool calling: sirve para testear harnesses de agentes de codigo contra un modelo que ha visto 15 formatos distintos de herramientas en sandboxes reales.
+- Prototipado de asistentes conversacionales ligeros: su formato de chat y monologo privado permiten construir demos de razonamiento paso a paso sin infraestructura pesada.
+- Estudio de seguridad en modelos pequenos: su unico entrenamiento de seguridad son un conjunto reducido de tareas de refusal durante RL, lo que lo convierte en objeto de analisis de robustez y sesgos.
+- Docencia y divulgacion: su tamano (0,7 GB de repo) y licencia Apache 2.0 facilitan su uso en cursos sobre arquitecturas hibridas, atencion local/global y RL.
+- Generacion de codigo asistida en entornos controlados: puede integrarse en pipelines de prueba para tareas de shell y ficheros, siempre con evaluacion propia y salvaguardas.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados provienen de rollouts de entrenamiento y de la suite interna del autor, no de benchmarks held-out.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor reporta metricas de sus propias rollouts de entrenamiento y de su suite interna, no de benchmarks held-out:
 
-| Métrica | Inicio | Final |
+| Metrica | Inicio | Final |
 |---|---|---|
-| Tareas simples de terminal en 15 formatos de harness (rollouts de entrenamiento) | 2,6% resueltas | 64,5% resueltas en los últimos 100 pasos |
-| Formatos de harness añadidos tarde en el run | 42%–54% resueltas | no disponible |
-| Suite de tareas: respuestas bien formadas | 71% | 96% |
-| Suite de tareas: respuestas cortadas por límite de longitud | 11,7% | 0,5% |
-| Suite de tareas: respuestas correctas | 12,8% | 36,4% |
+| Tareas simples de terminal en 15 formatos de harness (rollouts) | 2,6% resueltas | 64,5% resueltas (ultimos 100 pasos) |
+| Respuestas bien formadas (suite de 15 familias) | 71% | 96% |
+| Respuestas cortadas por limite de longitud | 11,7% | 0,5% |
+| Respuestas correctas | 12,8% | 36,4% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Los formatos de harness anadidos tarde en el entrenamiento partieron de un 42% a 54% de tareas resueltas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en float32 ocupan aproximadamente 0,66 GB (165,3M parámetros × 4 bytes); en bfloat16, unos 0,33 GB. La caché KV es reducida porque solo las 4 capas globales mantienen caché completa, lo que permite contextos largos con poca memoria adicional.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para los pesos; el autor entrenó con 8×H100, pero la inferencia no requiere hardware de datacenter.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.) con margen amplio.
-- Opciones de despliegue: transformers (requiere `transformers>=5.23` y `trust_remote_code=True`, ya que el código de modelado se distribuye con los pesos). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con pesos en float32 (repo de 0,7 GB) cabe en cualquier GPU con 2 GB o mas; en bfloat16 el peso ronda los 0,33 GB, por lo que la VRAM vendra dominada por la cache KV de contexto largo.
+- Cache KV: solo las 4 capas globales mantienen cache completo; las locales guardan 255 tokens de claves/valores y un estado de convolucion de 3 tokens, lo que reduce drasticamente el coste de contexto largo frente a un transformer denso equivalente.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; para lotes grandes o contexto de 128K conviene una A100 o H100.
+- Despliegue: transformers >= 5.23 con `trust_remote_code=True` (el codigo de modelado viaja con los pesos). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Quark-150M-128K-Zero | 165,3M | 131.072 | Apache 2.0 | Hugging Face |
-| Quark-150M-128K-Base | 165,3M (misma familia) | 131.072 | no disponible | Hugging Face |
-| Quark-150M-32K-Base | 165,3M (misma familia) | 32.768 | no disponible | Hugging Face |
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia de categoria, el propio autor publica la familia Quark-150M:
 
-No se dispone de datos de benchmarks comparables con modelos de otras familias en la información proporcionada, por lo que no es posible establecer una comparación de rendimiento con alternativas externas.
+| Modelo | Tipo | Contexto | Notas |
+|---|---|---|---|
+| Quark-150M-32K-Raw | Pre-anneal | 4K | Checkpoint al final de la fase de learning rate constante (~472B tokens) |
+| Quark-150M-32K-Base | Base | 32K | Tras el anneal de 32K (~500B tokens) |
+| Quark-150M-128K-Base | Base | 128K | Extendido a 128K (+10B tokens) |
+| Quark-150M-128K-Zero | RL (GRPO) | 128K | Este modelo, sin SFT |
+| Quark-150M-1M-Base | Base | 1M | Extendido a 1M (~0,75B tokens) |
+| Quark-150M-1M-SFT | SFT | 1M | Chat, pensamiento privado y herramientas |
+| Quark-150M-1M-RL | RL (GRPO) | 1M | SFT tras RL, entrenamiento en curso |
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: el autor indica explícitamente que no es un producto y que no ha sido evaluado para uso en producción.
-- Seguridad no evaluada: el único entrenamiento de seguridad es un pequeño conjunto de tareas de rechazo durante el RL; puede producir texto sesgado o dañino.
-- Errores factuales y de razonamiento: como cualquier modelo pequeño, comete errores y puede alucinar; no debe usarse para decisiones que afecten a personas.
-- Solo inglés: la model card declara únicamente el idioma inglés.
-- Sin SFT: la ausencia de etapa supervisada puede traducirse en un seguimiento de instrucciones menos pulido que el de modelos con SFT.
-- Precisión limitada: la tasa de respuestas correctas en la suite interna terminó en 36,4%, lo que refleja una capacidad de razonamiento todavía baja.
-- Requiere `trust_remote_code=True` y `transformers>=5.23`, lo que implica ejecutar código personalizado del repositorio.
-- Licencia Apache 2.0: permite uso comercial, pero el autor desaconseja desplegarlo sin evaluación y salvaguardas propias.
+- Artefacto de investigacion: el autor declara explicitamente que no es un producto y que no ha sido evaluado para uso en produccion.
+- Seguridad no evaluada: su unico entrenamiento de seguridad es un conjunto reducido de tareas de refusal durante RL.
+- Errores factuales y de razonamiento: como cualquier modelo pequeno, alucina y puede producir texto sesgado o danino.
+- Solo ingles: no soporta otros idiomas de forma fiable.
+- No usar para decisiones que afecten a personas ni desplegar sin evaluacion y salvaguardas propias.
+- Rendimiento limitado: en su suite interna solo alcanza un 36,4% de respuestas correctas al final del entrenamiento.
+- Requiere `trust_remote_code=True`: el codigo de modelado se ejecuta desde el repo, lo que implica revisarlo antes de usar en entornos sensibles.
+- Entrenamiento detenido antes de agotar presupuesto: las puntuaciones seguian mejorando, por lo que el modelo no esta en su punto optimo.
+- Sin datos de benchmarks estandar ni de latencia/throughput.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/empero-ai/Quark-150M-128K-Zero
+- Modelo en Hugging Face: https://huggingface.co/empero-ai/Quark-150M-128K-Zero
 - Modelo base: https://huggingface.co/empero-ai/Quark-150M-128K-Base
+- Perfil del autor: https://huggingface.co/empero-ai
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

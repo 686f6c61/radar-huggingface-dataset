@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen2.5-VL-7B-R1-Distillation-GGUF",
+  "slug": "mradermacher-qwen2-5-vl-7b-r1-distillation-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen2.5-VL-7B-R1-Distillation-GGUF",
+  "created_at": "2025-04-11T20:55:17.000Z",
+  "updated_at": "2026-12-08T06:29:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:di-zhang-fdu/Qwen2.5-VL-7B-R1-Distillation",
+    "base_model:quantized:di-zhang-fdu/Qwen2.5-VL-7B-R1-Distillation",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 242,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 68146889984,
+  "storage_human": "68.1 GB",
+  "context_length": 128000,
+  "base_model": "di-zhang-fdu/Qwen2.5-VL-7B-R1-Distillation",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

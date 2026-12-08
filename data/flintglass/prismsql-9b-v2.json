@@ -5,7 +5,7 @@
   "author": "flintglass",
   "url": "https://huggingface.co/flintglass/PrismSQL-9B-v2",
   "created_at": "2026-12-05T02:45:00.000Z",
-  "updated_at": "2026-12-05T02:47:49.000Z",
+  "updated_at": "2026-12-07T17:51:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,89 +2,99 @@
 
 ## Resumen
 
-Ocean Blue Blue-5 GGUF es la versión cuantizada a 4 bits (Q4_K_M) del modelo Ocean Blue Blue-5, publicado por el usuario cipherxsnier en Hugging Face. Se trata de un modelo de 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) que desciende de la familia Qwen2.5-7B-Instruct, según declara el propio autor en la model card, a través de una línea evolutiva interna denominada Blue-3, Blue-4 y Blue-5. El repositorio contiene únicamente los pesos en formato GGUF, pensados para su uso con llama.cpp y ejecución en CPU.
+Ocean Blue Blue-5 GGUF es la versión cuantizada a 4 bits (Q4_K_M) del modelo cipherxsnier/ocean-blue-blue5, un derivado de la familia Qwen2.5-7B-Instruct desarrollado por el usuario cipherxsnier. El modelo sigue una línea evolutiva declarada por el autor (Blue-3, Blue-4, Blue-5) y está empaquetado en formato GGUF para su uso con llama.cpp, principalmente en CPU o en GPU con requisitos de memoria reducidos. Con 7.615.616.512 parámetros en precisión completa, se trata de un transformer denso de escala 7B.
 
-La relevancia de esta ficha radica en que el modelo se presenta como el "campeón" de la línea de 7B a partir del 23 de noviembre de 2026, con puntuaciones declaradas de HumanEval del 68,9 % y un benchmark de razonamiento del 54,7 % en precisión completa. El autor advierte de que la versión de 4 bits puede obtener resultados ligeramente inferiores. La licencia es Apache-2.0, heredada del modelo base.
+La relevancia del modelo reside en su licencia Apache-2.0, heredada de Qwen2.5, que permite uso comercial sin restricciones adicionales, y en su empaquetado GGUF que facilita el despliegue en hardware de consumo. El autor declara puntuaciones en su propio harness de evaluación (HumanEval 68,9% y un benchmark de razonamiento de 54,7% en precisión completa, con posibles bajadas en la versión de 4 bits), aunque no se han publicado resultados verificables de forma independiente.
 
-No obstante, la información disponible es muy limitada: no se publican detalles sobre la composición del dataset de entrenamiento, la longitud de contexto, los métodos de alineación (RLHF/DPO) ni resultados de benchmarks comparativos oficiales. Esta ficha refleja exclusivamente lo declarado por el autor y los metadatos del repositorio, marcando como "no disponible" todo aquello que no se ha podido verificar.
+La información disponible sobre el modelo es limitada: no hay detalles sobre el proceso de entrenamiento, la composición del dataset ni las innovaciones técnicas introducidas respecto a Qwen2.5-7B-Instruct. La model card incluye además enlaces promocionales a servicios de verificación de pago ajenos al modelo en sí, que no deben interpretarse como parte de las capacidades técnicas del mismo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (linaje Qwen2.5-7B-Instruct, segun el autor) |
-| Parametros totales | 7.615.616.512 (aproximadamente 7,6 B) |
+| Arquitectura | Transformer denso (linaje Qwen2.5-7B-Instruct) |
+| Parametros totales | 7.615.616.512 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (4 bits); el repositorio contiene solo esta variante |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | Q4_K_M (GGUF de 4 bits) |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que Blue-5 es un modelo de la línea Qwen2.5-7B-Instruct, lo que implica una arquitectura transformer decoder-only con atención completa y las innovaciones propias de Qwen2.5 (RoPE, SwiGLU, RMSNorm, atención con GQA en las variantes que la incorporan). Sin embargo, el autor no detalla la configuración exacta de capas, cabezas de atención ni dimensiones ocultas, por lo que estos datos deben considerarse no disponibles.
+El modelo es un transformer denso de 7B parámetros derivado de Qwen2.5-7B-Instruct, según declara el autor en la model card. La arquitectura subyacente corresponde por tanto a la de Qwen2.5-7B-Instruct, que emplea atención con RoPE, normalización RMSNorm y SwiGLU en las capas feed-forward. No se dispone de información sobre modificaciones arquitectónicas introducidas en la línea Blue-3, Blue-4 o Blue-5.
 
-Tampoco se especifica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. La única información técnica concreta es la puntuación declarada en el arnés de evaluación propio del autor (HumanEval 68,9 % y benchmark de razonamiento 54,7 % en precisión completa) y la advertencia de que la cuantización a 4 bits puede degradar ligeramente estos resultados. No se documenta ninguna innovación técnica adicional como decodificación especulativa o atención lineal.
+No hay datos publicados sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado adicional sobre el modelo base. El autor menciona que Blue-5 fue "el campeón de la línea 7B desde el 23 de noviembre de 2026", pero no se aporta evidencia verificable de ello. La versión GGUF se ha generado mediante cuantización Q4_K_M para su uso con llama.cpp.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a tareas de código según las etiquetas del repositorio ("code", "conversational").
-- Generación y asistencia en programación: el autor reporta un 68,9 % en HumanEval, lo que sugiere competencia en tareas de completado de código.
-- Razonamiento: puntuación declarada de 54,7 % en el benchmark de razonamiento propio del autor.
-- Soporte de tool calling / function calling: no disponible (no se documenta).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta).
-- Capacidades multilingües: limitadas al inglés según el campo `language: [en]`.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto conversacional en inglés.
+- Generación de código, con una puntuación declarada de HumanEval del 68,9% en precisión completa.
+- Razonamiento, con una puntuación declarada de 54,7% en el harness del autor en precisión completa.
+- Soporte de conversación multi-turno (etiqueta "conversational").
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Asistente de código en local: al estar en formato GGUF Q4_K_M (4,7 GB), puede ejecutarse con llama.cpp en equipos sin GPU dedicada, sirviendo como autocompletado o generador de funciones en inglés para desarrolladores que priorizan privacidad y coste cero.
-- Revisión de código en CPU: integrable en scripts de pre-commit o CI ligeros donde no haya GPU, aprovechando su competencia declarada en HumanEval para detectar errores sintácticos o proponer refactorizaciones.
-- Chatbot de soporte técnico en inglés: su naturaleza conversacional y su tamaño de 7,6 B permiten desplegarlo en servidores modestos para responder consultas multi-turno, siempre que el contexto requerido no supere el límite no documentado del modelo.
-- Generación de documentación técnica: puede redactar docstrings, README y comentarios de código en inglés a partir de fragmentos fuente, tarea alineada con sus etiquetas de código.
-- Prototipado rápido en entornos educativos: su licencia Apache-2.0 y su formato GGUF facilitan su uso en aulas o laboratorios con hardware consumer para enseñar fundamentos de LLM sin depender de APIs externas.
-- Experimentación con cuantización: útil como caso de estudio para comparar el rendimiento de un modelo de 7B en Q4_K_M frente a su versión de precisión completa, dado que el autor publica ambas referencias.
+- Generación de código en entornos con CPU: el modelo puede ejecutarse con llama.cpp en formato GGUF Q4_K_M, lo que permite asistencia de código en máquinas sin GPU dedicada, con un rendimiento declarado de HumanEval del 68,9% en precisión completa.
+- Asistente conversacional local: su naturaleza conversacional y su licencia Apache-2.0 permiten integrarlo en aplicaciones de chat autoalojadas para usuarios angloparlantes.
+- Prototipado rápido de aplicaciones de IA: el tamaño de 4,7 GB del repositorio y el formato GGUF facilitan el despliegue en portátiles y estaciones de trabajo sin infraestructura de servidor.
+- Educación e investigación: sirve como modelo de referencia para experimentos con cuantización de 4 bits y comparación de rendimiento frente al modelo base en precisión completa.
+- Filtrado y generación de documentación técnica en inglés: el modelo puede redactar y resumir textos técnicos, aunque sin garantías de precisión factual.
+- Integración en pipelines de CI/CD para revisión de código: siempre que se valide su comportamiento en el dominio concreto, dado que no hay datos de benchmarks independientes.
+- Evaluación de la línea Blue: útil para investigadores que quieran reproducir las puntuaciones declaradas por el autor y contrastarlas con Qwen2.5-7B-Instruct.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado (precision completa, segun el autor) | Notas |
-|---|---|---|
-| HumanEval | 68,9 % | La version Q4_K_M puede ser ligeramente inferior |
-| Benchmark de razonamiento (sin especificar) | 54,7 % | Arnés propio del autor, no estandarizado |
+Los únicos datos disponibles son los declarados por el autor en su propio harness, en precisión completa:
 
-No se han publicado resultados de benchmarks adicionales (MMLU, GSM8K, etc.) ni comparativas oficiales en la informacion disponible. Las cifras anteriores proceden exclusivamente de la model card del autor y no han sido verificadas de forma independiente.
+| Benchmark | Resultado (precisión completa) | Notas |
+|---|---|---|
+| HumanEval | 68,9% | Declarado por el autor; la versión Q4_K_M puede puntuar algo más bajo |
+| Reasoning bench (harness del autor) | 54,7% | Benchmark no especificado ni verificable |
+
+No se han publicado resultados de benchmarks independientes ni comparaciones verificables en la información disponible. No se debe asumir que estos números se reproducen en la versión GGUF Q4_K_M.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa 4,7 GB, por lo que requiere aproximadamente 5-6 GB de memoria (RAM o VRAM) para cargarse, más overhead de contexto.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070) puede ejecutarlo; en A100 o H100 se puede desplegar con holgura y mayor throughput.
-- Cabe en GPU consumer: sí, en modelos con 8 GB o más de VRAM; también puede ejecutarse íntegramente en CPU gracias al formato GGUF.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama (importando el GGUF), y servidores compatibles con la API de endpoints indicada en los tags. vLLM y TGI no soportan GGUF de forma nativa sin conversión.
-- Latencia y throughput estimados: no disponible (no se publican mediciones).
+- VRAM estimada para inferencia: aproximadamente 4,5-5 GB en Q4_K_M (archivo de 4,7 GB), más overhead de contexto.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más de VRAM; también puede ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa sin conversión.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ocean Blue Blue-5 GGUF (este) | 7,6 B | no disponible | Apache-2.0 | GGUF Q4_K_M | HumanEval 68,9 % declarado por el autor |
-| Qwen2.5-7B-Instruct | 7,6 B | 32.768 tokens (segun documentacion publica de Qwen) | Apache-2.0 | safetensors, GGUF | Modelo base del linaje declarado; benchmarks publicos verificables |
-| Mistral-7B-Instruct | 7,2 B | 32.768 tokens | Apache-2.0 | safetensors, GGUF | Alternativa de tamano similar con amplio ecosistema |
-| Llama-3.1-8B-Instruct | 8,0 B | 131.072 tokens | Llama 3.1 Community License | safetensors, GGUF | Mayor contexto, licencia con restricciones |
+| Ocean Blue Blue-5 GGUF (Q4_K_M) | 7,6B | no disponible | Apache-2.0 | GGUF | Derivado de Qwen2.5-7B-Instruct; benchmarks solo declarados por el autor |
+| Qwen2.5-7B-Instruct | 7,6B | 32.768 tokens (modelo base) | Apache-2.0 | safetensors, GGUF | Modelo de referencia con benchmarks publicados y verificables |
+| Llama 3.1 8B Instruct | 8B | 128.000 tokens | Llama 3.1 Community License | safetensors, GGUF | Alternativa con contexto largo y amplia adopción |
+| Mistral 7B Instruct v0.3 | 7,2B | 32.768 tokens | Apache-2.0 | safetensors, GGUF | Alternativa Apache-2.0 con buen rendimiento en código |
 
-La comparativa con Qwen2.5-7B-Instruct es la más directa, pues el autor declara ese linaje; sin embargo, no se dispone de datos que permitan verificar si Blue-5 mejora o degrada el rendimiento del base. El contexto de los modelos alternativos se cita según su documentación pública, no según la información proporcionada para este modelo.
+La comparación con Qwen2.5-7B-Instruct es la más directa, ya que Ocean Blue Blue-5 deriva de él. No hay datos que permitan afirmar que Blue-5 supere a su modelo base de forma verificable.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al derivar de Qwen2.5, puede heredar sesgos de los datos de entrenamiento originales, no evaluados aquí.
-- Riesgo de alucinación: no cuantificado; como todo LLM de 7B, es propenso a generar información plausible pero falsa, especialmente en dominios especializados.
-- Limitaciones de contexto e idioma: solo se declara soporte de inglés; la longitud de contexto no está documentada, lo que impide garantizar conversaciones largas o análisis de repositorios extensos.
-- Restricciones de licencia: Apache-2.0 permite uso comercial sin restricciones adicionales, pero el autor no aporta garantías sobre la procedencia de los datos de entrenamiento del modelo base.
-- Caveats para producción: la cuantización Q4_K_M puede degradar la precisión frente a los valores declarados; el modelo tiene 0 likes y 316 descargas, sin validación independiente de la comunidad; el repositorio se creó y actualizó el mismo día (2 de diciembre de 2026), lo que sugiere falta de mantenimiento posterior.
-- Advertencia sobre los benchmarks: las cifras de HumanEval y razonamiento provienen de un arnés propio no estandarizado y no han sido replicadas por terceros.
+- Solo soporta inglés según la model card; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- No hay información sobre la longitud de contexto soportada; se desconoce si se ha modificado respecto al modelo base.
+- Los benchmarks declarados por el autor no son verificables de forma independiente y proceden de un harness propio no especificado.
+- La cuantización Q4_K_M introduce pérdida de precisión respecto al modelo en precisión completa; el autor advierte de que las puntuaciones pueden ser inferiores.
+- Riesgo de alucinación inherente a los modelos de 7B, especialmente en tareas de razonamiento factual y código en dominios poco representados.
+- No se dispone de información sobre sesgos conocidos, dataset de entrenamiento ni proceso de alineación.
+- La model card incluye enlaces promocionales a servicios de pago (verificación y pilotos) que no forman parte del modelo; deben ignorarse en la evaluación técnica.
+- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales, pero el usuario debe verificar el cumplimiento de las licencias de las dependencias (llama.cpp) y de los datos de entrenamiento del modelo base.
+- Al ser un modelo derivado de Qwen2.5, hereda las limitaciones y sesgos conocidos de ese modelo base, documentados en su model card original.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/cipherxsnier/ocean-blue-blue5-gguf
+- Modelo GGUF en Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-blue5-gguf
 - Modelo base: https://huggingface.co/cipherxsnier/ocean-blue-blue5
-- Linaje de pesos declarado por el autor: https://aioceanblue.com/weights/
+- Linaje declarado por el autor: https://aioceanblue.com/weights/
+- Qwen2.5-7B-Instruct (modelo de referencia): https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- llama.cpp: https://github.com/ggml-org/llama.cpp

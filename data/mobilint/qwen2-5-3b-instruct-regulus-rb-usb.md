@@ -2,96 +2,89 @@
 
 ## Resumen
 
-Este repositorio contiene una version del modelo Qwen2.5-3B-Instruct compilada y optimizada por Mobilint para su hardware de aceleracion tipo NPU. No se trata de un modelo entrenado desde cero ni de un ajuste fino: es un artefacto de despliegue derivado de `Qwen/Qwen2.5-3B-Instruct`, marcado en la model card como `base_model_relation: quantized`, y empaquetado para ejecutarse dentro del stack de aceleracion propietario de Mobilint. La libreria declarada es `mobilint`, no `transformers`, y el repositorio incluye `custom_code`, lo que indica que la carga del modelo depende de codigo especifico del fabricante.
+Este repositorio contiene una versión compilada y optimizada de Qwen2.5-3B-Instruct para su despliegue sobre la NPU de Mobilint, publicada por la empresa surcoreana Mobilint bajo el identificador `mobilint/Qwen2.5-3B-Instruct-regulus-rb-usb`. No se trata de un modelo entrenado desde cero, sino de una conversión del modelo instructivo de Qwen (Alibaba) al stack de aceleración propietario de Mobilint, empaquetada para ejecutarse exclusivamente dentro de ese entorno hardware-software.
 
-El problema que resuelve es la ejecucion eficiente de un modelo conversacional de la familia Qwen2.5 en hardware de inferencia dedicado, evitando el uso de GPU convencional. Es relevante para equipos que ya trabajan con aceleradores Mobilint y necesitan un modelo de texto con licencia de investigacion para prototipos y despliegues controlados, no para quien busca un modelo generico ejecutable en vLLM, llama.cpp u Ollama.
+El modelo base, Qwen2.5-3B-Instruct, es un transformer decoder-only de aproximadamente 3.000 millones de parámetros con una ventana de contexto de 32.768 tokens, entrenado para seguir instrucciones y mantener conversaciones multi-turno. La versión de Mobilint conserva la semántica del modelo original pero cambia el formato de pesos y el runtime: requiere la librería `mobilint` (etiquetada como `mobilint-qwen2` y con `custom_code`), por lo que no es cargable con transformers estándar ni con llama.cpp.
 
-El dato de parametros merece atencion: el repositorio declara 311.164.928 parametros en los tensores safetensors, muy por debajo de los aproximadamente 3.000 millones que implica el nombre y el modelo base. Esto es coherente con un artefacto cuantizado y reempaquetado (posiblemente con pesos en precision reducida o con una estructura de tensor distinta), pero la informacion disponible no detalla el esquema exacto. El tamano total del repositorio es de 6,0 GB, y el unico idioma declarado es el ingles.
+La relevancia de esta ficha es acotada: es un artefacto de despliegue para hardware específico, con 42 descargas y sin métricas publicadas. Resulta útil para quien ya opera una NPU Regulus de Mobilint y quiere ejecutar un modelo conversacional de 3B en local; para el resto de usuarios, la referencia práctica es el modelo original de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (artefacto compilado sobre la base Qwen2.5-3B-Instruct para NPU de Mobilint) |
-| Parametros totales | 311.164.928 segun los tensores safetensors del repositorio; el modelo base es de 3B |
-| Parametros activos | no aplica (no se declara arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card indica `base_model_relation: quantized`) |
-| Idiomas soportados | en (ingles) |
-| Licencia | other, con `license_name: qwen-research` y enlace a la licencia de Qwen |
-| Formato de pesos | safetensors, con `custom_code` y libreria `mobilint` |
+| Arquitectura | Transformer decoder-only (Qwen2), compilado para NPU Mobilint; pesos en formato propietario del stack `mobilint` |
+| Parametros totales | 311.164.928 (según safetensors del repo); el modelo base Qwen2.5-3B-Instruct declara ~3.000 millones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el base Qwen2.5-3B-Instruct soporta 32.768 tokens) |
+| Tipos de cuantizacion | no disponible; el repo se marca como `base_model:quantized` y ocupa 6,0 GB, pero no se detalla el esquema (INT8/INT4/etc.) |
+| Idiomas soportados | en (inglés) según la model card; el base Qwen2.5 es multilingüe |
+| Licencia | `other` / `qwen-research` (enlace a la licencia de Qwen2.5-3B-Instruct) |
+| Formato de pesos | safetensors con `custom_code` y librería `mobilint`; no compatible con GGUF ni con transformers estándar |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada en este repositorio sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF, DPO u otras) del modelo base. Lo unico verificable es la relacion declarada con `Qwen/Qwen2.5-3B-Instruct`: el repositorio se etiqueta como `base_model_relation: quantized`, de modo que se trata de una transformacion del modelo original, no de un entrenamiento nuevo. Cualquier detalle sobre atencion, numero de capas o mecanismos de decodificacion debe consultarse en la documentacion oficial del modelo base, que no forma parte de la informacion proporcionada.
+El modelo subyacente es Qwen2.5-3B-Instruct: un transformer decoder-only con atención causal estándar, RoPE, normalización RMSNorm y capas MLP con activación SwiGLU, entrenado por Alibaba Qwen sobre un corpus multilingüe de varios billones de tokens y posteriormente alineado mediante instrucción y preferencias (SFT y optimización de preferencias). La model card de este repositorio no aporta detalles sobre el dataset ni sobre el proceso de alineamiento, y no se han publicado cifras de tokens de entrenamiento en la información disponible.
 
-La innovacion tecnica de esta publicacion no esta en el modelo en si, sino en el proceso de compilacion y empaquetado para el stack de aceleracion de Mobilint. El repositorio usa codigo personalizado (`custom_code`) y una libreria propia (`mobilint`), lo que implica que los pesos no siguen el flujo estandar de carga de `transformers` y estan pensados para un runtime especifico del fabricante. No se especifican en la informacion disponible las tecnicas de cuantizacion aplicadas, el nivel de precision resultante ni si se emplean kernels fusionados, decodificacion especulativa u otras optimizaciones de inferencia.
+La contribución de Mobilint no es de entrenamiento sino de compilación: el modelo se convierte al formato y grafo que consume su stack de aceleración (librería `mobilint`, variante `mobilint-qwen2`), con kernels optimizados para su NPU y un empaquetado orientado a despliegue en dispositivo. No se documentan innovaciones de decodificación (especulativa, atención lineal, etc.) ni cambios arquitectónicos respecto al original; la diferencia es de backend de ejecución, no de cómputo matemático.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base Qwen2.5-3B-Instruct, que esta afinado para instrucciones.
-- Razonamiento y respuesta a instrucciones en formato de dialogo multi-turno.
-- Generacion de codigo y resolucion de tareas de matematicas basicas o intermedias, en la medida en que lo permite un modelo de 3B de parametros (no se aportan benchmarks que lo cuantifiquen).
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: el repositorio solo declara el ingles; no se confirma soporte de otros idiomas en este artefacto.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; el pipeline declarado es unicamente `text-generation`.
-- Ejecucion en hardware NPU de Mobilint, que es la capacidad diferencial frente al modelo base.
+- Generación de texto conversacional y seguimiento de instrucciones, heredadas de Qwen2.5-3B-Instruct.
+- Razonamiento básico de varios pasos y resolución de problemas matemáticos sencillos, limitado por el tamaño de 3B.
+- Generación y explicación de código en lenguajes habituales (Python, JavaScript, etc.), con calidad propia de un modelo de 3B.
+- Soporte de conversaciones multi-turno con rol de sistema, usuario y asistente.
+- Capacidad multilingüe heredada del base (Qwen2.5 cubre decenas de idiomas), aunque la model card de este repo solo declara inglés.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia de asistente conversacional en appliance local: el modelo puede desplegarse sobre un acelerador Mobilint en un equipo on-premise para responder consultas en ingles sin depender de servicios en la nube, siempre que se use el runtime propietario del fabricante.
-- Prototipado de productos de texto en hardware dedicado: equipos que evaluan aceleradores Mobilint pueden usar este artefacto como modelo de referencia para medir latencia, consumo y comportamiento en su plataforma antes de decidir un despliegue mayor.
-- Clasificacion y resumen de textos internos en ingles: con un modelo de 3B es viable procesar lotes de documentos, generar resumenes y extraer campos, si el throughput del NPU cubre el volumen requerido.
-- Generacion de respuestas en herramientas de soporte con conocimiento acotado: integrado en un sistema que aporte contexto recuperado (RAG), el modelo puede redactar respuestas a partir de fragmentos documentales en ingles.
-- Asistencia a desarrolladores en tareas de autocompletado y explicacion de fragmentos de codigo, dentro de un IDE o una herramienta interna que invoque el modelo en el NPU local.
-- Educacion y demostraciones tecnicas: sirve para mostrar en entornos academicos o ferias como se ejecuta un modelo Qwen2.5 cuantizado en hardware no GPU, con la limitacion de que requiere el stack de Mobilint.
-- Filtrado y preprocesado de texto en pipelines de datos: tareas de normalizacion, etiquetado ligero o deteccion de contenido inapropiado en ingles, ejecutadas en el propio acelerador para liberar GPU.
-- Investigacion sobre cuantizacion y portabilidad: comparar la salida de este artefacto con la del modelo base en BF16 permite estudiar la perdida de calidad introducida por el proceso de compilacion y cuantizacion, aunque el repositorio no publica esa evaluacion.
+- Asistente conversacional en dispositivo con NPU Mobilint: el modelo se ejecuta localmente sobre hardware Regulus, sin depender de la nube, adecuado para entornos con requisitos de privacidad o conectividad intermitente.
+- Clasificación y resumen de textos en inglés: con 3B de parámetros y contexto amplio heredado del base, puede resumir documentos y extraer campos estructurados en lotes.
+- Generación de código asistida en el IDE: autocompletado y explicación de fragmentos en un modelo pequeño que cabe en un acelerador de baja potencia.
+- Chatbot de soporte interno para documentación técnica: respuestas multi-turno sobre manuales y FAQs, con despliegue en la propia infraestructura del cliente.
+- Prototipado rápido de aplicaciones de IA generativa sobre el stack Mobilint: permite validar pipelines conversacionales antes de escalar a modelos mayores del mismo fabricante.
+- Traducción y reformulación de textos: útil para normalizar contenido en inglés dentro de flujos editoriales o de atención al cliente.
+- Filtrado y moderación de contenido: clasificación de mensajes y generación de respuestas controladas en un modelo pequeño y de baja latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de latencia o throughput, y la busqueda web asociada no devolvio documentacion tecnica relevante.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de Mobilint no incluye MMLU, HumanEval, GSM8K ni métricas de latencia o throughput para este artefacto. Cualquier cifra de rendimiento del modelo base Qwen2.5-3B-Instruct debe consultarse en la model card original de Qwen, no en este repositorio.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU de Mobilint. La model card indica explicitamente que el modelo esta compilado y optimizado para el hardware de aceleracion del fabricante y que debe usarse dentro de ese entorno.
-- VRAM en GPU: no aplica en el escenario previsto; el modelo no se distribuye para ejecucion en GPU convencional. El repositorio ocupa 6,0 GB, pero ese dato corresponde al artefacto empaquetado, no a un requisito de memoria de GPU.
-- GPU recomendadas: no disponible. No se documenta soporte para A100, H100, RTX 4090 ni ninguna otra GPU.
-- Compatibilidad con GPU de consumo: no disponible. La presencia de `custom_code` y de la libreria `mobilint` impide asumir que el modelo cargue en un runtime estandar.
-- Opciones de despliegue: exclusivamente el stack de aceleracion de Mobilint, segun la model card. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. No se publican cifras de tokens por segundo, tiempo hasta el primer token ni consumo energetico.
-- Almacenamiento: se necesita espacio para 6,0 GB de repositorio, mas el espacio adicional del runtime y de los ficheros temporales del proceso de compilacion o carga.
+- Hardware objetivo: NPU de Mobilint (plataforma Regulus), con el stack de aceleración propietario; no está pensado para GPU convencional.
+- VRAM estimada: no disponible; el repo ocupa 6,0 GB en disco, lo que da una cota superior del espacio de pesos empaquetados.
+- GPU recomendadas: no aplica; el artefacto requiere la NPU y la librería `mobilint`, no CUDA.
+- Compatibilidad con GPU de consumo (RTX 4090, etc.): no, salvo que se use el modelo base Qwen2.5-3B-Instruct en su lugar.
+- Opciones de despliegue: exclusivamente el runtime de Mobilint; no es compatible con vLLM, llama.cpp, Ollama ni TGI en su formato actual.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mobilint/Qwen2.5-3B-Instruct-regulus-rb-usb | 311.164.928 declarados en safetensors; base de 3B | no disponible | safetensors con custom_code y libreria mobilint | other (qwen-research) | Hugging Face, requiere stack Mobilint |
-| Qwen/Qwen2.5-3B-Instruct (modelo base) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | qwen-research | Hugging Face, es el origen declarado de este artefacto |
-| Alternativas de ~3B de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
+|---|---|---|---|---|
+| mobilint/Qwen2.5-3B-Instruct-regulus-rb-usb | 311.164.928 en safetensors (base ~3B) | no disponible (base: 32.768) | qwen-research | safetensors + custom_code, solo NPU Mobilint |
+| Qwen/Qwen2.5-3B-Instruct | ~3B | 32.768 | qwen-research | safetensors, transformers, GGUF vía conversión |
+| Meta Llama 3.2 3B Instruct | ~3B | 128.000 | Llama 3.2 Community License | safetensors, GGUF, vLLM, llama.cpp |
+| Microsoft Phi-3.5-mini-instruct | ~3,8B | 128.000 | MIT | safetensors, GGUF, ONNX |
 
-No se dispone de datos de rendimiento comparado entre este artefacto y el modelo base ni con alternativas de tamano similar, por lo que la comparativa se limita a los metadatos verificables.
+La comparación relevante es de disponibilidad: frente a los modelos originales, este artefacto sacrifica portabilidad (solo funciona en hardware Mobilint) a cambio de ejecución optimizada en NPU. En parámetros y contexto hereda las características de Qwen2.5-3B-Instruct; en licencia, mantiene la restrictiva `qwen-research` del base.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: el modelo no es portable. Esta compilado para NPU de Mobilint y no puede ejecutarse en GPU convencional ni en CPU con los runtimes habituales.
-- Dependencia de software: la etiqueta `custom_code` y la libreria `mobilint` implican que la carga y la inferencia requieren codigo propietario cuyo mantenimiento depende del fabricante.
-- Discrepancia en el recuento de parametros: los 311.164.928 parametros declarados en safetensors no cuadran con los 3B del modelo base. Conviene verificar el esquema de cuantizacion y el mapeo de tensores antes de asumir el comportamiento del modelo original.
-- Licencia restrictiva: la licencia es `other` con nombre `qwen-research`. Es una licencia de investigacion, por lo que el uso comercial esta sujeto a las condiciones del titular de Qwen y debe revisarse antes de cualquier despliegue productivo.
-- Idioma: solo se declara ingles. El rendimiento en castellano u otros idiomas no esta garantizado ni documentado en este repositorio.
-- Contexto: se desconoce la longitud de contexto soportada por el artefacto compilado; podria diferir de la del modelo base y afectar a tareas de documento largo.
-- Riesgo de alucinacion: al derivar de un modelo de 3B de parametros, la tasa de errores factuales y de invencion de datos es inherentemente alta en tareas de conocimiento abierto. No hay evaluaciones publicadas que la cuantifiquen.
-- Sesgos: no se documenta ninguna evaluacion de sesgos, toxicidad o equidad en la informacion disponible.
-- Ausencia de benchmarks: no hay datos publicos de calidad tras la cuantizacion, por lo que no puede estimarse la degradacion respecto al modelo base.
-- Adopcion nula en el momento de la consulta: cero descargas y cero likes en Hugging Face, lo que reduce la probabilidad de encontrar soporte de la comunidad o incidencias resueltas.
-- Naturaleza del artefacto: no es un modelo nuevo ni un ajuste fino; presentarlo como tal en documentacion interna seria incorrecto.
+- Dependencia total del hardware y software de Mobilint: sin la NPU Regulus y la librería `mobilint`, el modelo no se puede cargar.
+- El modelo base Qwen2.5-3B-Instruct tiene un tamaño limitado y presenta alucinaciones frecuentes en tareas de conocimiento factual y razonamiento complejo.
+- La model card solo declara inglés; el rendimiento en castellano no está verificado para este artefacto.
+- Licencia `qwen-research`: restringe el uso comercial; es necesario revisar los términos del enlace de licencia de Qwen antes de desplegar en producción.
+- Sin benchmarks publicados ni métricas de latencia: no hay evidencia de rendimiento específica para esta compilación.
+- El número de parámetros en safetensors (311 M) no coincide con el tamaño nominal del base (~3B), lo que sugiere un empaquetado o cuantización parcial no documentada; conviene validar la integridad del artefacto antes de usarlo.
+- Repositorio con 42 descargas y 0 likes: comunidad y soporte muy limitados, con riesgo de falta de mantenimiento.
+- No se documentan salvaguardas adicionales de seguridad más allá de las del modelo base.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mobilint/Qwen2.5-3B-Instruct-regulus-rb-usb
+- Repositorio Hugging Face: https://huggingface.co/mobilint/Qwen2.5-3B-Instruct-regulus-rb-usb
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
-- Sitio del fabricante: https://mobilint.com
-- Repositorio de modelos de Mobilint en GitHub: https://github.com/mobilint/mblt-model-zoo
-- Paper, blog o demo adicionales: no disponible en la informacion proporcionada.
+- Web de Mobilint: https://mobilint.com
+- Organización Mobilint en Hugging Face: https://huggingface.co/mobilint

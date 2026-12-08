@@ -49,31 +49,5 @@
   "renamed_to": "rishanthrajendhran/IdeaLens-NoParaphrase",
   "renamed_at": "2026-11-11T07:19:54.612Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "rishanthrajendhran (Rishanth Rajendhran) - Hugging Face",
-      "url": "https://huggingface.co/rishanthrajendhran",
-      "snippet": "NLP, LLM, Prompting, Multimodality, RLHF, Local Explainability AI & ML interests NLP, LLM, Prompting, Multimodality, RLHF, Local Explainability"
-    },
-    {
-      "title": "rishanthrajendhran (Rishanth Rajendhran) - Hugging Face",
-      "url": "https://huggingface.co/rishanthrajendhran/datasets",
-      "snippet": "rishanthrajendhran&#x27;s datasets2 Sort: Recently updated rishanthrajendhran/POLARIS Viewer •Updated 22 days ago•1.57k• 83"
-    },
-    {
-      "title": "nemotron-3-nano-30b-a3b Model by NVIDIA | NVIDIA NIM",
-      "url": "https://build.nvidia.com/nvidia/nemotron-3-nano-30b-a3b/modelcard",
-      "snippet": "Nemotron-3-Nano-30B-A3B is a large language model (LLM) trained from scratch by NVIDIA, and designed as a unified model for both reasoning and non-reasoning tasks."
-    },
-    {
-      "title": "RishanthRajendhran (Rishanth Rajendhran) · GitHub",
-      "url": "https://github.com/RishanthRajendhran/",
-      "snippet": "RishanthRajendhran has 44 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "Nemotron AI Models | NVIDIA Developer",
-      "url": "https://developer.nvidia.com/topics/ai/nemotron",
-      "snippet": "The technical reports outlining the steps necessary to recreate these models are also freely available. The new Nemotron 3 family provides the most efficient multimodal models, powered by hybrid Mamba‑Transformer MoE with 1M-token context, delivering top accuracy for complex, high-throughput agentic AI applications."
-    }
-  ]
+  "sources": []
 }

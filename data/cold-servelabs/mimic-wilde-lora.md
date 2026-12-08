@@ -2,113 +2,109 @@
 
 ## Resumen
 
-Mimic-Wilde es un adaptador LoRA de PEFT, no un modelo completo, construido sobre el modelo base `thinkingmachines/Inkling-2-Mini`, un transformer de mezcla de expertos (MoE) de 26,4 mil millones de parámetros totales y 5,4 mil millones activos, con una estructura de bucle triple. Lo desarrolla Cold-Serve Labs, un laboratorio independiente de una sola persona, y su propósito es transferir el estilo epigramático y conversacional de Oscar Wilde al modelo base sin necesidad de un system prompt explícito. Forma parte de la familia Mimic de ajuste fino para escritura creativa, siendo la tercera oleada tras Mimic-Human y Mimic-Twain.
+Mimic-Wilde-LoRA es un adaptador PEFT (LoRA) desarrollado por Cold-Serve Labs, un laboratorio independiente de una sola persona, que se aplica sobre el modelo base `thinkingmachines/Inkling-2-Mini` para transferirle el estilo epigramático y la voz literaria de Oscar Wilde. Forma parte de la familia Mimic de adaptadores de escritura creativa, siendo la "Wave 3" junto a Mimic-Human y Mimic-Twain. El adaptador no requiere system prompt para activar el estilo: la voz wildeana queda incorporada de forma nativa en los pesos del adaptador.
 
-El adaptador se entrenó con un corpus reducido de 230 filas de dominio público de Oscar Wilde más filas de conversación de salón, mediante un proceso de tres fases que combina SFT multi-longitud y DPO on-policy con regularización anti-bucle. El resultado es un adaptador de 1,46 GB y 432 tensores que modifica atención y MLP, dejando congelado el `lm_head` y la torre de visión. La relevancia actual radica en su enfoque metodológico: demuestra que un ajuste fino pequeño, barato y con DPO puede instalar un estilo nativo y reducir la verborrea corporativa sin degradar el conocimiento general del modelo base.
+El modelo base Inkling-2-Mini es un transformer MoE con 26,4B parámetros totales y 5,4B activos, con una arquitectura de triple bucle en las capas MoE. El adaptador LoRA modifica las capas de atención y MLP (r=32), manteniendo congelado el `lm_head` y el tower de visión. El entrenamiento se realizó en tres fases sobre un corpus de 230 filas de dominio público de Oscar Wilde más filas de conversación de salón, con un coste total de $0,00 gracias al Tinker Free Tier.
 
-La licencia es Apache 2.0 y el adaptador está pensado exclusivamente para inglés. Su publicación incluye benchmarks internos detallados, aunque no se han publicado resultados en suites estándar como MMLU o HumanEval.
+La relevancia de este adaptador radica en su enfoque metodológico: usa DPO on-policy con una pérdida anti-bucle (LN-DPO) para eliminar los bucles de repetición típicos de los fine-tunes de estilo, y documenta con transparencia sus límites (no compite en "cosplay victoriano intenso", solo en craft y voz). Es un caso de estudio útil sobre cómo evaluar adaptadores de estilo con métricas concretas de slop, bucles y validez.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE con bucle triple (3x-looped MoE) |
-| Parametros totales | 26,4 mil millones (modelo base); adaptador LoRA de 1,46 GB |
-| Parametros activos | 5,4 mil millones (modelo base) |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE con triple bucle (base: Inkling-2-Mini) |
+| Parametros totales | 812.285.952 (adaptador LoRA); base: 26,4B |
+| Parametros activos | 5,4B (modelo base MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el autor advierte que la re-cuantizacion a 4 bits destruye más del 99,8% de los deltas de expertos enrutados pequeños, por lo que no se distribuye una versión GGUF de 4 bits |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT LoRA, 432 tensores) |
+| Tipos de cuantizacion | safetensors (FP); no se distribuye GGUF del merge (ver limitaciones) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT LoRA, 432 tensores, 1,46 GB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `Inkling-2-Mini`, un modelo MoE de 26,4B parámetros totales con 5,4B activos y una arquitectura de bucle triple. El LoRA tiene rango 32 y modifica las capas de atención y MLP, manteniendo congelados el `lm_head` y la torre de visión. El entrenamiento se dividió en tres fases. La fase A consistió en un SFT multi-longitud de 36 pasos con `lr=3.5e-5`, `r=32`, `lm_head` congelado y un 35% de replay de cuatro dominios, que redujo la NLL en held-out de 2,1608 a 2,1452, aunque introdujo bucles en generación larga. La fase B aplicó un DPO on-policy anti-bucle (LN-DPO) de 24 pasos con `beta=10` sobre 70 pares, reduciendo los cortes en EQ-Bench CW v3 de 4/32 a 0/32 y los bucles de 4-gramas de 10/32 a 2/32. La fase C fue un DPO on-policy de chat de salón con replay, 14 pasos, `beta=10` y 54 pares, que eliminó por completo las listas de viñetas corporativas (0/6) con una deriva de entropía cruzada acumulada de solo +0,0025 en los cuatro dominios de replay.
+El adaptador es un LoRA con rango 32 aplicado sobre las capas de atención y MLP del modelo base Inkling-2-Mini, un MoE de 26,4B parámetros totales con 5,4B activos y una arquitectura de triple bucle en las capas MoE. El `lm_head` permanece congelado y el tower de visión queda 100% congelado, por lo que la entrada de imagen funciona sin modificaciones. El adaptador consta de 432 tensores, sin NaN/Inf, con rho = 1.000, y pesa 1,46 GB.
 
-El corpus de entrenamiento son 230 filas de Oscar Wilde de dominio público más filas de chat de salón, con retención estricta de *The Importance of Being Earnest*, *Lord Arthur Savile's Crime* y el conjunto `Wilde-40`. El adaptador se empaquetó con 432 tensores, 0 valores NaN/Inf y `rho = 1.000`. La innovación destacable es el uso de DPO on-policy con regularización anti-bucle para corregir el fallo típico del SFT en estilos literarios: la repetición y la deriva hacia formatos corporativos.
+El entrenamiento se estructuró en tres fases. La fase A fue un SFT multi-longitud de 36 pasos con lr=3.5e-5 y r=32 sobre atención y MLP, con `lm_head` congelado y un 35% de replay de cuatro dominios; redujo la NLL en held-out de 2,1608 a 2,1452, aunque aparecieron bucles en texto largo. La fase B fue un DPO on-policy anti-bucle (LN-DPO) de 24 pasos con beta=10 sobre 70 pares, que redujo los cutoffs de EQ-Bench CW v3 de 4/32 a 0/32 y los bucles de 4-gramas de 10/32 a 2/32. La fase C fue un DPO on-policy de salón-chat más replay de 14 pasos con beta=10 sobre 54 pares, que llevó las listas de viñetas corporativas a 0/6 mientras el drift de CE de replay se mantuvo en +0,0025. El corpus son 230 filas de dominio público de Oscar Wilde más filas de chat de salón, con *The Importance of Being Earnest*, *Lord Arthur Savile's Crime* y `Wilde-40` estrictamente reservados como held-out.
 
 ## Capacidades
 
-- Generación de texto creativo con estilo epigramático y conversacional de Oscar Wilde, sin necesidad de system prompt.
-- Escritura de narrativa y relatos con reducción medible de verborrea: -50,8% de slop general y -78,4% en relatos según los benchmarks del autor.
-- Conversación multi-turno de salón, con 4/4 en chat de salón no visto.
-- Transferencia de estilo (style transfer) hacia registros literarios victorianos, aunque el autor indica que no imita el "cosplay" teatral intenso.
-- Capacidad de visión heredada del modelo base, ya que la torre de visión permanece 100% congelada; el autor advierte que rinde por debajo de VLMs de frontera en detalle visual fino.
-- No se documenta soporte de tool calling, function calling ni razonamiento agéntico multi-paso.
-- Capacidades multilingües limitadas al inglés.
+- Generación de texto creativo con estilo epigramático y voz de Oscar Wilde, sin necesidad de system prompt.
+- Conversación multi-turno con tono de salón y agudeza wildeana.
+- Transferencia de estilo literario (style transfer) sobre el modelo base.
+- Capacidad de visión heredada del modelo base (tower congelado), aunque el propio autor advierte que rinde peor que VLMs frontera en detalle visual fino.
+- Razonamiento y generación de texto general heredados de Inkling-2-Mini, modulados por el adaptador.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés declarado.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generación de contenido editorial con voz literaria: el adaptador produce prosa epigramática y aforística sin system prompt, adecuado para columnas de opinión, newsletters y textos de marca que busquen un tono ingenioso y conciso.
-- Escritura creativa y relatos cortos: los benchmarks internos muestran una reducción del 78,4% de slop en relatos, lo que lo hace útil para borradores de ficción con estilo victoriano modernizado.
-- Chat de personaje histórico: permite conversaciones con la voz de Oscar Wilde en aplicaciones educativas o de entretenimiento, con 4/4 en pruebas de chat de salón no visto.
-- Reescritura y pulido de estilo: puede transformar textos planos o corporativos en prosa más incisiva, eliminando listas de viñetas y formulaciones burocráticas (0/6 en listas corporativas durante la fase C).
-- Generación de respuestas ingeniosas para redes sociales: su tono aforístico encaja en publicaciones breves y comentario social, uno de los casos demostrados en la model card.
-- Prototipado de asistentes conversacionales con personalidad definida: al no requerir system prompt, simplifica el despliegue de un asistente con voz propia en productos de chat.
-- Análisis de imagen con matiz estilístico: al conservar la torre de visión, puede describir imágenes con un registro literario, aunque con menor precisión en detalle fino que un VLM especializado.
+- Generación de contenido editorial con voz de autor: el adaptador produce prosa epigramática sin system prompt, útil para columnas de opinión, newsletters o textos de marca que requieran un tono literario y mordaz consistente.
+- Chatbots de personaje literario: permite construir un interlocutor con la voz de Wilde para experiencias educativas, museos o apps de literatura, gracias a que el estilo es nativo y no requiere ingeniería de prompts.
+- Asistencia a la escritura creativa: sugerencias de réplicas ingeniosas y aforismos para guionistas o novelistas que busquen un registro wildeano, con métricas documentadas de reducción de slop (-50,8% global, -78,4% en relatos).
+- Generación de copy publicitario con tono ingenioso: el modelo evita listas de viñetas corporativas (0/6 en la fase C), lo que lo hace adecuado para textos de marca que huyen del formato corporativo estándar.
+- Estudio de metodología de fine-tuning: sirve como referencia reproducible para investigar DPO anti-bucle y transferencia de estilo sobre MoE, dado que el autor documenta fases, hiperparámetros y métricas.
+- Prototipado de agentes conversacionales con personalidad: al no necesitar system prompt, simplifica el despliegue de asistentes con voz definida en pipelines donde el prompt de sistema es costoso o inestable.
+- Evaluación comparativa de adaptadores de estilo: útil para investigadores que quieran contrastar técnicas de LoRA sobre atención+MLP frente a ediciones solo de `lm_head` (como Mimic-Human).
 
 ## Benchmarks y rendimiento
 
-Los datos provienen exclusivamente de la model card del autor y son evaluaciones internas, no suites estándar de la industria.
-
 | Benchmark | Resultado |
 |---|---|
-| Wilde-40, craft | 19/20 frente a Base Mini zero-prompt |
-| Wilde-40, voz Wilde | 20/20 frente a Base Mini zero-prompt |
+| Wilde-40 (craft) | 19/20 frente a Base Mini zero-prompt |
+| Wilde-40 (voz Wilde) | 20/20 frente a Base Mini zero-prompt |
 | Chat de salón no visto | 4/4 |
-| Reducción de slop general | -50,8% |
+| Reducción de slop global | -50,8% |
 | Reducción de slop en relatos | -78,4% |
-| EQ-Bench CW v3, validez | 100% |
-| EQ-Bench CW v3, cortes | 0/32 |
-| EQ-Bench CW v3, bucles de 6-gramas | 5/32 |
-| Fakespot human pass no visto | 81,2% |
-| Prueba de estrés de 2.000 palabras, cortes | 0/8 |
-| Comparativa contra Base Mini con system prompt de Wilde, craft global | 7/12 a favor de Mimic-Wilde, con -44% de slop |
-| Comparativa contra Base Mini con system prompt de Wilde, intensidad victoriana | 0/12 (1 empate) |
-| NLL en held-out tras fase A | 2,1452 (desde 2,1608) |
-| Deriva de CE en replay tras fase C | +0,0025 |
-
-No se han publicado resultados en MMLU, HumanEval, GSM8K ni otras suites estándar en la información disponible.
+| EQ-Bench CW v3 (validez) | 100% válido |
+| EQ-Bench CW v3 (cutoffs) | 0/32 |
+| EQ-Bench CW v3 (bucles 6-gramas) | 5/32 |
+| Fakespot human pass (no visto) | 81,2% |
+| Test de estrés 2.000 palabras (cutoffs) | 0/8 |
+| Craft global vs Base Mini con system prompt Wilde | 7/12 (con -44% menos slop) |
+| Cosplay victoriano intenso vs Base Mini con system prompt | 0/12 (1 empate) |
 
 ## Requisitos de hardware
 
-- El adaptador pesa 1,46 GB, pero requiere cargar el modelo base completo de 26,4B parámetros totales; la VRAM necesaria depende de la cuantización del base, no del adaptador.
-- En precisión completa (BF16), el modelo base de 26,4B requiere aproximadamente 53 GB de VRAM solo para pesos, más overhead de activaciones y caché KV.
-- GPU recomendadas para BF16: A100 80 GB, H100 80 GB o múltiples GPU con paralelismo tensorial.
-- En cuantización de 8 bits, la VRAM estimada ronda los 27-30 GB, viable en una A100 40 GB o en dos RTX 4090.
-- En cuantización de 4 bits, podría caber en una RTX 4090 de 24 GB, pero el autor advierte explícitamente que la re-cuantización a 4 bits destruye más del 99,8% de los deltas de expertos enrutados, por lo que no se distribuye una versión GGUF de 4 bits y no se recomienda ese camino.
-- Opciones de despliegue: PEFT con Transformers, vLLM o TGI para servir el modelo base con el adaptador cargado; llama.cpp y Ollama no son viables según las advertencias del autor sobre cuantización de MoE.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA pesa 1,46 GB en safetensors, pero requiere cargar el modelo base completo Inkling-2-Mini (26,4B parámetros totales, 5,4B activos) para inferencia.
+- VRAM estimada: no disponible en la información proporcionada; depende de la cuantización del modelo base, que no se detalla.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Viabilidad en GPU de consumo: no disponible; el tamaño del modelo base (26,4B totales) sugiere que requiere cuantización agresiva o GPUs de gama alta, pero no se aportan datos concretos.
+- Opciones de despliegue: la librería declarada es PEFT; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponible.
+- Nota: el autor indica explícitamente que no distribuye un merge GGUF en 4 bits porque la re-cuantización round-to-nearest destruye más del 99,8% de los deltas de los expertos enrutados pequeños del MoE.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mimic-Wilde (LoRA) | 26,4B totales / 5,4B activos (base) | no disponible | Estilo Oscar Wilde sobre Inkling-2-Mini | Apache 2.0 | Hugging Face |
-| Mimic-Twain (LoRA) | mismo base | no disponible | Estilo Mark Twain, edición íntegra, `attn+MLP` | Apache 2.0 | Hugging Face |
-| Mimic-Human (LoRA) | mismo base | no disponible | Anti-slop cotidiano, solo `lm_head` | Apache 2.0 | Hugging Face |
-| Inkling-2-Mini (base) | 26,4B totales / 5,4B activos | no disponible | Modelo MoE generalista | no disponible | Hugging Face |
+| Mimic-Wilde-LoRA | 812M (adaptador); base 26,4B/5,4B activos | no disponible | Estilo Oscar Wilde, DPO anti-bucle | apache-2.0 | Hugging Face |
+| Mimic-Human-LoRA | no disponible | no disponible | Edición solo `lm_head`, anti-slop cotidiano | no disponible | Hugging Face |
+| Mimic-Twain-LoRA | no disponible | no disponible | Estilo Mark Twain íntegro, `attn+MLP` | no disponible | Hugging Face |
 
-Las tres variantes Mimic comparten el mismo modelo base y licencia, y se diferencian en el tipo de edición (atención y MLP frente a solo `lm_head`) y en el objetivo estilístico. No se dispone de datos de benchmarks comparativos frente a otros adaptadores de estilo de terceros.
+Los tres pertenecen a la misma familia Mimic de Cold-Serve Labs y comparten modelo base Inkling-2-Mini. No se dispone de datos de benchmarks cruzados entre ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo soporta inglés; no se ha entrenado ni evaluado en castellano ni en otros idiomas.
-- Riesgo de alucinación inherente al modelo base; el ajuste de estilo no mejora la veracidad factual.
-- El autor reconoce que el modelo rinde peor que VLMs de frontera en detalle visual fino, pese a conservar la torre de visión.
-- No imita la intensidad del "cosplay" victoriano teatral: obtiene 0/12 (1 empate) frente al base con system prompt en ese criterio.
-- La cuantización a 4 bits destruye más del 99,8% de los deltas de expertos enrutados, lo que limita el despliegue en hardware de consumo y descarta GGUF de 4 bits.
-- El corpus de entrenamiento es muy pequeño (230 filas más chat de salón), lo que puede reducir la diversidad estilística y aumentar el sobreajuste al registro de Wilde.
-- Los benchmarks son internos y no han sido replicados de forma independiente; no hay resultados en suites estándar.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base `Inkling-2-Mini`, que no se detalla en la información disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación de la comunidad.
+- El adaptador solo declara soporte de inglés; no se garantiza calidad en otros idiomas.
+- El autor reconoce que el modelo rinde peor que VLMs frontera en detalle visual fino, pese a heredar la visión del base.
+- No logra "cosplay victoriano intenso": puntúa 0/12 frente al base con system prompt explícito de Wilde, por lo que no sirve para interpretaciones teatrales o de época exageradas.
+- Riesgo de alucinación: no se documenta específicamente, pero es inherente a los modelos generativos; el corpus de entrenamiento es muy pequeño (230 filas más chat de salón).
+- El adaptador no se distribuye como GGUF de 4 bits porque la re-cuantización destruye más del 99,8% de los deltas de los expertos enrutados del MoE; esto limita el despliegue en entornos de baja VRAM.
+- La longitud de contexto no está documentada en la información disponible, lo que dificulta planificar usos con ventanas largas.
+- Sesgos conocidos: no documentados en la información proporcionada; el estilo wildeano puede arrastrar sesgos de época y de clase propios del corpus original.
+- Licencia apache-2.0 permite uso comercial, pero el modelo base Inkling-2-Mini puede tener condiciones propias que conviene verificar antes de producción.
+- El autor es un laboratorio unipersonal; el soporte y la continuidad del proyecto no están garantizados.
+- El README fue generado por el propio modelo, lo que exige verificar los datos citados contra las métricas de entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Cold-ServeLabs/Mimic-Wilde-LoRA
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Mimic-Human: https://huggingface.co/Cold-ServeLabs/Inkling-2-Mini-Mimic-Human-LoRA
-- Mimic-Twain: https://huggingface.co/Cold-ServeLabs/Mimic-Twain-LoRA
-- Metodología Mimic (RL-N03): https://coldservelabs.com/research/mimic-writing-finetuning
-- Página de la familia Mimic: https://coldservelabs.com/mimic
-- Ko-fi del autor: https://ko-fi.com/coldservelabs
+- Mimic-Human (hermano): https://huggingface.co/Cold-ServeLabs/Inkling-2-Mini-Mimic-Human-LoRA
+- Mimic-Twain (hermano): https://huggingface.co/Cold-ServeLabs/Mimic-Twain-LoRA
+- Metodología Mimic: https://coldservelabs.com/research/mimic-writing-finetuning
+- Familia Mimic: https://coldservelabs.com/mimic
+- Apoyo al autor: https://ko-fi.com/coldservelabs

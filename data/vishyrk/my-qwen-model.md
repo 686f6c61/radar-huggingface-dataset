@@ -2,104 +2,89 @@
 
 ## Resumen
 
-VishyRK/my-qwen-model es un modelo de lenguaje publicado en Hugging Face por el usuario VishyRK, con un total de 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) según los pesos en safetensors del repositorio. El nombre del repositorio sugiere un ajuste o derivado de la familia Qwen, pero la ficha del modelo no confirma ni la arquitectura base ni el proceso de entrenamiento, por lo que esa filiación debe tratarse como una hipótesis no verificada. El repositorio ocupa 4,7 GB, un tamaño coherente con pesos cuantizados en formato GGUF (probablemente en el entorno de 4 bits) más los ficheros originales.
+my-qwen-model es un ajuste fino QLoRA de Qwen2.5-7B-Instruct, desarrollado por el usuario VishyRK bajo el nombre BharatFinanceEdu, orientado a la alfabetizacion financiera de inversores minoristas en la India. El modelo se distribuye unicamente en formato GGUF con cuantizacion Q4_K_M y esta disenado para ofrecer explicaciones educativas sobre productos financieros, asi como rechazos controlados (guardrails) ante peticiones de recomendaciones de acciones o precios objetivo.
 
-El modelo está etiquetado como "gguf", "endpoints_compatible" y "conversational", lo que indica que está pensado para inferencia conversacional y que puede desplegarse mediante endpoints compatibles con la API de Hugging Face. Sin embargo, no se declara licencia, no se declaran idiomas soportados y no se publica información sobre la longitud de contexto, el dataset de entrenamiento ni resultados de evaluación.
+El modelo parte de la arquitectura transformer densa de Qwen2.5-7B-Instruct, con 7.615.616.512 parametros totales (aproximadamente 7,6 mil millones), y hereda las capacidades conversacionales del modelo base. Su proposito es acotado: actuar como asistente educativo en ingles, hindi y marathi, con un enfasis explicito en no emitir asesoramiento financiero regulado.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: se trata de un repositorio con 0 descargas y 1 like en el momento de la consulta, sin documentación técnica asociada, sin paper y sin enlaces a recursos adicionales. Cualquier despliegue en producción debería ir precedido de una evaluación propia, dado que la información pública es insuficiente para validar calidad, licencia o comportamiento del modelo.
+Es relevante por su enfoque de nicho: combina un modelo base ampliamente conocido con un ajuste QLoRA ligero y un conjunto de guardrails orientados al cumplimiento normativo indio (SEBI), empaquetado en GGUF para despliegue en hardware modesto. No obstante, la informacion publica disponible es muy limitada (sin licencia declarada, sin idiomas en metadatos, 49 descargas), lo que condiciona su evaluacion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre del repositorio sugiere un derivado de la familia Qwen, arquitectura transformer decoder-only, pero no se confirma en la informacion proporcionada) |
-| Parametros totales | 7.615.616.512 (aproximadamente 7,6 B), segun los pesos en safetensors |
-| Parametros activos | no aplica / no disponible (no hay evidencia de arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible de forma explicita; el tag "gguf" indica que existe al menos una version en formato GGUF, tipicamente Q4_K_M, Q5_K_M y Q8_0, pero no se documentan las variantes publicadas |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (derivado de Qwen2.5-7B-Instruct) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base, no confirmada en la model card) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | Ingles, hindi y marathi (segun model card; metadatos sin idiomas declarados) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors y GGUF (el tag "gguf" lo confirma; los safetensors se deducen de los 7.615.616.512 parametros reportados) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la ficha del repositorio. El recuento de parametros (7.615.616.512) es muy proximo al de modelos de la familia Qwen2.5-7B (7,62 B) y Qwen2-7B (7,62 B), y el identificador del repositorio incluye "qwen", de modo que lo mas plausible es un transformer decoder-only de aproximadamente 7,6 B de parametros derivado de esa familia, probablemente con atencion por grupos de consultas (GQA) y normalizacion RMSNorm. Ninguno de estos extremos esta confirmado por la informacion disponible y no deben tomarse como hechos verificados.
+El modelo es un ajuste fino QLoRA sobre Qwen2.5-7B-Instruct, un transformer denso con atencion por query/key/value y decodificacion autorregresiva. QLoRA implica cuantizar el modelo base a 4 bits durante el entrenamiento y entrenar adaptadores de bajo rango (LoRA) sobre las capas, lo que reduce los requisitos de memoria del ajuste. Posteriormente, los pesos resultantes se han convertido a GGUF con cuantizacion Q4_K_M para inferencia.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF, DPO u otros metodos de alineamiento. El unico indicio funcional es el tag "conversational", que sugiere un ajuste orientado a dialogo, y el tag "endpoints_compatible", que indica compatibilidad con el despliegue mediante la Inference Endpoints API. No se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, atencion hibruda, etc.).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales. La model card unicamente indica el proposito (alfabetizacion financiera para inversores minoristas indios) y la presencia de guardrails para evitar recomendaciones de inversion. El repositorio ocupa 4,7 GB, coherente con un unico archivo GGUF Q4_K_M de un modelo de 7,6 mil millones de parametros.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" indica que el modelo esta orientado a mantener dialogos de varios turnos, aunque no se especifica el formato de prompt ni la plantilla de chat recomendada.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse mediante la API de Inference Endpoints de Hugging Face sin adaptadores personalizados.
-- Inferencia en formato GGUF: permite su ejecucion con llama.cpp y derivados (Ollama, LM Studio, llama-cpp-python) ademas de con servidores orientados a safetensors.
-- Razonamiento general, generacion de codigo, matematicas, vision, audio, tool calling y uso de agentes: no disponible; no hay informacion publicada que confirme o desmienta estas capacidades.
-- Capacidades multilingues: no disponible; no se declara ningun idioma soportado.
-- Capacidades especiales (modo thinking, vision, audio, decodificacion especulativa): no disponible.
+- Generacion de texto conversacional en ingles, hindi y marathi.
+- Explicaciones educativas sobre conceptos financieros (productos de inversion, riesgo, planificacion).
+- Guardrails: rechazo de peticiones de recomendaciones de acciones o precios objetivo.
+- Razonamiento basico y respuesta multi-turno heredados del modelo base.
+- Soporte de tool calling / function calling: no confirmado en la model card (el modelo base Qwen2.5 lo soporta, pero el ajuste puede degradarlo).
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades de vision o audio: no disponibles.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-Los siguientes casos son aplicaciones plausibles dado el tamano del modelo (aproximadamente 7,6 B de parametros) y su orientacion conversacional, pero no estan respaldados por evaluaciones publicadas del repositorio. Deben validarse con pruebas propias antes de cualquier uso real.
-
-- Asistente conversacional autoalojado: un modelo de 7,6 B en formato GGUF puede ejecutarse en una GPU de consumo con cuantizacion de 4 bits, lo que permite desplegar un chatbot interno sin enviar datos a terceros, siempre que se valide la licencia (actualmente no declarada).
-- Generacion de texto y resumen en local: al caber en tarjetas de 8-12 GB de VRAM en cuantizacion de 4 o 5 bits, es apto para tareas de redaccion, resumen y reescritura en estaciones de trabajo sin aceleradores de gama alta.
-- Prototipado rapido de aplicaciones de IA: al ser compatible con endpoints, puede conectarse a un frontend o a un backend mediante una API HTTP estandar para validar flujos de producto antes de migrar a un modelo mayor.
-- Clasificacion y extraccion de informacion en textos: con la plantilla de prompt adecuada, un modelo de este tamano puede emplearse para extraer entidades o clasificar documentos, aunque la ausencia de benchmarks obliga a medir la precision en el dominio concreto.
-- Educacion y experimentacion: util como banco de pruebas para comparar tecnicas de cuantizacion, plantillas de chat o estrategias de decodificacion en un modelo pequeno antes de escalar a modelos mayores.
-- Base para ajuste fino: sus 7,6 B de parametros permiten un ajuste con LoRA o QLoRA en una sola GPU de 24 GB, lo que lo convierte en un candidato razonable para adaptarlo a un dominio vertical, siempre que la licencia lo permita (dato pendiente de confirmar).
-- Despliegue en el borde o en equipos sin GPU: la version GGUF puede ejecutarse en CPU con llama.cpp, con velocidades reducidas, lo que habilita escenarios offline o de baja conectividad.
+- Educacion financiera para inversores principiantes: el modelo explica conceptos como diversificacion, interes compuesto o tipos de fondos en ingles, hindi y marathi, adecuado para audiencias multilingues en la India.
+- Asistente de preguntas frecuentes en portales financieros: responde dudas educativas y deriva consultas de recomendacion a un rechazo controlado, lo que encaja con flujos de atencion al cliente con requisitos de cumplimiento.
+- Generacion de material didactico: redaccion de articulos y guiones educativos sobre finanzas personales en los tres idiomas soportados.
+- Chatbot de onboarding para aplicaciones de inversion: explica el funcionamiento de productos antes del registro, con guardrails que evitan asesoramiento regulado.
+- Soporte en centros de formacion financiera: asistente interno para resolver dudas de alumnos con contexto conversacional multi-turno.
+- Prototipado rapido en local: al distribuirse en GGUF Q4_K_M, permite desplegar un asistente financiero educativo en una estacion de trabajo sin GPU dedicada de gama alta.
+- Filtrado y rechazo de consultas sensibles: el comportamiento de guardrail puede reutilizarse como capa de moderacion en pipelines de consultas financieras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La busqueda web realizada no devolvio ningun resultado relacionado con el modelo: los resultados obtenidos correspondian a recursos tipograficos (fuentes PixelMix y TikTok en dafont.com) y a articulos sobre operacion de cuentas de TikTok, sin ninguna conexion con VishyRK/my-qwen-model. No se dispone por tanto de datos de MMLU, HumanEval, GSM8K, ni de ninguna otra evaluacion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones derivadas del recuento de parametros (7,6 B) y del tamano del repositorio (4,7 GB), no mediciones publicadas por el autor.
-
-- VRAM estimada para inferencia:
-  - FP16: en torno a 15,2 GB solo para pesos, mas cache KV; con contexto moderado, del orden de 17-20 GB.
-  - INT8 / Q8_0: en torno a 8-9 GB de pesos, mas cache KV.
-  - Q5_K_M: en torno a 5,5 GB de pesos.
-  - Q4_K_M: en torno a 4,5-4,8 GB de pesos, coherente con el tamano de 4,7 GB del repositorio.
-- GPU recomendadas:
-  - RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070: suficientes para Q4_K_M y Q5_K_M con contexto moderado.
-  - RTX 4090 24 GB, RTX 3090 24 GB: permiten Q8_0 e incluso FP16 con contexto contenido.
-  - A100 40/80 GB, H100 80 GB: para servir en FP16/BF16 con lotes grandes y contextos largos.
-- Cabe en GPU de consumo: si, en cuantizaciones de 4 y 5 bits en tarjetas de 8-12 GB (con contexto limitado en las de 8 GB), y con holgura en tarjetas de 16-24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y llama-cpp-python para los pesos GGUF; vLLM, TGI y el servidor de Hugging Face para los pesos safetensors; la Inference Endpoints API por el tag "endpoints_compatible".
-- Latencia y throughput: no disponible; no se han publicado mediciones. Como referencia orientativa y no verificada para un modelo denso de 7,6 B, una cuantizacion de 4 bits en una GPU de consumo suele situarse en el rango de decenas de tokens por segundo, pero este dato debe medirse en el hardware concreto.
+- VRAM estimada para inferencia: aproximadamente 4,5-5 GB con Q4_K_M (el archivo GGUF ocupa 4,7 GB), mas overhead de contexto.
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070); en A100/H100 el modelo queda infrautilizado pero funciona con alto throughput.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas; tambien puede ejecutarse en CPU con llama.cpp u Ollama.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; vLLM y TGI requieren conversion a safetensors y no estan confirmados para este repositorio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparativa se establece con modelos abiertos de tamano y categoria equivalentes, ya que no hay informacion suficiente para confirmar la familia real de my-qwen-model. Los datos de los modelos alternativos proceden de su documentacion publica.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| VishyRK/my-qwen-model | 7,62 B | no disponible | no disponible | Hugging Face (0 descargas, 1 like) |
-| Qwen2.5-7B | 7,62 B | 128 K tokens | Apache 2.0 | Hugging Face, ampliamente desplegado |
-| Llama 3.1 8B | 8,03 B | 128 K tokens | Llama 3.1 Community License | Hugging Face, ampliamente desplegado |
-| Mistral 7B v0.3 | 7,25 B | 32 K tokens | Apache 2.0 | Hugging Face, ampliamente desplegado |
-
-Diferencias clave: las tres alternativas declaran licencia explicita, contexto documentado y disponen de resultados de evaluacion publicos, mientras que my-qwen-model no ofrece ninguno de esos datos. La comparacion de rendimiento no puede realizarse porque no existen benchmarks publicados del modelo objeto de la ficha.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| my-qwen-model (VishyRK) | 7,6 B | no disponible | no disponible | GGUF Q4_K_M | Ajuste QLoRA educativo financiero en ingles, hindi y marathi |
+| Qwen2.5-7B-Instruct | 7,6 B | 32.768 tokens (modelo base) | Apache 2.0 (modelo base) | safetensors, GGUF | Modelo base sin ajuste; capacidades generales y tool calling |
+| Mistral-7B-Instruct | 7,2 B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Alternativa generalista en el mismo rango de tamano |
+| Llama 3.1 8B Instruct | 8,0 B | 131.072 tokens | Llama 3.1 Community License | safetensors, GGUF | Mayor contexto y ecosistema, con restricciones de licencia |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay ficha tecnica, paper, blog ni repositorio de codigo asociado, lo que impide conocer el proceso de entrenamiento y validar el comportamiento del modelo.
-- Licencia no declarada: sin licencia explicita no puede asumirse permiso de uso comercial. En ausencia de terminos, el uso en produccion conlleva riesgo juridico.
-- Idiomas no declarados: se desconoce si el modelo soporta castellano con calidad suficiente o si esta limitado al ingles u otros idiomas.
-- Longitud de contexto desconocida: no puede planificarse un caso de uso con documentos largos sin medir antes el comportamiento mas alla del contexto efectivo.
-- Riesgo de alucinacion: no hay evaluaciones publicadas que cuantifiquen la tasa de alucinacion; en modelos de 7-8 B sin datos de alineamiento conocidos, este riesgo es habitualmente alto en tareas factuales.
-- Sesgos: no se ha publicado ninguna evaluacion de sesgos, toxicidad o seguridad.
-- Trazabilidad limitada: el autor tiene un solo modelo publicado y no hay historial de versiones que permita reconstruir cambios, ya que el repositorio se creo y se actualizo el mismo dia (2026-10-10).
-- Popularidad nula: 0 descargas y 1 like implican que el modelo no ha sido validado por la comunidad, por lo que los fallos pueden no estar documentados.
-- Plantilla de prompt desconocida: no se especifica el formato de chat, lo que puede degradar la calidad de las respuestas si se usa la plantilla equivocada.
-- Advertencia de produccion: no se recomienda su uso en entornos criticos sin una bateria de evaluacion propia que cubra calidad, seguridad, licencia, latencia y consumo de memoria en el hardware objetivo.
+- Licencia no declarada: no se puede confirmar el uso comercial; ademas, la licencia del modelo base Qwen2.5 (Apache 2.0) no cubre automaticamente los pesos derivados si el autor no la explicita.
+- No es asesoramiento financiero: el propio autor advierte que es una herramienta educativa y no un servicio registrado ante SEBI.
+- Riesgo de alucinacion en contenido financiero: las explicaciones pueden contener errores en cifras, normativas o productos; requiere validacion humana.
+- Idiomas: solo se declaran ingles, hindi y marathi; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Contexto: no se especifica la longitud de contexto efectiva tras el ajuste; puede diferir del modelo base.
+- Guardrails no garantizados: el rechazo de recomendaciones puede eludirse con prompts adversarios; no debe usarse como unico mecanismo de cumplimiento.
+- Datos de evaluacion inexistentes: sin benchmarks ni evaluaciones publicas, el rendimiento real es desconocido.
+- Baja adopcion: 49 descargas y 1 like, sin senales de mantenimiento o soporte de la comunidad.
+- Formato unico GGUF Q4_K_M: no hay safetensors ni otras cuantizaciones, lo que limita el reentrenamiento o el ajuste posterior.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VishyRK/my-qwen-model
-- Paper: no disponible
-- Blog tecnico: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
-- Enlaces adicionales: la busqueda web no devolvio ningun recurso relacionado con el modelo; los resultados obtenidos (dafont.com y articulos sobre TikTok) no guardan relacion con VishyRK/my-qwen-model.
+- Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Repositorio Qwen2.5 en GitHub: https://github.com/QwenLM/Qwen2.5
+- Documentacion de llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

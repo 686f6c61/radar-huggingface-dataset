@@ -1,59 +1,90 @@
 # navthings/lilstory
 
 ## Resumen
-lilstory es un modelo de lenguaje generativo de pequeño tamaño, desarrollado por el usuario navthings y publicado tanto en Hugging Face como en Ollama. Está entrenado sobre el conjunto de datos TinyStories, diseñado para generar historias cortas y sencillas, lo que lo convierte en un modelo de demostración y experimentación en el ámbito de los modelos de lenguaje de pocos parámetros. Con tan solo 8.292.608 parámetros, se trata de un modelo minimalista que puede ejecutarse en hardware muy limitado, incluidas CPU y dispositivos embebidos. La información disponible no incluye detalles sobre la arquitectura ni la licencia, pero el modelo se distribuye en formato GGUF, lo que facilita su uso con herramientas como llama.cpp y Ollama.
 
-## Especificaciones técnicas
+lilstory es un modelo de lenguaje de 8,29 millones de parametros desarrollado por el usuario navthings, entrenado desde cero sobre el dataset TinyStories de Ronen Eldan. Se trata de un modelo de estilo Llama, extremadamente pequeno, cuyo objetivo no es competir con modelos de produccion sino servir como objeto de estudio para investigar el efecto del tamano del corpus en el rendimiento de un LLM, tal y como documenta el autor en su articulo publicado en Zenodo.
+
+El modelo genera cuentos cortos y simples en ingles que, segun la propia model card, "mayormente tienen sentido y luego se desvian un poco". Su relevancia es fundamentalmente academica y educativa: permite experimentar con el ciclo completo de entrenamiento, cuantizacion y despliegue de un transformer en hardware de consumo, en concreto un MacBook, con un coste computacional minimo.
+
+La arquitectura es un transformer decoder-only de 4 capas, dimension oculta de 256 y 4 cabezas de atencion, con un tokenizador BPE propio de 8000 tokens. El repositorio ocupa 0,1 GB e incluye pesos en safetensors y en formato GGUF, ademas de un playground web para probarlo en el navegador.
+
+## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Transformer decoder-only estilo Llama |
 | Parametros totales | 8.292.608 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | GGUF (variantes no especificadas) |
+| Idiomas soportados | ingles (segun la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
-No se dispone de información técnica detallada sobre la arquitectura del modelo en la información proporcionada. El modelo cuenta con 8.292.608 parámetros y ha sido entrenado sobre TinyStories, un dataset de historias cortas en inglés simple creado para facilitar el aprendizaje de modelos de lenguaje pequeños. No se han publicado datos sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. La etiqueta `gguf` sugiere que los pesos están disponibles en formato GGUF, lo que permite su ejecución con llama.cpp u Ollama.
+
+El modelo sigue una arquitectura transformer decoder-only de tipo Llama con 4 capas, anchura de 256 dimensiones y 4 cabezas de atencion. El tokenizador es un BPE de 8000 tokens entrenado por el propio autor. No se especifican en la informacion disponible detalles como la funcion de activacion, el uso de RoPE, normalizacion RMSNorm ni la longitud de contexto nativa.
+
+El entrenamiento se realizo desde cero sobre el dataset TinyStories, un corpus de cuentos infantiles sinteticos disenado para estudiar el aprendizaje linguistico en modelos pequenos. El autor indica que entreno en un MacBook con el optimizador AdamW, tasa de aprendizaje 1e-3 y tamano de batch 32. No se documenta el numero total de tokens vistos, la composicion exacta del dataset ni si hubo fases de RLHF, DPO o ajuste supervisado posterior. Tampoco se mencionan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-- Generación de historias cortas y sencillas, dado su entrenamiento en TinyStories.
-- Sin información sobre capacidades de razonamiento complejo, generación de código, matemáticas o soporte de herramientas.
-- No se ha confirmado soporte de tool calling ni de uso en agentes.
-- Sin información sobre soporte multilingüe; el dataset TinyStories está en inglés, por lo que es probable que el modelo funcione mejor en inglés, aunque no se especifica.
-- No se dispone de información sobre modos especiales como thinking o multimodalidad.
+
+- Generacion de texto narrativo corto en ingles, orientado a cuentos infantiles simples.
+- Generacion de texto autoregresiva basica con coherencia limitada a unas pocas frases.
+- Capacidad multilingue: no disponible; la model card solo declara ingles.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades de vision, audio o modo thinking: no disponibles.
+- Razonamiento matematico o generacion de codigo: no documentadas y poco probables dado el corpus de entrenamiento.
 
 ## Casos de uso
-- Prototipado rápido de modelos de lenguaje: al ser un modelo de 8M parámetros, es útil para probar flujos de trabajo de inferencia local sin necesidad de GPUs potentes.
-- Experimentación educativa: se puede emplear en cursos de NLP para ilustrar el entrenamiento y la generación de texto con modelos mínimos.
-- Generación de relatos simples: su entrenamiento en TinyStories lo hace apto para crear cuentos muy cortos en inglés básico, aunque con limitaciones de coherencia.
-- Pruebas de cuantización y despliegue: el formato GGUF permite experimentar con diferentes niveles de cuantización y medir el rendimiento en CPU.
-- Aplicaciones embebidas: al ser extremadamente pequeño, puede ejecutarse en dispositivos con poca memoria, como Raspberry Pi o microcontroladores con suficiente RAM.
-- Baselines de eficiencia: sirve como punto de referencia para comparar el coste computacional de modelos más grandes.
+
+- Investigacion sobre corpus y escalado: el modelo sirve como punto de partida reproducible para estudiar como varia el rendimiento con el tamano del dataset, que es precisamente el objeto del paper del autor.
+- Docencia y divulgacion: permite mostrar en clase el ciclo completo de entrenamiento, tokenizacion y generacion de un LLM sin necesidad de infraestructura GPU.
+- Pruebas de pipelines de inferencia: al ser un GGUF de pocos megabytes, es util para validar integraciones con llama.cpp u Ollama antes de pasar a modelos mayores.
+- Demos interactivas en navegador: el playground del autor ilustra como desplegar un modelo via WebAssembly o backend ligero para demostraciones publicas.
+- Generacion de cuentos sinteticos de relleno: puede producir textos narrativos simples para poblar datasets de prueba o entornos de desarrollo.
+- Experimentos de cuantizacion y compresion: su tamano minimo permite comparar variantes GGUF y medir el impacto en la calidad con recursos despreciables.
+- Benchmarking de herramientas: util como modelo de referencia para medir el overhead de frameworks de serving en escenarios de latencia muy baja.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: menos de 1 GB. Con 8,3 millones de parámetros, en FP32 ocupa aproximadamente 33 MB, y en cuantizaciones GGUF aún menos.
-- GPU recomendadas: cualquier GPU moderna, incluso integradas o de gama baja, es suficiente.
-- Compatibilidad con GPU de consumo: sí; cualquier tarjeta gráfica de los últimos diez años puede ejecutar el modelo sin problemas.
-- Opciones de despliegue: Ollama, llama.cpp y otras herramientas compatibles con GGUF. La etiqueta `endpoints_compatible` está presente, pero no se dispone de más detalles sobre el framework de despliegue.
-- Latencia y throughput: en CPU, la generación es casi instantánea; en GPU, la latencia es mínima, pero no se dispone de mediciones oficiales.
+
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (unos 33 MB de pesos) y aun menor en cuantizaciones GGUF de 4 u 8 bits.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; tambien funciona en CPU sin problemas.
+- Cabe en cualquier GPU de consumo, e incluso en Raspberry Pi o entornos embebidos.
+- Opciones de despliegue: Ollama (`ollama run navthings/lilstory`), llama.cpp con el archivo `lilstory.gguf`, y Transformers con `model.safetensors`, config y tokenizer.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera una latencia de milisegundos en CPU y practicamente instantanea en GPU.
+- El autor entreno el modelo en un MacBook, lo que confirma que el ciclo completo es viable en hardware de consumo.
 
 ## Comparativa con modelos similares
-No se dispone de información suficiente para realizar una comparativa detallada. El modelo pertenece a la categoría de modelos entrenados en TinyStories, de la que existen varias versiones publicadas, pero no se aportan datos concretos de comparación en la información proporcionada. Se puede indicar que su tamaño de 8,3 millones de parámetros es similar al de los modelos TinyStories de referencia.
+
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| lilstory | 8,29 M | no disponible | TinyStories desde cero | no disponible | Hugging Face, GGUF, playground |
+| Modelos TinyStories de referencia (p. ej. variantes de 1M-33M) | 1 M - 33 M | variable | TinyStories | variable | Hugging Face |
+| SmolLM-135M | 135 M | 2048 | corpus web mixto | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B | 494 M | 32 768 | corpus multilingue | Apache 2.0 | Hugging Face |
+
+La comparacion se limita a la categoria de modelos muy pequenos; no se dispone de datos de rendimiento de lilstory frente a estas alternativas, por lo que la comparativa es estructural y no de calidad.
 
 ## Limitaciones y advertencias
-- Su capacidad de coherencia y razonamiento es muy limitada por el tamaño del modelo.
-- Riesgo alto de generar contenido repetitivo o incoherente en textos largos.
-- Al estar entrenado exclusivamente en TinyStories, su vocabulario y temática son muy restringidos; no es adecuado para tareas generales.
-- La licencia no está especificada, por lo que se desconocen las restricciones de uso comercial.
-- No se ha confirmado soporte para herramientas, agentes ni contextos largos.
+
+- El propio autor advierte que los cuentos generados "mayormente tienen sentido y luego se desvian", lo que indica una coherencia limitada a corto plazo.
+- Alta probabilidad de alucinacion y de deriva narrativa por el reducido numero de parametros y el corpus restringido.
+- Entrenado exclusivamente con cuentos infantiles sinteticos, por lo que su vocabulario y estilo estan muy acotados y no es adecuado para tareas generales.
+- La licencia no esta disponible, lo que impide confirmar si se permite el uso comercial; conviene contactar con el autor antes de cualquier uso en produccion.
+- La longitud de contexto no esta documentada, lo que dificulta planificar aplicaciones con entradas largas.
+- Solo se declara soporte de ingles; no hay evidencia de capacidades multilingues.
+- No debe utilizarse como sustituto de modelos de proposito general en tareas de codigo, matematicas o atencion al cliente real.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/navthings/lilstory
-- Ollama: https://ollama.com/navthings/lilstory:latest
-- Blob de Ollama: https://ollama.com/navthings/lilstory:latest/blobs/0f86a1ef2ec3
+
+- Modelo en Hugging Face: https://huggingface.co/navthings/lilstory
+- Playground web: https://navthings.github.io/playground/
+- Codigo fuente: https://github.com/navthings/lilstory
+- Paper (Zenodo): https://doi.org/10.5281/zenodo.22340667
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories

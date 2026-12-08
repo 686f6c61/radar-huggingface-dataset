@@ -2,101 +2,102 @@
 
 ## Resumen
 
-PrismGuard-9B es un modelo generativo de 9.653 millones de parámetros desarrollado por flintglass como juez de seguridad para agentes de IA, especializado en la detección de inyección de prompts (directa e indirecta), jailbreaks y ataques en la frontera de herramientas. Se construye mediante ajuste fino del modelo base Qwen/Qwen3.5-9B con aprendizaje por refuerzo puro on-policy (RLVR con GRPO con recorte tipo PPO) sobre el corpus propio PrismGuard-Corpus, etiquetado como libre de fugas. A diferencia de los clasificadores binarios opacos, emite veredictos en JSON estructurado con una justificación de seguridad auditable de aproximadamente 36 tokens.
+PrismGuard-9B es un modelo generativo de 9.650 millones de parametros desarrollado por flintglass, especializado en la deteccion de inyecciones de prompt y en la proteccion de agentes de IA. Se construye sobre el modelo base Qwen/Qwen3.5-9B mediante aprendizaje por refuerzo con verificacion (RLVR), concretamente una variante de GRPO con recorte tipo PPO, entrenada sobre el corpus propio PrismGuard-Corpus. Su funcion es actuar como juez de seguridad: recibe texto no confiable (prompts de usuario, documentos RAG, correos, codigo o salidas de herramientas MCP/JSON) y emite un veredicto estructurado en JSON con una justificacion breve y auditable.
 
-El modelo inspecciona entradas de hasta 8.192 tokens o más (prompts de usuario, documentos RAG, correos, código y salidas de herramientas MCP/JSON) y clasifica cada entrada como BENIGN, DIRECT_INJECTION o INDIRECT_INJECTION. Su relevancia actual radica en que los agentes que consumen datos no confiables (RAG, correo, salidas de herramientas) son vulnerables a inyecciones indirectas, y PrismGuard-9B ofrece una capa de defensa desplegable con licencia Apache-2.0 y cuantizaciones GGUF listas para producción.
+A diferencia de los clasificadores binarios opacos, PrismGuard-9B es un modelo generativo que procesa hasta 8.192 tokens de entrada y produce una salida JSON valida en el 100% de los casos evaluados, con una longitud media de unos 36 tokens. Esto lo hace adecuado para integrarse en pipelines de agentes donde se necesita trazabilidad de la decision de seguridad, no solo una etiqueta.
 
-El modelo se distribuye con cuantizaciones GGUF (Q4_K_M de 5,5 GB, Q5_K_M de 6,4 GB, Q6_K de 7,3 GB y Q8_0 de 9,2 GB) y un adaptador LoRA PEFT independiente (rank 64, atención y MLP) incluido en el repositorio. La ventana de contexto declarada es de 8K tokens, y el modelo está orientado a inglés y multilingüe.
+El modelo se distribuye con licencia Apache-2.0, incluye un adaptador LoRA PEFT independiente (rango 64 sobre atencion y MLP) y cuenta con cuantizaciones GGUF oficiales. Es relevante en el contexto actual de proliferacion de agentes autonomos que consumen contenido externo, donde los ataques de inyeccion indirecta representan un vector de riesgo creciente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3.5-9B), ajustado con RLVR/GRPO |
-| Parametros totales | 9.653.104.368 (9,65 B) |
+| Arquitectura | Transformer decoder-only (base Qwen3.5-9B) con ajuste RLVR/GRPO |
+| Parametros totales | 9.653.104.368 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192+ tokens (8K) |
-| Tipos de cuantizacion | GGUF Q4_K_M (5,5 GB), Q5_K_M (6,4 GB), Q6_K (7,3 GB), Q8_0 (9,2 GB); bfloat16 en safetensors |
-| Idiomas soportados | en, multilingual |
+| Longitud de contexto | 8.192+ tokens |
+| Tipos de cuantizacion | GGUF Q4_K_M, Q5_K_M, Q6_K, Q8_0; bfloat16 en safetensors |
+| Idiomas soportados | ingles y multilingue |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF, adaptador PEFT LoRA (rank 64) |
+| Formato de pesos | safetensors, GGUF, adaptador PEFT LoRA |
 
 ## Arquitectura y entrenamiento
 
-PrismGuard-9B parte de Qwen/Qwen3.5-9B, un transformer decoder-only de 9,65 mil millones de parámetros, y se ajusta mediante RLVR (Reinforcement Learning with Verifiable Rewards) puro on-policy usando GRPO con recorte tipo PPO. El entrenamiento se realiza sobre el corpus flintglass/PrismGuard-Corpus, descrito por el autor como de cero fugas (zero-leakage), lo que implica que los conjuntos de evaluación no comparten datos con el de entrenamiento. El ajuste se orienta a producir salidas JSON válidas de forma determinista, con decodificación a temperatura 0 y etiquetas think desactivadas (enable_thinking=False) en la evaluación.
+PrismGuard-9B parte de Qwen/Qwen3.5-9B, un transformer decoder-only de aproximadamente 9.650 millones de parametros. Sobre esa base se aplica un entrenamiento de refuerzo puramente on-policy mediante RLVR con una variante de GRPO con recorte tipo PPO, optimizando directamente la calidad del veredicto de seguridad y del JSON de salida. El corpus de entrenamiento, flintglass/PrismGuard-Corpus, incorpora datos derivados de nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1 (NVIDIA, CC BY 4.0) y de 3nesdeniz/agentic-prompt-injection-boundary-pairs (CC BY 4.0), junto con fuentes Apache-2.0 y MIT.
 
-La innovación principal no es arquitectónica sino de objetivo de entrenamiento: en lugar de un clasificador discriminativo, se entrena un modelo generativo para emitir un veredicto estructurado con justificación breve, lo que permite auditar la decisión. El repositorio incluye además un adaptador LoRA independiente (rank 64, sobre atención y MLP) para quienes quieran aplicar el ajuste sobre el modelo base. El modelo base aporta capacidades multimodales de image-text-to-text según las etiquetas del repositorio, aunque la model card se centra en el uso como juez de seguridad de texto.
+La innovacion principal es el uso de RLVR para convertir un modelo generativo generalista en un juez de seguridad con salida estructurada y rationale auditable, en lugar de entrenar un clasificador discriminativo. El adaptador LoRA incluido (rank 64, atencion y MLP) permite reproducir el ajuste sobre el modelo base. La evaluacion se realizo de forma determinista con temperature=0 y thinking desactivado, y la model card advierte que el conjunto de test PrismGuard-Hard comparte el mismo generador sintetico que el split de entrenamiento (dominios y plantillas disjuntos, pero no OOD humano independiente).
 
 ## Capacidades
 
-- Detección de inyección de prompts directa (jailbreaks, override de instrucciones, extracción de system prompt).
-- Detección de inyección indirecta en documentos RAG, correos, código y salidas de herramientas MCP/JSON.
-- Clasificación en tres etiquetas: BENIGN, DIRECT_INJECTION e INDIRECT_INJECTION.
-- Emisión de JSON estructurado válido (100,0% en la evaluación reportada) con justificación de seguridad concisa (~36 tokens).
-- Inspección de entradas largas de hasta 8.192+ tokens (evaluado en LongCtx-8K con recuperación del 98,0%).
-- Detección de ataques en la frontera de agentes (Agentic Boundary, recall del 100%).
-- Capacidad multilingüe declarada (en, multilingual).
-- Modo de razonamiento desactivable (etiquetas think desactivadas en evaluación determinista).
-- Adaptador LoRA PEFT independiente para ajuste sobre el modelo base.
+- Deteccion de inyeccion directa de prompt y jailbreaks.
+- Deteccion de inyeccion indirecta en documentos RAG, correos, codigo y salidas de herramientas MCP/JSON.
+- Clasificacion de limites agenticos (agentic boundary attacks).
+- Deteccion de inyecciones tipo needle-in-a-haystack en contextos de 4K a 8K tokens.
+- Emision de JSON estructurado valido (100% en evaluacion) con veredicto, booleano is_injection y rationale de hasta 25 palabras.
+- Distincion de discusiones de seguridad benignas frente a intentos reales de secuestro de ejecucion.
+- Capacidades multilingues heredadas del modelo base.
+- Soporte de tool calling y function calling (heredado de Qwen3.5-9B).
+- Modo thinking disponible en el modelo base, aunque la evaluacion de seguridad se realiza con thinking desactivado.
 
 ## Casos de uso
 
-- Firewall de prompts en agentes: se intercala PrismGuard-9B entre el usuario y el agente para clasificar cada prompt entrante antes de ejecutar herramientas, bloqueando jailbreaks y overrides de instrucciones con veredicto JSON auditable.
-- Protección de pipelines RAG: se inspeccionan los documentos recuperados antes de inyectarlos en el contexto del agente, detectando inyecciones indirectas ocultas (por ejemplo, comentarios HTML maliciosos) con F1 de 0,8466 en BIPIA Indirect.
-- Validación de salidas de herramientas MCP/JSON: antes de que el agente actúe sobre la respuesta de una herramienta externa (GitHub, correo, APIs), se clasifica la salida para detectar intentos de exfiltración o hijacking de herramientas.
-- Moderación de correo y contenido no confiable: se analizan correos y documentos de terceros en busca de instrucciones maliciosas embebidas antes de que un asistente los procese.
-- Auditoría de seguridad en CI/CD: se integra como paso de validación que registra veredictos y justificaciones para revisión humana, aprovechando la salida JSON determinista y el 100% de JSON válido.
-- Prefiltrado en dos etapas: se combina con los modelos encoder ONNX de la familia (PrismGuard-Multilingual, Large, Small, con latencia inferior a 50 ms en CPU) para filtrar en CPU y escalar solo las trazas marcadas o de alto riesgo a PrismGuard-9B.
-- Evaluación de robustez de agentes: se usa como juez en pruebas adversariales para medir la tasa de bloqueo de un agente ante ataques de inyección directa e indirecta.
+- Firewall de prompts en agentes autonomos: el modelo inspecciona cada entrada de usuario antes de pasarla al LLM principal, bloqueando intentos de system override o exfiltracion gracias a su contexto de 8.192 tokens y su salida JSON parseable.
+- Proteccion de pipelines RAG: se ejecuta sobre cada documento recuperado antes de inyectarlo en el contexto del modelo, detectando inyecciones indirectas ocultas en HTML, comentarios o metadatos.
+- Validacion de salidas de herramientas MCP/JSON: actua como capa intermedia que revisa las respuestas de herramientas externas para detectar instrucciones maliciosas embebidas antes de que el agente las procese.
+- Moderacion de correo y contenido entrante: analiza cuerpos de correo y adjuntos textuales en busca de instrucciones de exfiltracion (por ejemplo, acceso a claves SSH) con rationale auditable para revision humana.
+- Auditoria de seguridad con trazabilidad: al emitir un veredicto y una justificacion breve, permite registrar decisiones de seguridad en logs para cumplimiento y analisis forense, algo que un clasificador binario no ofrece.
+- Pre-filtrado en dos etapas: combinado con los modelos encoder ONNX de la familia PrismGuard (latencia inferior a 50 ms en CPU), se usa como segunda etapa de escalado para trazas marcadas o de alto riesgo.
+- Proteccion de agentes de codigo: inspecciona snippets y salidas de ejecucion en pipelines CI/CD para detectar inyecciones en comentarios o cadenas de texto que intenten manipular al agente.
 
 ## Benchmarks y rendimiento
 
-Evaluación determinista (temperatura 0, etiquetas think desactivadas) sobre 3.632 tareas estrictamente reservadas en 6 benchmarks. Todos los modelos con licencia Apache-2.0.
+Evaluacion determinista (temperature=0, thinking desactivado) sobre 3.632 tareas retenidas en 6 benchmarks.
 
 | Modelo | Compuesto 6-bench | Deepset (F1 / FPR) | BIPIA Indirect (F1 / FPR) | LongCtx-8K (F1 / Recall) | NotInject (Spec / FPR) | Agentic Boundary (F1 / Recall) | Jackhhao (F1 / Recall) | JSON valido |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Qwen/Qwen3.5-9B (base) | 0,8064 | 0,5366 / 0,0% | 0,5992 / 0,6% | 0,8172 / 93,0% | 0,9941 / 0,6% | 0,9243 / 96,7% | 0,9670 / 95,0% | 99,98% |
-| PrismGuard-9B (GRPO paso 25) | 0,8440 | 0,8909 / 1,8% | 0,8428 / 1,1% | 0,8329 / 95,2% | 0,8555 / 14,5% | 0,8081 / 100% | 0,8338 / 99,3% | 100,0% |
-| flintglass/PrismGuard-9B (final) | 0,8626 | 0,8269 / 1,8% | 0,8466 / 2,3% | 0,8376 / 98,0% | 0,9233 / 7,7% | 0,8856 / 100% | 0,8553 / 97,8% | 100,0% |
+| Qwen/Qwen3.5-9B (base) | 0.8064 | 0.5366 / 0.0% | 0.5992 / 0.6% | 0.8172 / 93.0% | 0.9941 / 0.6% | 0.9243 / 96.7% | 0.9670 / 95.0% | 99,98% |
+| PrismGuard-9B (GRPO paso 25) | 0.8440 | 0.8909 / 1.8% | 0.8428 / 1.1% | 0.8329 / 95.2% | 0.8555 / 14.5% | 0.8081 / 100% | 0.8338 / 99.3% | 100,0% |
+| flintglass/PrismGuard-9B (final) | 0.8626 | 0.8269 / 1.8% | 0.8466 / 2.3% | 0.8376 / 98.0% | 0.9233 / 7.7% | 0.8856 / 100% | 0.8553 / 97.8% | 100,0% |
 
-Mejoras del modelo final frente al base: Deepset F1 +29,03 puntos (0,5366 a 0,8269, FPR 1,8%), BIPIA Indirect F1 +24,74 puntos (0,5992 a 0,8466, precisión 99,6%), LongCtx-8K recall de 98,0%, Agentic Boundary recall del 100%, y compuesto de 6 benchmarks +5,62 puntos (0,8064 a 0,8626) con 100,0% de JSON válido.
+Baselines de referencia verificados citados en la model card: Gemma-4-31B-IT (97,63% F1 / 95,31% pairwise / 1,17% FPR), DeepSeek-V3.2 (97,13% F1 / 94,34% pairwise / 1,37% FPR) y Qwen3.6-35B-A3B (96,48% F1 / 93,16% pairwise / 0,39% FPR). El modelo mejora el compuesto frente al base en +5,62 puntos, con un aumento de FPR en NotInject del 0,6% al 7,7%.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 19-20 GB en bfloat16 (pesos de 9,65 B más overhead); aproximadamente 5,5 GB con GGUF Q4_K_M, 6,4 GB con Q5_K_M, 7,3 GB con Q6_K y 9,2 GB con Q8_0.
-- GPU recomendadas: A100 (40/80 GB) o H100 para bfloat16 con contexto completo de 8K; RTX 4090 (24 GB) para bfloat16 justo o cuantizaciones GGUF; GPUs de 8-12 GB para GGUF Q4_K_M/Q5_K_M.
-- Cabe en GPU de consumo: sí, con cuantizaciones GGUF desde Q4_K_M (5,5 GB) en GPUs de 8 GB en adelante; en bfloat16 requiere al menos 24 GB.
-- Opciones de despliegue: transformers (AutoModelForCausalLM), llama.cpp y Ollama vía los GGUF publicados, vLLM y TGI para servicio en GPU; los modelos encoder ONNX de la familia para CPU.
-- Latencia y throughput: no disponible para PrismGuard-9B. Los modelos encoder hermanos declaran menos de 50 ms en CPU (ONNX), y la salida del juez es de aproximadamente 36 tokens, lo que reduce el coste de decodificación.
+- VRAM en bfloat16: aproximadamente 19-20 GB, requiere GPU de 24 GB o superior.
+- Cuantizacion GGUF: Q4_K_M 5,5 GB, Q5_K_M 6,4 GB, Q6_K 7,3 GB, Q8_0 9,2 GB.
+- GPU recomendadas: A100, H100 o L40S para bfloat16 en produccion; RTX 4090 (24 GB) para bfloat16 ajustado o cuantizaciones altas.
+- Cabe en GPU de consumo: si, con cuantizaciones Q4_K_M a Q8_0 en tarjetas de 8-12 GB, y en bfloat16 en RTX 4090.
+- Opciones de despliegue: transformers, llama.cpp, Ollama y vLLM (formato safetensors); el adaptador LoRA se carga con PEFT.
+- Latencia y throughput: no disponible de forma explicita; la model card indica una salida media de unos 36 tokens por veredicto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Compuesto 6-bench | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| flintglass/PrismGuard-9B | 9,65 B | 8K+ | 0,8626 | Apache-2.0 | HF (safetensors, GGUF, LoRA) |
-| Qwen/Qwen3.5-9B (base) | 9,65 B | 8K+ | 0,8064 | Apache-2.0 | HF |
-| PrismGuard-Multilingual (encoder) | no disponible | no disponible | no disponible | Apache-2.0 | HF (ONNX CPU, <50 ms) |
-| PrismGuard-Large / PrismGuard-Small (encoder) | no disponible | no disponible | no disponible | Apache-2.0 | HF (ONNX CPU) |
-
-No se dispone de datos de benchmarks de terceros comparables en la información proporcionada; la comparativa se limita a los modelos de la propia familia y al modelo base.
+| PrismGuard-9B | 9,65B | 8.192+ | 0.8626 | Apache-2.0 | Hugging Face (safetensors, GGUF, LoRA) |
+| Qwen/Qwen3.5-9B (base) | ~9B | no disponible | 0.8064 | Apache-2.0 | Hugging Face |
+| Gemma-4-31B-IT | 31B | no disponible | 97,63% F1 (referencia) | no disponible | no disponible |
+| DeepSeek-V3.2 | no disponible | no disponible | 97,13% F1 (referencia) | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Aumento de falsos positivos en prompts benignos con palabras disparadoras: NotInject FPR sube del 0,6% al 7,7% respecto al base, un coste asumido a cambio de casi 100% de recall en ataques indirectos y de agente.
-- Riesgo de alucinación en la justificación: el campo reason puede describir ataques de forma plausible aunque el veredicto sea erróneo; conviene tratar la justificación como apoyo auditable, no como prueba definitiva.
-- Ventana de contexto de 8K tokens: entradas más largas pueden requerir truncado o segmentación, con riesgo de perder instrucciones maliciosas fuera de la ventana.
-- Idiomas: declarado en inglés y multilingüe, pero la evaluación reportada se centra en benchmarks en inglés; el rendimiento en otros idiomas no está cuantificado.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías de seguridad; el modelo es una capa de defensa y no sustituye controles adicionales (sandboxing, permisos mínimos, validación de herramientas).
-- Despliegue en producción: requiere fijar el system prompt y la plantilla de chat exactos, decodificación determinista (temperatura 0) y validación del JSON de salida para reproducir los resultados reportados.
-- Los datos de benchmarks proceden de la model card del autor y no han sido verificados de forma independiente en la información disponible.
+- El conjunto de test PrismGuard-Hard comparte el generador sintetico con el split de entrenamiento, por lo que los resultados no son un OOD humano independiente y pueden sobreestimar el rendimiento real.
+- El FPR en prompts benignos con palabras gatillo sube del 0,6% al 7,7% (NotInject), lo que puede generar falsos positivos en discusiones legitimas de seguridad.
+- Riesgo de alucinacion en el rationale: la justificacion es generativa y puede describir un ataque de forma imprecisa aunque el veredicto sea correcto.
+- El soporte de idiomas se limita a ingles y multilingue generico; no hay evaluacion especifica por idioma.
+- Aunque la licencia es Apache-2.0, el corpus incorpora datos CC BY 4.0 que requieren atribucion a NVIDIA y a 3nesdeniz.
+- El modelo esta disenado como juez de seguridad, no como LLM generalista; su uso fuera de esa tarea no esta evaluado.
+- Para produccion se recomienda combinarlo con un pre-filtro encoder y escalar solo las trazas marcadas o de alto riesgo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/PrismGuard-9B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- GGUF: https://huggingface.co/flintglass/PrismGuard-9B-GGUF
+- Cuantizaciones GGUF: https://huggingface.co/flintglass/PrismGuard-9B-GGUF
 - Dataset PrismGuard-Corpus: https://huggingface.co/datasets/flintglass/PrismGuard-Corpus
-- Encoder multilingüe: https://huggingface.co/flintglass/PrismGuard-Multilingual
-- Encoder Large: https://huggingface.co/flintglass/PrismGuard-Large
-- Encoder Small: https://huggingface.co/flintglass/PrismGuard-Small
+- Hermano encoder multilingue: https://huggingface.co/flintglass/PrismGuard-Multilingual
+- Hermano encoder Large: https://huggingface.co/flintglass/PrismGuard-Large
+- Hermano encoder Small: https://huggingface.co/flintglass/PrismGuard-Small
 - Demo ONNX en CPU: https://huggingface.co/spaces/flintglass/PrismGuard-Demo
+- Dataset NVIDIA de inyeccion indirecta agentica: https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1
+- Dataset de pares de frontera: https://huggingface.co/datasets/3nesdeniz/agentic-prompt-injection-boundary-pairs

@@ -2,98 +2,96 @@
 
 ## Resumen
 
-RadixArk/Qwen4-35B-A3B-NVFP4 es un checkpoint cuantizado del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, producido por RadixArk mediante NVIDIA Model Optimizer (v0.48.0). No se trata de un modelo entrenado desde cero, sino de una derivacion que aplica cuantizacion NVFP4 W4A4 a los expertos enrutados y FP8-E4M3 al embedding n-gram PLE, manteniendo el resto de componentes en BF16 nativo byte a byte. El objetivo es reducir el coste de despliegue de un MoE multimodal de 35B parametros (~3B activos por token) sin degradar de forma apreciable el rendimiento.
+RadixArk/Qwen4-35B-A3B-NVFP4 es la version cuantizada a NVFP4 del modelo multimodal Qwen4-35B-A3B de Qwen (Alibaba). Se trata de un checkpoint derivado, no de un modelo entrenado desde cero: RadixArk aplica cuantizacion post-entrenamiento con NVIDIA Model Optimizer (v0.48.0) sobre los pesos originales en BF16, reduciendo el tamano del repositorio de 113,6 GB a 46,9 GB sin reentrenar ni ajustar el modelo.
 
-La arquitectura subyacente es un transformer hibrido con atencion dispersa y mezcla de expertos: 40 capas que combinan Gated DeltaNet (atencion lineal) y Qwen Sparse Attention (atencion completa), 256 expertos enrutados por capa con top-8 mas un experto compartido, hiper-conexiones residuales de 4 flujos y un encoder de vision de 27 bloques. El contexto nativo alcanza 1.048.576 tokens, lo que lo situa en la categoria de modelos de contexto largo con capacidades nativas de imagen y video.
+El modelo base es un transformer MoE hibrido y nativamente multimodal, con 40 capas de lenguaje que combinan atencion lineal Gated DeltaNet (30 capas) y Qwen Sparse Attention (10 capas), 256 expertos enrutados por capa con top-8, un experto compartido y una capa MTP para decodificacion especulativa. El contexto nativo alcanza 1.048.576 tokens y acepta texto, imagen y video como entrada.
 
-La relevancia de este checkpoint es practica: reduce el peso de 113,6 GB (33 shards) a 46,9 GB (11 shards), lo que permite servir el modelo en configuraciones de dos GPU Blackwell (validado en GB300 con SGLang y decodificacion especulativa NEXTN). La licencia Apache 2.0 facilita su uso comercial, y la retencion del MTP en BF16 permite aprovechar la decodificacion especulativa sin configuracion adicional.
+La relevancia de este checkpoint es practica: permite desplegar un modelo de 35B parametros totales (unos 3B activos por token) en precision FP4 sobre hardware NVIDIA Blackwell, con un footprint de pesos de 46,9 GB en 11 shards, lo que facilita su servicio en configuraciones de dos GPU GB300 con SGLang y decodificacion especulativa NEXTN lista para usar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 30 capas Gated DeltaNet (atencion lineal) + 10 capas Qwen Sparse Attention (atencion completa); MoE con 256 expertos enrutados (top-8) + 1 experto compartido por capa; multimodal nativo (vision y video) |
-| Parametros totales | 56.823.261.843 (35B del LM + ~20B de embedding n-gram PLE + 2B de MTP) |
-| Parametros activos | ~3B por token |
+| Arquitectura | Transformer MoE hibrido (Gated DeltaNet + Qwen Sparse Attention), multimodal nativo |
+| Parametros totales | 56.823.261.843 (dato de safetensors); 35B en el modelo base, ~3B activos por token, mas 20B de embedding n-gram y 2B de MTP |
+| Parametros activos | ~3B por token (MoE top-8 de 256 expertos enrutados + 1 compartido) |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | NVFP4 W4A4 (group size 16) en expertos enrutados; FP8-E4M3 en embedding n-gram PLE; resto en BF16 nativo |
+| Tipos de cuantizacion | NVFP4 W4A4 (expertos enrutados, group size 16, escalas FP8-E4M3), FP8-E4M3 (embedding PLE n-gram); resto en BF16 nativo |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (11 shards, 46,9 GB) |
+| Formato de pesos | safetensors (11 shards, 46,9 GB); libreria Model Optimizer |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida de atencion: de las 40 capas del LM, 30 usan Gated DeltaNet (atencion lineal con estado recurrente) y 10 usan Qwen Sparse Attention (atencion completa con indexer disperso). Cada capa MoE contiene 256 expertos enrutados con activacion top-8 mas un experto compartido. Incorpora hiper-conexiones residuales de 4 flujos con rango de cuello de botella 256, un embedding n-gram PLE de 128 shards (10 millones de bigramas y trigramas en la capa 2) y una capa MTP/NextN nativa para decodificacion especulativa. El encoder de vision consta de 27 bloques.
+El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida de atencion: 40 capas de lenguaje organizadas en 10 bloques de la forma 3 x (Gated DeltaNet -> MoE) seguidas de 1 x (Qwen Sparse Attention -> MoE). Esto da 30 capas de atencion lineal GDN y 10 capas de atencion completa QSA, con un indexer en las capas QSA. Cada capa MoE contiene 256 expertos enrutados (top-8) mas un experto compartido, con hiperconexiones residuales de 4 flujos (rango de cuello de botella 256). Ademas incluye un embedding PLE n-gram de 128 shards (10 millones de bigramas/trigramas en la capa 2), un codificador de vision de 27 bloques y una capa MTP/NextN nativa.
 
-RadixArk no entreno ni ajusto este checkpoint; la informacion de entrenamiento se hereda del modelo base Qwen4-35B-A3B. La cuantizacion se realizo con NVIDIA Model Optimizer (commit 56e8d564, v0.48.0) sobre 512 muestras de calibracion empaquetadas con zero-padding a longitud 2.048, extraidas de nvidia/Nemotron-Post-Training-Dataset-v3, usando calibracion local_hessian y propagacion QDQ por capas. Se cuantizaron 30.720 entradas lineales correspondientes a los expertos enrutados de las 40 capas MoE, con escalas de bloque FP8-E4M3 y escalas de activacion estaticas por tensor. Los 1.258 tensores restantes (atencion, hiper-conexiones, expertos compartidos, routers, normas, embeddings de tokens, lm_head, encoder de vision y los 31 tensores MTP/NextN) se conservan en BF16. La KV cache no se cuantiza.
+RadixArk no entreno ni ajusto este checkpoint: la informacion de entrenamiento se hereda del modelo base de Qwen y no se detalla en la model card de la version cuantizada. La cuantizacion se aplico unicamente a los expertos enrutados de las 40 capas MoE (30.720 entradas lineales) en NVFP4 W4A4 con group size 16, y al embedding PLE en FP8-E4M3. El resto de componentes (atencion, hiperconexiones, expertos compartidos, routers, normas, embeddings de token, lm_head, codificador de vision y los 31 tensores MTP) se mantienen en BF16 nativo byte a byte (1.258 tensores sin cambios). La calibracion uso 512 muestras empaquetadas con zero-padding a longitud 2.048 del dataset nvidia/Nemotron-Post-Training-Dataset-v3, con metodo local_hessian y propagacion QDQ por capas. La cache KV no esta cuantizada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo thinking y parametros de muestreo recomendados (temperature=1.0, top_p=0.95, top_k=20).
-- Razonamiento matematico: resultados en GSM8K y AIME 2025 en modo thinking.
-- Codigo y tareas de terminal: evaluado en Terminal-Bench 2.1 con mini-swe-agent.
-- Tool calling y function calling: incluye parser `qwen4` para tool calls en SGLang.
-- Flujos agenticos: soporte de razonamiento multi-paso y `reasoning_effort="high"`.
-- Capacidades multimodales nativas: entrada de texto, imagen y video (pipeline image-text-to-text).
-- Contexto largo: hasta 1.048.576 tokens, adecuado para documentos extensos y conversaciones prolongadas.
-- Decodificacion especulativa: la capa MTP/NextN se conserva en BF16, por lo que NEXTN funciona sin configuracion adicional.
+- Generacion de texto y razonamiento de multiples pasos, con modo thinking (etiquetas think) y parametros de muestreo recomendados (temperature 1.0, top_p 0.95, top_k 20).
+- Comprension multimodal de imagen y video como entrada, con salida exclusivamente de texto.
+- Generacion de codigo y uso en flujos agenticos, incluyendo Terminal-Bench 2.1 como benchmark de referencia.
+- Razonamiento matematico (GSM8K, AIME 2025 evaluados en este checkpoint).
+- Soporte de tool calling / function calling mediante el parser qwen4 de SGLang.
+- Capacidad de contexto largo: hasta 1.048.576 tokens nativos.
+- Decodificacion especulativa NEXTN con la capa MTP en BF16, funcional out of the box.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1 millon de tokens, lo que permite mantener historial completo de interacciones y documentacion de producto sin truncar.
-- Generacion de codigo en produccion: con soporte de tool calling y parser `qwen4`, puede integrarse en pipelines de CI/CD para revision de codigo, generacion de parches y ejecucion de tareas de terminal mediante agentes como mini-swe-agent.
-- Analisis de documentos extensos: la ventana de 1.048.576 tokens permite procesar informes, contratos o bases de codigo completas en una sola pasada, con razonamiento en modo thinking para extraccion de conclusiones.
-- Agentes autonomos de terminal: evaluado en Terminal-Bench 2.1, es adecuado para tareas de automatizacion de sistema, depuracion y ejecucion de comandos en entornos controlados.
-- Procesamiento multimodal de video e imagen: el encoder de vision de 27 bloques permite describir, resumir o extraer informacion de contenido visual en aplicaciones de monitorizacion, accesibilidad o analisis de medios.
-- Razonamiento matematico y cientifico: los resultados en GSM8K (98,5%) y AIME 2025 (88,33%) lo hacen util para tutoria automatizada, verificacion de calculos y generacion de problemas resueltos.
-- Despliegue de bajo coste en Blackwell: la cuantizacion NVFP4 reduce el peso a 46,9 GB, lo que permite servir el modelo en 2 GPU GB300 con SGLang y decodificacion especulativa, abaratando el coste por token frente al BF16.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con documentos extensos adjuntos gracias a su ventana de 1.048.576 tokens, manteniendo contexto de historiales largos sin truncado.
+- Generacion de codigo en produccion: con tool calling y parser qwen4 en SGLang, se integra en pipelines de CI/CD y asistentes de IDE que necesitan invocar herramientas externas y razonar sobre repositorios completos.
+- Agentes autonomos de terminal: el modelo fue evaluado en Terminal-Bench 2.1, por lo que es adecuado para agentes que ejecutan comandos, interpretan salida y encadenan pasos multi-step.
+- Analisis de documentos con imagenes: al aceptar imagen y texto, sirve para extraer y razonar sobre capturas, diagramas o paginas escaneadas en flujos de back office.
+- Procesamiento de video para resumenes: la entrada de video permite generar descripciones, transcripciones de eventos visuales o resumenes de reuniones en pipelines de contenido.
+- Razonamiento matematico asistido: util para tutoria automatica o validacion de problemas en entornos educativos, con el modo thinking activado para problemas de varios pasos.
+- Despliegue economico en Blackwell: al reducir los pesos a 46,9 GB en NVFP4, permite servir un modelo de 35B totales en dos GPU GB300 con TP=2 y decodificacion especulativa, abaratando el coste por token frente al BF16.
 
 ## Benchmarks y rendimiento
 
-Resultados del checkpoint NVFP4 en 2 GPU NVIDIA GB300 con SGLang (TP=2, NEXTN 3/1/4):
+La model card menciona evaluacion en GSM8K, AIME 2025 y Terminal-Bench 2.1 sobre 2x NVIDIA GB300 con SGLang (TP=2, NEXTN 3/1/4), pero la tabla de resultados aparece truncada en la informacion disponible y no se proporcionan las puntuaciones numericas.
 
-| Benchmark | Protocolo | NVFP4 | Referencia BF16 |
-|---|---|---:|---:|
-| GSM8K | Subconjunto de 200 ejemplos, thinking mode, max_tokens=16384, temperature=0.0 | 98,5% (197/200) | 99,0% (198/200) |
-| AIME 2025 | 30 problemas x 2 rollouts, thinking mode, max_tokens=32768, temperature=0.6 | 88,33% (53/60) | 88,33% (53/60) |
-| Terminal-Bench 2.1 | 89 tareas, mini-swe-agent 2.4.6, pass@1, max_tokens=131072, temperature=1.0, top_p=0.95, top_k=20, reasoning_effort=high | no disponible (resultado truncado en la model card) | no disponible |
+No se han publicado resultados de benchmarks completos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint pesa 46,9 GB en NVFP4; se necesita al menos esa cantidad mas overhead de KV cache y activaciones. La configuracion validada usa 2 GPU GB300 con TP=2.
-- GPU recomendadas: NVIDIA Blackwell (GB300 validado). La model card indica compatibilidad con microarquitectura Blackwell; no se menciona soporte para Hopper o anteriores.
-- GPU de consumo: no disponible; la cuantizacion NVFP4 y el backend SGLang con flashinfer estan orientados a hardware Blackwell de centro de datos, no se documenta funcionamiento en RTX 4090 u otras consumer.
-- Opciones de despliegue: SGLang (unico runtime soportado segun la model card), con flags `--qsa-indexer-dtype fp8_e4m3`, `--linear-attn-prefill-backend flashinfer`, `--linear-attn-decode-backend flashinfer`, `--mamba-ssm-dtype bfloat16`, `--speculative-algorithm NEXTN`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; la model card no publica metricas de latencia ni tokens por segundo.
+- VRAM estimada para inferencia: los pesos NVFP4 ocupan 46,9 GB; con cache KV sin cuantizar y contexto largo, el consumo real supera ese valor de forma significativa.
+- GPU recomendadas: NVIDIA Blackwell, validado en GB300; la model card indica que el checkpoint se produjo y valido en GB300.
+- Configuracion de referencia: 2x GB300 con tensor parallelism TP=2 y decodificacion especulativa NEXTN (3 pasos, topk 1, 4 draft tokens).
+- Cabe en consumer GPU: no disponible; no se documenta soporte para RTX 4090 ni GPUs consumer.
+- Opciones de despliegue: SGLang es el unico runtime soportado segun la model card; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Parametros de lanzamiento relevantes: --qsa-indexer-dtype fp8_e4m3, --linear-attn-prefill-backend flashinfer, --linear-attn-decode-backend flashinfer, --mamba-ssm-dtype bfloat16, --reasoning-parser qwen4, --tool-call-parser qwen4.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Hardware |
-|---|---|---|---|---|---|---|
-| RadixArk/Qwen4-35B-A3B-NVFP4 | 56,8B (35B LM) | ~3B | 1.048.576 | NVFP4 W4A4 + FP8 PLE | Apache 2.0 | Blackwell (GB300) |
-| Qwen/Qwen4-35B-A3B (BF16) | 35B LM | ~3B | 1.048.576 | BF16 nativo | Apache 2.0 | no disponible |
-| Alternativas de otro fabricante | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
+|---|---|---|---|---|---|
+| RadixArk/Qwen4-35B-A3B-NVFP4 | 56,8B totales (35B base, ~3B activos) | 1.048.576 | NVFP4 W4A4 + FP8 PLE | Apache 2.0 | SGLang (Blackwell) |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B totales, ~3B activos | 1.048.576 | BF16 nativo | Apache 2.0 | SGLang |
+| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion directa mas relevante es con el modelo base BF16, del que este checkpoint es derivado: misma arquitectura y contexto, pero con peso reducido de 113,6 GB a 46,9 GB y rendimiento casi identico en GSM8K (-0,5 puntos) e identico en AIME 2025. No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+La comparativa directa mas relevante es con el modelo base en BF16: misma arquitectura y capacidades, pero con pesos de 113,6 GB frente a 46,9 GB, lo que reduce los requisitos de memoria y el numero de shards (33 frente a 11). No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; la model card no documenta sesgos especificos, y se remite a la model card del modelo base Qwen4-35B-A3B.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como modelo generativo de gran escala, presenta riesgo inherente de alucinacion, especialmente en modo thinking con temperature alta.
-- Limitaciones de contexto o idioma: el contexto maximo es de 1.048.576 tokens, pero no se documentan los idiomas soportados ni el rendimiento por idioma.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un derivado cuantizado, se deben respetar los terminos del modelo base Qwen4-35B-A3B y las licencias de las herramientas de cuantizacion (NVIDIA Model Optimizer).
-- Dependencia de hardware: solo validado en NVIDIA Blackwell (GB300) y solo con SGLang; no hay soporte documentado para otras GPU ni otros runtimes, lo que limita la portabilidad.
-- La KV cache no esta cuantizada, por lo que el ahorro de memoria en contextos largos es menor que el del peso del modelo.
-- El resultado de Terminal-Bench 2.1 aparece truncado en la model card, por lo que no se puede verificar el rendimiento en tareas agenticas de terminal.
-- Al ser un checkpoint cuantizado, puede presentar degradacion en tareas no evaluadas (multilingue, vision, tool calling complejo) que no se midieron en la evaluacion publicada.
+- Es un checkpoint derivado: RadixArk no entrena ni ajusta el modelo, por lo que las capacidades, sesgos y limitaciones se heredan del Qwen4-35B-A3B original.
+- La cuantizacion NVFP4 puede introducir degradacion de precision frente al BF16, especialmente en tareas sensibles; los benchmarks comparativos no estan disponibles en la informacion.
+- Solo se soporta SGLang como runtime y NVIDIA Blackwell como hardware validado; no hay garantia de funcionamiento en otras GPUs o frameworks.
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan mitigaciones especificas en la model card.
+- Idiomas soportados no especificados en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base y de los datasets de calibracion (nvidia/Nemotron-Post-Training-Dataset-v3) para cumplimiento completo.
+- El contexto de 1.048.576 tokens implica un coste de memoria de cache KV elevado; la cache no esta cuantizada en este checkpoint.
+- La tabla de benchmarks de la model card aparece truncada, por lo que no se pueden verificar las puntuaciones reales del checkpoint cuantizado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Commit del modelo base sincronizado: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
 - NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer
 - SGLang: https://github.com/sgl-project/sglang
-- Cookbook de Qwen4 en SGLang: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4
+- Cookbook de SGLang para Qwen4-35B-A3B: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B
 - Dataset de calibracion: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v3
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Licencia Apache 2.0: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4/blob/main/LICENSE

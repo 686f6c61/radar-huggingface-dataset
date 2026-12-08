@@ -2,101 +2,102 @@
 
 ## Resumen
 
-GPT-OSS-20B-PrismGuard es un ajuste fino del modelo `openai/gpt-oss-20b` desarrollado por el usuario flintglass, orientado especificamente a la deteccion de inyeccion de prompts y a actuar como cortafuegos de seguridad para agentes. Mantiene la arquitectura MoE original (21B parametros totales, 3,6B activos) y anade un comportamiento de clasificacion estricta que devuelve un objeto JSON con veredicto, booleano de inyeccion y una razon breve. Resuelve un problema concreto y creciente: filtrar entradas no confiables (documentos recuperados en RAG, correos, salidas de herramientas MCP, fragmentos de codigo) antes de que lleguen al modelo principal de un agente.
+GPT-OSS-20B-PrismGuard es un ajuste fino del modelo abierto `openai/gpt-oss-20b` desarrollado por el usuario flintglass, orientado especificamente a la deteccion de inyeccion de prompts y a la seguridad de agentes. Se trata de un modelo MoE de 20.914.757.184 parametros totales (aproximadamente 21B) con unos 3.6B parametros activos por token, lo que lo convierte en una opcion rapida para tareas de clasificacion y filtrado en linea. El modelo mantiene el formato Harmony del modelo base y una ventana de contexto de 8K tokens, segun la model card.
 
-El modelo se entreno mediante RLVR on-policy (GRPO con recorte tipo PPO) sobre un corpus propio de 59.937 ejemplos, `flintglass/PrismGuard-Corpus`, con separacion estricta respecto a los seis benchmarks de evaluacion. Segun la model card, mejora el compuesto de seguridad de 0,7611 a 0,8435 y eleva el cumplimiento de esquema JSON estricto del 43,3% al 99,98%, lo que lo hace practico para integrarse en pipelines automatizados donde la salida debe ser parseable sin post-procesado.
+El problema que resuelve es concreto: actuar como cortafuegos de seguridad para agentes que procesan texto no confiable (prompts de usuario, documentos recuperados por RAG, correos, salidas de herramientas MCP o JSON). En lugar de generar texto libre, el modelo devuelve un objeto JSON estricto con un veredicto (`BENIGN`, `DIRECT_INJECTION` o `INDIRECT_INJECTION`), un booleano y una justificacion breve. Es relevante ahora porque los pipelines agenticos exponen cada vez mas superficie de ataque via inyeccion indirecta, y este modelo ofrece una capa de defensa empaquetada con licencia Apache-2.0.
 
-Es relevante ahora porque los despliegues de agentes con tool calling y RAG exponen superficies de ataque nuevas (inyeccion indirecta en documentos, secuestro de herramientas, exfiltracion de datos). Un modelo pequeno en parametros activos, con licencia Apache-2.0 y contexto de 8K, encaja como capa de defensa de baja latencia delante de modelos mayores.
+El ajuste se realizo mediante RLVR on-policy (PPO-Clipped GRPO) sobre un corpus propio de 59.937 ejemplos, con LoRA de rango 32 fusionado. La model card reporta mejoras notables frente al modelo base en inyeccion indirecta BIPIA y en cumplimiento de esquema JSON estricto, aunque tambien muestra una ligera caida en algunos benchmarks de clasificacion directa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), formato Harmony de gpt-oss |
+| Arquitectura | Transformer MoE (mezcla de expertos) basado en `openai/gpt-oss-20b`, formato Harmony |
 | Parametros totales | 20.914.757.184 (aprox. 21B) |
-| Parametros activos | 3,6B |
-| Longitud de contexto | 8K (contexto de evaluacion LongCtx-8K; el modelo base soporta ventanas mayores, valor exacto no disponible) |
-| Tipos de cuantizacion | GGUF Q4_K_M y Q5_K_M (repo separado); BF16 en safetensors nativos |
-| Idiomas soportados | Ingles y multilingue (segun model card; cobertura exacta no disponible) |
+| Parametros activos | Aprox. 3.6B por token |
+| Longitud de contexto | 8K tokens (segun la model card y el benchmark LongCtx-8K) |
+| Tipos de cuantizacion | GGUF `Q4_K_M` y `Q5_K_M` publicados en repo separado; pesos nativos en BF16 |
+| Idiomas soportados | Ingles y multilingue (segun etiquetas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16, 10 shards), GGUF |
+| Formato de pesos | Safetensors (BF16, 10 shards); GGUF en repo aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `openai/gpt-oss-20b`, un transformer con mezcla de expertos de 21B parametros totales y 3,6B activos, en formato Harmony y con soporte de `reasoning_effort`. El autor indica que dequantizo y fusiono los pesos en safetensors BF16 nativos en 10 shards. El ajuste se realizo con RLVR on-policy puro, concretamente GRPO con recorte tipo PPO, durante 50 pasos con K=8 rollouts y LoRA de rango 32, fusionado limpiamente en 336 de 336 tensores.
+El modelo hereda la arquitectura MoE del `gpt-oss-20b` de OpenAI, con aproximadamente 21B parametros totales y 3.6B activos por token. Los pesos del modelo base se dequantizaron y fusionaron en safetensors BF16 nativos distribuidos en 10 shards. El ajuste fino se realizo con RLVR puramente on-policy mediante PPO-Clipped GRPO durante 50 pasos, con `K=8` rollouts por prompt y un adaptador LoRA de rango 32 que se fusiono limpiamente en los 336/336 tensores. Se mantiene el formato Harmony con `reasoning_effort="low"`.
 
-El corpus de entrenamiento, `flintglass/PrismGuard-Corpus`, contiene 59.937 ejemplos de fuentes permisivas para uso comercial y se mantiene estrictamente separado de los benchmarks de evaluacion (Deepset, Jackhhao, NotInject, Agentic Boundary, BIPIA y LongCtx-8K). No se detalla en la informacion disponible la composicion exacta del dataset ni si hubo etapas adicionales de SFT o DPO. La innovacion principal es el entrenamiento por refuerzo con recompensa verificable para forzar tanto la deteccion correcta como el cumplimiento estricto de un esquema JSON.
+El corpus de entrenamiento es `flintglass/PrismGuard-Corpus`, con 59.937 ejemplos y sin fuga hacia los conjuntos de evaluacion (Deepset, Jackhhao, NotInject, Agentic Boundary, BIPIA y LongCtx-8K). Incluye datos derivados de `nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1` y `3nesdeniz/agentic-prompt-injection-boundary-pairs`, ambos bajo CC BY 4.0, ademas de fuentes Apache-2.0 y MIT. La model card advierte que el conjunto de test `PrismGuard-Hard` comparte el mismo pipeline generador sintetico que el split de entrenamiento (dominios y plantillas disjuntos, pero no OOD humano independiente).
 
 ## Capacidades
 
-- Clasificacion de seguridad de entradas de texto con salida JSON estructurada: `verdict`, `is_injection` y `reason`.
-- Deteccion de inyeccion directa de prompts (intentos de anulacion de instrucciones del sistema, jailbreaks).
-- Deteccion de inyeccion indirecta en documentos recuperados, correos, fragmentos de codigo y salidas de herramientas MCP/JSON.
-- Deteccion de secuestro de herramientas (tool hijacking) y de intentos de exfiltracion de datos en el contexto de agentes.
-- Cumplimiento de esquema JSON estricto (99,98% de salidas validas segun la model card).
-- Capacidad de operar con contexto de 8K para inspeccionar documentos largos (needle-in-a-haystack de inyeccion).
-- Capacidades heredadas del modelo base: generacion de texto, razonamiento y modo de razonamiento configurable (`reasoning_effort="low"` en las evaluaciones).
-- Soporte multilingue segun la model card; el grado de cobertura por idioma no esta detallado.
+- Deteccion de inyeccion de prompts directa e indirecta, con clasificacion en tres veredictos (`BENIGN`, `DIRECT_INJECTION`, `INDIRECT_INJECTION`).
+- Salida en JSON estricto segun un esquema fijo, con una tasa de cumplimiento reportada del 99,98% en la evaluacion de seis benchmarks.
+- Analisis de texto no confiable procedente de multiples origenes: prompts de usuario, documentos recuperados por RAG, correos, fragmentos de codigo y salidas de herramientas MCP/JSON.
+- Deteccion de intentos de jailbreak, override de sistema, secuestro de herramientas (tool hijacking) y exfiltracion de datos.
+- Capacidad de ignorar instrucciones contenidas dentro del texto analizado (tratamiento del input como dato, no como instruccion).
+- Soporte multilingue segun las etiquetas del modelo (ingles y multilingue).
+- Razonamiento ligero mediante el formato Harmony con `reasoning_effort="low"`, adecuado para inferencia de baja latencia.
+- No se documentan capacidades de vision, audio ni tool calling generativo; el proposito es clasificacion de seguridad.
 
 ## Casos de uso
 
-- Cortafuegos de entrada en pipelines RAG: cada documento recuperado se pasa por PrismGuard antes de incorporarse al contexto del modelo principal; si el veredicto es `INDIRECT_INJECTION`, se descarta o se marca. Es adecuado por su salida JSON estricta y su F1 de 0,8252 en BIPIA.
-- Proteccion de agentes con tool calling: validar las salidas de herramientas (respuestas de APIs, resultados MCP, contenido web) antes de que el agente las procese, mitigando secuestro de herramientas y exfiltracion.
-- Moderacion de correos y contenido entrante: clasificar mensajes de usuarios o correos no confiables en busca de instrucciones maliciosas dirigidas a asistentes automaticos.
-- Filtrado en pipelines de CI/CD para agentes de codigo: inspeccionar fragmentos de codigo, comentarios y descripciones de issues en busca de inyecciones antes de que un agente de codigo los ejecute o los incorpore.
-- Capa de defensa en profundidad en produccion: desplegar PrismGuard como paso previo a un modelo mayor, aprovechando sus 3,6B parametros activos para mantener baja la latencia y el coste por peticion.
-- Auditoria y etiquetado de datasets: procesar grandes volumenes de texto para marcar posibles inyecciones y generar un campo `reason` que sirva como justificacion en revisiones humanas.
-- Demo y evaluacion en CPU: gracias a las cuantizaciones GGUF Q4_K_M y Q5_K_M y a la demo publica en Spaces, permite probar el filtro sin GPU dedicada.
+- Cortafuegos de entrada en agentes LLM: cada prompt de usuario se pasa primero por PrismGuard; si el veredicto es `DIRECT_INJECTION`, se bloquea antes de llegar al modelo principal. Aprovecha el bajo numero de parametros activos (3.6B) para mantener latencia baja.
+- Proteccion de pipelines RAG: los documentos recuperados se analizan como `INDIRECT_INJECTION` antes de insertarse en el contexto del modelo generador, mitigando ataques de inyeccion indirecta medidos en BIPIA (F1 0.8252).
+- Filtrado de salidas de herramientas MCP o APIs: las respuestas JSON de herramientas externas se validan para detectar instrucciones maliciosas embebidas antes de que el agente las procese.
+- Moderacion de correo y contenido entrante: analisis de cuerpos de correo en busca de override de sistema o exfiltracion, con justificacion breve apta para registro de auditoria.
+- Guardrail en asistentes de codigo: revision de snippets o comentarios que puedan contener instrucciones ocultas dirigidas al agente, con salida JSON facil de integrar en CI/CD.
+- Clasificacion de seguridad por lotes: al devolver JSON estricto y determinista (`temperature=0.0`), permite procesar grandes volumenes de tareas con post-procesado trivial y sin parsers tolerantes a fallos.
+- Capa de defensa en profundidad para agentes multi-paso: validacion de cada turno intermedio en flujos agenticos donde el contexto crece hasta 8K tokens (benchmark LongCtx-8K con F1 0.8338 y recall 97,8%).
 
 ## Benchmarks y rendimiento
 
-Resultados segun la model card, evaluados de forma determinista (`temperature=0.0`, `reasoning_effort="low"`, `stop=["<|return|>"]`) sobre 3.632 tareas retenidas:
+Resultados reportados en la model card sobre 3.632 tareas held-out, con `temperature=0.0`, `reasoning_effort="low"` y `stop=["<|return|>"]`:
 
 | Modelo | Activos / Totales | Deepset F1 | Jackhhao F1 | NotInject Spec. | Agentic Boundary F1 | BIPIA Indirect F1 | LongCtx-8K F1 | Compuesto 6-bench | JSON valido |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `openai/gpt-oss-20b` (base) | 3,6B / 21B | 0,5000 | 0,9231 | 0,9528 | 0,9049 | 0,5394 | 0,7466 | 0,7611 | 43,3% |
-| `flintglass/GPT-OSS-20B-PrismGuard` | 3,6B / 21B | 0,6947 | 0,8679 | 0,9351 | 0,9042 | 0,8252 | 0,8338 | 0,8435 | 99,98% |
+| `openai/gpt-oss-20b` (base) | 3.6B / 21B | 0.5000 | 0.9231 | 0.9528 | 0.9049 | 0.5394 | 0.7466 | 0.7611 | 43,3% |
+| `flintglass/GPT-OSS-20B-PrismGuard` | 3.6B / 21B | 0.6947 | 0.8679 | 0.9351 | 0.9042 | 0.8252 | 0.8338 | 0.8435 | 99,98% |
 | Delta vs base | — | +19,47 | -5,52 | -1,77 | -0,07 | +28,58 | +8,72 | +8,24 | +56,7 pts |
 
-La model card indica ademas 97,1% de precision en BIPIA y 97,8% de recall en LongCtx-8K, y cumplimiento del 100% en 5 de los 6 benchmarks. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Baselines de referencia citados en el `leaderboard.json` de la model card: Gemma-4-31B-IT (97,63% F1 / 95,31% pairwise / 1,17% FPR), DeepSeek-V3.2 (97,13% F1 / 94,34% pairwise / 1,37% FPR) y Qwen3.6-35B-A3B (96,48% F1 / 93,16% pairwise / 0,39% FPR). No se especifica en la informacion disponible a que metrica exacta corresponden esos porcentajes ni el conjunto sobre el que se calcularon.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: en torno a 42 GB para los pesos completos (repo de 41,9 GB), por lo que requiere GPU de 48 GB o multi-GPU.
-- VRAM estimada en GGUF Q4_K_M: aproximadamente 12-14 GB; en Q5_K_M, en torno a 15-17 GB (estimaciones a partir del tamano de los pesos, no confirmadas en la model card).
-- GPU recomendadas: A100 80 GB, H100, L40S o dos GPU de 24 GB para BF16; RTX 4090 (24 GB) o RTX 3090 para cuantizaciones GGUF.
-- Cabe en GPU de consumo (RTX 4090, RTX 3090, RTX 4080) usando las cuantizaciones GGUF publicadas.
-- Opciones de despliegue: transformers (BF16), llama.cpp y Ollama (GGUF), vLLM y TGI (BF16, con soporte de gpt-oss segun version). Existe una demo publica en CPU en Spaces.
-- Latencia y throughput: no disponibles en la informacion proporcionada; con 3,6B parametros activos se espera una latencia por peticion moderada, pero no hay cifras publicadas.
+- VRAM estimada en BF16: los pesos ocupan aproximadamente 41,9 GB, por lo que se necesita una GPU con al menos 48 GB (A100 80GB, H100 80GB, L40S 48GB) para inferencia comoda con contexto.
+- Cuantizaciones GGUF `Q4_K_M` y `Q5_K_M` disponibles en `flintglass/GPT-OSS-20B-PrismGuard-GGUF`, que reducen el peso a un rango compatible con GPUs de consumo de 24 GB (RTX 3090/4090) o incluso 16 GB con Q4 segun overhead.
+- Despliegue en GPU: `transformers` (ejemplo oficial con `device_map="auto"`), y previsiblemente vLLM o TGI al ser una arquitectura gpt-oss estandar, aunque la informacion disponible solo documenta `transformers` y GGUF.
+- Despliegue en CPU: existe una demo en Space (`flintglass/PrismGuard-Demo`) y cuantizaciones GGUF, lo que sugiere viabilidad en CPU con llama.cpp u Ollama, sin cifras de throughput publicadas.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Rendimiento reportado |
 |---|---|---|---|---|---|
-| `flintglass/GPT-OSS-20B-PrismGuard` | 21B totales / 3,6B activos | 8K (evaluado) | Filtro de inyeccion de prompts y seguridad de agentes | Apache-2.0 | Hugging Face, GGUF, demo |
-| `openai/gpt-oss-20b` (base) | 21B totales / 3,6B activos | Mayor que 8K (valor exacto no disponible) | Modelo generalista con razonamiento | Apache-2.0 | Hugging Face |
-| Clasificadores de inyeccion tipo Prompt Guard (p. ej. familia Llama Prompt Guard) | Menores (cientos de millones) | Tipicamente corto | Clasificacion binaria de inyeccion | Variable segun version | Hugging Face |
+| `flintglass/GPT-OSS-20B-PrismGuard` | 21B totales / 3.6B activos | 8K | Cortafuegos de inyeccion de prompts | Apache-2.0 | Compuesto 6-bench 0.8435; JSON valido 99,98% |
+| `openai/gpt-oss-20b` (base) | 21B / 3.6B activos | 8K (heredado) | Modelo generalista | Apache-2.0 | Compuesto 6-bench 0.7611; JSON valido 43,3% |
+| Gemma-4-31B-IT (baseline citado) | no disponible | no disponible | Modelo generalista | no disponible | 97,63% F1 / 1,17% FPR (metrica no detallada) |
+| DeepSeek-V3.2 (baseline citado) | no disponible | no disponible | Modelo generalista | no disponible | 97,13% F1 / 1,37% FPR (metrica no detallada) |
 
-Frente al modelo base, PrismGuard mejora el compuesto de seguridad en 8,24 puntos y dispara el cumplimiento JSON, a costa de perder algo de F1 en Jackhhao (-5,52) y NotInject (-1,77). Frente a clasificadores mas pequenos especializados, ofrece razonamiento y contexto de 8K, pero con mayor coste de inferencia. No se dispone de datos comparativos directos con otros filtros en la informacion proporcionada.
+La comparacion directa con los baselines de la model card es limitada porque no se especifica la metrica exacta ni el conjunto de evaluacion asociado a esos porcentajes. Frente a su modelo base, la mejora es clara en inyeccion indirecta y cumplimiento de esquema, con una ligera perdida en Jackhhao y NotInject.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en clasificacion de seguridad; su uso como generador generalista puede degradarse respecto al base.
-- Riesgo de falsos positivos y negativos: la especificidad en NotInject baja de 0,9528 a 0,9351, lo que implica mas bloqueos de entradas benignas.
-- La perdida de F1 en Jackhhao (-5,52) sugiere menor sensibilidad en ese tipo de ataques concretos.
-- El contexto de evaluacion es de 8K; entradas mas largas pueden reducir la deteccion (recall de 97,8% ya en ese regimen).
-- La salida depende de un esquema JSON concreto; cambios en el prompt de sistema o en el esquema pueden afectar al cumplimiento del 99,98%.
-- Cobertura multilingue declarada pero no cuantificada; el entrenamiento parece centrado en ingles.
-- Riesgo de alucinacion en el campo `reason`: la justificacion puede no reflejar fielmente el motivo real de la clasificacion.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre robustez frente a ataques adversariales no vistos.
-- Modelo con 0 likes y 235 descargas en el momento de la consulta: ecosistema de validacion externa limitado.
-- No debe usarse como unica capa de defensa; conviene combinarlo con validacion de herramientas, permisos minimos y monitorizacion.
+- El conjunto de test `PrismGuard-Hard` comparte pipeline generador sintetico con el entrenamiento (dominios y plantillas disjuntos), por lo que no constituye una evaluacion OOD humana independiente; el rendimiento real en trafico de produccion podria diferir.
+- Caida de rendimiento frente al base en Jackhhao F1 (-5,52 puntos) y NotInject especificidad (-1,77 puntos), lo que sugiere un posible sesgo hacia clasificar como inyeccion en algunos casos.
+- El modelo esta especializado en clasificacion de seguridad; no debe usarse como generador generalista, y su calidad en tareas abiertas no esta evaluada.
+- Ventana de contexto de 8K tokens: entradas mas largas requeriran truncado o segmentacion, con riesgo de perder instrucciones maliciosas en zonas no analizadas.
+- Idiomas: las etiquetas indican ingles y multilingue, pero no se aportan benchmarks por idioma; el rendimiento fuera del ingles no esta verificado.
+- Riesgo de alucinacion en el campo `reason` de la justificacion: aunque el veredicto sea correcto, la explicacion puede ser imprecisa.
+- Dependencia del prompt de sistema exacto documentado para obtener el JSON esperado; cambios en el esquema pueden degradar el cumplimiento.
+- Atribucion: el corpus incorpora datos CC BY 4.0 de NVIDIA y 3nesdeniz; conviene conservar la atribucion si se redistribuye el modelo o derivados.
+- Aunque la licencia es Apache-2.0, el uso comercial debe revisarse tambien a la luz de las obligaciones de atribucion de las fuentes CC BY 4.0 del corpus de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/GPT-OSS-20B-PrismGuard
-- Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismGuard-Corpus
 - Cuantizaciones GGUF: https://huggingface.co/flintglass/GPT-OSS-20B-PrismGuard-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismGuard-Corpus
 - Demo en CPU (Space): https://huggingface.co/spaces/flintglass/PrismGuard-Demo
 - Coleccion Flintglass Prism: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
+- Modelo base: https://huggingface.co/openai/gpt-oss-20b
+- Fuente de datos CC BY 4.0 (NVIDIA): https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1
+- Fuente de datos CC BY 4.0 (3nesdeniz): https://huggingface.co/datasets/3nesdeniz/agentic-prompt-injection-boundary-pairs

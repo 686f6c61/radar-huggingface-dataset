@@ -5,7 +5,7 @@
   "author": "biohub",
   "url": "https://huggingface.co/biohub/ESMC-600M",
   "created_at": "2026-05-18T17:27:48.000Z",
-  "updated_at": "2026-11-06T18:40:39.000Z",
+  "updated_at": "2026-12-07T20:53:02.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "fill-mask",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 20,
-  "downloads_30d": 11844,
+  "downloads_30d": 11922,
   "trending_score": 0,
   "parameters": 575036992,
   "parameters_human": "575.0M",
@@ -55,16 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "README.md · biohub/ESMC-600M at main - Hugging Face",
-      "url": "https://huggingface.co/biohub/ESMC-600M/blob/main/README.md",
-      "snippet": "ESMC Model Details ESMC is a state-of-the-art protein language model that has learned the rules of protein biology from training on billions of protein sequences. ESMC provides representations of proteins enabling novel AI applications from therapeutic protein engineering to unlocking basic insights into protein biology across life."
-    },
-    {
-      "title": "ESMC Protein Language Model | Biohub Platform",
-      "url": "https://www.biohub.ai/models/esmc",
-      "snippet": "ESMC ESMC is the latest in the ESM family of protein language models, establishing a new frontier in representation learning for protein biology. Trained on billions of evolutionary sequences, it learns representations that reflect a mechanistic reduction of protein structure and function."
-    }
-  ]
+  "sources": []
 }

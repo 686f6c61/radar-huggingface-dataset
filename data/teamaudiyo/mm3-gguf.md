@@ -2,90 +2,95 @@
 
 ## Resumen
 
-MM3-GGUF es un repositorio de cuantizaciones en formato GGUF del backbone diffusion transformer (DiT) de MiniMax-Music3, un modelo texto-a-música desarrollado por MiniMaxAI. El repositorio lo mantiene TeamAudiyo y su función es permitir ejecutar localmente el modelo original dentro de ComfyUI con requisitos de VRAM muy reducidos, gracias al nodo personalizado ComfyUI-GGUF.
+MM3-GGUF es una distribucion de pesos cuantizados en formato GGUF del backbone DiT (Diffusion Transformer) del modelo MiniMax-Music-3, desarrollado originalmente por MiniMaxAI y cuantizado por TeamAudiyo. El modelo resuelve la generacion de audio y musica a partir de descripciones textuales (text-to-music y text-to-audio), produciendo canciones estructuradas de hasta 5 minutos en estereo a 32 kHz. Su relevancia actual radica en que permite ejecutar un modelo de generacion musical de alta fidelidad en hardware de consumo, algo impracticable con los pesos originales en BF16.
 
-El modelo base genera canciones completas de hasta cinco minutos en estéreo a 32 kHz a partir de dos entradas de condicionamiento: una letra estructurada con marcadores de sección y una descripción musical (género, BPM, tonalidad, instrumentación, tipo de voz). Los pesos cuantizados cubren únicamente el DiT; el text encoder y el VAE deben descargarse por separado desde el repositorio de Comfy-Org.
+La arquitectura subyacente es un transformer de difusion (DiT) con aproximadamente 2.457 millones de parametros (2,46 mil millones). El repositorio incluye unicamente el backbone DiT cuantizado; para la inferencia completa se requieren ademas un text encoder y un VAE distribuidos por separado por Comfy-Org. La integracion se realiza a traves de la extension ComfyUI-GGUF, que emplea llama.cpp para cargar los pesos cuantizados.
 
-El dato de parámetros en safetensors del repositorio asciende a 2.457.073.817 (aproximadamente 2,46 mil millones), correspondientes al DiT cuantizado. El repositorio ocupa 14,2 GB e incluye seis variantes de cuantización, desde F16 (4,98 GB) hasta Q3_K_M (1,16 GB), lo que hace viable la inferencia en GPU de consumo.
+El modelo se publica bajo licencia Apache-2.0, heredada del release original de MiniMax, lo que facilita su uso comercial. La longitud de contexto, los idiomas soportados y los datos de entrenamiento no estan disponibles en la informacion proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (DiT) para generación de audio; el modelo completo incluye text encoder y VAE |
-| Parámetros totales | 2.457.073.817 (DiT, según safetensors) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M |
-| Idiomas soportados | No disponible (la generación de letras depende del text encoder y del prompt del usuario) |
+| Arquitectura | Diffusion Transformer (DiT) |
+| Parametros totales | 2.457.073.817 (~2,46 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (DiT); text encoder en safetensors bf16 y VAE en safetensors |
+| Formato de pesos | GGUF (backbone DiT); text encoder y VAE en safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio cuantiza el backbone de difusión (DiT) de MiniMax-Music3. La generación sigue un esquema de difusión condicionada por dos señales textuales independientes: la letra con marcadores de sección (por ejemplo, `[Verse]`, `[Chorus]`) y una descripción musical estructurada con género, BPM, tonalidad, timbre vocal y arreglo instrumental. El audio resultante se decodifica a estéreo a 32 kHz mediante un VAE (denominado `dav` en el repositorio de Comfy-Org).
+El modelo base MiniMax-Music-3 emplea un Diffusion Transformer como backbone generativo, es decir, un transformer entrenado con objetivos de difusion para sintetizar audio musical. La distribucion MM3-GGUF contiene exclusivamente este backbone cuantizado; el pipeline completo se compone de tres piezas: el DiT (GGUF), un text encoder en BF16 que codifica el prompt textual y un VAE (denominado `minimax_music3_dav.safetensors`) que decodifica la representacion latente en audio estereo a 32 kHz.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la documentación proporcionada. La innovación práctica del repositorio es la conversión a GGUF del DiT, que permite cargarlo con el nodo `Unet Loader (GGUF)` de ComfyUI-GGUF y reducir el consumo de VRAM entre tres y cuatro veces respecto a F16.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas del entrenamiento original. La cuantizacion se ha realizado con llama.cpp a traves de la extension ComfyUI-GGUF, lo que permite cargar los pesos en VRAM reducida manteniendo la estructura del DiT. El tamano del repositorio es de 14,2 GB, correspondiente al conjunto de variantes cuantizadas publicadas.
 
 ## Capacidades
 
-- Generación texto-a-música de canciones completas de hasta cinco minutos.
-- Salida de audio estéreo a 32 kHz.
-- Control estructurado mediante letras con marcadores de sección (verso, estribillo, etc.).
-- Control de estilo mediante descripción textual: género, BPM, tonalidad, instrumentación y tipo de voz.
-- Generación de voces con indicaciones de timbre y armonías apiladas.
-- Integración con ComfyUI mediante flujos de nodos (Unet Loader GGUF, cargador de text encoder y cargador de VAE).
-- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada.
+- Generacion de musica a partir de texto (text-to-music) con estructura de cancion completa de hasta 5 minutos.
+- Generacion de audio a partir de texto (text-to-audio) en estereo a 32 kHz.
+- Salida de alta fidelidad en la variante Q8_0, descrita por el autor como casi sin perdida.
+- Integracion nativa con ComfyUI mediante nodos `Unet Loader (GGUF)`, `CLIP Text Encode` y `VAE Loader`.
+- Ejecucion local en hardware de consumo gracias a la cuantizacion GGUF.
+- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Producción musical asistida en local: un compositor puede generar maquetas completas de hasta cinco minutos con estructura de secciones definida en la letra, sin depender de servicios en la nube y con licencia Apache-2.0.
-- Banda sonora para vídeo y podcasts: la descripción musical permite fijar BPM y tonalidad para sincronizar con metraje o con un montaje concreto.
-- Prototipado rápido en ComfyUI: integración en flujos de nodos existentes para iterar sobre variaciones de estilo sin salir del entorno gráfico.
-- Generación de jingles y música de fondo para publicidad: el control de instrumentación y voz permite adaptar la pieza a un briefing concreto.
-- Investigación en generación de audio: las cuantizaciones Q4_K_M y Q3_K_M permiten experimentar en GPU de 8-10 GB, facilitando la reproducibilidad en entornos académicos.
-- Educación musical y demostraciones: creación de ejemplos con secciones marcadas para explicar estructura de canción, arreglo e instrumentación.
-- Automatización de catálogos de audio: generación por lotes de pistas con parámetros controlados para bibliotecas de stock musical.
+- Produccion musical asistida: el modelo genera pistas completas de hasta 5 minutos a partir de un prompt descriptivo, util para bocetos rapidos de composicion en estudios pequenos que no disponen de GPUs de datacenter.
+- Creacion de bandas sonoras para video: con la variante Q4_K_M (~6 GB de VRAM) se pueden generar temas de fondo por escena dentro de un flujo de edicion en ComfyUI, sin depender de servicios en la nube.
+- Prototipado de jingles y musica publicitaria: la ventana de generacion de hasta 5 minutos permite producir piezas de formato corto completas con estructura (intro, desarrollo, cierre) en una sola pasada.
+- Generacion de audio para videojuegos indie: la licencia Apache-2.0 permite integrar el modelo en pipelines de asset generation para musica de niveles y menus, con control de costes al ejecutarse en local.
+- Investigacion en generacion musical: el acceso a pesos cuantizados y a las distintas variantes (F16 como referencia, Q8_0 casi sin perdida) facilita estudios de degradacion por cuantizacion en modelos de difusion de audio.
+- Automatizacion de contenido para podcasts y streaming: generacion de cortinas musicales y transiciones a partir de descripciones textuales, ejecutada en estaciones de trabajo con GPUs de gama media.
+- Demostraciones y docencia: la variante Q3_K_M (~4 GB de VRAM) permite ejecutar el modelo en portatiles con GPU discreta para clases y talleres sobre difusion aplicada a audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente proporciona tamanos de archivo y estimaciones de VRAM por variante de cuantizacion, sin metricas objetivas de calidad musical (FAD, CLAP score u otras).
 
 ## Requisitos de hardware
 
-- VRAM estimada del DiT según cuantización: F16 4,98 GB, Q8_0 2,70 GB, Q6_K 2,12 GB, Q5_K_M 1,79 GB, Q4_K_M 1,49 GB y Q3_K_M 1,16 GB. A esta cifra hay que sumar la del text encoder y el VAE.
-- GPU recomendadas: el autor indica Q4_K_M para configuraciones de 8-10 GB de VRAM y Q3_K_M para entornos de VRAM muy baja. Q8_0 se recomienda como opción casi sin pérdida.
-- GPU de consumo: sí cabe en tarjetas de 8 GB o más con Q4_K_M o Q3_K_M; con Q8_0 se recomienda 12 GB o más para acomodar el resto de componentes.
-- Despliegue: ComfyUI con la extensión ComfyUI-GGUF (nodo `Unet Loader (GGUF)`), más los cargadores estándar de text encoder y VAE. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que se trata de un modelo de difusión de audio y no de un LLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada segun variante (incluye overhead de text encoder y VAE):
+  - F16: ~16 GB o mas.
+  - Q8_0: ~12 GB.
+  - Q6_K: ~10 GB.
+  - Q5_K_M: ~8 GB.
+  - Q4_K_M: ~6 GB (adecuada para tarjetas de 8 GB).
+  - Q3_K_M: ~4 GB (pruebas en VRAM muy reducida).
+- GPU recomendadas: no se especifican modelos concretos; por las cifras de VRAM, una RTX 4090 (24 GB) cubre todas las variantes, una RTX 4080/4070 Ti (12-16 GB) cubre Q8_0 y superiores, y tarjetas de 8 GB como la RTX 3060 Ti o 4060 pueden usar Q4_K_M.
+- Cabe en GPU de consumo: si, desde Q4_K_M en tarjetas de 8 GB y Q3_K_M en configuraciones de ~4 GB.
+- Opciones de despliegue: ComfyUI con la extension ComfyUI-GGUF (via llama.cpp). No se documentan otros runners (vLLM, TGI, Ollama) para este modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / duración | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MM3-GGUF (este repositorio) | 2,46 mil millones (DiT) | Canciones de hasta 5 min, 32 kHz estéreo | GGUF | Apache-2.0 | Hugging Face |
-| MiniMaxAI/MiniMax-Music3 | No disponible | Canciones de hasta 5 min, 32 kHz estéreo | Safetensors | Apache-2.0 | Hugging Face |
-| Comfy-Org/MiniMax-Music-3 | No disponible | Igual que el original | Safetensors (text encoder y VAE) | Apache-2.0 | Hugging Face |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada que permitan una comparacion rigurosa. Como referencia estructural, el propio modelo base MiniMax-Music-3 en BF16 requiere mucho mas VRAM que las variantes GGUF aqui publicadas, pero no se han facilitado cifras concretas de rendimiento comparado.
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| MM3-GGUF (este) | ~2,46 B (DiT) | no disponible | Apache-2.0 | GGUF | Hugging Face |
+| MiniMax-Music-3 (base) | no disponible | no disponible | Apache-2.0 | safetensors BF16 | Hugging Face |
+| Alternativas de text-to-music | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los GGUF solo sustituyen el DiT: sin el text encoder y el VAE de Comfy-Org el modelo no genera audio.
-- Las cuantizaciones Q3_K_M y, en menor medida, Q4_K_M pueden introducir suavizado audible en la señal; el autor recomienda Q8_0 para máxima fidelidad.
-- No hay información sobre sesgos del modelo base ni sobre la composición de su dataset de entrenamiento.
-- Riesgo de alucinación musical: letras mal pronunciadas, secciones ignoradas o instrumentación que no coincide con la descripción; conviene revisar cada salida.
-- La calidad de la generación depende en gran medida del text encoder y de la formulación del prompt; no se documentan idiomas soportados.
-- El comando de descarga de la model card apunta a `chainlabs/MiniMax-Music3-GGUF`, distinto del ID del repositorio (`TeamAudiyo/MM3-GGUF`); verificar la ruta antes de usarlo.
-- Licencia Apache-2.0 heredada del modelo original, que permite uso comercial, pero conviene revisar los términos del modelo base y de los componentes de Comfy-Org.
-- Para producción se recomienda fijar versiones de ComfyUI y de ComfyUI-GGUF, ya que los cambios en los nodos pueden romper los flujos de trabajo.
+- El repositorio contiene solo el backbone DiT; sin el text encoder y el VAE de Comfy-Org el modelo no es funcional.
+- La cuantizacion introduce degradacion de calidad: el autor califica Q3_K_M como "fair" y Q4_K_M como "good", por debajo de la referencia F16.
+- No se documentan sesgos conocidos, pero al ser un modelo generativo de audio entrenado con datos no especificados, puede reproducir estilos, voces o patrones presentes en su dataset de entrenamiento.
+- Riesgo de alucinacion y de resultados fuera de las indicaciones del prompt: no hay informacion sobre tecnicas de alineacion (RLHF/DPO) ni sobre filtros de seguridad.
+- No se especifican los idiomas soportados en los prompts, lo que impide garantizar un comportamiento correcto fuera del ingles.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original y de los componentes auxiliares (text encoder y VAE) antes de desplegar en produccion.
+- El flujo depende de ComfyUI y su extension GGUF; no hay soporte documentado para otros servidores de inferencia.
+- Las estimaciones de VRAM son del autor y no han sido verificadas de forma independiente.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/TeamAudiyo/MM3-GGUF
+- Repositorio Hugging Face: https://huggingface.co/TeamAudiyo/MM3-GGUF
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-Music3
-- Repack de ComfyUI (text encoder y VAE): https://huggingface.co/Comfy-Org/MiniMax-Music-3
-- Text encoders: https://huggingface.co/Comfy-Org/MiniMax-Music-3/tree/main/text_encoders
-- VAE: https://huggingface.co/Comfy-Org/MiniMax-Music-3/tree/main/vae
-- Extensión ComfyUI-GGUF: https://github.com/city96/ComfyUI-GGUF
+- Integracion ComfyUI: https://huggingface.co/Comfy-Org/MiniMax-Music-3
+- Extension ComfyUI-GGUF: https://github.com/city96/ComfyUI-GGUF
+- ComfyUI: https://github.com/comfyanonymous/ComfyUI
+- Perfil del cuantizador: https://huggingface.co/chainlabs
 - Licencia Apache-2.0: https://huggingface.co/MiniMaxAI/MiniMax-Music3

@@ -2,117 +2,117 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-TR2.25-G es una versión cuantizada del modelo Qwen3.6-35B-A3B del equipo Qwen, publicada por el usuario Ternii (Wai Chung) bajo licencia Apache-2.0. Se trata de una traducción de pesos a aritmética ternaria mediante la técnica propietaria TR Quantisation: cada peso se almacena como un dígito ternario (trit) codificado en una rejilla simétrica de 9, 27 o 81 niveles, con una escala de 16 bits por cada grupo de 128 pesos. El resultado es una media de 2,25 trits por peso, de ahí el sufijo TR2.25-G, donde la "G" indica que los códigos se calibraron con GPTQ.
+Qwen3.6-35B-A3B-TR2.25-G es una cuantización ternaria del modelo Qwen3.6-35B-A3B publicada por el usuario Ternii (Wai Chung) bajo licencia Apache-2.0. El modelo base es un transformer de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen, y esta versión concreta almacena los pesos como trits (dígitos ternarios) en una rejilla simétrica de 9, 27 o 81 niveles, con una escala de 16 bits por cada grupo de 128 pesos. El resultado es un promedio de 2,25 trits por peso, lo que reduce el tamaño en memoria de los pesos a 16,09 GiB frente a los 19,55 GiB del checkpoint NVFP4 de NVIDIA.
 
-El modelo conserva la arquitectura, el tokenizador y la plantilla de chat originales de Qwen, sin reentrenamiento ni fine-tuning. Es un transformer de tipo mixture-of-experts (MoE) con 35B parámetros nominales en el modelo base, aunque el checkpoint safetensors de este repositorio declara 10.233.365.632 parámetros reales (el modelo de texto, con el codificador de visión eliminado). La relevancia principal es de eficiencia: reduce el peso en memoria de 19,55 GiB (checkpoint NVFP4 de NVIDIA) a 16,09 GiB, y acelera la decodificación aproximadamente un 41 % a un usuario, manteniendo una precisión comparable en los benchmarks centrales.
+La propuesta del autor no es reentrenar ni afinar el modelo, sino traducir sus pesos a una representación ternaria calibrada con GPTQ (de ahí el sufijo -G) y servirla mediante un plugin de vLLM llamado `tritq-qwen36`, que añade el método de cuantización `trit`. El repositorio contiene únicamente el modelo de texto (sin el codificador de visión), la cabeza de predicción multi-token (MTP) en coma flotante de bloque de 8 bits, y el tokenizador, la plantilla de chat y la configuración originales de Qwen.
 
-Su despliegue requiere el plugin `tritq-qwen36` sobre vLLM 0.28.0, distribuido como imagen Docker, y está pensado para hardware como el NVIDIA DGX Spark. Existe una variante GGUF para Mac y llama.cpp publicada en un repositorio separado. El modelo está orientado a generación de texto y conversación, y solo declara soporte para inglés.
+Es relevante ahora porque demuestra que una cuantización agresiva a ~2,25 bits por peso puede mantener la precisión en los benchmarks centrales (GSM8K, HumanEval+, MBPP+, IFEval, MMLU-Pro) respecto a NVFP4, al tiempo que mejora el throughput de decodificación (x1,41 a un usuario) y reduce el espacio en memoria en aproximadamente un 18 %. El precio a pagar es un procesamiento de prompt más lento (x0,65) y una caída notable en matemáticas multilingües (MGSM).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_5_moe), cuantización ternaria TR (trits con escala de 16 bits por grupo de 128 pesos) |
-| Parámetros totales | 10.233.365.632 (checkpoint de texto, sin codificador de visión) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de despliegue usa `--max-model-len 16384`) |
-| Tipos de cuantización | TR2.25-G: media de 2,25 trits por peso, rejilla simétrica de 9/27/81 niveles, calibración GPTQ; cabeza MTP en block floating point de 8 bits |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (tensores trit empaquetados); variante GGUF en repositorio separado |
+| Arquitectura | Transformer MoE (qwen3_5_moe) con cabeza MTP; cuantización ternaria TR |
+| Parametros totales | 10.233.365.632 (según safetensors); el nombre comercial indica 35B-A3B sobre el modelo base |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la información proporcionada; el ejemplo de arranque usa `--max-model-len 16384` |
+| Tipos de cuantizacion | Ternaria TR a 2,25 trits/peso (rejilla simétrica de 9, 27 o 81 niveles, escala de 16 bits por grupo de 128 pesos); cabeza MTP en coma flotante de bloque de 8 bits |
+| Idiomas soportados | en (inglés); el modelo base Qwen es multilingüe, pero la model card declara solo inglés |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (tensores trit empaquetados); existe variante GGUF en `Ternii/Qwen3.6-35B-A3B-TR2.25-G-GGUF` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.6-35B-A3B es un transformer con arquitectura mixture-of-experts. Esta versión no modifica la arquitectura, el tokenizador ni la plantilla de chat: la intervención consiste exclusivamente en la cuantización de los pesos. Cada peso se representa como un código entero pequeño sobre una rejilla ternaria simétrica de 9, 27 o 81 niveles, con una única escala de 16 bits compartida por cada grupo de 128 pesos. La calibración de los códigos se realizó con GPTQ, sin reentrenamiento ni fine-tuning posterior.
+El modelo base Qwen3.6-35B-A3B es un transformer de mezcla de expertos con cabeza de predicción multi-token (MTP), lo que permite decodificación especulativa nativa. Esta versión no modifica la arquitectura, el tokenizador ni la plantilla de chat: solo transforma los pesos. La cuantización TR almacena cada peso como un código entero pequeño sobre una rejilla ternaria simétrica, con una escala de 16 bits compartida por cada grupo de 128 pesos; la calibración GPTQ (-G) ajusta esos códigos para minimizar el error de reconstrucción. No hay reentrenamiento ni fine-tuning.
 
-El repositorio contiene el modelo de texto (sin el codificador de visión del modelo base) en tensores trit empaquetados, más la cabeza de predicción multi-token (MTP) en block floating point de 8 bits, junto con el tokenizador, la plantilla de chat y la configuración de Qwen. La innovación técnica destacable es la decodificación especulativa basada en la cabeza MTP con un mecanismo de parada por confianza (confidence stop): con una sola petición en decodificación se generan hasta 6 tokens borrador y se detiene cuando la probabilidad top-1 del borrador cae por debajo de 0,7; con dos o más peticiones se generan 3. El modelo completo verifica cada borrador con el vocabulario completo, y la cabeza borrador puede configurarse como dispersa (todas las lenguas), solo inglés (primeras 100.000 filas del vocabulario) o completa. Los datasets citados en las etiquetas (nvidia/OpenCodeInstruct, EleutherAI/hendrycks_math, openai/gsm8k) aparecen como referencia, aunque no se documenta su uso en un proceso de entrenamiento de esta versión cuantizada.
+La innovación principal es el runtime: el plugin `tritq-qwen36` para vLLM 0.28.0 implementa el método de cuantización `trit` y activa por defecto el Model Runner V2 de vLLM, la decodificación especulativa MTP con hasta 6 tokens de borrador y una "parada por confianza" (TQ_CSTOP=0.7,3) que detiene el borrador cuando la probabilidad top-1 cae por debajo de 0,7 con una sola petición, y limita a 3 tokens de borrador con dos o más peticiones. La cabeza de borrador es dispersa y cubre todos los idiomas por defecto, con alternativas `english` (primeras 100.000 filas del vocabulario) y `full`. El autor advierte que la cabeza de borrador y la parada por confianza no son neutrales respecto a la salida, ya que alteran el redondeo en coma flotante y pueden cambiar el texto greedy en algunos prompts.
+
+Los datasets listados en las etiquetas del repositorio (nvidia/OpenCodeInstruct, EleutherAI/hendrycks_math, openai/gsm8k) corresponden presumiblemente a la calibración de la cuantización, no a un entrenamiento del modelo.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés.
-- Razonamiento y matemáticas: resultados medidos en GSM8K (90,83) y MGSM multilingüe (81,9).
-- Generación de código: HumanEval+ (88,41) y MBPP+ (76,72).
-- Function calling: BFCL v4 con 81,5 puntos.
-- Seguimiento de instrucciones: IFEval en modo prompt strict con 82,62.
-- Conocimiento general y razonamiento: MMLU-Pro con 77,7.
-- Decodificación especulativa con cabeza MTP y parada por confianza configurable.
-- Modo thinking del modelo base (los benchmarks se ejecutaron con thinking desactivado mediante `enable_thinking: false`).
-- Sin capacidades de visión en este repositorio: el codificador de visión fue eliminado (se sirve con `--language-model-only`); el autor indica que una variante con la torre de visión "podría seguir".
+- Generación de texto conversacional y razonamiento general, heredados del modelo base Qwen3.6-35B-A3B.
+- Generación de código: HumanEval+ 88,41 y MBPP+ 76,72 en la evaluación del autor.
+- Razonamiento matemático: GSM8K 90,83; matemáticas multilingües (MGSM, 11 idiomas) 81,9.
+- Seguimiento de instrucciones: IFEval (prompt strict) 82,62.
+- Conocimiento general: MMLU-Pro 77,7.
+- Function calling: BFCL v4 con 81,5, superior a NVFP4 (79,2) según el autor, aunque el dato proviene de una sola categoría y de una única sesión de servidor.
+- Decodificación especulativa MTP con parada por confianza, configurable por variables de entorno.
+- Modo thinking del modelo base: los benchmarks se ejecutaron con thinking desactivado (`enable_thinking: false`); la plantilla de chat de Qwen lo soporta.
+- Visión: no incluida en este repositorio (codificador de visión eliminado); el autor menciona que podría publicarse una variante con la torre de visión.
+- Multilingüe: limitado en la práctica; la model card declara solo inglés y MGSM es el punto débil medido.
 
 ## Casos de uso
 
-- Servicio de chat en inglés sobre DGX Spark: el modelo cabe en 16,09 GiB de pesos en GPU y ofrece 180,9 tokens/s de decodificación a un usuario, adecuado para asistentes conversacionales de baja latencia en hardware de borde.
-- Generación de código en pipelines de desarrollo: con HumanEval+ de 88,41 y MBPP+ de 76,72, puede integrarse como asistente de código o generador de tests en flujos automatizados, siempre que el prompt esté en inglés.
-- Automatización con function calling: los 81,5 puntos en BFCL v4 permiten usarlo como motor de agentes que invocan herramientas, con especial buen comportamiento en declinar llamadas irrelevantes.
-- Razonamiento matemático en inglés: GSM8K de 90,83 lo hace apto para tutores o verificadores de problemas aritméticos de enunciado, aunque no se recomienda para matemáticas multilingües por su MGSM más bajo.
-- Servicio multiusuario con throughput moderado: a 4 y 8 usuarios mantiene 82,4 y 54,1 tokens/s por usuario en respuestas largas, útil para despliegues pequeños en una sola GPU con `--max-num-seqs 8`.
-- Evaluación e investigación sobre cuantización ternaria: sirve como banco de pruebas para comparar TR2.25-G frente a NVFP4 en precisión y velocidad con el mismo servidor vLLM.
-- Despliegue en Mac o entornos llama.cpp: mediante la variante GGUF del repositorio `Ternii/Qwen3.6-35B-A3B-TR2.25-G-GGUF`, para pruebas locales fuera de GPU NVIDIA.
+- Servicio de generación de texto en DGX Spark con vLLM: el checkpoint ocupa 16,09 GiB de pesos en GPU (17,43 GiB con cabeza MTP y cabeza de borrador), lo que permite servirlo en un único dispositivo con memoria unificada y `--gpu-memory-utilization 0.6`, dejando margen para caché KV en fp8.
+- Asistente de código en producción: con HumanEval+ de 88,41 y soporte de function calling (BFCL v4 81,5), puede integrarse en pipelines de revisión o generación de parches mediante un cliente compatible con la API de OpenAI.
+- Despliegue con decodificación especulativa: la combinación de MTP y parada por confianza ofrece 180,9 tokens/s a un usuario, adecuada para aplicaciones interactivas de baja latencia en las que el coste por token importa.
+- Razonamiento matemático en inglés: GSM8K de 90,83 lo hace apto para tutoría o verificación de problemas aritméticos en inglés, evitando consultas multilingües donde MGSM cae a 81,9.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para estudiar el compromiso entre tamaño, velocidad y precisión frente a NVFP4 en el mismo hardware y las mismas condiciones de servidor.
+- Serving multi-usuario moderado: con `--max-num-seqs 8` y la configuración multi-usuario recomendada (desactivar TQ_CSTOP y usar 3 tokens de borrador), mantiene 82,4 tokens/s por usuario a 4 usuarios y 54,1 a 8 usuarios.
+- Experimentación en Mac y llama.cpp: la variante GGUF del mismo autor permite probar el modelo fuera del stack de vLLM, aunque con prestaciones distintas a las medidas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, comparando TR2.25-G con el checkpoint `nvidia/Qwen3.6-35B-A3B-NVFP4`, en el mismo DGX Spark y con las mismas opciones de servidor vLLM 0.28.0, solo texto y thinking desactivado:
+Datos publicados por el autor, comparando TR2.25-G con el checkpoint NVFP4 de NVIDIA (`nvidia/Qwen3.6-35B-A3B-NVFP4`), mismo DGX Spark, mismo vLLM 0.28.0, solo texto, thinking desactivado:
 
-| Benchmark | TR2.25-G | NVIDIA NVFP4 |
-|---|---|---|
-| GSM8K | 90,83 | 91,10 |
-| HumanEval+ | 88,41 | 89,02 |
-| MBPP+ | 76,72 | 76,19 |
-| IFEval (prompt strict) | 82,62 | 84,29 |
-| MMLU-Pro | 77,7 | 77,3 |
-| BFCL v4 (function calling) | 81,5 | 79,2 |
-| MGSM (11 idiomas) | 81,9 | 84,2 |
+| Benchmark | TR2.25-G | NVFP4 | Observación |
+|---|---|---|---|
+| GSM8K | 90,83 | 91,10 | sin diferencia significativa |
+| HumanEval+ | 88,41 | 89,02 | sin diferencia significativa |
+| MBPP+ | 76,72 | 76,19 | sin diferencia significativa |
+| IFEval (prompt strict) | 82,62 | 84,29 | sin diferencia significativa |
+| MMLU-Pro | 77,7 | 77,3 | sin diferencia significativa |
+| BFCL v4 function calling | 81,5 | 79,2 | TR por delante; una sola sesión de servidor frente a datos agrupados de varias sesiones |
+| MGSM (11 idiomas) | 81,9 | 84,2 | TR significativamente peor (mayor caída en bengalí) |
 
-Métricas de eficiencia medidas:
+Rendimiento y memoria:
 
-| Métrica | TR2.25-G | NVIDIA NVFP4 |
-|---|---|---|
-| Pesos en memoria GPU | 16,09 GiB | 19,55 GiB |
-| Con cabeza MTP y borrador | 17,43 GiB | 21,13 GiB |
-| Decodificación, 1 usuario | 180,9 tok/s | 128,0 tok/s |
-| Decodificación por usuario a 4 / 8 usuarios | 82,4 / 54,1 tok/s | 70,5 / 49,6 tok/s |
-| Procesamiento de prompt (2.048 tokens) | ~3,4k tok/s | ~5,2k tok/s |
+| Métrica | TR2.25-G | NVFP4 | Diferencia |
+|---|---|---|---|
+| Pesos en GPU | 16,09 GiB | 19,55 GiB | 18 % menor |
+| Con cabeza MTP y borrador | 17,43 GiB | 21,13 GiB | ~18 % menor |
+| Decodificación, 1 usuario | 180,9 tok/s | 128,0 tok/s | x1,41 |
+| Decodificación por usuario a 4 / 8 usuarios | 82,4 / 54,1 tok/s | 70,5 / 49,6 tok/s | x1,17 / x1,09 |
+| Procesamiento de prompt (2.048 tokens) | ~3,4k tok/s | ~5,2k tok/s | x0,65 (más lento) |
 
-El propio autor advierte que "sin diferencia significativa" no equivale a igualdad: con estos tamaños de test solo se detectarían diferencias de unos 2 puntos (GSM8K) a 4 puntos (HumanEval+). La comparación de MGSM se ejecutó con la ruta de motor propia del autor, no con vLLM estándar.
+El autor advierte que "sin diferencia significativa" no implica igualdad: con estos tamaños de test solo se detectarían brechas de unos 2 puntos en GSM8K y 4 puntos en HumanEval+. La comparación de MGSM se ejecutó con la ruta de motor propia del autor (Model Runner V2, overlay y parada por confianza) en ambos modelos, no con vLLM estándar.
 
 ## Requisitos de hardware
 
-- VRAM para pesos: 16,09 GiB (modelo de texto, sin cabeza MTP); 16,99 GiB con cabeza MTP y cabeza borrador inglés+código; 17,43 GiB con cabeza borrador dispersa.
-- GPU de referencia en las mediciones: NVIDIA DGX Spark (una sola GPU). El autor no documenta otros modelos de GPU.
-- No se confirma compatibilidad con GPU de consumo (RTX 4090, etc.) en la información proporcionada; los 16-17 GiB de pesos más caché KV dejan poco margen en tarjetas de 24 GiB.
-- Despliegue principal: vLLM 0.28.0 con el plugin `tritq-qwen36`, distribuido como imagen Docker `ghcr.io/ternii-ai/tritq-qwen36:0.2` o construible desde `github.com/ternii-ai/tritq-vllm`.
-- Despliegue alternativo: llama.cpp y Mac mediante la variante GGUF.
-- Configuración de referencia: `--max-model-len 16384 --max-num-seqs 8 --gpu-memory-utilization 0.6 --kv-cache-dtype fp8 --language-model-only --speculative-config '{"method":"mtp","num_speculative_tokens":6}'`.
-- Throughput medido: 180,9 tok/s a un usuario; 82,4 y 54,1 tok/s por usuario a 4 y 8 usuarios; procesamiento de prompt de ~3,4k tok/s con 2.048 tokens.
-- La parada por confianza cuesta aproximadamente un 2 % por flujo en escenarios de 4-8 usuarios; para servicio multiusuario se recomienda `-e TQ_CSTOP=` con `num_speculative_tokens: 3`.
+- VRAM estimada: 16,09 GiB solo para los pesos del modelo de texto; 16,99 GiB con cabeza MTP y cabeza de borrador en inglés y código; 17,43 GiB con la cabeza de borrador dispersa. Hay que añadir la caché KV (configurada en fp8 en el ejemplo) y el margen de `--gpu-memory-utilization`.
+- GPU recomendadas: el autor valida el despliegue en NVIDIA DGX Spark con memoria unificada. No se proporcionan medidas para A100, H100 ni RTX 4090.
+- GPU de consumo: no confirmado en la información disponible; el tamaño de pesos (~17 GiB con cabezas) excede la VRAM de una RTX 4090 de 24 GB solo si se deja margen suficiente para caché KV, por lo que no puede afirmarse que quepa con holgura.
+- Opciones de despliegue: vLLM 0.28.0 con el plugin `tritq-qwen36` (imagen Docker `ghcr.io/ternii-ai/tritq-qwen36:0.2` o compilación desde `github.com/ternii-ai/tritq-vllm`); cliente compatible con la API de OpenAI en `http://localhost:8000/v1`. Para Mac y llama.cpp existe la variante GGUF.
+- Latencia y throughput: 180,9 tokens/s de decodificación a un usuario; ~3,4k tokens/s de procesamiento de prompt con 2.048 tokens; 82,4 y 54,1 tokens/s por usuario a 4 y 8 usuarios respectivamente (respuestas largas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato/cuantización | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Precisión clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-TR2.25-G (este) | 10.233.365.632 (checkpoint de texto) | safetensors trit, 2,25 trits/peso | no disponible | Apache-2.0 | Hugging Face, requiere plugin vLLM propio; GGUF separado |
-| nvidia/Qwen3.6-35B-A3B-NVFP4 | mismo modelo base | NVFP4 | no disponible | Apache-2.0 (heredada del base) | Hugging Face, vLLM estándar |
-| Qwen/Qwen3.6-35B-A3B (base) | 35B nominales (MoE) | BF16 original | no disponible | Apache-2.0 | Hugging Face |
+| Qwen3.6-35B-A3B-TR2.25-G | 10,23B en safetensors (nominal 35B-A3B) | no disponible | GSM8K 90,83; HumanEval+ 88,41; MMLU-Pro 77,7 | Apache-2.0 | Hugging Face, vLLM con plugin, GGUF |
+| nvidia/Qwen3.6-35B-A3B-NVFP4 | mismo modelo base | no disponible | GSM8K 91,10; HumanEval+ 89,02; MMLU-Pro 77,3 | Apache-2.0 (modelo base) | Hugging Face, vLLM estándar |
+| Qwen/Qwen3.6-35B-A3B (BF16) | 35B-A3B | no disponible | no disponible en esta información | Apache-2.0 | Hugging Face |
 
-Frente a NVFP4, este checkpoint es un 18 % más pequeño, un 41 % más rápido en decodificación a un usuario y un 35 % más lento en procesamiento de prompt, con precisión equivalente en los benchmarks centrales y peor en MGSM. Frente al modelo base en BF16, la ventaja es de tamaño y velocidad de decodificación, a costa de requerir un runtime específico. No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+La comparación directa solo es posible frente a NVFP4, que es el checkpoint con el que el autor midió. Frente al modelo base en BF16 no hay datos de benchmarks ni de memoria en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo declara soporte de inglés; el rendimiento multilingüe es significativamente inferior (MGSM 81,9 frente a 84,2 de NVFP4, con la mayor caída en bengalí).
-- El procesamiento de prompt es más lento que NVFP4 (×0,65), lo que penaliza cargas con prompts largos o RAG intensivo.
-- Requiere un plugin y una imagen Docker propios sobre vLLM 0.28.0; no funciona con vLLM estándar sin el plugin `tritq-qwen36`.
-- La cabeza borrador y la parada por confianza no son neutrales en la salida: pueden cambiar el texto generado de forma greedy en algunos prompts por diferencias de redondeo en coma flotante.
-- Sin codificador de visión en este repositorio: no admite entradas de imagen aunque el modelo base sí las soporte.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones específicas de factualidad ni de sesgos en la información disponible.
-- Los benchmarks del autor tienen poder de detección limitado (diferencias de 2-4 puntos) y la comparación de BFCL v4 y MGSM se realizó con configuraciones de servidor no idénticas entre modelos.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y del runtime propietario de cuantización.
-- El modelo se publica con `inference: false` en la model card: no es directamente servible sin el runtime indicado.
+- La cuantización ternaria introduce pérdida de precisión: MGSM cae de 84,2 a 81,9, con la mayor degradación en bengalí; el resto de benchmarks muestra diferencias dentro del margen de detección del test, no igualdad.
+- El procesamiento de prompt es un 35 % más lento que NVFP4 (x0,65), lo que penaliza cargas con prompts largos o RAG intensivo.
+- La cabeza de borrador y la parada por confianza alteran el redondeo en coma flotante y pueden cambiar el texto greedy en algunos prompts; no son neutrales respecto a la salida.
+- El repositorio no incluye visión: el codificador de visión fue eliminado; solo hay modelo de texto.
+- Idioma declarado: inglés. El rendimiento multilingüe es el punto débil medido y la cabeza de borrador `english` empeora aún más otros idiomas.
+- Requiere un runtime específico (vLLM 0.28.0 + plugin `tritq-qwen36`); no es servible con vLLM estándar ni con TGI sin soporte del método `trit`.
+- El autor reconoce que la comparación de BFCL v4 procede de una sola sesión de servidor y de una única categoría, frente a datos NVFP4 agrupados de varias sesiones en días distintos; tómese con cautela.
+- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones de sesgo en la información disponible.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.6-35B-A3B y del plugin de runtime por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ternii/Qwen3.6-35B-A3B-TR2.25-G
-- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Checkpoint de comparación NVFP4: https://huggingface.co/nvidia/Qwen3.6-35B-A3B-NVFP4
 - Variante GGUF: https://huggingface.co/Ternii/Qwen3.6-35B-A3B-TR2.25-G-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Checkpoint NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen3.6-35B-A3B-NVFP4
 - Runtime y plugin vLLM: https://github.com/ternii-ai/tritq-vllm
 - Imagen Docker: ghcr.io/ternii-ai/tritq-qwen36:0.2

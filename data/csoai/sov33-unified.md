@@ -2,97 +2,102 @@
 
 ## Resumen
 
-`sov33-unified` es un repositorio de Hugging Face publicado por el usuario `csoai` que contiene una copia de los pesos GGUF del modelo stock `llama3.2:3b` de Ollama, es decir, Meta Llama 3.2 3B Instruct cuantizado en Q4_K_M. No se trata de un modelo nuevo ni de un fine-tune: la propia model card corrige, con fecha 29 de septiembre de 2026, afirmaciones anteriores sobre un supuesto ajuste fino y confirma que los pesos son byte a byte idénticos a los distribuidos por Ollama (sha256 `dde5aa3fc5ffc17176b5e8bdc82f587b24b2678c6c66101bf7da77af9f7ccdff`). El nombre `sov33-unified` es una etiqueta del repositorio, no una identidad de modelo distinta.
+`sov33-unified` es un repositorio alojado en Hugging Face por el usuario `csoai` que contiene una copia de los pesos cuantizados del modelo Meta Llama 3.2 3B Instruct en formato GGUF con cuantización Q4_K_M. Según la propia model card corregida por el autor, los pesos son byte a byte idénticos a los que distribuye Ollama bajo la etiqueta `llama3.2:3b` (sha256 `dde5aa3fc5ffc17176b5e8bdc82f587b24b2678c6c66101bf7da77af9f7ccdff`), sin fine-tuning, sin merge ni entrenamiento adicional de ningún tipo. El nombre `sov33-unified` es una etiqueta del repositorio, no un modelo distinto.
 
-El modelo subyacente, Llama 3.2 3B Instruct, es un transformer decoder-only de Meta con 3.212.749.888 parámetros, entrenado para instrucciones y conversación, con una ventana de contexto de 128.000 tokens según la documentación oficial de Meta. La relevancia de esta ficha no está en el modelo en sí, ampliamente conocido, sino en el caso de gobernanza que documenta: un repositorio que llegó a presentarse como modelo especializado de un consejo (CSOAI) y que fue corregido públicamente tras una comparación de hashes contra el registro de Ollama.
+El modelo subyacente, Llama 3.2 3B Instruct, es un transformer decoder-only de Meta con 3.212.749.888 parámetros totales (dato real de safetensors), diseñado para generación de texto conversacional y tareas ligeras de razonamiento e instrucciones. La relevancia de este repositorio concreto es limitada desde el punto de vista técnico: no aporta ninguna innovación sobre el modelo original, y su interés principal es documental, ya que la model card incluye correcciones públicas sobre afirmaciones previas de fine-tuning que resultaron ser incorrectas y un primer conjunto de mediciones de gobernanza publicadas el 2 de noviembre de 2026.
 
-El repositorio ocupa 2,0 GB e incluye únicamente el GGUF, la licencia Llama 3.2 Community License, el archivo `USE_POLICY.md` y un `NOTICE` de atribución. La model card publica además una medición propia (2 de noviembre de 2026) sobre clasificación de gobernanza según el EU AI Act, con resultados por debajo de la línea base, lo que refuerza la conclusión de que estos pesos no incorporan ninguna habilidad específica más allá de las del modelo original de Meta.
+El repositorio tiene 277 descargas, 0 likes, un tamaño de 2.0 GB y se distribuye bajo la licencia Llama 3.2 Community License. La librería declarada es Ollama y el pipeline es text-generation.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.2, según modelo base Meta) |
+| Arquitectura | Transformer decoder-only (Llama 3.2, modelo base meta-llama/Llama-3.2-3B-Instruct) |
 | Parametros totales | 3.212.749.888 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128.000 tokens (modelo base Llama 3.2 3B Instruct, según Meta); no verificado en este repositorio |
-| Tipos de cuantizacion | Q4_K_M (único formato publicado en el repo) |
-| Idiomas soportados | no disponible en la información del repositorio; el modelo base de Meta declara 8 idiomas oficiales (inglés, alemán, francés, italiano, portugués, hindi, español y tailandés) |
-| Licencia | Llama 3.2 Community License (copia byte a byte de la de Meta) |
-| Formato de pesos | GGUF (2.019.377.376 bytes, sha256 `dde5aa3f...f7ccdff`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (corresponde al contexto nativo de Llama 3.2 3B Instruct, 128k tokens, segun la documentacion oficial de Meta) |
+| Tipos de cuantizacion | Q4_K_M (unico formato presente en el repo); el modelo base admite otras cuantizaciones GGUF estandar |
+| Idiomas soportados | No disponible en la informacion proporcionada (el modelo base Llama 3.2 soporta oficialmente ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
+| Licencia | Llama 3.2 Community License (con Acceptable Use Policy asociada) |
+| Formato de pesos | GGUF (2.019.377.376 bytes, sha256 `dde5aa3fc5ffc17176b5e8bdc82f587b24b2678c6c66101bf7da77af9f7ccdff`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni modifica nada: aloja los pesos stock de Llama 3.2 3B Instruct en cuantización Q4_K_M, tal como los distribuye Ollama bajo la etiqueta `llama3.2:3b`. La arquitectura es, por tanto, la del modelo base de Meta: un transformer decoder-only con atención por grupos (GQA) y RoPE, optimizado para despliegue en dispositivos de borde. La model card es explícita: "No fine-tune, no merge, no training of any kind", y no se incluye Modelfile ni overlay de prompt; cualquier comportamiento específico provendría exclusivamente de un system prompt aportado en tiempo de ejecución.
+La arquitectura corresponde integramente a Llama 3.2 3B Instruct de Meta: un transformer decoder-only con atención por grupos (GQA) y las innovaciones propias de la familia Llama 3.2, incluida la compartición de embeddings de entrada y salida en los modelos pequenos. No hay ningún cambio arquitectónico introducido por `csoai`: el repositorio es una copia de pesos cuantizados a Q4_K_M.
 
-La card documenta dos correcciones formales. La primera (29 de septiembre de 2026) desmiente un supuesto ajuste fino tras comparar el sha256 del LFS del repositorio con el digest del manifiesto del registro de Ollama. La segunda (7 de octubre de 2026) elimina las referencias a un "modelo especialista del consejo CSOAI" y las cifras de un panel que, según la propia card, no listaba ninguno de los repos `sov*`. Como innovación técnica no hay ninguna aportada por este repositorio; la única contribución es de trazabilidad y transparencia sobre la procedencia de los pesos.
+En cuanto al entrenamiento, este repositorio no aporta ninguno. La model card es explícita: "No fine-tune, no merge, no training of any kind". El modelo base Llama 3.2 3B Instruct fue entrenado por Meta con preentrenamiento sobre corpus multilingües, seguido de ajuste supervisado y optimización con preferencias (RLHF/DPO), pero esos detalles pertenecen a la model card oficial de Meta y no se reproducen en la información disponible de este repositorio. La model card incluye dos correcciones formales (29 de septiembre y 7 de octubre de 2026) que retiran afirmaciones previas sobre fine-tuning y sobre métricas de un "consejo" interno, reconociendo que los pesos son stock.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno, heredada de Llama 3.2 3B Instruct.
-- Razonamiento básico e instrucciones en lenguaje natural, con calidad propia de un modelo de 3B parámetros.
-- Generación de código y matemáticas elementales, limitada por el tamaño del modelo.
-- Soporte de tool calling y function calling según las capacidades declaradas por Meta para Llama 3.2 Instruct.
-- Capacidades multilingües según el modelo base (8 idiomas oficiales de Meta); el repositorio no las verifica ni las restringe.
-- Sin visión, sin audio y sin modo "thinking" explícito.
-- Sin ninguna habilidad específica de gobernanza o clasificación normativa: la medición publicada el 2 de noviembre de 2026 concluye que los pesos stock no siguen una instrucción de etiqueta única (0/100 respuestas parseables en texto libre).
+- Seguimiento de instrucciones y respuesta a prompts en formato chat (roles system/user/assistant).
+- Razonamiento básico y tareas de conocimiento general a escala de 3B parámetros.
+- Generación de código y explicaciones técnicas a nivel introductorio/medio.
+- Capacidades multilingües limitadas, según el modelo base (ocho idiomas oficiales en Llama 3.2).
+- No incluye visión, audio ni modo de razonamiento extendido (thinking mode).
+- No incluye tool calling nativo verificado en este repositorio; el modelo base Llama 3.2 3B Instruct sí documenta soporte de function calling en la model card de Meta, pero este repo no lo valida ni lo modifica.
+- No incluye Modelfile ni system prompt específico; cualquier comportamiento particular debe aportarse en tiempo de ejecución.
 
 ## Casos de uso
 
-- Despliegue local de un asistente conversacional: al ser un GGUF Q4_K_M de 2 GB, se puede ejecutar con Ollama en un portátil convencional para prototipos de chat sin depender de la nube.
-- Clasificación con salida restringida: la card documenta el uso de decodificación con esquema JSON para forzar etiquetas; útil para experimentos de evaluación donde se necesite un baseline reproducible, aunque el resultado medido (13,0 % frente a 29,0 % de la línea base mayoritaria) desaconseja usarlo en producción para esa tarea.
-- Generación de texto en pipelines de CI: al ser pesos stock verificables por hash, sirve como referencia fija en tests de regresión de infraestructura de inferencia (comparar latencias, formatos de salida o integraciones con vLLM/llama.cpp).
-- Reproducción de resultados de terceros: cualquier evaluación hecha con estos bytes debe reportarse como Llama 3.2 3B Instruct; el repositorio es útil para auditar afirmaciones que se hayan atribuido a un modelo "especializado".
-- Educación y auditoría de licencias: el repo incluye `LICENSE`, `USE_POLICY.md` y `NOTICE` byte a byte idénticos a los de Meta, lo que lo convierte en un ejemplo práctico de cumplimiento de la cláusula §1.b.iii de la Llama 3.2 Community License.
-- Asistente de bajo coste en dispositivos de borde: con 3B parámetros en Q4_K_M cabe en GPUs de 4-6 GB y en CPU con llama.cpp, adecuado para tareas de resumen o extracción simple donde no se requiera razonamiento complejo.
+- Prototipado local rápido: descargar el GGUF y ejecutarlo con Ollama para validar pipelines de generación de texto sin coste de API, aprovechando que equivale a `ollama pull llama3.2:3b`.
+- Asistente conversacional de bajo coste en entornos con recursos limitados: 3B parámetros en Q4_K_M cabe en GPUs de consumo y en CPU, adecuado para demos y entornos de desarrollo.
+- Generación de texto auxiliar en herramientas internas: resúmenes, reformulaciones y borradores donde no se requiere precisión de frontier models.
+- Evaluación comparativa de cuantizaciones: al ser una copia stock verificable por sha256, sirve como referencia reproducible para comparar Q4_K_M frente a otras cuantizaciones del mismo modelo base.
+- Educación y experimentación: estudio de cómo se comportan modelos pequeños ante instrucciones de formato estricto (la model card documenta que el modelo falla en seguir instrucciones de etiqueta única sin decodificación restringida).
+- Base para experimentos de decodificación restringida: la model card reporta el uso de JSON schema constrained output con este GGUF, lo que lo convierte en un caso práctico para probar técnicas de constrained decoding.
+- Despliegue en entornos air-gapped: al ser un GGUF autocontenido de 2 GB, puede moverse a máquinas sin acceso a Internet y ejecutarse con llama.cpp u Ollama.
 
 ## Benchmarks y rendimiento
 
-La model card publica una única medición propia, correspondiente al eje de gobernanza (clasificación en 4 niveles del EU AI Act) sobre el conjunto `csoai/gspc-gov`, n=100, temperatura 0, Ollama local en serie:
+La model card publica una única medición propia, realizada el 2 de noviembre de 2026 sobre el eje de gobernanza (clasificación de 4 niveles del EU AI Act) con el dataset `csoai/gspc-gov` (público, CC-BY-4.0), n=100, temperatura 0, Ollama local serializado:
 
-| Evaluación | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Prompt en texto libre, etiquetas parseables | 0/100 |
-| Salida restringida por esquema JSON (4 etiquetas) | 13,0 % correctas, 4 etiquetas usadas, 0 sin parsear |
-| Línea base de clase mayoritaria (mismos ítems) | 29,0 % |
+| Free-text prompting (etiqueta unica) | 0/100 etiquetas parseables |
+| Constrained output (JSON schema, 4 etiquetas) | 13,0% correctas, 4 etiquetas usadas, 0 sin parsear |
+| Baseline de clase mayoritaria | 29,0% |
+| Veredicto del autor | Por debajo del baseline; los pesos stock no tienen habilidad de gobernanza |
 
-El veredicto declarado por el autor es "por debajo de la línea base: estos pesos stock no aportan habilidad de gobernanza". No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar para este repositorio; los del modelo base Llama 3.2 3B Instruct pueden consultarse en la documentación de Meta, pero no se reproducen aquí por no estar incluidos en la información proporcionada.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible para este repositorio. Cualquier resultado obtenido con estos bytes debe reportarse como resultado de Llama 3.2 3B Instruct stock.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3,5 GB con Q4_K_M (pesos de 2,02 GB más overhead de contexto y caché KV).
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema, aunque las dos últimas están sobredimensionadas para un modelo de 3B.
-- Cabe en GPU de consumo: sí, en RTX 3050/3060/4060 y superiores; también en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: Ollama (forma nativa del repo, `ollama create` o `ollama pull llama3.2:3b`), llama.cpp, vLLM y TGI (convirtiendo el GGUF o usando los pesos safetensors del modelo base de Meta).
-- Latencia y throughput: no disponibles en la información proporcionada; al ser pesos idénticos a `llama3.2:3b`, el rendimiento coincide con el de ese modelo en el mismo hardware.
+- VRAM estimada para inferencia: aproximadamente 2,0-2,5 GB para el archivo GGUF Q4_K_M, más overhead de contexto y KV cache (crece con la longitud de contexto configurada).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q4_K_M con contexto moderado; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas, aunque las dos últimas están sobredimensionadas para un modelo de 3B.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 4 GB o más de VRAM (GTX 1650 4GB, RTX 3050, RTX 4060, etc.). También puede ejecutarse en CPU, aunque con mayor latencia.
+- Opciones de despliegue: Ollama (soporte nativo declarado, `ollama create` / `ollama run`), llama.cpp (formato GGUF), y cualquier runtime compatible con GGUF. No se declara soporte específico para vLLM o TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `csoai/sov33-unified` | 3,21 B | 128k (modelo base) | Llama 3.2 Community | GGUF Q4_K_M en HF | Pesos stock de Ollama, sin fine-tune |
-| `meta-llama/Llama-3.2-3B-Instruct` | 3,21 B | 128k | Llama 3.2 Community | Safetensors en HF | Modelo original de Meta, misma calidad |
-| `llama3.2:3b` (Ollama) | 3,21 B | 128k | Llama 3.2 Community | Registro de Ollama | Mismos bytes que este repo (sha256 idéntico) |
-| `Qwen2.5-3B-Instruct` | 3,09 B | 32k | Apache 2.0 | Safetensors y GGUF en HF | Alternativa de tamaño similar con licencia permisiva |
+| csoai/sov33-unified | 3,21B | No disponible en la info del repo (128k en el base) | Llama 3.2 Community | Hugging Face, 277 descargas | Copia stock Q4_K_M de Llama 3.2 3B Instruct |
+| meta-llama/Llama-3.2-3B-Instruct | 3,21B | 128k | Llama 3.2 Community | Hugging Face oficial | Modelo original en safetensors; referencia canónica |
+| Ollama llama3.2:3b | 3,21B | 128k | Llama 3.2 Community | Registro de Ollama | Mismos pesos byte a byte que este repo (sha256 idéntico) |
+| Qwen2.5-3B-Instruct | 3,09B | 32k | Apache 2.0 | Hugging Face | Alternativa de tamano similar con licencia permisiva |
 
-La comparativa relevante es que `sov33-unified` no ofrece ninguna ventaja técnica frente al modelo original de Meta ni frente a la etiqueta de Ollama: es el mismo artefacto con otro nombre. Frente a Qwen2.5-3B-Instruct, la diferencia principal es la licencia (Llama 3.2 Community frente a Apache 2.0) y el contexto (128k frente a 32k).
+La comparativa relevante es directa: este repositorio no ofrece nada distinto de `llama3.2:3b` de Ollama ni del modelo original de Meta, salvo la capa de documentación y las correcciones de la model card.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: cualquier evaluación o despliegue debe atribuirse a Llama 3.2 3B Instruct, no a un supuesto modelo "sov33" o "CSOAI".
-- La model card corrige afirmaciones previas del propio autor sobre fine-tuning y resultados de un panel de gobernanza; conviene tratar con cautela cualquier cifra antigua que circule sobre este repositorio.
-- Riesgo de alucinación inherente a un modelo de 3B parámetros, especialmente en tareas de razonamiento multi-paso o conocimiento factual.
-- En la medición publicada, el modelo queda por debajo de la línea base mayoritaria en clasificación de gobernanza (13,0 % frente a 29,0 %), por lo que no es adecuado para tareas de etiquetado normativo sin un ajuste específico.
-- Licencia Llama 3.2 Community: uso comercial permitido con condiciones (atribución "Built with Llama", política de uso aceptable y cláusula de nombres), no es una licencia permisiva tipo Apache o MIT.
-- El repositorio no incluye Modelfile ni system prompt; cualquier comportamiento específico debe aportarse en tiempo de ejecución y no forma parte del artefacto.
-- Idiomas no verificados en el repositorio; las capacidades multilingües son las del modelo base de Meta y su calidad en español es limitada en comparación con modelos de mayor tamaño.
-- Solo se publica Q4_K_M; no hay versiones en Q8, FP16 ni safetensors dentro de este repositorio.
+- El repositorio no aporta ninguna mejora sobre el modelo stock; cualquier expectativa de fine-tuning específico es incorrecta según la propia model card corregida.
+- La model card retira afirmaciones previas sobre fine-tuning y métricas de un "consejo" interno; el autor reconoce que eran incorrectas.
+- Riesgo de alucinación inherente a un modelo de 3B parámetros: fiabilidad limitada en tareas de conocimiento factual y razonamiento complejo.
+- La medición publicada de gobernanza (13% con constrained output, por debajo del baseline del 29%) indica que los pesos stock no son adecuados para tareas de clasificación estricta sin decodificación restringida.
+- Sesgos conocidos: no documentados específicamente en este repositorio; heredados del modelo base Llama 3.2.
+- Restricciones de licencia: Llama 3.2 Community License con Acceptable Use Policy; requiere cumplir la atribución "Built with Llama" y las condiciones de uso comercial de Meta.
+- El repositorio sigue bajo el namespace `csoai` pese a que el autor declara que la política de CSOAI es no alojar modelos propios; el propio autor lo señala como una tarea pendiente.
+- No se incluye Modelfile ni system prompt; cualquier comportamiento específico debe aportarse en tiempo de ejecución.
+- Idiomas soportados no verificados en este repositorio; la cobertura multilingüe depende del modelo base.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/csoai/sov33-unified
 - Modelo base en Hugging Face: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Licencia Llama 3.2: https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/LICENSE
-- Política de uso aceptable Llama 3.2: https://www.llama.com/llama3_2/use-policy
-- Conjunto de evaluación citado en la card: `csoai/gspc-gov` (CC-BY-4.0), referencia en la model card del repositorio
-- Panel de CSOAI citado en la card: https://councilof.ai/api/gspc
+- Licencia Llama 3.2 (copia en el repo de Meta): https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/LICENSE
+- Acceptable Use Policy de Llama 3.2: https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/USE_POLICY.md
+- Acceptable Use Policy en el sitio de Llama: https://www.llama.com/llama3_2/use-policy
+- Dataset de medición de gobernanza: `csoai/gspc-gov` (público, CC-BY-4.0)
+- Endpoint de la junta de CSOAI citado en la model card: https://councilof.ai/api/gspc

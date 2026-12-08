@@ -2,84 +2,85 @@
 
 ## Resumen
 
-HyperCLOVAX-SEED-Think-32B-mic es un artefacto de prueba (fixture) publicado en Hugging Face por la organización huggingface-mic. No es un modelo usable: se trata de una version reducida artificialmente del modelo naver-hyperclovax/HyperCLOVAX-SEED-Think-32B, creada para validar contratos de integracion con frameworks (concretamente Transformers). El repositorio contiene pesos "slim" de 9.777.408 parametros, archivos de procesador copiados byte a byte del checkpoint original y documentacion sobre las expectativas del framework.
+HyperCLOVAX-SEED-Think-32B-mic es un artefacto de prueba (test fixture) publicado por el usuario huggingface-mic, no un modelo utilizable. Se presenta como una version reducida ("slim") del modelo real naver-hyperclovax/HyperCLOVAX-SEED-Think-32B de Naver, con solo 9.777.408 parametros (9,8 M) frente a los 32B que sugiere el nombre. El repositorio esta etiquetado explicitamente como `test-artifact` para excluirlo de las busquedas de modelos candidatos.
 
-El modelo base del que deriva es un modelo vision-lenguaje de Naver (HyperCLOVAX-SEED-Think-32B), de ahi que la arquitectura declarada sea HyperCLOVAXVisionV2ForConditionalGeneration. El fixture conserva la misma arquitectura y los mismos nombres de tensores que el checkpoint real, pero con una configuracion reducida (2 capas en el decodificador de texto) para que sea ligero y ejecutable en pruebas de CI.
+Su proposito es servir como fixture de integracion para el framework Transformers: replica la arquitectura `HyperCLOVAXVisionV2ForConditionalGeneration` con una configuracion reducida (2 capas en el text tower) y pesos aleatorios con semilla 17, manteniendo los mismos nombres de tensores que el checkpoint real. Los ficheros de procesador, tokenizer y plantilla de chat se copian byte a byte del modelo original.
 
-Su relevancia es exclusivamente tecnica y de infraestructura: sirve para verificar que las integraciones de Transformers cargan, ejecutan y calculan gradientes de forma correcta con esta familia de modelos, sin necesidad de descargar el checkpoint completo de 32B. Esta etiquetado como `test-artifact` precisamente para excluirlo de busquedas de modelos candidatos. No debe confundirse con el modelo real ni emplearse en produccion.
+Es relevante unicamente en el contexto de desarrollo y testing de pipelines de Transformers que deban cubrir modelos vision-language de la familia HyperCLOVAX sin descargar los pesos completos. No debe emplearse para inferencia real, generacion de texto ni ninguna tarea productiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HyperCLOVAXVisionV2ForConditionalGeneration (vision-lenguaje, transformer) |
-| Parametros totales | 9.777.408 (fixture reducido; el modelo base declara 32B en su nombre) |
+| Arquitectura | HyperCLOVAXVisionV2ForConditionalGeneration (vision-language, transformer) |
+| Parametros totales | 9.777.408 (fixture reducido; el modelo base declara 32B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos guardados en bfloat16) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Licencia | no disponible (el repo incluye un fichero LICENSE copiado del modelo base) |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El fixture replica la arquitectura del modelo base HyperCLOVAX-SEED-Think-32B, un modelo vision-lenguaje de tipo HyperCLOVAXVisionV2ForConditionalGeneration. Para reducir el tamano se aplico una regla generica de "shrink" (documentada en sweep.py del repositorio transformers-mic) que reduce el numero de capas ocultas del decodificador de texto a 2. Los nombres de tensores coinciden con los del checkpoint real, y los archivos de procesador (tokenizer.json, tokenizer_config.json, chat_template.jinja, generation_config.json, processor_config.json, special_tokens_map.json, added_tokens.json, merges.txt, vocab.json) se copiaron byte a byte desde el checkpoint original.
+El fixture reproduce la arquitectura del modelo base HyperCLOVAX-SEED-Think-32B, un modelo vision-language de la familia HyperCLOVAX de Naver, mediante la clase `HyperCLOVAXVisionV2ForConditionalGeneration`. La unica modificacion estructural es la reduccion del text tower a `num_hidden_layers: 2`, aplicando la regla generica de reduccion del script `sweep.py` del proyecto transformers-mic. Los nombres de tensores coinciden con los del checkpoint real.
 
-No es un modelo entrenado en el sentido habitual: los pesos se ajustaron durante 90 pasos sobre el paso de entrenamiento del contrato de integracion. El autor indica que pesos aleatorios no superaban la puerta de sensibilidad a la entrada (attention_mask:all_ones movia los logits solo 0.00061 frente a un umbral de 0.001), por lo que se sobreajusto el fixture para que responda a las entradas. Los pesos se guardaron en bfloat16 (el dtype por defecto del modelo base) y se verifico que son finitos en float32, bfloat16 y float16 tanto en forward como en loss y gradientes.
+No ha habido entrenamiento. Los pesos son aleatorios con semilla 17 y se aceptaron tras superar una puerta de sensibilidad a la entrada: cada perturbacion de las entradas del contrato desplazo los logits al menos 0,001 (el caso mas debil, `pixel_values:halve`, dio 0,0294). Se guardan en bfloat16, el dtype con el que carga el modelo original, y se verifico que la forward, la loss y los gradientes son finitos en float32, bfloat16 y float16. Los ficheros de procesador y tokenizer (`tokenizer.json`, `chat_template.jinja`, `processor_config.json`, `vocab.json`, `merges.txt`, etc.) se copiaron byte a byte desde `naver-hyperclovax/HyperCLOVAX-SEED-Think-32B`.
 
 ## Capacidades
 
-- El fixture no es un modelo funcional: no tiene capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision en sentido practico.
-- Su unica funcion es servir como contrato ejecutable para validar integraciones de Transformers con la familia HyperCLOVAX-SEED-Think.
-- Conserva los archivos de procesador del modelo base (tokenizer, chat template, processor config), lo que permite probar el pipeline de preprocesado.
-- Mantiene los nombres de tensores del checkpoint real, util para verificar mapeos de pesos y carga de checkpoints.
-- No se declara soporte de tool calling, agentes, multilingue ni thinking mode en la informacion disponible.
+- No es un modelo funcional: los pesos son aleatorios y no producen salidas con significado.
+- Sirve como fixture de integracion para validar la carga, el forward, la loss y los gradientes de `HyperCLOVAXVisionV2ForConditionalGeneration` en Transformers.
+- Permite verificar contratos de entrada/salida (inputs del procesador, formas de tensores, nombres de parametros) sin descargar los 32B del modelo real.
+- Incluye la plantilla de chat y el tokenizer del modelo original, por lo que se puede testear el pipeline de tokenizacion y formateo de prompts.
+- No soporta tool calling, agentes, razonamiento multilingue ni ninguna capacidad generativa real.
+- No dispone de modo thinking operativo pese al sufijo "Think" del nombre, que hereda del modelo base.
 
 ## Casos de uso
 
-- Pruebas de integracion en CI/CD: el fixture permite ejecutar tests de carga y forward pass de la arquitectura HyperCLOVAXVisionV2 en pipelines automatizados sin descargar el checkpoint de 32B.
-- Validacion de contratos de framework: verifica que Transformers respeta las expectativas declaradas en integrations/transformers/expectations (formas de entrada, dtypes, salidas).
-- Pruebas de tokenizer y processor: al copiar byte a byte los archivos de procesado del modelo base, sirve para testear el preprocesado de texto e imagen con el chat template real.
-- Desarrollo de utilidades de carga de pesos: comprobar que un script de conversion o sharding mapea correctamente los nombres de tensores del modelo real.
-- Pruebas de estabilidad numerica: el autor confirma que forward, loss y gradientes son finitos en float32, bfloat16 y float16, util para testear rutas de mixed precision.
-- Reproducibilidad de fixtures: el build.json registra fuentes fijadas, resultados de las puertas de validacion y hashes de archivos, lo que permite reconstruir el fixture con build_fixtures.py.
+- Testing de integracion en Transformers: cargar el fixture con `AutoModelForConditionalGeneration` y comprobar que la forward pasa sin errores en float32, bfloat16 y float16, validando la compatibilidad de la clase `HyperCLOVAXVisionV2ForConditionalGeneration`.
+- Validacion de contratos de API: ejecutar el manifest `integration.json` para verificar que las entradas del procesador (texto e imagenes) producen las formas de tensor esperadas antes de migrar al checkpoint real.
+- CI/CD de librerias: incluir el fixture en la suite de tests de una libreria que de soporte a modelos HyperCLOVAX, evitando descargar 32B de pesos en cada ejecucion.
+- Desarrollo de tooling de tokenizacion: usar los ficheros de tokenizer y la plantilla de chat copiados del modelo original para testear formateo de prompts y `apply_chat_template`.
+- Pruebas de gradientes y mixed precision: comprobar que el modelo es finito en float32, bfloat16 y float16 (forward, loss y gradientes) como regression test de kernels o de capas custom.
+- Verificacion de sensibilidad a la entrada: reproducir la puerta de sensibilidad (perturbaciones de `pixel_values`, `input_ids`, etc.) para asegurar que un cambio en el codigo de integracion altera los logits de forma medible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un fixture con pesos aleatorios, cualquier metrica de calidad (MMLU, HumanEval, GSM8K) carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en bfloat16, dado el tamano de 9,8M parametros; cabe en cualquier GPU consumer.
-- GPU recomendadas: cualquiera con soporte de bfloat16 o float16; no requiere A100 ni H100.
-- Cabe en GPU consumer: si, en cualquier modelo (RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: Transformers (integracion documentada en el repositorio); no se documentan vLLM, llama.cpp, Ollama ni TGI para este fixture.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: inferior a 1 GB en bfloat16 (9,8 M de parametros, ~20 MB de pesos mas overhead de activaciones y procesador).
+- Cabe en cualquier GPU consumer, incluida una GTX 1650 o una iGPU con suficiente memoria compartida; tambien se puede ejecutar en CPU.
+- GPU recomendadas: ninguna en particular; cualquier GPU con soporte de bfloat16 (Ampere o superior) o float32 sirve para las pruebas.
+- Opciones de despliegue: Transformers (principal), y potencialmente llama.cpp u Ollama si se convierte a GGUF, aunque no es el proposito del artefacto.
+- Latencia y throughput: no disponibles; al ser un fixture de 2 capas, la inferencia es practicamente instantanea pero sin valor funcional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia |
-|---|---|---|---|---|
-| HyperCLOVAX-SEED-Think-32B-mic | 9,8M (fixture) | no disponible | Artefacto de prueba para integraciones | no disponible |
-| naver-hyperclovax/HyperCLOVAX-SEED-Think-32B | 32B (segun nombre) | no disponible | Modelo vision-lenguaje real | no disponible |
-| Otros fixtures de huggingface-mic | Variable | no disponible | Artefactos de prueba | no disponible |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HyperCLOVAX-SEED-Think-32B-mic (este) | 9,8 M | no disponible | Fixture de test | no disponible | Hugging Face |
+| naver-hyperclovax/HyperCLOVAX-SEED-Think-32B | 32B (declarado) | no disponible | Modelo vision-language real | no disponible | Hugging Face |
+| Otros fixtures de transformers-mic | variable (reducidos) | no disponible | Testing de integracion | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con modelos reales de la misma categoria.
+La comparativa relevante es con el modelo base: el fixture replica su arquitectura y sus ficheros de procesador pero con 2 capas y pesos aleatorios, por lo que no es un sustituto funcional. Frente a otros fixtures del mismo proyecto, comparte el mismo enfoque de reduccion generica y puerta de sensibilidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo usable: esta etiquetado explicitamente como `test-artifact` y el autor advierte de que no debe emplearse como modelo.
-- Los pesos estan sobreajustados a un unico paso de entrenamiento (90 pasos) y no generalizan.
-- El tamano declarado en el nombre del modelo base (32B) no corresponde al fixture (9,8M); no confundir ambos.
-- La licencia no esta disponible en la informacion proporcionada, por lo que no puede confirmarse el uso comercial.
-- No se declaran idiomas soportados ni sesgos conocidos; cualquier evaluacion de calidad es inaplicable.
-- No debe incluirse en busquedas de modelos candidatos ni en pipelines de produccion.
+- No es un modelo utilizable: los pesos son aleatorios y las salidas no tienen significado. No debe desplegarse en produccion ni usarse para generar contenido.
+- El nombre incluye "32B" pero el checkpoint real tiene 9,8 M de parametros; no confundir con el modelo base de Naver.
+- La licencia no esta declarada en los metadatos del repo; el fichero LICENSE copiado del modelo base puede imponer restricciones que deben revisarse antes de cualquier uso.
+- No hay informacion sobre sesgos, alucinacion o limitaciones de idioma porque el modelo no ha sido entrenado.
+- El repositorio esta etiquetado como `test-artifact` y excluido de busquedas de modelos candidatos; no debe tratarse como un checkpoint de referencia.
+- El tamano del repo figura como 0.0 GB, lo que puede indicar que los pesos no estan realmente accesibles o que el conteo es impreciso; conviene verificar la descarga antes de usarlo en CI.
+- No se dispone de datos de benchmarks, contexto, idiomas ni cuantizaciones; cualquier decision basada en estos campos debe posponerse hasta consultar el modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/huggingface-mic/HyperCLOVAX-SEED-Think-32B-mic
+- Repositorio del fixture: https://huggingface.co/huggingface-mic/HyperCLOVAX-SEED-Think-32B-mic
 - Modelo base: https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Think-32B
-- Explicacion del shrink del fixture: https://huggingface-mic-mic-coverage.static.hf.space/shrink/HyperCLOVAX-SEED-Think-32B-mic.html
-- Repositorio transformers-mic: https://github.com/huggingface/transformers-mic
+- Explicacion del proceso de reduccion: https://huggingface-mic-mic-coverage.static.hf.space/shrink/HyperCLOVAX-SEED-Think-32B-mic.html
+- Script de reduccion (sweep.py): https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
 - Script de construccion de fixtures: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
-- Regla generica de shrink: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py

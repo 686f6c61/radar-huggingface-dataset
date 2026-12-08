@@ -2,99 +2,98 @@
 
 ## Resumen
 
-Clef para Tenstorrent Tensix es una versión cuantizada del modelo Cloudflare/clef, publicada por Xylolabs. No es un modelo generativo de texto al uso, sino un modelo de decisión orientado a clasificación: recibe un estado estructurado (por ejemplo, los datos de una factura en JSON) y un conjunto de preguntas tipadas con opciones cerradas, y devuelve distribuciones de probabilidad sobre las opciones permitidas para cada pregunta. El pipeline declarado en Hugging Face es text-classification.
+Clef-Tenstorrent-Tensix-BFP4-MLP es una version cuantizada del modelo Cloudflare/clef, publicada por Xylolabs, especificamente adaptada para su ejecucion en las NPU Tensix de Tenstorrent (arquitecturas Wormhole y Blackhole). El modelo base es un decision model orientado a clasificacion de texto: recibe un estado estructurado (por ejemplo, un JSON con datos de una factura) y un conjunto de preguntas tipadas, y devuelve distribuciones de probabilidad sobre las opciones permitidas de cada pregunta. No es un modelo generativo de texto libre, sino un clasificador con esquema conjunto.
 
-La aportación principal de esta release es el formato de pesos: las proyecciones del bloque MLP se almacenan en bfloat4_b (block floating point de 4 bits), mientras que la atención y las capas DeltaNet se mantienen en bfloat8_b y el resto de parámetros en bf16. Esto está pensado para ejecutarse en las NPU Tensix de Tenstorrent (Wormhole y Blackhole) mediante tt-metal y TT-NN, con un empaquetado en 23,59 GB frente a los 55 GB del repositorio completo.
+La relevancia de esta publicacion es doble. Por un lado, demuestra un pipeline de cuantizacion en formato block-floating-point (BFP) sobre hardware no-GPU: las proyecciones del MLP se almacenan en bfloat4_b (4 bits por bloque) mientras que la atencion y el bloque DeltaNet se mantienen en bfloat8_b, y el resto en bf16. Por otro, ofrece una implementacion funcional en TT-NN con scripts de empaquetado y verificacion, algo poco habitual en el ecosistema de modelos cuantizados para aceleradores de Tenstorrent.
 
-El modelo base Cloudflare/clef tiene 27.356.728.560 parámetros según los safetensors publicados, lo que lo sitúa en la categoría de modelos densos de decenas de miles de millones de parámetros, aunque su función sea la clasificación estructurada y no la generación libre. La licencia es Apache 2.0 tanto para los pesos como para el código auxiliar.
+El modelo cuenta con 27.356.728.560 parametros totales (segun los safetensors) y un repositorio de 55 GB, aunque el conjunto empaquetado en BFP4 ocupa 23,59 GB. La model card reporta una divergencia media KL de 0,0093908380 frente a BF16 sobre 44 registros de hasta 16.384 tokens. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas de atención y DeltaNet; el modelo base Cloudflare/clef incluye un backbone de lenguaje y una cabeza de decisión sobre esquema conjunto (joint schema) |
+| Arquitectura | Transformer con atencion y bloque DeltaNet, cuantizado para Tensix; decision model con esquema conjunto (no disponible el detalle completo de capas) |
 | Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
-| Longitud de contexto | no disponible de forma explícita; los registros de evaluación cubren de 152 a 16.384 tokens |
-| Tipos de cuantizacion | MLP en bfloat4_b (BFP4); atención y DeltaNet en bfloat8_b (BFP8); resto en bf16; opción de empaquetado completo en BFP8 |
-| Idiomas soportados | en, ko |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 16.384 tokens en los registros de evaluacion reportados; no se especifica el maximo arquitectonico |
+| Tipos de cuantizacion | BFP4 (bfloat4_b) en MLP, BFP8 (bfloat8_b) en atencion y DeltaNet, bf16 en el resto |
+| Idiomas soportados | Ingles (en), coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (indexados con model.safetensors.index.json y metadatos de cuantización en quant4.json); empaquetado específico para TT-NN |
+| Formato de pesos | safetensors (con metadatos quant4.json e indice de pesos); empaquetado adicional para TT-NN |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Cloudflare/clef combina un backbone de lenguaje con capas de atención clásica y capas DeltaNet, y añade una cabeza que opera sobre un esquema conjunto de estado y preguntas. La entrada se codifica con un procesador específico (`encode_record`) que separa el estado estructurado de las preguntas tipadas (choice, noul, etc.), y la salida son logits por pregunta y opción, normalizados con softmax para obtener probabilidades. La release de Xylolabs no reentrena el modelo: aplica cuantización de punto flotante por bloques (block floating point, BFP) sobre las proyecciones del backbone, con GPTQ para las capas MLP en BFP4.
+El modelo base Cloudflare/clef es un decision model que combina capas de atencion con un bloque DeltaNet, segun se desprende de la descripcion de la cuantizacion (se mencionan explicitamente "attention and DeltaNet bfloat8_b"). La tarea no es generacion libre sino clasificacion condicionada por un esquema: el modelo recibe un estado y una lista de preguntas con opciones tipadas (choice, noul, etc.) y produce logits por pregunta sobre las opciones validas. La cuantizacion de Xylolabs aplica BFP4 solo a las proyecciones del MLP (down_proj y similares) y reserva BFP8 para las partes mas sensibles (atencion y DeltaNet), manteniendo bf16 en el resto de tensores.
 
-La innovación técnica destacable es el formato de cuantización nativo de Tensix. Las matrices se almacenan en layout [in, out] de TT-NN y se cargan directamente como tensores bfloat4_b o bfloat8_b en DRAM del dispositivo. El repositorio incluye scripts `pack_tensix.py` y `verify_grid.py` para empaquetar y verificar el round-trip de los valores, y una métrica de calidad: la divergencia KL media frente a BF16 es de 0,0093908380 sobre 44 registros, 55 preguntas y 40 preguntas etiquetadas, con longitudes de 152 a 16.384 tokens. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. La model card de esta version cuantizada no detalla el proceso de calibracion mas alla de indicar que se uso el pipeline tensix-bfp-gptq v0.1.0 y que la evaluacion de calidad se hizo comparando distribuciones sobre opciones permitidas en 44 registros, 55 preguntas y 40 preguntas etiquetadas, con longitudes de 152 a 16.384 tokens. La innovacion tecnica destacable es el uso de block-floating-point de 4 y 8 bits con layout [in, out] de TT-NN y scripts de verificacion round-trip contra torch.
 
 ## Capacidades
 
-- Clasificación estructurada: dado un estado (por ejemplo, un JSON de factura) y preguntas con opciones cerradas, devuelve probabilidades por opción.
-- Preguntas de tipo choice (selección entre criterios definidos) y noul (preguntas de sí/no o de opción única).
-- Manejo de contextos largos: los registros evaluados llegan hasta 16.384 tokens.
-- Multilingüe limitado a inglés y coreano según la model card.
-- Ejecución en NPU Tensix (Wormhole, Blackhole) mediante TT-NN, además de inferencia en CUDA con Transformers 5.23.0 y PyTorch.
-- No se declaran capacidades de generación libre de texto, tool calling, agentes, visión ni audio en la información disponible.
+- Clasificacion de texto condicionada por esquema: devuelve probabilidades sobre opciones predefinidas para cada pregunta.
+- Preguntas de tipo eleccion multiple (choice) y de tipo booleano/no-ultimo (noul).
+- Procesamiento de estados estructurados (JSON) como entrada, con campos anidados.
+- Manejo de contexto largo: los registros evaluados llegan hasta 16.384 tokens.
+- Soporte bilingue limitado a ingles y coreano.
+- Ejecucion en NPU Tensix mediante TT-NN, con conversion de pesos a bfloat4_b y bfloat8_b.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso agentico.
+- No se documenta capacidad generativa de texto libre, vision ni audio.
 
 ## Casos de uso
 
-- Validación de facturas y documentos financieros: el modelo recibe el estado extraído de una factura (proveedor, importe, moneda, estado) y responde preguntas tipadas como "¿está vencida?" o "¿supera los 1000 USD?", devolviendo probabilidades calibradas que permiten fijar umbrales de automatización.
-- Triaje documental en pipelines de back office: clasificar registros estructurados en categorías cerradas (pagado, vencido, borrador) con una sola pasada y sin generación de texto, lo que reduce latencia y coste frente a un LLM generativo.
-- Enrutamiento de decisiones con opciones restringidas: cuando el conjunto de respuestas posibles es finito y conocido, el modelo evita respuestas fuera de catálogo, algo útil en sistemas de compliance y revisión normativa.
-- Despliegue en hardware Tenstorrent: en entornos con NPU Wormhole o Blackhole, el formato BFP4/BFP8 permite servir el modelo en DRAM del dispositivo con 23,59 GB empaquetados, reduciendo el coste energético frente a GPU.
-- Extracción de señales en coreano e inglés: clasificación de estados y preguntas en ambos idiomas para mercados de Corea del Sur y anglófonos.
-- Evaluación de calidad de datos estructurados: usar las distribuciones de probabilidad como señal de confianza para detectar registros ambiguos o inconsistentes antes de procesos downstream.
-- Investigación en cuantización BFP: el repositorio sirve como referencia reproducible para medir el impacto de BFP4 en MLP frente a BF16 mediante la KL media publicada.
+- Clasificacion de documentos financieros: dado un JSON con datos de factura (proveedor, importe, divisa, estado), el modelo responde preguntas como "cual es el estado de la factura" o "el importe supera los 1000 USD", tal como muestra el ejemplo de la model card. Es adecuado porque la salida es una distribucion sobre opciones controladas, facil de auditar.
+- Enrutamiento de tickets de soporte: clasificar incidencias en categorias predefinidas a partir de un estado estructurado, aprovechando que el modelo no genera texto libre y por tanto no alucina contenido fuera del esquema.
+- Validacion de formularios y extraccion controlada: comprobar condiciones sobre registros largos (hasta 16.384 tokens) sin necesidad de un LLM generativo, reduciendo coste y latencia.
+- Moderacion o triaje por reglas: preguntas booleanas sobre contenido estructurado para decidir si un caso requiere revision humana.
+- Despliegue en hardware Tenstorrent: escenarios donde se quiere ejecutar inferencia en NPU Wormhole o Blackhole en lugar de GPU, con pesos ya empaquetados en BFP4/BFP8 y scripts de verificacion incluidos.
+- Investigacion en cuantizacion BFP: servir como referencia reproducible para medir el impacto de bfloat4_b en MLP frente a bfloat8_b en atencion, con KL media reportada frente a BF16.
+- Procesamiento de datos en coreano e ingles: clasificacion bilingue en pipelines documentales donde ambos idiomas esten presentes.
 
 ## Benchmarks y rendimiento
 
+La model card solo reporta la divergencia KL media frente a BF16, no resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.).
+
 | Metrica | Valor |
 |---|---|
-| KL media frente a BF16 (BFP4) | 0,0093908380 |
-| Registros evaluados | 44 |
-| Preguntas evaluadas | 55 |
-| Preguntas etiquetadas | 40 |
-| Rango de longitud | 152 a 16.384 tokens |
-| Tamano empaquetado (BFP4) | 23,59 GB |
-| Tamano del repositorio completo | 55,0 GB |
+| Divergencia KL media vs BF16 (44 registros, 55 preguntas, 40 etiquetadas, 152-16.384 tokens) | 0,0093908380 |
+| Tamano empaquetado BFP4 | 23,59 GB |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La comparación completa con variantes rivales se remite a BENCHMARKS.md del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en CUDA: el repositorio completo ocupa 55,0 GB; la variante BFP4 empaquetada son 23,59 GB, por lo que se necesita al menos una GPU con 24 GB para la variante cuantizada y alrededor de 56 GB o más para los pesos sin empaquetar.
-- GPU recomendadas: A100 40/80 GB, H100, o RTX 4090 (24 GB) para la variante BFP4; no se garantiza que quepa en GPUs consumer de 16 GB.
-- NPU Tenstorrent: Wormhole y Blackhole con tt-metal y TT-NN; el formato de pesos está pensado para cargarse directamente en DRAM del dispositivo.
-- Opciones de despliegue: Transformers 5.23.0 con PyTorch y CUDA (código custom `joint_schema_model`), o TT-NN para Tensix. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el conjunto empaquetado BFP4 ocupa 23,59 GB, por lo que se necesita al menos esa cantidad de memoria; el repo completo en safetensors son 55 GB.
+- GPU recomendadas: la model card indica usar Transformers 5.23.0 y PyTorch con CUDA; por el tamano, se requiere una GPU con 24 GB o mas (RTX 4090, A100 40/80 GB, H100).
+- Consumer GPU: cabe en RTX 4090 (24 GB) de forma ajustada con el conjunto BFP4; no cabe en GPUs de 16 GB o menos sin recortes adicionales.
+- NPU Tenstorrent: soportado en Wormhole y Blackhole mediante TT-NN, con conversion a ttnn.bfloat4_b y ttnn.bfloat8_b y layout TILE_LAYOUT en DRAM.
+- Opciones de despliegue: Transformers con CUDA; TT-NN para Tensix; scripts pack_tensix.py y verify_grid.py incluidos; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/clef-Tenstorrent-Tensix-BFP4-MLP | 27,36 B | hasta 16.384 tokens en evaluacion | Clasificacion estructurada cuantizada para Tensix | Apache 2.0 | Hugging Face |
-| Cloudflare/clef (base) | 27,36 B | no disponible | Clasificacion estructurada en BF16 | Apache 2.0 | Hugging Face |
-| LLM generativos de ~27 B (familia no especificada) | ~27 B | variable | Generacion libre | variable | no disponible |
+| Clef-Tenstorrent-Tensix-BFP4-MLP (este) | 27,36 B | hasta 16.384 tokens evaluados | safetensors BFP4/BFP8/bf16 | Apache 2.0 | Hugging Face, 145 descargas |
+| Cloudflare/clef (base) | no disponible en la informacion | no disponible | safetensors | Apache 2.0 | Hugging Face |
+| Otras variantes cuantizadas de clef | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada; la comparación cuantitativa publicada se limita a la KL frente a BF16 dentro de la propia familia de cuantizaciones.
+No se dispone de datos de rendimiento de alternativas comparables en la informacion proporcionada para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo no es generativo: solo responde a preguntas tipadas con opciones predefinidas; no sirve para chat abierto ni para tareas fuera de su esquema.
-- Idiomas limitados a inglés y coreano; el rendimiento en otros idiomas no está documentado.
-- La cuantización BFP4 introduce una divergencia medible frente a BF16 (KL media 0,0094); en dominios con márgenes de decisión muy ajustados puede ser necesario validar umbrales.
-- Riesgo de alucinación estructural: al devolver probabilidades sobre opciones cerradas, el fallo se manifiesta como una opción incorrecta con alta confianza, no como texto inventado; conviene calibrar y monitorizar.
-- No se documentan sesgos demográficos, lingüísticos ni de dominio en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de cambios (NOTICE) y la atribución al modelo base Cloudflare/clef.
-- Requiere código custom (`joint_schema_model`, `encode_record`, `collate_records`) y Transformers 5.23.0; no es un pipeline estándar de `transformers`.
-- El soporte en Tensix depende de tt-metal y TT-NN; la verificación de round-trip es responsabilidad del usuario mediante `verify_grid.py`.
+- Modelo de clasificacion, no generativo: no debe usarse para generar texto libre ni para tareas fuera del esquema de preguntas y opciones.
+- Idiomas limitados a ingles y coreano; el rendimiento en otros idiomas no esta documentado.
+- La cuantizacion BFP4 en MLP introduce una divergencia medible (KL media 0,0094 frente a BF16); en dominios sensibles conviene validar contra el modelo base.
+- No hay informacion publica sobre sesgos del modelo base ni sobre la composicion del dataset de entrenamiento.
+- Riesgo de alucinacion acotado por el formato de opciones, pero las probabilidades pueden estar mal calibradas en entradas fuera de distribucion.
+- El soporte esta orientado a hardware Tenstorrent y CUDA; no se documentan backends alternativos (CPU, vLLM, llama.cpp).
+- Requiere codigo personalizado (custom-code) y Transformers 5.23.0, lo que puede complicar la integracion en pipelines existentes.
+- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el NOTICE con los cambios respecto al modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/clef-Tenstorrent-Tensix-BFP4-MLP
+- Hugging Face: https://huggingface.co/Xylolabs/clef-Tenstorrent-Tensix-BFP4-MLP
 - Modelo base: https://huggingface.co/Cloudflare/clef
-- Repositorio de código tensix-bfp-gptq v0.1.0: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
-- Herramientas de empaquetado: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0/tools
-- Documentación de Tenstorrent: https://docs.tenstorrent.com
-- Benchmarks del repositorio: BENCHMARKS.md (incluido en el repo de Hugging Face)
-- Licencia: https://huggingface.co/Xylolabs/clef-Tenstorrent-Tensix/blob/main/LICENSE
+- Repositorio de codigo: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
+- Herramientas: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0/tools
+- Documentacion de Tenstorrent: https://docs.tenstorrent.com
+- Benchmarks completos: https://huggingface.co/Xylolabs/clef-Tenstorrent-Tensix-BFP4-MLP/blob/main/BENCHMARKS.md

@@ -2,90 +2,105 @@
 
 ## Resumen
 
-`rkstriker10/indictrans2-1B-doi2pan-lora` es un adaptador LoRA (PEFT) publicado por el usuario rkstriker10 sobre el modelo base `ai4bharat/indictrans2-indic-indic-1B`, un sistema de traduccion automatica neuronal especializado en lenguas indicas desarrollado por AI4Bharat. El nombre del repositorio sugiere un ajuste fino orientado a la traduccion entre dogri (`doi`) y punyabi (`pan`), dos lenguas del subcontinente indio con recursos limitados, aunque la model card no confirma explicitamente este extremo.
+SetuNLP Dogri-Punjabi LoRA es una colección de dos adaptadores LoRA independientes que especializan el modelo ai4bharat/indictrans2-indic-indic-1B para traducción automática entre dogri (doi, escritura devanagari) y punjabi (pa, escritura gurmukhi). Lo desarrolla el usuario rkstriker10 en el contexto de la tarea SetuNLP, y resuelve un par de traducción de muy bajos recursos para el que los modelos multilingües genéricos rinden de forma insuficiente.
 
-El interes del artefacto reside en su caracter de adaptador ligero: el repositorio ocupa 0,4 GB frente al peso completo de un modelo de 1B de parametros, lo que permite aplicar el ajuste sobre el checkpoint base sin duplicar los pesos. Esto lo hace relevante para experimentos de bajo coste en traduccion de lenguas de bajos recursos, un nicho donde los modelos multilingues generalistas rinden de forma irregular.
+Cada dirección tiene su propio adaptador entrenado desde cero: `doi2pan` para dogri a punjabi y `pan2doi` para punjabi a dogri. El repositorio contiene únicamente los pesos de los adaptadores (unos 0,4 GB en total, en safetensors); el modelo base de 1.310 millones de parámetros se descarga por separado desde el repositorio original de AI4Bharat. Los adaptadores añaden 106.168.320 parámetros entrenables, un 8,08 % del total del modelo base.
 
-La informacion publicada es muy escasa: la model card es la plantilla por defecto de Hugging Face sin rellenar, no se declara licencia, no hay datos de evaluacion ni descripcion del corpus de entrenamiento. Cualquier uso en produccion requiere validacion empirica propia antes de adoptarlo.
+La relevancia es doble: por un lado, demuestra que un ajuste LoRA relativamente ligero sobre un corpus paralelo pequeño (23.151 pares tras limpieza) puede dar resultados sólidos en un par de lenguas de bajos recursos; por otro, publica con licencia MIT tanto los pesos como la metodología de limpieza, lo que facilita la reproducibilidad y la reutilización comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (heredada del modelo base IndicTrans2); el repositorio contiene un adaptador LoRA |
-| Parametros totales | 1B en el modelo base; el adaptador LoRA no declara su numero de parametros entrenables |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el modelo base IndicTrans2 trabaja con secuencias oracionales, sin contexto largo declarado) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion aplicaria al modelo base) |
-| Idiomas soportados | dogri y punyabi segun el identificador del repositorio; no confirmado en la model card |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT) |
-| Libreria | peft 0.10.0 |
-| Modelo base | ai4bharat/indictrans2-indic-indic-1B |
-| Tamano del repositorio | 0,4 GB |
-| Descargas / likes | 0 / 1 |
+| Arquitectura | Transformer encoder-decoder (IndicTrans2), adaptadores LoRA sobre atención y FFN |
+| Parametros totales | 1.310 millones (modelo base) + 106.168.320 entrenables en los adaptadores (8,08 %) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el ejemplo de uso trunca a 256 tokens; el modelo base admite secuencias más largas, pero no se especifica) |
+| Tipos de cuantizacion | No disponible (el autor usa fp16 en GPU y fp32 en CPU) |
+| Idiomas soportados | Dogri (doi, devanagari) y punjabi (pa, gurmukhi) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA); el base en su formato original |
+| Modulos LoRA | `q_proj`, `k_proj`, `v_proj`, `out_proj`, `fc1`, `fc2` (self-attention de encoder y decoder, cross-attention de decoder y ambas FFN) |
+| Rango / alpha / dropout LoRA | 96 / 128 / 0,1 |
+| Optimizador | AdamW (β = 0,9 / 0,999) |
+| Libreria | peft, transformers (<4.40), accelerate (>=0.28,<0.30) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre IndicTrans2, la familia de modelos de traduccion de AI4Bharat construida sobre una arquitectura transformer encoder-decoder derivada de NLLB y entrenada especificamente para el par indico-indico y ingles-indico. El checkpoint base `indictrans2-indic-indic-1B` cubre traduccion entre lenguas indicas con un vocabulario y tokenizador adaptados a escrituras brahmicas.
+El modelo base IndicTrans2-1B es un transformer encoder-decoder diseñado específicamente para lenguas índicas, con código de modelado personalizado que requiere `trust_remote_code=True`. Los adaptadores LoRA se aplican sobre los módulos de atención (self-attention de encoder y decoder, cross-attention del decoder) y sobre las dos capas feed-forward, con rango 96 y alpha 128. El base permanece congelado en fp16 durante el entrenamiento.
 
-El repositorio solo contiene los pesos del adaptador LoRA en formato safetensors, generados con PEFT 0.10.0. No se documenta el numero de tokens de entrenamiento, la composicion del corpus, la configuracion de hiperparametros (rango, alpha, modulos objetivo) ni si hubo etapas de alineacion o filtrado de datos. La model card no aporta ninguna innovacion tecnica ni detalle sobre el procedimiento de ajuste.
+El entrenamiento es un ajuste supervisado convencional sobre el corpus paralelo dogri-punjabi de la tarea SetuNLP (28.000 pares alineados de partida). La limpieza es notablemente rigurosa: normalización NFC (no NFKC, para preservar las letras con nukta), comprobaciones de escritura (gurmukhi en punjabi, devanagari en dogri), filtros de longitud (2-120 palabras por lado, ratio máximo 3,0), eliminación de pares idénticos y un filtro semántico con LaBSE que descarta pares con similitud coseno inferior a max(0,55, percentil 5), eliminando 4.798 pares probablemente mal alineados. Tras deduplicación quedan 23.151 pares, divididos en 20.835 de entrenamiento, 1.158 de validación y 1.158 de test (90/5/5 con semilla fija). No se emplean back-translation, datos pivote, datos monolingües, promediado de adaptadores ni decodificación MBR.
+
+Una particularidad importante del pipeline es que IndicTrans2 opera internamente en devanagari, de modo que `IndicProcessor` convierte el punjabi en gurmukhi a devanagari antes de la tokenización y revierte la salida a la escritura destino. Omitir este paso produce salidas en escritura incorrecta o de baja calidad.
 
 ## Capacidades
 
-- Traduccion automatica entre dogri y punyabi, segun la convencion de nombres del repositorio (no verificada en la documentacion).
-- Traduccion heredada del modelo base entre pares de lenguas indicas cubiertos por IndicTrans2.
-- Aplicacion como adaptador PEFT sobre el checkpoint base, sin necesidad de reentrenar el modelo completo.
-- No se declara soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se declara capacidad de vision, audio ni modo de razonamiento explicito.
-- Capacidades multilingues limitadas al par objetivo del ajuste y a lo que el modelo base ya cubria.
+- Traducción automática bidireccional dogri a punjabi y punjabi a dogri, con un adaptador dedicado por dirección.
+- Manejo correcto de dos escrituras distintas (devanagari para dogri, gurmukhi para punjabi) mediante el preprocesado y postprocesado de `IndicProcessor`.
+- Traducción por lotes con padding y truncado, pensada para integración en pipelines.
+- Decodificación por haz (beam search, `num_beams=5` en el ejemplo) con `early_stopping`.
+- Carga simultánea de ambos adaptadores en una sola instancia del modelo base, alternando con `set_adapter`.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; es un modelo puramente de traducción seq2seq.
+- Capacidad multilingüe limitada a los dos idiomas del par; no se documenta ningún otro par.
 
 ## Casos de uso
 
-- Traduccion de documentacion administrativa entre dogri y punyabi: el adaptador puede aplicarse sobre IndicTrans2 para procesar textos oficiales en lotes, siempre que se valide la calidad con un corpus de referencia propio.
-- Localizacion de interfaces y contenidos web: integracion del adaptador en un pipeline de traduccion por frases, aprovechando el bajo peso del artefacto (0,4 GB) para despliegues con recursos limitados.
-- Investigacion en lenguas de bajos recursos: punto de partida para experimentos de ajuste fino con LoRA sobre IndicTrans2, comparando configuraciones de rango y datos.
-- Preservacion y digitalizacion de material cultural: traduccion asistida de textos en dogri o punyabi para catalogos y archivos, con revision humana obligatoria.
-- Generacion de datos sinteticos paralelos: uso del modelo para producir pares de frases que alimenten otros entrenamientos, sujeto a filtrado de calidad.
-- Prototipado rapido en entornos academicos: al ser un adaptador pequeno, permite experimentar en una unica GPU consumer sin descargar ni servir el modelo completo en cada iteracion.
+- Traducción de documentación administrativa entre dogri y punjabi: el modelo permite convertir avisos, formularios y comunicaciones oficiales entre ambas lenguas, un par con poca cobertura en traductores comerciales.
+- Localización de contenido web y aplicaciones: integración en pipelines de publicación para generar versiones en dogri y punjabi de artículos, menús o interfaces, con el adaptador correspondiente según la dirección.
+- Subtitulado y transcripción bilingüe: traducción de subtítulos entre ambas lenguas en contextos regionales de Jammu y Cachemira y del Punjab, donde la convivencia de las dos comunidades es habitual.
+- Preservación lingüística y digitalización de patrimonio: traducción de textos literarios o etnográficos en dogri a punjabi (y viceversa) para proyectos de archivo y difusión cultural.
+- Atención ciudadana en servicios públicos: un chatbot o sistema de tickets puede traducir consultas de hablantes de dogri al punjabi para agentes que solo dominan esta última, y devolver la respuesta en la lengua original.
+- Investigación en traducción de bajos recursos: el repositorio sirve como referencia reproducible (corpus, filtros, hiperparámetros) para experimentar con LoRA sobre IndicTrans2 en otros pares de lenguas índicas.
+- Generación de material educativo bilingüe: traducción de guías y materiales escolares entre ambas lenguas para escuelas de zonas bilingües.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas BLEU, chrF, COMET ni evaluaciones cualitativas, y no se aportan comparaciones con el modelo base ni con otras variantes de IndicTrans2.
+Resultados declarados por el autor (no verificados de forma independiente) sobre el conjunto de test reservado de 1.158 pares:
+
+| Dirección | Métrica | Valor |
+|---|---|---|
+| Dogri a punjabi (doi2pan) | BLEU | 52,93 |
+| Dogri a punjabi (doi2pan) | chrF++ | 65,15 |
+| Punjabi a dogri (pan2doi) | BLEU | 46,38 |
+| Punjabi a dogri (pan2doi) | chrF++ | 58,75 |
+
+No se han publicado en la información disponible resultados comparativos del modelo base sin adaptadores ni de otros sistemas sobre el mismo test.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en si ocupa 0,4 GB; el modelo base de 1B en fp16 requiere aproximadamente 2-3 GB de VRAM, y en 8 bits alrededor de 1,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el modelo base en fp16 (RTX 3060, RTX 4060, RTX 4090); A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU consumer: si, en tarjetas con 6-8 GB o mas al cargar el modelo base en cuantizacion de 8 bits.
-- Opciones de despliegue: carga via `peft` + `transformers` sobre el checkpoint base; el modelo base IndicTrans2 no esta integrado de forma nativa en vLLM, llama.cpp u Ollama, por lo que el despliegue habitual es con la API de Hugging Face o con un servidor propio basado en PyTorch.
-- Latencia y throughput: no disponibles.
+- El modelo base de 1.310 millones de parámetros en fp16 ocupa aproximadamente 2,6 GB de VRAM solo en pesos; los adaptadores añaden unos 0,4 GB en el repositorio (106 millones de parámetros entrenables, que en fp16 rondan 0,2 GB adicionales en memoria).
+- En la práctica, con activaciones y caché de atención, se recomienda un mínimo de 6-8 GB de VRAM para inferencia en fp16 con lotes pequeños.
+- Cabe en GPU de consumo: RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070, RTX 4080 y RTX 4090. También funciona en CPU en fp32, aunque con latencia mucho mayor.
+- GPU de datacenter recomendadas para producción: A100, H100, L40S o A10G, según el volumen de tráfico.
+- Despliegue: la vía documentada es `transformers` + `peft` + `IndicTransToolkit`, con versiones fijadas (`transformers<4.40`, `peft<=0.10.0`, `accelerate>=0.28,<0.30`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; el código personalizado del modelo base y su dependencia de versiones antiguas complican estos despliegues.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| rkstriker10/indictrans2-1B-doi2pan-lora | 1B (base) + adaptador LoRA | no disponible | no disponible | Hugging Face, 0 descargas |
-| ai4bharat/indictrans2-indic-indic-1B | 1B | no disponible | no disponible en esta ficha | Hugging Face, modelo base oficial |
-| ai4bharat/indictrans2-en-indic-1B | 1B | no disponible | no disponible en esta ficha | Hugging Face, variante ingles-indico |
-| NLLB-200-distilled-600M (Meta) | 600M | 512 tokens | CC-BY-NC 4.0 | Hugging Face, ampliamente usado |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SetuNLP Dogri-Punjabi LoRA (este) | 1,31B base + 106M adaptadores | No disponible | Traducción específica doi-pa con LoRA | MIT | Hugging Face |
+| ai4bharat/indictrans2-indic-indic-1B | 1,31B | No disponible | Traducción multilingüe índica genérica | Consultar repositorio original | Hugging Face |
+| NLLB-200 (variante de 1,3B) | 1,3B | No disponible | Traducción multilingüe de 200 lenguas | CC-BY-NC (uso no comercial en la mayoría de variantes) | Hugging Face |
+| Modelos comerciales (Google Translate, DeepL) | No disponible | No disponible | Traducción generalista en la nube | Propietaria | API |
 
-La comparativa se limita a modelos de la misma familia y a alternativas multilingues de tamano similar; no hay datos de rendimiento que permitan ordenar por calidad.
+La ventaja principal frente a IndicTrans2 sin ajustar es la especialización en un par de muy bajos recursos, con un coste de entrenamiento bajo. Frente a NLLB, la licencia MIT permite uso comercial sin las restricciones de la licencia CC-BY-NC, aunque la cobertura idiomática es mucho menor.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, datos de entrenamiento ni evaluacion; no es posible estimar el riesgo de alucinacion o de traducciones incorrectas sin pruebas propias.
-- El identificador sugiere un par de lenguas concreto (dogri-punyabi), pero no se confirma en la documentacion; usarlo con otros pares puede degradar la calidad respecto al modelo base.
-- No se declara licencia, lo que impide determinar si el uso comercial esta permitido; conviene contactar con el autor o consultar la licencia del modelo base antes de cualquier despliegue productivo.
-- El adaptador tiene 0 descargas y 1 like, sin validacion de la comunidad; no hay evidencia externa de su calidad.
-- Al ser un adaptador PEFT, requiere cargar el modelo base `ai4bharat/indictrans2-indic-indic-1B` y la version de PEFT 0.10.0 para reproducir el entorno; versiones distintas pueden no ser compatibles.
-- No hay garantias de soporte de contexto largo ni de manejo de documentos extensos; el modelo base esta orientado a traduccion oracional.
-- Riesgo de dependencia de un unico autor sin mantenimiento: el repositorio se creo y actualizo en noviembre de 2026 sin actividad posterior conocida.
+- Los resultados de BLEU y chrF++ son declarados por el autor y no han sido verificados de forma independiente; deben tomarse con cautela.
+- El corpus de entrenamiento es pequeño (23.151 pares tras limpieza), por lo que el modelo puede generalizar mal fuera de los dominios representados en el corpus SetuNLP.
+- No se documentan evaluaciones de sesgo, robustez ante ruido, ni comportamiento con texto coloquial, dialectos o préstamos léxicos.
+- Riesgo de alucinación y de omisión o adición de contenido en frases largas o ambiguas, habitual en modelos de traducción neuronales.
+- El uso incorrecto de `IndicProcessor` produce salidas en escritura equivocada; es una dependencia crítica del pipeline.
+- El modelo base requiere `trust_remote_code=True` y versiones antiguas de `transformers`, lo que puede generar problemas de compatibilidad y de seguridad en producción.
+- La longitud de contexto no está documentada; el ejemplo trunca a 256 tokens, por lo que textos largos pueden requerir segmentación manual.
+- Solo cubre el par dogri-punjabi; no es un modelo multilingüe general.
+- La licencia MIT se aplica a los adaptadores; conviene verificar la licencia del modelo base IndicTrans2 antes de un despliegue comercial.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/rkstriker10/indictrans2-1B-doi2pan-lora
 - Modelo base: https://huggingface.co/ai4bharat/indictrans2-indic-indic-1B
-- Paper de referencia de IndicTrans2 (AI4Bharat): no disponible en la informacion proporcionada
-- Calculadora de impacto de carbono citada en la model card: https://mlco2.github.io/impact#compute
-- Paper de Lacoste et al. (2019): https://arxiv.org/abs/1910.09700
+- Paper de LoRA: https://arxiv.org/abs/2106.09685
+- IndicTransToolkit: https://github.com/VarunGumma/IndicTransToolkit

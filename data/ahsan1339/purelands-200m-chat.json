@@ -5,7 +5,7 @@
   "author": "ahsan1339",
   "url": "https://huggingface.co/ahsan1339/purelands-200m-chat",
   "created_at": "2026-12-07T09:17:27.000Z",
-  "updated_at": "2026-12-07T10:18:49.000Z",
+  "updated_at": "2026-12-07T12:12:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "transformers",
+    "onnx",
     "safetensors",
     "purelands",
     "text-generation",
@@ -26,7 +27,7 @@
     "en",
     "dataset:HuggingFaceTB/smol-smoltalk",
     "base_model:ahsan1339/PureLands-200M",
-    "base_model:finetune:ahsan1339/PureLands-200M",
+    "base_model:quantized:ahsan1339/PureLands-200M",
     "license:apache-2.0",
     "region:us"
   ],
@@ -35,11 +36,12 @@
   "trending_score": 0,
   "parameters": 201079680,
   "parameters_human": "201.1M",
-  "storage_bytes": 1608722963,
-  "storage_human": "1.6 GB",
+  "storage_bytes": 2394518321,
+  "storage_human": "2.4 GB",
   "context_length": null,
   "base_model": "ahsan1339/PureLands-200M",
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": true,

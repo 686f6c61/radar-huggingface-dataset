@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 44,
+  "downloads_30d": 137,
   "trending_score": 0,
   "parameters": 101641541,
   "parameters_human": "101.6M",
@@ -47,32 +47,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "IDLE — Python editor and shell — Python 3.14.7 documentation",
-      "url": "https://docs.python.org/3/library/idle.html",
-      "snippet": "1 day ago · IDLE uses a socket to communicate between the IDLE GUI process and the user code execution process. A connection …"
+      "task": "Time Series Forecasting",
+      "dataset": "GIFT-Eval (97 configs, normalized to Seasonal Naive)",
+      "metric": "MASE",
+      "value": 0.7258
     },
     {
-      "title": "Download Python | Python.org",
-      "url": "https://www.python.org/downloads/",
-      "snippet": "Looking for Python with a different OS? Python for Windows, Linux/Unix, macOS, Android, iOS, other Want to help test development …"
-    },
-    {
-      "title": "Welcome to Python.org",
-      "url": "https://www.python.org/",
-      "snippet": "Intuitive Interpretation Calculations are simple with Python, and expression syntax is straightforward: the operators +, -, * and / work …"
-    },
-    {
-      "title": "IDLE - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/IDLE",
-      "snippet": "According to the included README and the online IDLE documentation [7], its main features are: Multi-window text editor with syntax …"
-    },
-    {
-      "title": "IDLE (Python) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/IDLE_(Python)",
-      "snippet": "IDLE est un environnement de développement intégré pour le langage Python. Il n'est pas inclus dans le paquet Python pour de …"
+      "task": "Time Series Forecasting",
+      "dataset": "GIFT-Eval (97 configs, normalized to Seasonal Naive)",
+      "metric": "CRPS",
+      "value": 0.4943
     }
-  ]
+  ],
+  "sources": []
 }

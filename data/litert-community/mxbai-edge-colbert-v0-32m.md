@@ -2,93 +2,94 @@
 
 ## Resumen
 
-El modelo `litert-community/mxbai-edge-colbert-v0-32m` es una conversión a LiteRT (formato `.tflite`) del retriever de interacción tardía `mixedbread-ai/mxbai-edge-colbert-v0-32m`, desarrollado por Mixedbread AI. Se trata de un modelo de 32 millones de parámetros basado en la arquitectura ModernBERT (concretamente el backbone Ettin-32M) que genera un vector unitario de 64 dimensiones por cada token de entrada, permitiendo el scoring mediante MaxSim (máximo producto escalar entre vectores de consulta y documento). Su propósito es la recuperación semántica (retrieval) completamente offline, ejecutable en CPU y en dispositivos edge.
+mxbai-edge-colbert-v0-32m es un recuperador de información basado en interacción tardía (ColBERT) desarrollado originalmente por Mixedbread AI y convertido a formato LiteRT (`.tflite`) por la comunidad litert-community para su ejecución en dispositivos. El modelo parte de un backbone ModernBERT de 32 millones de parámetros y produce un vector unitario de 64 dimensiones por cada token, puntuado mediante MaxSim. Su propósito es habilitar búsqueda semántica y RAG completamente offline en CPU, sin GPU ni servicios en la nube.
 
-La conversión a LiteRT incluye dos artefactos: una versión int8 con cuantización de rango dinámico (39 MB, recomendada para despliegue) y una versión fp16 (67 MB) que reproduce bit-exacto los resultados del modelo PyTorch original. El grafo de inferencia incorpora la cabeza de proyección (384→768→768→64) y la normalización L2 por token; el scoring MaxSim se implementa en el lado del host con unas pocas líneas de código. El modelo expone cuatro signatures de entrada estática (`encode_48`, `encode_128`, `encode_256`, `encode_512`) que permiten procesar consultas de hasta 48 tokens y documentos de hasta 512 tokens.
+La relevancia de esta conversión radica en que el artefacto int8 ocupa solo 39 MB y alcanza un pico de memoria residente de 144 MiB al invocar las cuatro firmas, lo que lo hace viable en móviles, portátiles modestos y dispositivos embebidos. La cabeza de proyección (384→768→768→64, plegada en una sola matriz) y la normalización L2 por token están dentro del grafo, de modo que el host solo necesita implementar el cálculo de MaxSim.
 
-La relevancia de este modelo radica en que lleva la recuperación de interacción tardía (técnica que tradicionalmente requería servidores GPU) a dispositivos con recursos limitados, manteniendo una calidad competitiva: en la evaluación NanoSciFact, la versión int8 alcanza un nDCG@10 de 0.8564 frente al 0.8644 del modelo PyTorch de referencia, con recall@5 y hit@1 idénticos (0.920 y 0.780 respectivamente). Es una opción práctica para aplicaciones de búsqueda semántica, RAG local y clasificación de documentos en entornos sin conexión.
+El modelo conserva la calidad del original en las comprobaciones publicadas: reproduce las puntuaciones MaxSim del ejemplo de la model card base hasta el cuarto decimal y mantiene el orden de ranking en un corpus de 600 documentos, con una pérdida de solo 0,008 en nDCG@10 al pasar de PyTorch a int8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (Ettin-32M) con cabeza de proyección late-interaction ColBERT (384→768→768→64) |
+| Arquitectura | ModernBERT (encoder transformer) con cabeza de proyección ColBERT y normalización L2 por token |
 | Parametros totales | 32 millones |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 48 tokens para consultas, 512 para documentos (signatures estáticas: 48, 128, 256, 512) |
-| Tipos de cuantizacion | int8 dynamic-range (39 MB) y fp16 (67 MB) |
-| Idiomas soportados | No disponible oficialmente; el modelo base está orientado principalmente a inglés |
-| Licencia | Apache-2.0 |
-| Formato de pesos | LiteRT (`.tflite`); el modelo base original está disponible en safetensors |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens por firma (48, 128, 256, 512); consultas truncadas a 47 tokens y documentos a 511 |
+| Tipos de cuantizacion | int8 dynamic-range (`_wi8fc.tflite`, 39 MB) y fp16 con cómputo en float (`_fp16.tflite`, 67 MB) |
+| Idiomas soportados | no disponible (evaluado en inglés en NanoSciFact) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | LiteRT `.tflite` (modelo base en safetensors vía `mixedbread-ai/mxbai-edge-colbert-v0-32m`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ColBERT (Contextualized Late Interaction over BERT), adaptada a un backbone ModernBERT de 32M parámetros. Cada token de entrada se procesa por el encoder y se proyecta a un espacio de 64 dimensiones mediante una cabeza MLP de tres capas (384→768→768→64), seguida de normalización L2. El resultado es un conjunto de vectores unitarios por token, que se comparan entre consulta y documento mediante MaxSim: para cada vector de consulta se toma el máximo producto escalar con los vectores del documento y se suman los resultados. Esta interacción tardía preserva información léxica y semántica fina que los embeddings de frase única pierden.
+El modelo es un encoder ModernBERT de 32M parámetros que genera embeddings contextualizados de 384 dimensiones, proyectados a 64 dimensiones por token mediante una cabeza lineal (384→768→768→64) plegada en una única matriz dentro del grafo LiteRT. Cada vector se normaliza a norma L2 unitaria, de forma que el producto escalar equivale al coseno. La puntuación se realiza con MaxSim: para cada vector de consulta se toma el máximo producto escalar sobre los vectores del documento conservados y se suman los resultados.
 
-El entrenamiento se describe en el paper "Fantastic (small) Retrievers and How to Train Them" (arXiv:2510.14880). Según el resumen, los autores realizaron numerosos experimentos para mejorar la recuperación y los modelos de interacción tardía, con el objetivo de destilarlos en modelos pequeños como prueba de concepto. No se especifican en la información disponible el número exacto de tokens de entrenamiento ni la composición del dataset, pero se sabe que el modelo base Ettin-32M hereda las capacidades de ModernBERT. La conversión a LiteRT mantiene el comportamiento del modelo original: el contrato de uso exige minúsculas, padding con token id 50284 (`[MASK]`), inserción de los tokens especiales `[Q]` (id 50368) y `[D]` (id 50369) tras `[CLS]`, y el filtrado de vectores correspondientes a signos de puntuación ASCII en documentos.
+La conversión replica el stack de referencia PyLate. Los detalles del contrato de host son críticos: el texto debe pasarse a minúsculas (`do_lower_case` activo), el padding usa el id 50284 (`[MASK]`) y no el 50283 de `config.json`, la consulta inserta `[Q]` (id 50368) en la posición 1 tras `[CLS]` y el documento inserta `[D]` (id 50369). En documentos se aplica la skiplist de ColBERT: se descartan los vectores cuyos tokens sean uno de los 32 caracteres de puntuación ASCII, conservando `[CLS]`, `[D]` y `[SEP]`. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de embeddings por token: produce un vector L2-normalizado de 64 dimensiones para cada token de la secuencia de entrada, listo para scoring MaxSim.
-- Recuperación semántica (retrieval) con interacción tardía: permite comparar consultas y documentos a nivel de token, capturando matices que los embeddings de frase única pierden.
-- Ejecución completamente offline en CPU: no requiere GPU ni conexión a red, gracias a la conversión a LiteRT.
-- Cuantización int8 con degradación mínima: la versión int8 mantiene recall@5 y hit@1 idénticos al modelo PyTorch en la evaluación NanoSciFact, con una pérdida de solo 0.008 en nDCG@10.
-- Compatibilidad con el ecosistema LiteRT/TFLite: se integra con el intérprete `ai_edge_litert` y puede desplegarse en Android, iOS, Raspberry Pi y otros dispositivos edge.
-- No genera texto: es exclusivamente un modelo de embeddings para recuperación; no admite generación, tool calling ni razonamiento multi-paso.
+- Generación de embeddings de recuperación por token (64 dimensiones, normalizados L2) para búsqueda semántica densa con interacción tardía.
+- Puntuación MaxSim para ranking fino entre consulta y documento, con mayor precisión que un único vector por documento.
+- Ejecución completamente offline en CPU mediante LiteRT y XNNPACK, sin dependencia de red.
+- Cuatro firmas estáticas de longitud (48, 128, 256, 512) con salida bit a bit idéntica entre firmas para el mismo texto.
+- Soporte de indexación en servidor con el modelo PyTorch y consulta en dispositivo con el artefacto int8 (escenario de despliegue validado).
+- Capacidad multilingüe: no disponible en la información proporcionada; las evaluaciones publicadas son en inglés.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es un modelo de extracción de características.
 
 ## Casos de uso
 
-- Búsqueda semántica en aplicaciones móviles sin conexión: un asistente de notas o un gestor de correos puede indexar documentos localmente y responder consultas del usuario usando MaxSim, con latencia de milisegundos en CPU gracias al tamaño de 39 MB.
-- RAG (Retrieval-Augmented Generation) en dispositivo: el modelo puede recuperar pasajes relevantes de una base de conocimiento local para alimentar a un LLM generativo que se ejecute en el mismo dispositivo, evitando llamadas a servidores.
-- Clasificación y filtrado de documentos: al comparar embeddings por token, se pueden agrupar o deduplicar documentos según similitud semántica, útil en sistemas de gestión documental o archivado automático.
-- Búsqueda en bases de datos de preguntas frecuentes (FAQ): un chatbot corporativo puede usar este modelo para encontrar la respuesta más cercana a la consulta del usuario, incluso con variaciones de redacción.
-- Indexación y recuperación en entornos con recursos limitados: ideal para Raspberry Pi o dispositivos IoT que necesiten buscar en catálogos de productos, manuales técnicos o normativas sin depender de la nube.
-- Evaluación de similitud entre textos cortos: por ejemplo, comparar titulares de noticias, resúmenes o descripciones de productos para detectar duplicados o recomendar contenido relacionado.
+- Búsqueda semántica en aplicaciones móviles: indexar un corpus local de documentos con el modelo PyTorch en servidor y consultar en el dispositivo con el artefacto int8 de 39 MB, sin conexión y con 144 MiB de pico de memoria.
+- RAG en el edge para asistentes offline: recuperar pasajes relevantes de una base de conocimiento local antes de pasarlos a un LLM pequeño, manteniendo toda la pipeline en el dispositivo.
+- Búsqueda en documentación técnica embebida: desplegar el modelo en un portátil o dispositivo con CPU y 8 hilos para consultas sobre manuales de hasta 512 tokens por fragmento.
+- Filtrado y deduplicación de corpus: usar los embeddings por token y MaxSim para detectar pasajes casi duplicados en pipelines de limpieza de datos, aprovechando la skiplist de puntuación para reducir ruido.
+- Recuperación en aplicaciones de privacidad estricta: procesar consultas y documentos sensibles sin enviar datos a servicios externos, dado que el modelo corre íntegramente en CPU local.
+- Motor de búsqueda en asistentes de escritorio o herramientas CLI: integrar el intérprete LiteRT en una aplicación de escritorio para búsqueda sobre notas, correos o ficheros locales con latencia de milisegundos y sin GPU.
+- Evaluación de recuperación en entornos con recursos limitados: usar el artefacto fp16 (67 MB) como referencia bit-exacta frente a PyTorch para validar implementaciones propias del contrato de host.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados en el corpus NanoSciFact (inglés, 600 documentos, 50 afirmaciones, scoring MaxSim) y una verificación sobre el ejemplo publicado por el modelo base.
+| Prueba | Metrica | PyTorch fp32 | fp16 | int8 |
+|---|---|---|---|---|
+| Ejemplo de la model card base (Red Planet) | Puntuaciones MaxSim | reproduce [11.2081, 11.5308, 11.4104, 11.4756] al cuarto decimal | idéntico a PyTorch | Mars en primera posición |
+| NanoSciFact (600 docs, 50 claims, inglés) | nDCG@10 | 0,8644 | idéntico a PyTorch | 0,8564 |
+| NanoSciFact | recall@5 | 0,920 | idéntico a PyTorch | 0,920 |
+| NanoSciFact | hit@1 | 0,780 | idéntico a PyTorch | 0,780 |
+| Recuperación cruzada (docs en PyTorch, consultas en int8) | nDCG@10 | no disponible (dato truncado en la información) | no disponible | no disponible |
 
-| Metrica | PyTorch fp32 | LiteRT fp16 | LiteRT int8 |
-|---|---|---|---|
-| nDCG@10 | 0.8644 | 0.8644 (idéntico) | 0.8564 |
-| recall@5 | 0.920 | 0.920 | 0.920 |
-| hit@1 | 0.780 | 0.780 | 0.780 |
-
-Además, se verificó la reproducción exacta de los scores MaxSim del ejemplo de la model card original (consulta "Which planet is known as the Red Planet?" contra cuatro documentos): los valores `[11.2081, 11.5308, 11.4104, 11.4756]` se replicaron hasta el cuarto decimal en la conversión fp32, y todas las variantes mantienen a Marte como resultado principal. En la evaluación cruzada (documentos indexados con PyTorch, consultas con el artefacto int8), el nDCG@10 fue de 0.8578 frente al 0.8644 del control, lo que confirma la viabilidad de desplegar el modelo cuantizado en el dispositivo mientras el índice se construye en servidor.
+El pico de RSS medido es de 144 MiB para int8 y 676 MiB para fp16 (carga e invocación de las cuatro firmas, XNNPACK, 8 hilos, M4 Max). El fp16 es bit-exacto frente a PyTorch pero XNNPACK expande los pesos fp16 a fp32 por subgrafo, de ahí su pico aproximadamente 10 veces el tamaño de fichero.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere VRAM dedicada; se ejecuta en CPU. El consumo de memoria pico (RSS) medido en un Mac M4 Max con 8 hilos es de 144 MiB para la versión int8 y 676 MiB para la fp16 (cargando e invocando las cuatro signatures).
-- GPU recomendadas: ninguna; el modelo está diseñado para CPU y dispositivos edge. Puede ejecutarse en cualquier hardware que soporte LiteRT/TFLite.
-- Compatibilidad con GPU de consumo: no aplica, aunque podría ejecutarse en CPU de cualquier equipo moderno.
-- Opciones de despliegue: LiteRT (Python con `ai_edge_litert`), TFLite en Android/iOS, o cualquier runtime que soporte modelos `.tflite`. No es compatible con vLLM, Ollama o TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no se proporcionan cifras exactas de latencia, pero el tamaño de 39 MB y la ejecución en CPU con 8 hilos permiten inferir tiempos de respuesta del orden de decenas de milisegundos para consultas cortas. La model card indica que el coste de recuperación de la versión int8 es "pequeño" (medido en el mismo entorno).
+- VRAM: no aplica; el modelo corre en CPU. Memoria RAM estimada: 144 MiB de pico para int8 y 676 MiB para fp16 con las cuatro firmas cargadas.
+- GPU recomendadas: ninguna necesaria; el artefacto está optimizado para CPU con XNNPACK. Para indexación masiva en servidor puede usarse el modelo PyTorch original en GPU.
+- Cabe en cualquier GPU de consumo, pero no está pensado para ella; también cabe en dispositivos móviles y embebidos.
+- Opciones de despliegue: intérprete LiteRT (`ai_edge_litert.interpreter.Interpreter`) con `num_threads=8`; tokenizador vía `transformers.AutoTokenizer` del modelo base. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: no se publican cifras concretas de latencia o tokens por segundo en la información disponible; solo el pico de RSS en M4 Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension de proyeccion | Contexto maximo | Formato | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| mxbai-edge-colbert-v0-32m (LiteRT) | 32M | 64 | 512 (documentos) | TFLite | Apache-2.0 |
-| mxbai-edge-colbert-v0-17m (LiteRT) | 17M | 48 | No disponible | TFLite | Apache-2.0 |
-| mxbai-edge-colbert-v0-32m (PyTorch original) | 32M | 64 | 512 (documentos) | Safetensors | Apache-2.0 |
+| mxbai-edge-colbert-v0-32m (LiteRT) | 32M | 512 tokens | tflite (int8/fp16) | Apache 2.0 | Recuperación ColBERT en dispositivo, 39 MB int8 |
+| mixedbread-ai/mxbai-edge-colbert-v0-32m (base) | 32M | 512 tokens | safetensors | Apache 2.0 | Referencia PyTorch, requiere framework completo |
+| Otros recuperadores ColBERT de mayor tamano | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
-La comparativa se limita a los modelos de la misma familia, ya que no se dispone de datos de rendimiento de otros retrievers pequeños (como all-MiniLM-L6-v2 o bge-small) en la información proporcionada. El modelo de 17M es la alternativa más ligera, con una dimensión de proyección menor (48 frente a 64), lo que probablemente reduce la calidad de recuperación a cambio de un tamaño aún más reducido. El modelo PyTorch original sirve como referencia de calidad máxima, siendo la versión fp16 de LiteRT bit-exacta respecto a él.
+No se han publicado en la información disponible comparaciones directas con alternativas de la misma categoría más allá del modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se han documentado sesgos específicos, pero al estar entrenado principalmente con datos en inglés, puede presentar un rendimiento degradado en otros idiomas.
-- Riesgo de alucinación: no aplica, ya que el modelo no genera texto; solo produce embeddings.
-- Limitaciones de contexto: las signatures estáticas limitan las consultas a 48 tokens y los documentos a 512 tokens. Los documentos más largos deben dividirse en fragmentos, lo que puede afectar a la coherencia de la recuperación.
-- Restricciones de licencia: Apache-2.0 permite uso comercial sin restricciones, siempre que se mantenga el aviso de copyright y se indiquen los cambios realizados.
-- Dependencia del contrato de uso: el modelo requiere un preprocesado específico (minúsculas, padding con token 50284, inserción de `[Q]`/`[D]`, filtrado de puntuación). Omitir cualquiera de estos pasos altera los resultados y puede producir embeddings incorrectos.
-- La versión fp16, aunque bit-exacta, consume aproximadamente 10 veces su tamaño en memoria durante la inferencia debido a la expansión de pesos a fp32 por parte de XNNPACK; se recomienda la versión int8 para despliegue real.
-- No es un modelo generativo: no puede utilizarse para tareas de texto libre, chat o razonamiento; su único propósito es la recuperación.
+- El contrato de host es estricto: omitir el paso a minúsculas, usar el pad id 50283 en lugar de 50284 o no insertar `[Q]`/`[D]` en la posición correcta altera los resultados.
+- Los documentos de más de 512 tokens deben trocearse; no hay soporte de contexto largo.
+- La skiplist de puntuación es obligatoria en documentos; no aplicarla degrada la calidad de recuperación.
+- El modelo está evaluado en inglés (NanoSciFact); el rendimiento en otros idiomas no está documentado.
+- Con 32M parámetros, los márgenes de ranking son estrechos (aproximadamente 0,1 en el ejemplo Red Planet), por lo que pequeños errores de implementación pueden alterar el orden.
+- El artefacto fp16 consume unas 10 veces su tamaño en memoria por la expansión interna de XNNPACK; se recomienda int8 para despliegue en dispositivo.
+- Riesgo de alucinación: no aplica directamente al ser un modelo de recuperación, pero los pasajes recuperados pueden ser irrelevantes si el corpus no cubre la consulta.
+- Sesgos: no se documentan sesgos específicos en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar los términos del modelo base de Mixedbread AI.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo LiteRT: https://huggingface.co/litert-community/mxbai-edge-colbert-v0-32m
-- Modelo base original: https://huggingface.co/mixedbread-ai/mxbai-edge-colbert-v0-32m
-- Modelo hermano de 17M: https://huggingface.co/mixedbread-ai/mxbai-edge-colbert-v0-17m
-- Paper "Fantastic (small) Retrievers and How to Train Them" (arXiv:2510.14880): https://arxiv.org/abs/2510.14880
-- Página del modelo en ThinkLLM: https://thinkllm.dev/models/mxbai-edge-colbert-v0-32m
+- Hugging Face (conversión LiteRT): https://huggingface.co/litert-community/mxbai-edge-colbert-v0-32m
+- Modelo base: https://huggingface.co/mixedbread-ai/mxbai-edge-colbert-v0-32m

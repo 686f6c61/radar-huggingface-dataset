@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "tachara-ai/Decisio-12b-tuned-commit · Hugging Face",
-      "url": "https://huggingface.co/tachara-ai/Decisio-12b-tuned-commit",
-      "snippet": "Decisio-12b-tuned-commit The Gemma 4 12B tuned as a model that answers typed questions about a state with a probability for every option: the commit flavor. This is google/gemma-4-12B-it (revision 707f0a3b) with a LoRA adapter merged into its weights, served with decisio. It is one of two repositories of the same weights (Decisio-12b-tuned-calibrated and Decisio-12b-tuned-commit); they differ ..."
-    },
-    {
-      "title": "tachara-ai/Decisio-12b-tuned-commit-think · Hugging Face",
-      "url": "https://huggingface.co/tachara-ai/Decisio-12b-tuned-commit-think",
-      "snippet": "Decisio-12b-tuned-commit-think The Gemma 4 12B tuned as a model that answers typed questions about a state with a probability for every option: the commit-think flavor. This is google/gemma-4-12B-it (revision 707f0a3b) with a LoRA adapter merged into its weights, served with decisio. It is one of three repositories of the same weights (Decisio-12b-tuned-calibrated, Decisio-12b-tuned-commit and ..."
-    }
-  ]
+  "sources": []
 }

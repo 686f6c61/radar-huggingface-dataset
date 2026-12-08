@@ -2,101 +2,98 @@
 
 ## Resumen
 
-K-Decision-9B-v2 es un modelo de decisión estructurada especializado en coreano, desarrollado por ONYULTEA en colaboración con la Universidad de Hallym. Se construye mediante un ajuste fino (LoRA int8, r=32) sobre Qwen/Qwen3.5-9B, un transformer denso de aproximadamente 8.950 millones de parámetros. Su propósito no es la generación libre de texto, sino actuar como motor de decisión: recibe un estado (una situación descrita) y un conjunto de preguntas tipadas, y devuelve en un único forward pass decisiones estructuradas con distribuciones de probabilidad calibradas sobre todas las opciones posibles.
+K-Decision-9B-v2 es un modelo de decisión estructurada especializado en coreano, desarrollado por ONYULTEA en colaboración con la Universidad de Hallym. Se construye mediante un ajuste fino (LoRA, r=32, int8) sobre Qwen/Qwen3.5-9B y está diseñado para recibir un estado (state) y preguntas tipadas como entrada y devolver decisiones estructuradas con distribuciones de probabilidad calibradas sobre todas las opciones en un único forward pass.
 
-El modelo encaja en el paradigma que el autor denomina "System One": respuestas de baja latencia y alta determinación en lugar de razonamiento multi-paso extenso. Soporta tipos de pregunta como elección entre categorías (choice) y decisión binaria (noul), devolviendo en cada caso la probabilidad asignada a cada opción. Esto lo hace útil para enrutamiento, clasificación y cumplimiento normativo automatizado, no para diálogo abierto.
+El modelo se posiciona como un motor de decisión ligero ("System One") compatible con el ecosistema Jev, orientado a tareas de clasificación zero-shot y enrutado de decisiones. Su enfoque no es la generación libre de texto, sino la producción de salidas tipadas (choice, noul) con probabilidades asociadas, lo que lo hace adecuado para sistemas de enrutamiento, triaje y cumplimiento normativo.
 
-Es relevante ahora porque propone un formato de decisión tipada con probabilidades calibradas, algo poco común en modelos de 9B orientados a clasificación zero-shot, y porque declara haberse entrenado y servido en una única GPU de consumo de 24 GB. Su alcance lingüístico se limita a coreano e inglés, y su licencia es Apache 2.0.
+Con 8.953.803.264 parámetros y un repositorio de 17,9 GB, el modelo se entrenó y sirve en una única GPU de consumo de 24 GB. Su relevancia actual radica en la combinación de un modelo base de 9B con un ajuste fino especializado que ofrece salidas calibradas y estructuradas, un nicho poco cubierto por los modelos generativos generalistas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.5-9B, tag `qwen3_5_text`) |
-| Parámetros totales | 8.953.803.264 (~8,95 mil millones) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | El autor menciona entrenamiento con LoRA int8; no se detallan otros formatos de cuantización publicados |
-| Idiomas soportados | Coreano (ko), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | Transformer (qwen3_5_text), ajuste fino LoRA sobre Qwen3.5-9B |
+| Parametros totales | 8.953.803.264 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (usado en el entrenamiento LoRA); no se detallan otras cuantizaciones |
+| Idiomas soportados | coreano (ko), ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-9B, un transformer denso de tipo texto, y se ajusta mediante LoRA con r=32 y precisión int8, según declara el autor. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset. La innovación principal no está en la arquitectura base, sino en la interfaz de decisión: el modelo se entrena para mapear un estado y preguntas tipadas a distribuciones de probabilidad calibradas sobre opciones, en un único forward pass, en lugar de generar texto libre.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer de 9B parámetros, y se ajusta mediante LoRA con rango 32 y cuantización int8. El entrenamiento se realizó en una única GPU de consumo de 24 GB, lo que indica un proceso de ajuste eficiente en memoria. La model card menciona el uso de las regulaciones de la Universidad de Hallym como material de referencia para el entrenamiento y evaluación de decisiones de cumplimiento normativo.
 
-El autor menciona entrenamiento y servicio en una sola GPU de consumo de 24 GB, lo que sugiere un proceso de ajuste eficiente en memoria. Se referencia el uso de normativa de la Universidad de Hallym como material para el entrenamiento y evaluación de decisiones de cumplimiento normativo (regulation compliance decision). No se documentan detalles sobre RLHF, DPO ni sobre la composición del corpus de ajuste.
+La innovación principal es el paradigma de decisión en un solo forward pass: el modelo recibe un estado y un conjunto de preguntas tipadas (por ejemplo, choice con criterios, o noul para decisiones binarias) y devuelve una distribución de probabilidad calibrada sobre todas las opciones. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Decisión estructurada tipada: devuelve elección entre opciones (choice) con probabilidades por opción, y decisión binaria (noul) con su probabilidad.
-- Clasificación zero-shot: pipeline declarado `zero-shot-classification`.
-- Probabilidades calibradas: el modelo reporta distribuciones de probabilidad sobre todas las opciones, no solo la etiqueta ganadora.
-- Modo System One: respuesta en un único forward pass, orientado a baja latencia.
-- Soporte de criterios por opción: las preguntas de tipo choice permiten definir criterios (por ejemplo, departamento de destino) con descripciones.
-- Multilingüe limitado: coreano e inglés.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Decisiones estructuradas tipadas (choice, noul) con probabilidades calibradas por opción.
+- Clasificación zero-shot mediante criterios definidos en la pregunta.
+- Enrutado de decisiones (route) hacia categorías predefinidas.
+- Decisiones binarias (noul) con probabilidad asociada.
+- Soporte de estados textuales como entrada (por ejemplo, descripciones de casos).
+- Compatibilidad con el servidor `/v1/systemone` y el ecosistema Jev.
+- Capacidades multilingües limitadas a coreano e inglés.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión o audio en la información disponible.
 
 ## Casos de uso
 
-- Enrutamiento de solicitudes ciudadanas: el modelo recibe una descripción del caso (por ejemplo, olor a gas en una vivienda) y devuelve el departamento competente con su probabilidad, lo que permite dirigir tickets en sistemas de atención al ciudadano con umbrales de confianza configurables.
-- Clasificación de urgencia: mediante preguntas de tipo noul, se puede etiquetar un caso como urgente o no urgente con una probabilidad asociada, útil para priorizar colas de atención en centros de llamadas.
-- Cumplimiento normativo automatizado: el autor cita el uso de normativa universitaria como referencia; el modelo puede evaluar si una solicitud o actuación cumple una regla y devolver la decisión con probabilidad, integrándose en flujos de revisión.
-- Triaje en atención al cliente: con contexto corto y respuestas deterministas, encaja en pipelines que necesitan clasificar la intención o el departamento sin generar texto libre, reduciendo coste frente a un LLM generativo.
-- Clasificación zero-shot de textos en coreano: al declararse pipeline `zero-shot-classification`, puede usarse para etiquetar documentos con categorías definidas en tiempo de inferencia, sin reentrenamiento.
-- Servicio de decisión de baja latencia: el autor reporta p50 de 168 ms en su suite pública de 140K peticiones, adecuado para APIs que requieren respuestas rápidas y deterministas.
-- Evaluación de decisiones de cumplimiento en entornos académicos o administrativos: dado el respaldo de la Universidad de Hallym, puede emplearse como referencia en investigación sobre decisión automatizada.
+- Triaje de quejas ciudadanas: el modelo recibe la descripción de una incidencia (por ejemplo, olor a gas) y devuelve la ruta departamental con probabilidades (gas 0,87, agua 0,05, carreteras 0,08), lo que permite enrutar automáticamente la solicitud al departamento correcto.
+- Cumplimiento normativo: se usa para evaluar si un caso cumple o no con un conjunto de regulaciones (por ejemplo, reglamentos universitarios), devolviendo una decisión binaria con probabilidad calibrada.
+- Clasificación zero-shot de documentos: dado un estado textual y criterios definidos, el modelo asigna la categoría más probable sin necesidad de entrenamiento adicional por tarea.
+- Sistemas de decisión en atención al cliente: enrutado de consultas a colas o agentes especializados según el contenido del mensaje, con probabilidades que permiten umbrales de confianza.
+- Automatización de decisiones administrativas: evaluación de solicitudes o incidencias con salidas estructuradas que pueden integrarse en flujos de trabajo existentes.
+- Filtrado y priorización: uso de la probabilidad de urgencia (noul) para priorizar casos en función de un umbral configurable.
+- Integración en pipelines de decisión: el servidor `/v1/systemone` permite desplegar el modelo como servicio HTTP con respuestas JSON estructuradas.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
-
-| Benchmark | Resultado |
+| Benchmark | Puntuación |
 |---|---|
-| LocalLLaMA typed-decisions (test, 400 casos / 2.000 decisiones, fitted) | 0,8295 (accuracy) |
-| KoBEST 5-task conversion (2.600 ítems) | 0,866 |
+| LocalLLaMA typed-decisions (2.000 decisiones, ajustado) | 0,8295 |
+| KoBEST 5 tareas (2.600 ítems) | 0,866 |
 | Korean Life-Domain Holdout (7 dominios) | 0,997 |
 | korean-jev-decision-index (3.000 ítems) | 0,635 |
 | Decision Index 0.3 public suite (140K peticiones) | Índice 30,7 · 0 errores · p50 168 ms |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se dispone de comparaciones con otros modelos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en safetensors a precisión completa (fp16/bf16) sobre ~8,95B parámetros, se requieren aproximadamente 18 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, unos 20-24 GB para contexto moderado.
-- El autor declara entrenamiento y servicio en una única GPU de consumo de 24 GB (int8 LoRA, r=32), lo que sugiere que el modelo cabe en GPUs como RTX 3090 o RTX 4090 con 24 GB.
-- Para cuantizaciones de 8 bits o 4 bits (no publicadas explícitamente) se reduciría el requisito, permitiendo GPUs de 16 GB o menos, aunque no se documentan formatos GGUF.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para servicio en una sola tarjeta; A100/H100 para mayor concurrencia o contextos largos.
-- Opciones de despliegue: el autor proporciona un servidor propio (`serve_systemone.py`) que expone `/v1/systemone`; al ser un modelo transformers con safetensors, es compatible con vLLM, TGI o llama.cpp si se generan los formatos correspondientes, aunque no se documenta soporte oficial.
-- Latencia y throughput: p50 de 168 ms en la suite pública de 140K peticiones, según el autor; no se detalla throughput agregado.
+- Entrenamiento y servicio en una única GPU de consumo de 24 GB (según la model card).
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo completo en safetensors ocupa 17,9 GB, por lo que en fp16 requeriría al menos ~18 GB, y en int8 ~9 GB.
+- GPU recomendadas: no se especifican modelos concretos; una GPU de 24 GB es suficiente según el autor (por ejemplo, RTX 3090/4090 o A10G).
+- Cabe en GPU de consumo de 24 GB según la model card.
+- Opciones de despliegue: servidor propio `serve_systemone.py` del repositorio de GitHub; no se documentan vLLM, llama.cpp, Ollama o TGI.
+- Latencia: p50 de 168 ms en la suite Decision Index 0.3 (140K peticiones). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| K-Decision-9B-v2 | ~8,95B | No disponible | Decisión estructurada tipada, coreano | Apache 2.0 | Hugging Face |
-| Qwen3.5-9B (base) | ~9B | No disponible | Generación de texto general | No disponible en la información | Hugging Face |
-| Modelos de clasificación zero-shot de ~9B | Variable | Variable | Clasificación de texto | Variable | Variable |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| K-Decision-9B-v2 | 8,95B | no disponible | apache-2.0 | Decisión estructurada, coreano |
+| Qwen3.5-9B (base) | ~9B | no disponible | no disponible | Generación de texto general |
+| Modelos de clasificación zero-shot (generales) | variable | variable | variable | Clasificación sin ajuste específico |
 
-No se dispone de datos de rendimiento comparables de otros modelos de decisión estructurada en la información proporcionada; la comparativa con alternativas de la misma categoría queda como no disponible.
+No se dispone de datos de rendimiento comparativos con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización lingüística restringida a coreano e inglés; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- No es un modelo generativo de propósito general: no está pensado para diálogo abierto, redacción ni razonamiento multi-paso.
-- Riesgo de alucinación en las probabilidades: aunque se declaran calibradas, no hay verificación independiente de la calibración; los resultados de benchmarks son declarados por el autor y no verificados.
-- El benchmark principal (LocalLLaMA typed-decisions) aparece marcado como "fitted", lo que puede implicar ajuste sobre el conjunto de evaluación y sobreestimar el rendimiento real.
-- El resultado en korean-jev-decision-index (0,635) es notablemente inferior al de otros benchmarks, lo que sugiere variabilidad según el dominio.
-- No se documenta la longitud de contexto soportada, lo que dificulta planificar su uso con estados largos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo se apoya en Qwen3.5-9B; conviene verificar las condiciones de la licencia del modelo base.
-- El servidor de referencia es propio del autor (`serve_systemone.py`); no hay garantía de soporte en frameworks estándar sin conversión.
-- Dependencia de la definición de criterios y tipos de pregunta: un diseño deficiente de las preguntas puede degradar las decisiones.
+- Especialización limitada al coreano e inglés; el rendimiento en otros idiomas no está documentado.
+- El modelo está diseñado para decisiones estructuradas, no para generación libre de texto; su uso fuera de ese paradigma puede degradar la calidad.
+- La puntuación en korean-jev-decision-index (0,635) es notablemente inferior a la de otros benchmarks, lo que sugiere variabilidad según la tarea.
+- No se documentan sesgos conocidos ni riesgos específicos de alucinación, pero al ser un modelo de decisión, las probabilidades calibradas deben validarse en el dominio de aplicación.
+- La licencia apache-2.0 permite uso comercial, pero se debe verificar la licencia del modelo base Qwen3.5-9B.
+- No se detallan limitaciones de contexto ni restricciones de producción adicionales.
+- El modelo se entrenó con regulaciones de la Universidad de Hallym; su generalización a otros dominios normativos no está garantizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ONYULTEA/K-Decision-9B-v2
-- Repositorio del servidor: https://github.com/onyultea/k-decision
-- Sitio del autor: https://onyultea.kr
+- Repositorio GitHub: https://github.com/onyultea/k-decision
+- Sitio web de ONYULTEA: https://onyultea.kr
 - Universidad de Hallym: https://www.hallym.ac.kr
 - Escuela de Software, Universidad de Hallym: https://sw.hallym.ac.kr
 - Perfil del profesor Youngwoong Ko: https://sw.hallym.ac.kr/sw/3139/subview.do

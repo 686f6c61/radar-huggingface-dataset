@@ -2,91 +2,96 @@
 
 ## Resumen
 
-EstBERT-estonian_CEFR-classification es un modelo BERT afinado para clasificar textos escritos en estonio por aprendices de segunda lengua según su nivel del Marco Común Europeo de Referencia (MCER/CEFR). Lo desarrolla el grupo Computational SLA de Språkbanken Text (Universidad de Gotemburgo), y lo comparte en Hugging Face Ricardo Muñoz Sánchez. Parte del modelo base tartuNLP/EstBERT, un BERT base entrenado específicamente para estonio, y se ha ajustado sobre la versión UniversalCEFR del corpus ELLE de estonio.
+EstBERT-estonian_CEFR-classification es un modelo de clasificación de texto basado en BERT, desarrollado por el grupo Computational SLA de Språkbanken Text (Universidad de Gotemburgo) y publicado por Ricardo Muñoz Sánchez. Su función es asignar un nivel del Marco Común Europeo de Referencia (CEFR) a redacciones escritas en estonio por aprendices de segunda lengua. El modelo se afina a partir de tartuNLP/EstBERT, un BERT específico para estonio, y se entrena siguiendo la metodología descrita en el paper de NLP4CALL 2024.
 
-El modelo resuelve una tarea concreta: asignar un nivel de competencia lingüística (de A2 a C1) a redacciones de aprendices. Es relevante para investigación en adquisición de segundas lenguas asistida por computación (SLA computacional) y para construir herramientas de retroalimentación formativa, pero no sustituye una evaluación humana certificada. Solo cubre cuatro niveles de la escala: excluye A1 y C2 por falta de datos de entrenamiento.
+El modelo cubre únicamente cuatro niveles de la escala (A2, B1, B2 y C1), omitiendo A1 y C2 por falta de datos de entrenamiento suficientes. Con 124,4 millones de parámetros y un tamaño de repositorio de 1,0 GB, es un modelo compacto orientado a tareas de evaluación lingüística asistida, no a evaluación de alto riesgo.
 
-Con 124,4 millones de parámetros y una arquitectura transformer encoder de tipo BERT, es un modelo pequeño y desplegable en CPU. Su utilidad principal es la clasificación de secuencias cortas o medianas (redacciones), no la generación de texto.
+Es relevante en el contexto de la investigación en adquisición de segundas lenguas (SLA computacional) y en el desarrollo de herramientas de retroalimentación para aprendices de estonio, un idioma con recursos limitados. Su licencia es GPL-3.0 según la model card, aunque el campo de licencia de Hugging Face aparece como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base) |
+| Arquitectura | BERT (transformer encoder) para clasificación de texto |
 | Parametros totales | 124.444.420 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (hereda la de tartuNLP/EstBERT; no especificada en la informacion proporcionada) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; admite cuantizacion a int8 mediante herramientas externas) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | estonio (et) |
-| Licencia | GPL-3.0 (segun la model card; el campo de licencia de Hugging Face figura como no disponible) |
+| Licencia | GPL-3.0 (segun la model card); campo de licencia en Hugging Face: no disponible |
 | Formato de pesos | safetensors |
+| Modelo base | tartuNLP/EstBERT |
+| Dataset de entrenamiento | UniversalCEFR/elle_et |
+| Pipeline | text-classification |
+| Tamano del repositorio | 1,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT base (12 capas, 768 dimensiones ocultas, 12 cabezas de atención, ~124 M de parámetros) con una cabeza de clasificación de secuencias sobre el token [CLS]. Se inicializa desde tartuNLP/EstBERT, un checkpoint de BERT entrenado desde cero con corpus estonios, y se afina para clasificación multietiqueta de cuatro clases CEFR (A2, B1, B2, C1).
+El modelo es un BERT afinado para clasificación de secuencias. Parte de tartuNLP/EstBERT, un encoder BERT entrenado específicamente para estonio, y se ajusta sobre la versión UniversalCEFR del corpus ELLE en estonio (UniversalCEFR/elle_et). La tarea es una clasificación multiclase con cuatro etiquetas correspondientes a los niveles A2, B1, B2 y C1 del CEFR.
 
-El ajuste sigue el procedimiento descrito en el paper "https://aclanthology.org/2024.nlp4call-1.11/" y utiliza el conjunto UniversalCEFR/elle_et, la versión normalizada del corpus ELLE de redacciones de aprendices de estonio. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset, los hiperparámetros de ajuste ni si se aplicaron técnicas como RLHF o DPO (no aplicables en un clasificador). Tampoco se documentan innovaciones arquitectónicas adicionales: es un fine-tuning estándar de BERT para clasificación.
+El procedimiento de entrenamiento sigue el descrito en el paper de Muñoz Sánchez et al. (2024) presentado en NLP4CALL. La model card incluye secciones de detalles de entrenamiento marcadas como pendientes de completar (preprocesamiento, hiperparámetros, datos de test y métricas), por lo que no se dispone de información pública sobre número de tokens de entrenamiento, composición exacta del dataset, uso de técnicas de aumento de datos ni hiperparámetros concretos. No se menciona RLHF ni DPO, algo esperable en un modelo encoder de clasificación.
 
 ## Capacidades
 
-- Clasificación de textos en estonio escrito por aprendices en cuatro niveles CEFR: A2, B1, B2 y C1.
-- Asignación de una etiqueta de nivel por documento (clasificación de secuencia completa, no por fragmento).
-- Procesamiento de redacciones y textos académicos o de examen en estonio.
-- Funciona como extractor de representaciones contextuales del estonio (hereda las capacidades del encoder EstBERT).
-- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades de agente.
-- No tiene capacidades multimodales (sin visión ni audio).
-- Multilingüismo limitado al estonio; no se ha entrenado para otros idiomas.
+- Clasificación de textos escritos en estonio por aprendices en uno de cuatro niveles CEFR: A2, B1, B2 y C1.
+- Asignación de una única etiqueta de nivel por documento de entrada.
+- Procesamiento de redacciones de aprendices con variedad de temas y formatos, gracias al dataset heterogéneo de entrenamiento.
+- Integración con la librería transformers y con text-embeddings-inference (según los tags del repositorio).
+- Compatibilidad con endpoints de Hugging Face (tag endpoints_compatible).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking: es un clasificador encoder, no un modelo generativo.
+- Capacidad multilingüe limitada al estonio; no se documenta soporte para otras lenguas.
 
 ## Casos de uso
 
-- Herramientas de retroalimentación formativa para aprendices de estonio: el modelo asigna un nivel CEFR aproximado a una redacción y permite mostrar al estudiante una estimación orientativa de su progreso, siempre con la advertencia de que no es una evaluación oficial.
-- Investigación en SLA computacional: clasificación masiva de corpus de aprendices para estudiar la distribución de niveles, la progresión léxico-gramatical o el efecto de la L1 del autor en el rendimiento del clasificador.
-- Evaluación interna de materiales didácticos: comprobar si los textos de un manual o banco de ejercicios se corresponden con el nivel declarado (A2-C1) antes de publicarlos.
-- Filtrado y curación de datasets: etiquetar automáticamente redacciones de estonio en repositorios de exámenes o plataformas de aprendizaje para organizar el corpus por dificultad.
-- Clasificación por lotes en pipelines de investigación: al ser un modelo de 124 M de parámetros, se puede ejecutar en CPU sobre miles de documentos con un coste computacional bajo, integrándose en scripts de procesamiento de corpus.
-- Módulo de un sistema de tutorización de lenguas: combinado con un corrector gramatical o un generador de feedback, el nivel CEFR estimado puede condicionar la complejidad de las sugerencias que se ofrecen al estudiante.
-- Demo o prototipo de investigación: la model card indica explícitamente que está pensado para construir demos que muestren el nivel CEFR aproximado de textos de aprendices.
+- Herramientas de retroalimentación para aprendices de estonio: el modelo puede etiquetar automáticamente una redacción con un nivel CEFR aproximado, ofreciendo al estudiante una referencia orientativa sobre su progreso. Es adecuado por su entrenamiento específico en textos de aprendices de estonio.
+- Investigación en SLA computacional: permite analizar corpus de redacciones y estudiar la distribución de niveles, la evolución de aprendices o el efecto de la lengua materna, tal como plantea el grupo Computational SLA.
+- Prototipos y demos educativas: su tamaño compacto (124 M de parámetros) facilita desplegarlo en entornos docentes o demos interactivas sin infraestructura pesada.
+- Filtrado y organización de corpus de aprendices: clasificar grandes colecciones de redacciones por nivel para construir subconjuntos anotados o para tareas de recuperación de material didáctico.
+- Evaluación formativa en plataformas de aprendizaje de estonio: integrar el modelo como señal auxiliar (no autoritativa) que oriente al alumno hacia materiales de su nivel.
+- Estudio de sesgos por lengua materna: el modelo puede emplearse como instrumento de medida en investigaciones sobre equidad en evaluación automática, dado que el equipo declara estar estudiando este aspecto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye secciones de evaluación marcadas como pendientes (TODO) y no reporta métricas de accuracy, F1 ni comparaciones con otros sistemas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye las secciones de evaluación y resultados marcadas como pendientes de completar, por lo que no se dispone de métricas (exactitud, F1, MAE, etc.) sobre el conjunto de test.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB para los pesos (124 M de parámetros), más memoria para activaciones y batch; en la práctica cabe en cualquier GPU con 2 GB o más.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090, GTX 1660, etc.
-- Funciona en CPU sin problemas para inferencia por lotes; es la opción recomendada para despliegues de bajo coste.
-- Opciones de despliegue: Transformers (PyTorch) con `AutoModelForSequenceClassification`, pipelines de Hugging Face, ONNX Runtime, o conversión a GGUF para llama.cpp/Ollama si se desea un binario ligero (no se proporcionan conversiones oficiales).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en GPU y aceptable en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB para los pesos (124 M de parámetros), más overhead de activaciones y tokenizador; en la práctica, menos de 1 GB.
+- VRAM estimada en fp16: alrededor de 0,25 GB para los pesos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; A100, H100 o RTX 4090 no son necesarias para este tamaño.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1060 en adelante, RTX 2060, RTX 3060, RTX 4090, etc.) e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers (Pipeline de text-classification), text-embeddings-inference, endpoints de Hugging Face. No se documenta soporte explícito para vLLM, llama.cpp u Ollama, que están orientados a modelos generativos.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en GPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sprakbanken-se/estbert-estonian_CEFR-classification | 124,4 M | no disponible | Clasificación CEFR en estonio (A2-C1) | GPL-3.0 | Hugging Face |
-| tartuNLP/EstBERT | ~124 M (BERT base) | no disponible | Modelo base de estonio (encoder) | no disponible en la informacion proporcionada | Hugging Face |
-| Modelos CEFR multilingües de UniversalCEFR | no disponible | no disponible | Clasificación CEFR multilingüe | no disponible | Hugging Face (organización UniversalCEFR) |
+| sprakbanken-se/estbert-estonian_CEFR-classification | 124,4 M | no disponible | Clasificación CEFR (A2-C1) en estonio | GPL-3.0 (model card) | Hugging Face |
+| tartuNLP/EstBERT | no disponible | no disponible | Encoder BERT para estonio (modelo base) | no disponible | Hugging Face |
+| Otros clasificadores CEFR de Språkbanken Text | no disponible | no disponible | Clasificación CEFR en otras lenguas | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparación se limita a parámetros, tarea y licencia.
+No se dispone de información sobre modelos comparables adicionales de la misma categoría (clasificación CEFR en estonio) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre cuatro niveles (A2, B1, B2, C1); no predice A1 ni C2 por falta de datos de entrenamiento, por lo que los textos de esos niveles se forzarán a una de las cuatro clases.
-- El propio autor advierte que las predicciones son ilustrativas y no deben usarse como evaluación autoritativa.
-- No debe desplegarse en contextos de alto riesgo: evaluación lingüística oficial, decisiones de migración, empleo o educación.
-- Sesgos potenciales por temas y formatos del corpus de entrenamiento (redacciones de aprendices), lo que puede reducir la generalización a otros géneros.
-- El efecto de la lengua materna del autor sobre las predicciones está en estudio y no se ha caracterizado aún.
-- Licencia GPL-3.0: impone obligaciones de copyleft si se distribuye el modelo o software derivado; conviene revisar su compatibilidad con el producto antes de un uso comercial.
-- Entrenado únicamente para estonio; no es válido para otros idiomas sin reentrenamiento.
-- Riesgo de alucinación no aplica en sentido estricto (es un clasificador), pero sí de calibración deficiente: la probabilidad asignada a cada nivel puede no reflejar la incertidumbre real.
-- La model card está incompleta (secciones de datos, hiperparámetros y evaluación pendientes), lo que dificulta la reproducibilidad.
+- Solo cubre los niveles A2, B1, B2 y C1; no predice A1 ni C2 por falta de datos de entrenamiento.
+- Las predicciones deben considerarse ilustrativas, no autoritativas; la model card desaconseja explícitamente su uso en evaluación lingüística real o en decisiones sobre migración, trabajo o educación.
+- El rendimiento es relativamente bajo para contextos de alto riesgo, según reconoce el propio autor.
+- Sesgos potenciales derivados de la heterogeneidad del dataset de entrenamiento: pueden existir sesgos de tema y formato.
+- El impacto de la lengua materna de los autores de las redacciones está en estudio y podría afectar a la equidad de las predicciones.
+- Licencia GPL-3.0 según la model card: implica obligaciones de copyleft para uso comercial y redistribución; conviene verificar este punto antes de integrarlo en productos propietarios.
+- Solo soporta estonio; no es un modelo multilingüe.
+- No es un modelo generativo: no admite instrucciones, tool calling ni conversación.
+- La model card está incompleta en varias secciones (entrenamiento, evaluación, impacto ambiental), lo que limita la reproducibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sprakbanken-se/estbert-estonian_CEFR-classification
-- Modelo base EstBERT: https://huggingface.co/tartuNLP/EstBERT
-- Dataset UniversalCEFR ELLE estonio: https://huggingface.co/datasets/UniversalCEFR/elle_et
+- Hugging Face: https://huggingface.co/sprakbanken-se/estbert-estonian_CEFR-classification
+- Modelo base: https://huggingface.co/tartuNLP/EstBERT
+- Dataset: https://huggingface.co/datasets/UniversalCEFR/elle_et
 - Paper de referencia: https://aclanthology.org/2024.nlp4call-1.11/
-- Grupo Computational SLA de Språkbanken: https://spraakbanken.gu.se/en/projects/computational-sla
+- Grupo Computational SLA: https://spraakbanken.gu.se/en/projects/computational-sla
 - Språkbanken Text: https://spraakbanken.gu.se/en
-- Perfil del autor en Hugging Face: https://huggingface.co/rimusa
+- Perfil del autor: https://huggingface.co/rimusa
+- Contacto: ricardo.munoz.sanchez@gu.se, elena.volodina@gu.se

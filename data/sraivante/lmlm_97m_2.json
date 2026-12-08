@@ -60,6 +60,84 @@
       "dataset": "HellaSwag (validation, 10,042 items)",
       "metric": "acc_norm (length-normalised, own scorer)",
       "value": 32.14
+    },
+    {
+      "task": null,
+      "dataset": "PIQA (validation, 1,838 items)",
+      "metric": "acc (lm-evaluation-harness 0.4.13, zero-shot)",
+      "value": 62.73
+    },
+    {
+      "task": null,
+      "dataset": "PIQA (validation, 1,838 items)",
+      "metric": "acc_norm (lm-evaluation-harness 0.4.13, zero-shot)",
+      "value": 63.06
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Easy (test, 2,376 items)",
+      "metric": "acc (lm-evaluation-harness 0.4.13, zero-shot)",
+      "value": 50.67
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Easy (test, 2,376 items)",
+      "metric": "acc_norm (lm-evaluation-harness 0.4.13, zero-shot)",
+      "value": 45.54
+    },
+    {
+      "task": null,
+      "dataset": "LAMBADA, OpenAI version (test, 5,153 items)",
+      "metric": "acc (lm-evaluation-harness 0.4.13, zero-shot)",
+      "value": 34.02
+    },
+    {
+      "task": null,
+      "dataset": "LAMBADA, OpenAI version (test, 5,153 items)",
+      "metric": "perplexity (lm-evaluation-harness 0.4.13, zero-shot)",
+      "value": 40.4
+    },
+    {
+      "task": null,
+      "dataset": "BLiMP (67 subtasks, 67,000 sentence pairs)",
+      "metric": "acc, mean over 67 subtasks (lm-evaluation-harness 0.4.13)",
+      "value": 77.32
+    },
+    {
+      "task": null,
+      "dataset": "Winogrande (validation, 1,267 items)",
+      "metric": "acc (lm-evaluation-harness 0.4.13, zero-shot)",
+      "value": 53.35
+    },
+    {
+      "task": null,
+      "dataset": "OpenBookQA (test, 500 items)",
+      "metric": "acc (lm-evaluation-harness 0.4.13, zero-shot)",
+      "value": 18
+    },
+    {
+      "task": null,
+      "dataset": "OpenBookQA (test, 500 items)",
+      "metric": "acc_norm (lm-evaluation-harness 0.4.13, zero-shot)",
+      "value": 29.8
+    },
+    {
+      "task": null,
+      "dataset": "CommonsenseQA (validation, 1,221 items)",
+      "metric": "acc (lm-evaluation-harness 0.4.13, zero-shot)",
+      "value": 19.41
+    },
+    {
+      "task": null,
+      "dataset": "MMLU, continuation format (test, 57 subjects, 14,042 items)",
+      "metric": "acc (lm-evaluation-harness 0.4.13, zero-shot)",
+      "value": 26.19
+    },
+    {
+      "task": null,
+      "dataset": "TriviaQA, no context (validation, 17,944 items)",
+      "metric": "exact match (lm-evaluation-harness 0.4.13, zero-shot)",
+      "value": 0.25
     }
   ],
   "sources": []

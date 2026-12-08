@@ -2,110 +2,117 @@
 
 ## Resumen
 
-Gemmbeddings-text es la variante de codificador de texto de Gemmbeddings, una conversión a Core ML del modelo multimodal de embeddings `google/embeddinggemma-2`. El autor, nl1cs, ha reescrito los grafos de cómputo para aprovechar el Apple Neural Engine y ha comprimido parte de los pesos, manteniendo una similitud coseno de al menos 0.998 frente al modelo original de Google en precisión fp32. El resultado es un paquete ligero (114 MB para el codificador de texto más 135 MB de tabla de tokens y 3.9 MB de tokenizador) que se ejecuta de forma nativa en iOS 18 y macOS 15 o superior.
+Gemmbeddings-text es la variante de codificador de texto de Gemmbeddings, una conversión a Core ML del modelo multimodal de embeddings google/embeddinggemma-2, realizada por el desarrollador independiente nl1cs. El modelo transforma texto, imágenes y audio en un espacio vectorial común, pero esta ficha se centra en la parte de texto, que se distribuye de forma independiente para que una aplicación que solo necesite embeddings textuales descargue únicamente la carpeta raíz. Está pensado para ejecutarse en el Neural Engine de dispositivos Apple con iOS 18 o macOS 15 en adelante, lo que lo sitúa en el nicho de la inferencia local en el ecosistema Apple.
 
-El modelo resuelve la necesidad de generar embeddings de texto de alta calidad en el dispositivo, sin depender de la nube ni de frameworks de Python. Al estar empaquetado como `.mlpackage`, se integra directamente en aplicaciones Swift y aprovecha la aceleración por hardware de Apple. La relevancia actual radica en que permite búsqueda semántica, similitud de frases y recuperación de información completamente offline en dispositivos Apple, con latencias de milisegundos.
+La propuesta de valor es la fidelidad respecto al original: el autor declara que todos los embeddings probados alcanzan una similitud coseno de 0,998 o superior frente al modelo fp32 de Google ejecutado con sentence-transformers. Para lograrlo, reescribió los grafos para hardware Apple y aplicó compresión selectiva de pesos: cuantización de 6 bits mediante tablas de búsqueda por cada 16 canales de salida en el codificador de texto, tabla de tokens en int8 con una escala por fila y tokenizador binario con deflate. El resultado es un paquete de unos 253 MB en disco para la instalación solo de texto.
 
-El repositorio completo incluye también codificadores de imagen y audio que proyectan sus entradas al mismo espacio de embeddings, aunque esta ficha se centra en la parte de texto, que es la que se instala de forma independiente. El modelo base es Gemma, un transformer denso, del que no se detallan el número de parámetros ni la longitud de contexto original en la información proporcionada.
+El modelo es relevante para desarrolladores que quieran incorporar búsqueda semántica, similitud de frases o extracción de características en aplicaciones nativas de Apple sin depender de la nube, con latencias declaradas de 2,5 ms para una consulta de 64 tokens y 25 ms para un documento de 512 tokens en un Mac con chip M5. La licencia es Apache 2.0 y el repositorio acumula 176 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base: google/embeddinggemma-2), convertido a Core ML |
+| Arquitectura | Transformer de embeddings (base google/embeddinggemma-2), convertido a Core ML con grafos reescritos para Apple Neural Engine |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | Hasta 1152 tokens (funciones de 64, 80, 144, 288, 512, 576, 768 y 1152 tokens); ventana deslizante bidireccional de 512 tokens para textos de más de 513 tokens |
-| Tipos de cuantizacion | Pesos del codificador de texto a 6 bits (tablas de búsqueda por 16 canales de salida, k-means); tabla de tokens int8 con escala por fila; activaciones en fp16 |
-| Idiomas soportados | No especificados oficialmente; probado con inglés, alemán y japonés (con emoji) en las pruebas de precisión |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | Hasta 1152 tokens; funciones separadas para 64, 80, 144, 288, 512, 576, 768 y 1152 tokens; ventana deslizante bidireccional de 512 tokens para textos de más de 513 tokens |
+| Tipos de cuantizacion | Pesos de 6 bits con tablas de búsqueda k-means por cada 16 canales de salida; tabla de tokens int8 con escala fp16 por fila; activaciones en fp16; tokenizador binario con deflate |
+| Idiomas soportados | No declarados explícitamente; las pruebas de precisión incluyen alemán y japonés con emoji, además de inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (`.mlpackage`), tabla de tokens en formato propietario `embeddings.q8`, tokenizador binario `tokenizer.bin` (deflate) |
+| Formato de pesos | Core ML (.mlpackage), tabla de tokens en formato binario propio (embeddings.q8), tokenizador binario (tokenizer.bin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del transformer denso `google/embeddinggemma-2` a Core ML, no un entrenamiento nuevo. El autor ha reescrito los grafos para el Apple Neural Engine y ha aplicado compresión selectiva: los pesos del codificador de texto se cuantizan a 6 bits mediante tablas de búsqueda por cada 16 canales de salida generadas con k-means. Se probó cuantización a 4 bits y se descartó porque los embeddings caían a coseno 0.92–0.97 y el NDCG@10 en SciFact bajaba a 0.826. Las activaciones se mantienen en fp16, con rangos medidos sobre texto, imagen y audio reales para evitar desbordamiento.
+El modelo subyacente es google/embeddinggemma-2, un codificador de embeddings de la familia Gemma. Gemmbeddings no entrena desde cero: parte de los pesos de Google y reescribe los grafos computacionales para que se ejecuten en el Neural Engine de Apple. La innovación técnica principal reside en la compresión selectiva verificada contra el original en fp32: el codificador de texto usa tablas de búsqueda de 6 bits por cada 16 canales de salida, una aproximación con k-means que mantiene el peor embedding textual en 0,998 de coseno frente a fp32. El autor probó 4 bits y lo descartó porque los embeddings caían a 0,92–0,97 y el NDCG@10 en SciFact bajaba a 0,826.
 
-La tabla de tokens (262.144 filas de 512 dimensiones) se almacena en int8 con una escala fp16 por fila, lo que mantiene un error de aproximadamente el 1 % por valor y un coseno de al menos 0.99984 respecto a la tabla de 16 bits. El tokenizador binario conserva exactamente el vocabulario y el orden de merges de `tokenizer.json` de Google, con identificadores idénticos en todas las pruebas. No se detalla en la información disponible el volumen de tokens de entrenamiento ni si hubo RLHF o DPO en el modelo original.
+La tabla de tokens se comprime a int8 con una escala fp16 independiente por cada una de las 262.144 filas, de modo que los tokens raros y los frecuentes conservan la misma precisión relativa (aproximadamente un 1 % de error por valor); la variante de 4 bits fue rechazada por degradar a 0,997. El tokenizador binario conserva exactamente el vocabulario y el orden de merges del tokenizer.json de Google, con identificadores idénticos en todas las pruebas. El rango de activaciones de cada entrada de normalización se midió sobre texto real para escalarlo de forma que los cuadrados queden lejos del límite de fp16. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de embeddings de texto para similitud semántica y sentence-similarity.
-- Recuperación de información y búsqueda semántica (evaluado en SciFact y STS-B).
-- Codificación de consultas cortas (64 tokens) y documentos largos (hasta 1152 tokens).
-- Ventana deslizante bidireccional de 512 tokens para textos que superan los 513 tokens.
-- Soporte multilingüe probado en inglés, alemán y japonés con emoji.
-- Búsqueda de código (code search) validada en las pruebas de precisión.
-- Proyección de texto, imagen y audio al mismo espacio de embeddings cuando se instalan los módulos opcionales.
-- Ejecución en el dispositivo mediante el Apple Neural Engine, sin necesidad de red.
-- No se menciona soporte de tool calling, agentes ni modo de razonamiento, ya que es un modelo de embeddings, no generativo.
+- Generación de embeddings de texto para similitud de frases, búsqueda semántica y extracción de características.
+- Codificación en un espacio compartido con imágenes y audio, lo que permite búsquedas cruzadas entre modalidades (texto con imagen, texto con audio).
+- Funciones de tamaño fijo para 64, 80, 144, 288, 512, 576, 768 y 1152 tokens, con pesos compartidos en disco.
+- Ventana deslizante bidireccional de 512 tokens para documentos de más de 513 tokens.
+- Soporte multilingüe parcial verificado en pruebas: consultas y documentos en inglés, alemán y japonés con emoji.
+- Búsqueda de código: el autor incluye code search entre los casos de prueba de precisión.
+- Ejecución en el Neural Engine de Apple, sin necesidad de GPU dedicada ni de conexión a la nube.
+- No se menciona soporte de tool calling, function calling, razonamiento multi-paso ni modo thinking; es un modelo de embeddings, no generativo.
 
 ## Casos de uso
 
-- Búsqueda semántica local en aplicaciones iOS y macOS: el codificador genera embeddings de consultas en 2,5 ms y de documentos de 512 tokens en 25 ms en un M5, lo que permite indexar y consultar contenido sin conexión.
-- Similitud de frases y deduplicación de contenido: con embeddings de coseno 0.998 frente al modelo fp32, se pueden agrupar documentos o detectar duplicados en bases de datos locales con alta fidelidad.
-- Recuperación aumentada en el dispositivo (RAG offline): al ejecutarse en el Neural Engine y ocupar 253 MB en disco, se integra en apps que necesitan recuperar pasajes de documentos privados sin enviar datos a la nube.
-- Búsqueda de código en editores y herramientas de desarrollo: las pruebas incluyen code search, y la ventana de hasta 1152 tokens permite indexar fragmentos de código completos.
-- Clasificación y filtrado de contenido multilingüe: el soporte probado de alemán y japonés con emoji permite construir clasificadores de texto por similitud en aplicaciones internacionales.
-- Búsqueda multimodal cuando se instalan los módulos de imagen y audio: un mismo espacio de embeddings permite buscar una foto o un clip de audio mediante una consulta de texto, con latencias de 25 a 720 ms por imagen según el nivel de detalle.
-- Procesamiento de audio para transcripción semántica: clips de hasta 30 s se codifican en 113 ms, útil para indexar notas de voz o reuniones en el dispositivo.
+- Búsqueda semántica local en aplicaciones iOS y macOS: el modelo indexa documentos y consultas en el Neural Engine con 25 ms por documento de 512 tokens, lo que permite búsqueda instantánea sin enviar datos a servidores externos.
+- Similitud de frases y deduplicación de contenido: con embeddings de 0,998 de fidelidad respecto al original, se puede agrupar o deduplicar textos en pipelines de curación de datos ejecutados en un Mac.
+- Búsqueda de código en editores y herramientas de desarrollo: el autor valida explícitamente code search, de modo que el modelo sirve para indexar fragmentos de código y recuperarlos por descripción en lenguaje natural.
+- Clasificación y enrutamiento de tickets de soporte: los embeddings permiten agrupar consultas por tema y dirigirlas al equipo adecuado, con la ventaja de que el procesamiento ocurre en el dispositivo y cumple requisitos de privacidad.
+- Recuperación aumentada (RAG) en aplicaciones nativas de Apple: el codificador de texto alimenta un índice vectorial local para recuperar contexto antes de pasarlo a un LLM, con la ventana de 1152 tokens para documentos largos.
+- Búsqueda multimodal en aplicaciones de fotos o notas de voz: al compartir espacio con los codificadores de imagen y audio, una consulta textual puede recuperar imágenes o clips de hasta 30 segundos.
+- Filtrado y moderación de contenido en el dispositivo: la comparación de embeddings contra patrones conocidos permite detectar contenido similar sin salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Modelo de Google en fp16 Core ML (FluidInference) | Esta release | Esta release con tabla de tokens de 16 bits |
-|---|---|---|---|
-| SciFact NDCG@10 | 0.8543 | 0.8490 | 0.8516 |
-| STS-B Spearman | 0.8750 | 0.8741 | 0.8741 |
-
-Precisión frente a fp32 (coseno mínimo, medido con la librería Swift en un Mac M5):
+Precisión frente a sentence-transformers con el modelo fp32 de Google, medida con la librería Swift en un Mac M5:
 
 | Entrada | Casos | Peor coseno |
 |---|---|---|
-| Texto (consultas, documentos, code search, alemán, japonés con emoji, documento de 966 tokens) | 11 | 0.9981 |
-| Imagen | 16 | 0.9982 |
-| Texto con imagen | 1 | 0.9983 |
-| Audio | 3 | 0.9985 |
-| Texto con audio | 1 | 0.9983 |
+| Texto (consultas, documentos, búsqueda de código, alemán, japonés con emoji, documento de 966 tokens) | 11 | 0,9981 |
+| Imágenes (foto, factura escaneada, vertical, horizontal, pequeña; todos los niveles de detalle) | 16 | 0,9982 |
+| Texto con una imagen | 1 | 0,9983 |
+| Audio (clips de voz de 4, 6 y 12 s) | 3 | 0,9985 |
+| Texto con un clip de audio | 1 | 0,9983 |
 
-Velocidad en Mac M5 a través de la librería Swift:
+Benchmarks de recuperación, un texto por llamada a 512 tokens en el Neural Engine:
+
+| Modelo | SciFact NDCG@10 | STS-B Spearman |
+|---|---|---|
+| Modelo de Google, conversión Core ML fp16 (FluidInference) | 0,8543 | 0,8750 |
+| Esta versión | 0,8490 | 0,8741 |
+| Esta versión con tabla de tokens de 16 bits en lugar de 8 bits | 0,8516 | 0,8741 |
+
+El autor señala que la diferencia en SciFact entre las tablas de 8 y 16 bits proviene de 3 de 300 consultas en las que dos resultados vecinos intercambian posiciones, y que una tabla de 6 bits obtuvo 0,8514, por encima de la de 8 bits, lo que indica que estas diferencias están dentro del ruido de desempate.
+
+Velocidad en un Mac M5 a través de la librería Swift:
 
 | Operación | Tiempo |
 |---|---|
 | Consulta de búsqueda (64 tokens) | 2,5 ms |
 | Documento de 512 tokens | 25 ms |
-| Imagen de 70 / 280 / 1120 tokens | 25 / 107 / 720 ms |
+| Imagen a 70 / 280 / 1120 tokens | 25 / 107 / 720 ms |
 | Clip de audio de 30 s | 113 ms (unos 110 ms por clip en lotes) |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en el Apple Neural Engine y en memoria unificada de los chips Apple.
-- Espacio en disco: 253 MB para la instalación solo de texto (114 MB del codificador, 135 MB de tabla de tokens y 3,9 MB de tokenizador); 740 MB con imagen y audio.
-- Hardware recomendado: chips Apple con Neural Engine, es decir, iOS 18 o macOS 15 en adelante. Las pruebas se realizaron en un Mac con chip M5.
-- No cabe en GPU de consumo tipo NVIDIA ni en entornos x86 convencionales, ya que el formato es Core ML y está optimizado para hardware Apple.
-- Despliegue: la librería Swift compila cada `.mlpackage` en el dispositivo y luego lo elimina, por lo que el coste en disco equivale al tamaño de la descarga.
-- Latencia y throughput: consultas de 2,5 ms y documentos de 512 tokens de 25 ms en M5; el throughput en lotes no se detalla, aunque para audio se indica aproximadamente 110 ms por clip en lotes.
+- Dirigido al Neural Engine de Apple; requiere iOS 18 o macOS 15 en adelante.
+- Instalación solo de texto: 253 MB de descarga y aproximadamente 253 MB en disco; la librería Swift compila cada paquete en el dispositivo y luego lo elimina.
+- Instalación completa con imagen y audio: 740 MB de descarga y aproximadamente 740 MB en disco.
+- No requiere GPU dedicada; el codificador de texto se ejecuta en el Neural Engine y el de imagen en la GPU del chip Apple.
+- No se documentan requisitos para GPUs NVIDIA (A100, H100, RTX 4090) ni opciones de despliegue como vLLM, llama.cpp, Ollama o TGI; el formato Core ML es específico del ecosistema Apple.
+- Latencias medidas en un Mac M5: 2,5 ms para consultas de 64 tokens y 25 ms para documentos de 512 tokens; el rendimiento en otros chips Apple no se detalla.
+- El despliegue se realiza mediante la librería Swift ntna141/Gemmbeddings, que compila los paquetes en el dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Plataforma | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Gemmbeddings-text (esta release) | no disponible | 1152 tokens | Apache 2.0 | Core ML / Apple | SciFact 0.8490, STS-B 0.8741 |
-| google/embeddinggemma-2 (fp32 original) | no disponible | no disponible | Apache 2.0 | Python / sentence-transformers | Referencia de precisión; el coseno de esta release es ≥ 0.998 |
-| Conversión fp16 Core ML de FluidInference | no disponible | no disponible | no disponible | Core ML / Apple | SciFact 0.8543, STS-B 0.8750 |
+| Gemmbeddings-text (este) | no disponible | 1152 tokens | Apache 2.0 | Core ML para Apple | Compresión 6 bits e int8 verificada; SciFact 0,8490; STS-B 0,8741 |
+| google/embeddinggemma-2 (fp32) | no disponible | no disponible | no disponible en la información | Hugging Face | Referencia de precisión; coseno 0,998 frente a esta versión |
+| Conversión Core ML fp16 de FluidInference | no disponible | no disponible | no disponible en la información | Core ML | SciFact 0,8543; STS-B 0,8750; sin compresión de tabla de tokens |
 
-No se dispone de datos de otros modelos de embeddings comparables en la información proporcionada.
+No se dispone de datos sobre otros modelos de embeddings comparables (por ejemplo, de la familia E5 o BGE) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está limitado a la plataforma Apple (iOS 18 / macOS 15 o superior) y al formato Core ML; no es portable a otros entornos sin reconversión.
-- La cuantización a 6 bits introduce una pérdida mínima pero medible: el peor coseno frente a fp32 es 0.9981 en texto, y SciFact baja de 0.8543 a 0.8490 respecto a la conversión fp16 de referencia.
-- La tabla de tokens en int8 reduce ligeramente el NDCG@10 en SciFact (0.8490 frente a 0.8516 con 16 bits), aunque el autor atribuye la diferencia a ruido en el desempate de resultados.
-- Los idiomas soportados no están declarados oficialmente; las pruebas cubren inglés, alemán y japonés, por lo que el rendimiento en otras lenguas no está garantizado.
-- Es un modelo de embeddings, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- La versión actual es incompatible con la revisión anterior (`05268f234afb1fa843177168786b924bcfab4774`): el código escrito para aquella no puede leer esta.
-- Aunque la licencia es Apache 2.0, se recomienda revisar el archivo `LICENSE` del repositorio y las condiciones del modelo base `google/embeddinggemma-2` para uso comercial.
-- No se han publicado datos sobre sesgos ni sobre tasas de alucinación, dado que no es un modelo generativo.
+- Es un modelo de embeddings, no generativo: no produce texto, no razona y no soporta tool calling ni agentes.
+- La licencia Apache 2.0 se declara en el repositorio, pero el modelo base google/embeddinggemma-2 puede tener condiciones adicionales que conviene verificar antes de un uso comercial.
+- La ficha no declara la lista completa de idiomas soportados; las pruebas cubren inglés, alemán y japonés, por lo que el rendimiento en otras lenguas es incierto.
+- La ventana máxima es de 1152 tokens; los textos más largos requieren la ventana deslizante de 512 tokens, lo que puede perder contexto global.
+- La cuantización de 6 bits e int8 introduce diferencias medibles: el SciFact baja de 0,8543 a 0,8490 respecto a la conversión fp16 de referencia.
+- El modelo está atado al ecosistema Apple (Core ML, Neural Engine, iOS 18/macOS 15); no es portable a otras plataformas sin reconversión.
+- La versión actual rompe compatibilidad con la revisión anterior: el código escrito para la revisión previa no puede leer este paquete.
+- El autor reconoce que las diferencias de benchmark entre variantes de cuantización están dentro del ruido de desempate, por lo que las comparaciones de terceros de milésimas pueden no ser significativas.
+- No se documentan sesgos conocidos ni tasas de alucinación (no aplica al ser un modelo de embeddings), pero los sesgos del corpus de entrenamiento del modelo base pueden propagarse a los embeddings.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nl1cs/gemmbeddings-text
+- Modelo en Hugging Face: https://huggingface.co/nl1cs/gemmbeddings-text
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
+- Librería Swift: https://github.com/ntna141/Gemmbeddings

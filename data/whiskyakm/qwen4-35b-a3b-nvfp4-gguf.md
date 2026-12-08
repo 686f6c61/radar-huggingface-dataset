@@ -2,87 +2,90 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-GGUF es una cuantizacion en formato GGUF del modelo Qwen4-35B-A3B, desarrollado originalmente por el equipo Qwen (Alibaba) y cuantizado por el usuario WhiskyAKM. Se trata de un modelo de lenguaje de tipo Mixture of Experts (MoE) con 35B parametros totales y 3B parametros activos por token, disenado para generacion de texto y comprension de imagenes (pipeline image-text-to-text). La cuantizacion emplea el formato NVFP4 combinado con Q5_K e IQ4_NL, lo que reduce el peso del modelo a 30,7 GB para su uso en llama.cpp y otros runtimes compatibles con GGUF.
+Qwen4-35B-A3B-NVFP4-GGUF es una cuantización en formato GGUF del modelo Qwen4-35B-A3B, desarrollada por el usuario WhiskyAKM para su uso con llama.cpp y otros runtimes compatibles con GGUF. El modelo base es un transformer de tipo mixture of experts (MoE) desarrollado por el equipo Qwen (Alibaba), con 35.000 millones de parámetros totales de los cuales 3.000 millones se activan por token, más una capa PLE (probablemente "parallel layer expansion" o similar) que añade 20.000 millones de parámetros adicionales, alcanzando los 55.518 millones de parámetros totales según los pesos en safetensors.
 
-La caracteristica mas destacable de esta arquitectura es la inclusion de una capa PLE (probablemente "Parallel Layer Extension" o similar) que anade 20B parametros adicionales, elevando el total a 55.518.096.796 parametros segun los datos de safetensors. Esta capa PLE puede descargarse a SSD, lo que permite ejecutar el modelo en hardware con VRAM limitada a costa de latencia adicional. El modelo esta publicado bajo licencia Apache 2.0, lo que facilita su uso comercial, y soporta multiples idiomas.
+La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo multimodal (image-text-to-text) de gran tamaño en hardware de consumo o servidores con VRAM limitada, gracias a la cuantización NVFP4 combinada con Q8_0 en atención e IQ4_NL en la capa PLE. El autor reporta valores de KLD (divergencia KL) de 0.088 y 0.085 para las dos variantes publicadas, lo que indica una degradación controlada respecto al modelo original en precisión completa.
 
-Este modelo es relevante porque combina la eficiencia de un MoE con solo 3B parametros activos (bajo coste computacional por token) con capacidades multimodales (vision) y una ventana de contexto que, segun los ejemplos de uso, alcanza al menos 32.768 tokens. La cuantizacion NVFP4 busca un equilibrio entre calidad y tamano, con una divergencia KL (KLD) reportada de 0,032 respecto al modelo original.
+El modelo está publicado bajo licencia Apache 2.0, soporta múltiples idiomas y está diseñado para conversación multimodal, con capacidad de procesar imágenes y texto. Su tamaño de repositorio es de 71,9 GB, e incluye un proyector visual separado (mmproj.gguf) de 0,9 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capa PLE adicional |
-| Parametros totales | 55.518.096.796 (35B nucleo + 20B capa PLE) |
-| Parametros activos | 3B (segun model card) |
-| Longitud de contexto | 32.768 tokens (valor usado en los ejemplos de la model card; no se especifica el maximo oficial) |
-| Tipos de cuantizacion | NVFP4 + Q5_K (capas de atencion) + IQ4_NL (PLE); vision en BF16 |
-| Idiomas soportados | Multilingue |
+| Arquitectura | Transformer MoE con capa PLE adicional (multimodal image-text-to-text) |
+| Parametros totales | 55.518.086.414 (55,5B) según safetensors; 35B en el modelo base MoE + 20B en capa PLE |
+| Parametros activos | 3B (MoE) |
+| Longitud de contexto | 32.768 tokens (configurado en los ejemplos de uso; el máximo del modelo base no está especificado en la información disponible) |
+| Tipos de cuantizacion | NVFP4 (mayoría de capas), Q8_0 (atención), Q5_K o Q8_0 (FFN down según variante), IQ4_NL (PLE); proyector visual en mmproj.gguf |
+| Idiomas soportados | Multilingüe (sin listado específico en la información disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
+| Tamano del repo | 71,9 GB |
+| Variantes publicadas | iq4_nl-nvfp4 (33,0 GB, KLD 0,088) e iq4_nl-nvfp4-xl (37,0 GB, KLD 0,085) |
+| Proyector visual | mmproj.gguf (0,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture of Experts con 35B parametros totales y 3B activos por token. La innovacion principal reside en la capa PLE, que anade 20B parametros adicionales (total 55B) y que, segun la model card, puede descargarse a SSD para reducir los requisitos de memoria. Esta capa parece actuar como una extension de parametros de gran capacidad que no se activa completamente en cada token, permitiendo un equilibrio entre capacidad y eficiencia. El modelo es multimodal (image-text-to-text), con un proyector de vision separado en BF16 (mmproj.gguf, 0,9 GB).
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, lo que permite un coste computacional por token comparable a un modelo denso de 3B. Una particularidad destacable es la inclusión de una capa PLE que añade 20.000 millones de parámetros adicionales (hasta 55,5B totales), y que según el autor puede descargarse a SSD, lo que sugiere un diseño orientado a reducir la presión sobre la VRAM durante la inferencia. El modelo es multimodal (image-text-to-text) e incorpora un proyector visual separado en el ecosistema GGUF.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en la informacion proporcionada. La cuantizacion NVFP4 combina precision de 4 bits (NVFP4) en algunas capas con Q5_K en las capas de atencion e IQ4_NL en la capa PLE, logrando un tamano de 30,7 GB con una divergencia KL de 0,032 respecto al modelo original.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras etapas de alineación. La cuantización NVFP4 emplea formato de coma flotante de 4 bits con escala por bloque, combinada con Q8_0 en las capas de atención para preservar precisión en los mecanismos de atención, IQ4_NL en la capa PLE y Q5_K o Q8_0 en las capas FFN down según la variante. Los valores de KLD reportados (0,088 y 0,085) cuantifican la divergencia respecto al modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento general.
-- Comprension de imagenes (image-text-to-text) mediante el proyector de vision mmproj.gguf.
-- Soporte multilingue (etiqueta "multilingual").
-- Compatible con llama.cpp y runtimes GGUF, incluyendo llama-cli y llama-server con API compatible con OpenAI.
-- Capacidad de descargar la capa PLE a SSD para reducir uso de VRAM.
-- No se especifica soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
-- No se especifica soporte de audio ni otras modalidades mas alla de texto e imagen.
+- Generación de texto conversacional multi-turno.
+- Procesamiento de imágenes y texto (pipeline image-text-to-text) mediante el proyector visual mmproj.gguf.
+- Razonamiento y respuesta a instrucciones en formato conversacional.
+- Capacidades multilingües (el modelo base está etiquetado como multilingüe, sin listado detallado de idiomas).
+- Compatibilidad con API compatible con OpenAI a través de llama-server.
+- Ejecución en llama.cpp y runtimes compatibles con GGUF (llama-cli, llama-server).
+- No se especifica en la información disponible soporte explícito de tool calling, function calling, agentes o modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Asistente conversacional multilingue: el modelo puede gestionar dialogos multi-turno en varios idiomas gracias a su soporte multilingue y a una ventana de contexto de al menos 32.768 tokens, adecuada para conversaciones largas o documentos extensos.
-- Analisis de imagenes con descripcion textual: usando el proyector de vision (mmproj.gguf), se puede emplear para tareas de image-text-to-text como descripcion de imagenes, respuesta a preguntas sobre contenido visual o extraccion de informacion de capturas y documentos escaneados.
-- Despliegue en servidor con API compatible con OpenAI: mediante llama-server se puede exponer un endpoint compatible con OpenAI para integrarlo en aplicaciones existentes sin cambiar el codigo cliente.
-- Procesamiento de documentos largos: con 32.768 tokens de contexto, el modelo puede resumir o extraer informacion de documentos extensos en una sola pasada.
-- Ejecucion en hardware con VRAM limitada: la posibilidad de descargar la capa PLE a SSD permite ejecutar el modelo en equipos con menos memoria grafica, a costa de mayor latencia, lo que lo hace util para prototipado local.
-- Generacion de texto asistida en entornos de desarrollo: integrable en pipelines mediante llama.cpp para tareas de generacion de texto, resumen o reescritura en herramientas internas.
-- Investigacion y evaluacion de cuantizaciones: la ficha incluye la metrica KLD (0,032), lo que permite comparar la perdida de calidad frente al modelo original en experimentos de cuantizacion.
+- Asistencia conversacional multimodal en local: desplegar llama-server con el modelo y el proyector visual para atender consultas que combinen texto e imágenes, aprovechando la ventana de 32.768 tokens para conversaciones con historial extenso.
+- Análisis de documentos con imágenes: procesar capturas, diagramas o fotografías junto con preguntas en texto, útil en entornos donde los datos no pueden salir de la infraestructura propia.
+- Prototipado de aplicaciones con API compatible con OpenAI: usar llama-server para exponer un endpoint compatible y conectar herramientas existentes sin modificar el código cliente.
+- Inferencia en hardware de consumo: la cuantización NVFP4 reduce el peso a 33-37 GB, permitiendo ejecutar el modelo en GPUs con 24-48 GB de VRAM (con offload parcial de la capa PLE a SSD o RAM).
+- Investigación y evaluación de cuantizaciones: los valores de KLD publicados permiten comparar la fidelidad de distintas configuraciones de cuantización frente al modelo original.
+- Despliegue en entornos air-gapped: al ser un GGUF autónomo con licencia Apache 2.0, puede ejecutarse sin conexión a servicios externos, adecuado para sectores con requisitos de confidencialidad.
+- Generación de descripciones de imágenes y etiquetado asistido: el pipeline image-text-to-text permite producir texto descriptivo a partir de imágenes en pipelines de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la divergencia KL (KLD) de 0,032 para el archivo cuantizado, que mide la diferencia respecto al modelo original, pero no se proporcionan resultados de MMLU, HumanEval, GSM8K ni otras evaluaciones.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor únicamente reporta métricas de fidelidad de cuantización (KLD):
+
+| Variante | Tamano | KLD |
+|---|---|---|
+| iq4_nl-nvfp4 | 33,0 GB | 0,088 |
+| iq4_nl-nvfp4-xl | 37,0 GB | 0,085 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF principal pesa 30,7 GB; el proyector de vision anade 0,9 GB. Con la capa PLE descargada a SSD, la VRAM necesaria se reduce (no se especifica la cantidad exacta).
-- GPU recomendadas: no se especifican en la informacion disponible. Por el tamano del archivo, se requeriria al menos una GPU con 32 GB o mas de VRAM si se carga todo en memoria (por ejemplo, A100 40GB, H100, o configuraciones multi-GPU).
-- Cabe en GPU de consumo: no se especifica; con 30,7 GB de pesos, no cabria en GPUs de consumo de 24 GB sin descargar la capa PLE a SSD o usar offloading parcial.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server con API compatible con OpenAI), y otros runtimes compatibles con GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 33 GB para la variante iq4_nl-nvfp4 y 37 GB para la variante xl, más ~0,9 GB del proyector visual y overhead de contexto KV.
+- La capa PLE (20B parámetros) puede descargarse a SSD según el autor, lo que reduce la VRAM necesaria a costa de latencia adicional por acceso a disco.
+- GPU recomendadas: A100 40/80 GB, H100, RTX A6000 (48 GB), RTX 4090 (24 GB) solo con offload parcial de capas a RAM/SSD.
+- No cabe íntegramente en GPUs de consumo de 24 GB sin offload; sí es viable en GPUs de 48 GB o en configuraciones multi-GPU.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server). No se mencionan vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la informacion proporcionada. Se puede indicar que el modelo base Qwen4-35B-A3B es el referente directo, pero no se aportan datos de rendimiento de alternativas.
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4-GGUF | 55,5B (35B + 20B PLE) | 3B | 32.768 (segun ejemplos) | Apache 2.0 | GGUF |
-| Qwen4-35B-A3B (original) | 55,5B | 3B | no disponible | Apache 2.0 | safetensors |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks del modelo base ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, el modelo base Qwen4-35B-A3B (35B MoE, 3B activos, licencia Apache 2.0) se sitúa en la categoría de modelos MoE de tamaño medio con capacidades multimodales; sin embargo, no se han facilitado parámetros, contexto ni rendimiento de modelos alternativos para contrastar.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 introduce una perdida de calidad respecto al modelo original, cuantificada con una KLD de 0,032; en tareas sensibles a la precision puede degradarse el rendimiento.
-- El modelo puede presentar sesgos heredados de los datos de entrenamiento del modelo base; no se detallan en la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de fidelidad.
-- La longitud maxima de contexto no se especifica oficialmente; los ejemplos usan 32.768 tokens, pero podria ser menor o mayor.
-- El soporte multilingue esta declarado, pero no se detallan los idiomas cubiertos ni su calidad relativa.
-- La descarga de la capa PLE a SSD puede incrementar la latencia de forma significativa; no se proporcionan mediciones.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base original.
-- No se especifica soporte de tool calling ni de modo thinking, lo que limita su uso en pipelines de agentes complejos sin verificacion adicional.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del artefacto cuantizado.
+- La cuantización NVFP4 introduce pérdida de precisión respecto al modelo original; el KLD reportado (0,085-0,088) cuantifica esa divergencia, pero no se traducen a impacto concreto en tareas específicas.
+- La capa PLE de 20B parámetros puede requerir offload a SSD, lo que incrementa la latencia y depende de la velocidad del almacenamiento.
+- No se especifican los idiomas concretos soportados más allá de la etiqueta "multilingual".
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad en la información disponible.
+- No se documentan sesgos conocidos del modelo base ni de la cuantización.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base original.
+- El contexto máximo real del modelo base no está confirmado; los ejemplos de uso configuran 32.768 tokens.
+- No se confirma soporte de tool calling ni de modo de razonamiento extendido, lo que limita su uso en pipelines de agentes sin validación previa.
+- El repositorio tiene pocos likes (1) y fue creado en diciembre de 2026; la madurez y el mantenimiento de la cuantización no están garantizados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WhiskyAKM/Qwen4-35B-A3B-NVFP4-GGUF
+- Hugging Face (cuantización): https://huggingface.co/WhiskyAKM/Qwen4-35B-A3B-NVFP4-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - llama.cpp: https://github.com/ggerganov/llama.cpp

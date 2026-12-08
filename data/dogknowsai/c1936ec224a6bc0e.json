@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "dogknowsAI/c1936ec224a6bc0e",
+  "slug": "dogknowsai-c1936ec224a6bc0e",
+  "author": "dogknowsAI",
+  "url": "https://huggingface.co/dogknowsAI/c1936ec224a6bc0e",
+  "created_at": "2026-12-08T11:48:33.000Z",
+  "updated_at": "2026-12-08T11:49:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma",
+    "text-generation",
+    "unsloth",
+    "bnb",
+    "en",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2506172416,
+  "parameters_human": "2.51B",
+  "storage_bytes": 5034130278,
+  "storage_human": "5.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "kjarni-ai",
   "url": "https://huggingface.co/kjarni-ai/stt-1b-en_fr",
   "created_at": "2026-12-02T08:44:21.000Z",
-  "updated_at": "2026-12-03T17:01:30.000Z",
+  "updated_at": "2026-12-07T10:10:30.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 119,
+  "downloads_30d": 152,
   "trending_score": 0,
   "parameters": 989204480,
   "parameters_human": "989.2M",

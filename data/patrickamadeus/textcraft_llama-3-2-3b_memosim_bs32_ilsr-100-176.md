@@ -2,98 +2,97 @@
 
 ## Resumen
 
-`textcraft_Llama-3.2-3B_MemoSim_bs32_ILSR.100.176` es un ajuste fino completo (full fine-tune) del modelo `meta-llama/Llama-3.2-3B-Instruct` de Meta, publicado por el usuario patrickamadeus. No se trata de un modelo de propósito general, sino de un checkpoint intermedio de un experimento de investigación centrado en el benchmark TextCraft, un entorno de texto donde un agente debe fabricar objetos combinando materiales mediante planificación multi-paso. El modelo forma parte del repositorio `patrickamadeus/imagined-experience`, que estudia la "experiencia imaginada" (MemoSim) como mecanismo de aprendizaje.
+textcraft_Llama-3.2-3B_MemoSim_bs32_ILSR.100.176 es un ajuste fino completo (full fine-tune) del modelo meta-llama/Llama-3.2-3B-Instruct, publicado por el usuario patrickamadeus en Hugging Face. El modelo está especializado en la resolución de tareas del entorno TextCraft, un benchmark de planificación y ejecución de recetas de crafteo expresadas en lenguaje natural, donde el agente debe encadenar acciones multi-paso para alcanzar un objetivo. El nombre del repositorio codifica la receta de entrenamiento: benchmark textcraft, modelo base Llama-3.2-3B, método ARM MemoSim, batch efectivo de 32 filas y una etapa de entrenamiento ILSR en el paso 100 de 176.
 
-El checkpoint corresponde al paso 100 de un calendario de 176 actualizaciones del optimizador, es decir, un snapshot tomado a mitad del entrenamiento (0,57 épocas sobre 5.623 filas). El entrenamiento combina 2.992 trayectorias expertas publicadas con 2.631 filas de reflexión generadas por Qwen3.8-27B-FP8, cuyos resultados fueron predichos por MemoSim a partir de memoria sin retroceso temporal. El resultado reportado es una tasa de éxito del 46,5 % en los 170 objetivos de TextCraft sin trayectoria publicada.
+La relevancia del modelo es acotada pero concreta: se trata de un snapshot intermedio de un proceso de investigación sobre entrenamiento de agentes con memoria simulada (MemoSim), en el que se combinan trayectorias expertas con filas de reflexión generadas por un modelo mayor (Qwen3.8-27B-FP8) y filtradas por el propio modelo base. El resultado es un modelo de 3.606.752.256 parámetros que alcanza un 46,5 % de éxito en las 170 metas de TextCraft sin trayectoria publicada, un dato útil para quien investigue agentes de planificación de talla pequeña.
 
-Por su naturaleza, es un artefacto de investigación con 25 descargas y sin likes, orientado a reproducir un experimento concreto, no a un uso general en producción. Su relevancia es académica: documenta una metodología de entrenamiento con datos sintéticos de reflexión para tareas de planificación agéntica.
+Arquitectónicamente hereda íntegramente la estructura transformer decoder-only de Llama 3.2 3B Instruct, con contexto de 128.000 tokens en el modelo original, aunque el entrenamiento se realizó con longitud máxima de 4.096 tokens. No se trata de un modelo de propósito general: su valor está en la reproducibilidad de la receta y en el rendimiento medido en un benchmark específico de agentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.2, fine-tune completo) |
+| Arquitectura | Transformer decoder-only (Llama 3.2), ajuste fino completo |
 | Parametros totales | 3.606.752.256 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 4.096 tokens (longitud máxima de entrenamiento); contexto nativo de Llama 3.2 3B: 128K |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas estándar) |
-| Idiomas soportados | no disponible (heredados del modelo base, sin verificación) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens en el modelo base; entrenado con max length 4.096 tokens |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors, compatibles con cuantizacion estandar posterior) |
+| Idiomas soportados | No disponible en la informacion proporcionada (heredados del modelo base Llama 3.2, oficialmente 8 idiomas) |
 | Licencia | llama3.2 (Llama 3.2 Community License) |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 7,2 GB |
 | Modelo base | meta-llama/Llama-3.2-3B-Instruct |
-| Etapa | paso 100 de 176 (snapshot intermedio) |
-| Tamano del repo | 7,2 GB |
-| Descargas | 25 |
-| Likes | 0 |
+| Metodo de ajuste | LlamaFactory SFT, full fine-tune |
+| Etapa de entrenamiento | ILSR, paso 100 de 176 (0,57 epocas sobre 5.623 filas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune completo de Llama-3.2-3B-Instruct, un transformer decoder-only de 3.606 millones de parámetros con atención agrupada (GQA) y RoPE, la arquitectura estándar de la familia Llama 3.2. No hay modificaciones arquitectónicas: se conservan todos los componentes del modelo base, incluida su ventana de contexto nativa de 128K tokens, aunque el entrenamiento se realizó con una longitud máxima de 4.096 tokens.
+El modelo conserva la arquitectura del Llama 3.2 3B Instruct: transformer decoder-only con atención por grupos (GQA), activación SwiGLU, normalización RMSNorm pre-norm y RoPE para codificación posicional. El ajuste es completo, no LoRA ni QLoRA, con precisión bf16 y optimizador paged AdamW de 8 bits. La tasa de aprendizaje es 1e-5 con schedule coseno y un 3 % de warmup por etapa, semilla 0 y longitud máxima de secuencia de 4.096 tokens.
 
-El entrenamiento se llevó a cabo con LlamaFactory en modo SFT, con learning rate 1e-5, schedule coseno con 3 % de warmup por etapa, precisión bf16, AdamW paginado de 8 bits, semilla 0 y batch efectivo de 32 filas por paso. La etapa 1 (ILSR) mezcla y baraja 2.992 trayectorias expertas liberadas (osunlp/early-experience, textcraft/expert_sft.jsonl) con 2.631 filas de reflexión escritas por Qwen3.8-27B-FP8 a partir de las alternativas del propio modelo base, cuyos resultados fueron predichos por MemoSim desde memoria sin rewind y filtrados con el modelo base. El checkpoint publicado corresponde al paso 100 de 176, es decir, 0,57 épocas sobre las 5.623 filas. El estado del optimizador no se publica; el directorio `resume/` contiene la configuración exacta, los hashes del dataset y el commit de git.
+La etapa documentada (ILSR, paso 100 de 176) combina dos fuentes de datos barajadas: 2.992 trayectorias expertas liberadas del benchmark (osunlp/early-experience, fichero textcraft/expert_sft.jsonl), una fila por paso, y 2.631 filas de reflexión escritas por Qwen3.8-27B-FP8 a partir de las alternativas propias del modelo base, cuyos resultados fueron predichos por MemoSim desde memoria sin rebobinado y filtrados con el modelo base. En total, 5.623 filas, lo que supone 0,57 épocas al paso 100. El snapshot corresponde a un punto intermedio del schedule, no al modelo final. La innovación metodológica es precisamente el uso de MemoSim para predecir resultados de reflexiones sin ejecutar el entorno, reduciendo el coste de generación de datos de entrenamiento para agentes.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, heredados de Llama-3.2-3B-Instruct.
-- Planificación multi-paso en entornos de texto: el objetivo del ajuste es resolver episodios del benchmark TextCraft (combinar materiales para fabricar objetos).
-- Seguimiento de instrucciones en formato conversacional (chat), al partir de un modelo Instruct.
-- Capacidad de reflexión sobre alternativas propias, fomentada por las filas de reflexión del dataset de entrenamiento.
-- Soporte de tool calling: no verificado específicamente en este checkpoint; el modelo base lo soporta, pero el ajuste no lo evalúa.
-- Capacidades multilingües: no verificadas; se heredan del modelo base sin evaluación específica.
-- Capacidades de visión o audio: no disponibles (el modelo base es solo texto).
+- Generación de texto y razonamiento de propósito general, heredados del modelo base Llama-3.2-3B-Instruct.
+- Planificación multi-paso en entornos de crafteo: el modelo está entrenado para descomponer metas de TextCraft en secuencias de acciones válidas.
+- Ejecución de episodios de agente con hasta 20 rondas de interacción, según la configuración de evaluación reportada.
+- Seguimiento de instrucciones en formato de trayectoria (estado del entorno, acción, observación), propio del benchmark TextCraft.
+- Capacidad de reflexión aprendida de las filas sintéticas generadas por Qwen3.8-27B-FP8 durante el entrenamiento.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible; heredable del modelo base, pero no validado tras el ajuste.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking explícito: no disponible.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por refuerzo y planificación agéntica: el checkpoint sirve para reproducir el experimento `imagined-experience` y comparar el efecto de MemoSim frente a otros brazos del estudio, usando el paso 100 como referencia intermedia.
-- Evaluación de benchmarks de agentes en entornos de texto: permite medir la tasa de éxito en TextCraft (46,5 % reportado en los 170 objetivos sin trayectoria) y contrastarla con el modelo base y con checkpoints posteriores.
-- Estudio de datos sintéticos de reflexión: al haberse entrenado con 2.631 filas generadas por un modelo mayor (Qwen3.8-27B-FP8), es útil para analizar cómo afecta la destilación de reflexiones al rendimiento en planificación.
-- Experimentos de ajuste fino con LlamaFactory: la configuración publicada (lr 1e-5, bf16, AdamW 8-bit paginado, schedule coseno) sirve como receta reproducible para fine-tunes de modelos de 3B en una sola GPU.
-- Análisis de checkpoints intermedios: al ser un snapshot a mitad de entrenamiento, permite estudiar la curva de aprendizaje y el olvido catastrófico respecto al modelo base.
-- Prototipado de agentes de texto en entornos controlados: útil para probar políticas de planificación en tareas de fabricación simbólica antes de escalar a modelos mayores.
+- Investigación en agentes de planificación: el modelo sirve como referencia reproducible para estudiar cómo el ajuste fino con trayectorias expertas más reflexiones sintéticas afecta al éxito en tareas de planificación de horizonte medio, usando TextCraft como banco de pruebas controlado.
+- Evaluación de métodos de aumento de datos para SFT: permite comparar el efecto de las filas de reflexión filtradas por MemoSim frente a entrenamiento solo con trayectorias expertas, manteniendo constante el resto de la receta.
+- Baseline de talla pequeña en benchmarks de agentes: con 3.600 millones de parámetros y un 46,5 % de éxito en TextCraft, es un punto de comparación útil frente a modelos mayores en experimentos de eficiencia.
+- Destilación y generación de datos sintéticos: el modelo puede emplearse para producir trayectorias candidatas en TextCraft que luego se filtren o se usen como datos de entrenamiento de modelos menores.
+- Estudio de snapshots intermedios: al ser un checkpoint en el paso 100 de 176, permite analizar la evolución del rendimiento a lo largo del entrenamiento y la relación entre pasos y éxito en el benchmark.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 3B en safetensors, puede servirse en una única GPU de consumo para experimentación con agentes, siempre que se cuantice adecuadamente y se acepte la pérdida de rendimiento asociada.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado | Notas |
+| Benchmark | Metrica | Resultado | Configuracion |
 |---|---|---|---|
-| TextCraft | Tasa de exito | 46,5 | 170 objetivos sin trayectoria publicada, un episodio cada uno, 20 rondas, temperatura 0,4 (D-86); pesos en la actualización 100 de 176 |
+| TextCraft | Tasa de exito | 46,5 | 170 metas sin trayectoria publicada, un episodio por meta, 20 rondas, temperatura 0,4, pesos en el update 100 de 176 |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar, ni comparaciones numéricas con modelos similares.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 7,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, unos 9-10 GB para contexto corto.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 3,6-4 GB de pesos; en 4 bits, aproximadamente 1,8-2,5 GB.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 para bf16 sin cuantizar; RTX 3090/4080 para cuantización de 8 bits.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB o superior con cuantización de 8 o 4 bits; en bf16 requiere al menos 12 GB.
-- Opciones de despliegue: vLLM, TGI, llama.cpp (requiere conversión a GGUF), Ollama (tras conversión), Transformers con `device_map="auto"`.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en bf16: aproximadamente 7,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 9 y 12 GB según longitud de contexto y batch.
+- VRAM estimada en cuantización de 8 bits: en torno a 4 GB de pesos; en 4 bits, alrededor de 2,5 GB, con degradación de calidad no evaluada en este ajuste.
+- GPU recomendadas: A100 40 GB o H100 para evaluación fiel al benchmark con contexto largo; RTX 4090 (24 GB) para experimentación cómoda en bf16; RTX 3090 y RTX 4080 también viables en bf16 con batches pequeños.
+- GPU de consumo: cabe en tarjetas con 12 GB o más en bf16 con contexto moderado; en 8 bits o 4 bits cabe en GPUs de 8 GB, aunque el rendimiento en TextCraft no está validado en esas configuraciones.
+- Opciones de despliegue: vLLM y TGI para servicio con throughput alto; llama.cpp y Ollama para ejecución local cuantizada; transformers con LlamaFactory para reevaluación.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | TextCraft (exito) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| textcraft_Llama-3.2-3B_MemoSim (este) | 3,6B | 4.096 en entrenamiento (128K nativo) | 46,5 % en TextCraft | llama3.2 | Hugging Face, 25 descargas |
-| meta-llama/Llama-3.2-3B-Instruct | 3,2B | 128K | No evaluado en TextCraft en la información disponible | llama3.2 | Hugging Face, ampliamente disponible |
-| Qwen2.5-3B-Instruct | 3,1B | 32K | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+| textcraft_Llama-3.2-3B_MemoSim_bs32_ILSR.100.176 | 3,6 B | 128k (entrenado a 4k) | 46,5 | llama3.2 | Hugging Face, 45 descargas |
+| meta-llama/Llama-3.2-3B-Instruct | 3,2 B | 128k | No disponible | llama3.2 | Hugging Face, ampliamente disponible |
+| Modelos de agente especializados en TextCraft de mayor tamano | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación numérica con alternativas no está disponible: el autor solo reporta el resultado en TextCraft de este checkpoint, sin línea base del modelo original ni de otros modelos en el mismo benchmark dentro de la información proporcionada.
+La comparación directa con el modelo base en TextCraft no está publicada en la información disponible; el dato de 46,5 corresponde únicamente al ajuste. No se dispone de resultados de otros ajustes comparables sobre el mismo benchmark en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio (paso 100 de 176), no un modelo final; su rendimiento puede no representar el del entrenamiento completo.
-- El ajuste está especializado en el benchmark TextCraft; el rendimiento en tareas generales de texto puede haberse degradado respecto al modelo base (riesgo de olvido catastrófico).
-- No se han publicado evaluaciones de sesgos, toxicidad o alucinación para este checkpoint.
-- El modelo base Llama 3.2 tiene sesgos conocidos heredados de sus datos de preentrenamiento; este ajuste no los corrige.
-- La licencia llama3.2 impone restricciones de uso comercial y obligaciones de atribución ("Built with Llama"); es necesario revisar los términos de la Llama 3.2 Community License antes de cualquier despliegue.
-- El contexto de entrenamiento es de 4.096 tokens; aunque la arquitectura soporte 128K, el comportamiento más allá de esa longitud no está validado.
-- Los idiomas soportados no están verificados; el entrenamiento parece centrado en inglés (dataset TextCraft).
-- El estado del optimizador no se publica, lo que limita la reanudación exacta del entrenamiento desde este checkpoint.
-- El modelo no incluye pipeline declarado ni evaluación de tool calling; no debe asumirse su fiabilidad en agentes de producción.
+- Es un snapshot intermedio (paso 100 de 176), no el modelo final del schedule; el rendimiento puede no representar el máximo alcanzable con la receta completa.
+- El rendimiento está medido exclusivamente en TextCraft con una configuración concreta (temperatura 0,4, 20 rondas, un episodio por meta); la generalización a otras tareas de agente no está evaluada.
+- Riesgo de alucinación inherente al modelo base Llama 3.2 3B, no mitigado específicamente por este ajuste.
+- Sesgos conocidos del modelo base (sesgos de género, culturales y lingüísticos) que persisten tras el ajuste fino.
+- Idiomas soportados no documentados en la model card; el entrenamiento se realizó presumiblemente en inglés, dado el benchmark.
+- Licencia Llama 3.2 Community License: permite uso comercial con restricciones (umbral de 700 millones de usuarios mensuales, obligación de atribución "Built with Llama" y de nombrar el modelo como Llama), pero conviene revisar los términos completos antes de producción.
+- El modelo está pensado para investigación en agentes; no se recomienda su despliegue en producción sin una evaluación propia en el dominio objetivo.
+- El repositorio tiene 45 descargas y 0 likes, lo que indica escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/patrickamadeus/textcraft_Llama-3.2-3B_MemoSim_bs32_ILSR.100.176
-- Repositorio del experimento: https://github.com/patrickamadeus/imagined-experience
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Dataset de trayectorias expertas: https://huggingface.co/datasets/osunlp/early-experience (referenciado en la model card como `textcraft/expert_sft.jsonl`)
+- Dataset de trayectorias expertas citado: https://huggingface.co/datasets/osunlp/early-experience
 - Licencia Llama 3.2: https://www.llama.com/llama3_2/license/
+- Framework de entrenamiento citado (LlamaFactory): https://github.com/hiyouga/LLaMA-Factory

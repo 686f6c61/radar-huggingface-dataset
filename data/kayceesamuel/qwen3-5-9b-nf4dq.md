@@ -2,107 +2,111 @@
 
 ## Resumen
 
-Qwen3.5-9B-NF4DQ es una cuantización del modelo Qwen/Qwen3.5-9B (8.953.803.264 parámetros) realizada por el usuario kayceesamuel mediante NF4DQ, un nuevo tipo de bloque ggml (tipo 43) que no forma parte de la implementación estándar de llama.cpp. El resultado ocupa 4,346 GiB, un 17,7 % menos que Q4_K_M, con un incremento de perplejidad de solo el 2,6 % (8,4181 frente a 8,2055 en wikitext-2 a contexto 512). Frente a Q3_K_M, de tamaño prácticamente idéntico, la perplejidad mejora un 9,5 %.
+Qwen3.5-9B-NF4DQ es una cuantizacion del modelo multimodal Qwen/Qwen3.5-9B (8.953.803.264 parametros) realizada por el usuario kayceesamuel, con el identificador de autor `runciu`. Emplea NF4DQ, un nuevo tipo de bloque ggml (tipo 100) que almacena 1024 pesos en 532 bytes, es decir, 4,1562 bits por peso: indices NF4 de 4 bits sobre un codebook int8, un indice de escala de 4 bits por cada sub-bloque de 32 pesos y un super-escala fp16 por bloque. El resultado es un archivo de 4,35 GiB, un 17,7 % mas pequeno que Q4_K_M con solo un 2,6 % mas de perplejidad.
 
-La relevancia de esta ficha no reside en el modelo base, sino en el formato de cuantización: NF4DQ almacena 1024 pesos en 532 bytes (4,1562 bits por peso) combinando índices NF4 de 4 bits sobre un codebook int8, un índice de escala de 4 bits por cada subbloque de 32 pesos y una superescala fp16 por bloque. Esa segunda etapa de cuantización de las escalas es lo que permite bajar de los 4,50 bits por peso de Q4_K.
+La relevancia de esta ficha no esta tanto en el modelo base como en el formato: NF4DQ ocupa practicamente lo mismo que Q3_K_M (4,346 GiB frente a 4,342 GiB) pero obtiene una perplejidad un 9,5 % mejor (8,4181 frente a 9,2978 en wikitext-2 a contexto 512). Es, por tanto, una alternativa pensada para escenarios donde Q4_K_M no cabe en memoria. Incluye la torre de vision como archivo separado (`mmproj-Qwen3.5-9B-F16.gguf`, 879 MiB), por lo que el pipeline declarado es image-text-to-text.
 
-La advertencia principal es operativa: el archivo no carga en llama.cpp, Ollama ni LM Studio de serie. Requiere la aplicación CIU (macOS Apple Silicon y Windows x64) o compilar la bifurcación `nf4dq` del repositorio de runciu. La licencia es Apache 2.0, heredada del modelo base.
+La advertencia principal es de compatibilidad: el archivo no carga en llama.cpp upstream, Ollama ni LM Studio. Requiere la app CIU o compilar la rama `nf4dq-rebase` del fork de llama.cpp del autor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.5-9B; el repo solo distribuye pesos GGUF cuantizados) |
-| Parámetros totales | 8.953.803.264 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; los ejemplos de uso emplean `-c 8192` y `-c 4096` |
-| Tipos de cuantización | NF4DQ (ggml type 43), 4,1562 bits por peso; 1024 pesos en 532 bytes |
+| Arquitectura | no disponible (modelo base Qwen3.5-9B; pesos en formato GGUF con bloques NF4DQ) |
+| Parametros totales | 8.953.803.264 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la model card (los ejemplos usan `-c 8192` y `-c 4096`) |
+| Tipos de cuantizacion | NF4DQ (ggml type 100, 4,1562 bits/peso); torre de vision en F16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (4,346 GiB; repositorio de 4,7 GB) |
+| Formato de pesos | GGUF (`Qwen3.5-9B-NF4DQ.gguf` + `mmproj-Qwen3.5-9B-F16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Qwen3.5-9B en la documentación proporcionada: no se detalla si es un transformer denso, MoE o híbrido, ni el volumen o composición de los datos de entrenamiento, ni si hubo fases de RLHF o DPO. El repositorio es exclusivamente una distribución de pesos cuantizados y no documenta el proceso de preentrenamiento ni el alineamiento.
+No se dispone de informacion sobre la arquitectura del modelo base Qwen3.5-9B ni sobre sus datos de entrenamiento, numero de tokens, composicion del dataset o etapas de alineacion (RLHF/DPO). La model card de esta cuantizacion no los detalla y solo declara la relacion `base_model_relation: quantized` respecto a Qwen/Qwen3.5-9B.
 
-La innovación técnica documentada es el formato NF4DQ. Se trata de un tipo de bloque ggml nuevo, no una receta compuesta de tipos existentes. Cada bloque almacena los pesos como índices de 4 bits en una tabla NF4, acompañados de un índice de escala de 4 bits por cada subbloque de 32 pesos que apunta a un codebook fijo, más una superescala fp16 por bloque. La model card indica que el modelo no dispone de cabeza de predicción multi-token, por lo que `--spec-type draft-mtp` no es aplicable. Las notas de diseño, los datos de ajuste de cada constante y los enfoques medidos y descartados están en el documento de diseño de la bifurcación.
+La innovacion tecnica documentada es exclusivamente el formato de cuantizacion. NF4DQ aplica niveles de peso NF4 y anade una segunda etapa de cuantizacion que almacena la escala de cada sub-bloque de 32 pesos como un indice de 4 bits en un codebook fijo, en lugar de un valor fp16. Esa segunda etapa es la que permite bajar de los 4,50 bits por peso de Q4_K. El autor indica que las notas de diseno, los datos de ajuste de cada constante y los enfoques medidos y descartados estan en el documento de diseno del fork (`docs/nf4dq-design.md`). La cuantizacion se realizo sobre los mismos pesos fuente que las referencias Q4_K_M y Q3_K_M, con el mismo binario y el mismo fichero de test.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` y el pipeline `text-generation` confirman el uso previsto.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere integración con APIs compatibles con OpenAI a través de CIU, que sirve en `127.0.0.1:8674`.
-- Inferencia local en CPU y GPU: soporte de backend CUDA y Metal en la bifurcación; salida idéntica token a token entre CPU y Metal a temperatura 0.
-- Razonamiento, código, matemáticas, visión, tool calling, agentes y capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno (tag `conversational`).
+- Procesamiento de imagen y texto (`image-text-to-text`), con torre de vision activada mediante `--mmproj`.
+- Inferencia local con API compatible con OpenAI a traves de CIU en `127.0.0.1:8674`.
+- Ejecucion en CUDA y Metal; no hay backend Vulkan.
+- Salida identica token a token entre CPU y Metal a temperatura 0.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
 - Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Despliegue en equipos con memoria ajustada: con 4,346 GiB, el modelo cabe completo en una GPU de 16 GB (el ejemplo de Colab con T4 lo confirma) dejando espacio para caché de contexto; es adecuado cuando Q4_K_M (5,280 GiB) no entra pero Q3_K_M degrada demasiado la calidad.
-- Estaciones de trabajo Apple Silicon de gama baja: en un M1 con 8 GB y Metal se miden 13,19 t/s en prefill y 10,28 t/s en decode, suficiente para asistentes interactivos locales sin conexión.
-- Servicio de API local compatible con OpenAI: CIU expone el modelo en `127.0.0.1:8674`, de modo que herramientas existentes pueden apuntar a él sin cambios de código, útil para prototipado con datos que no deben salir de la máquina.
-- Evaluación de formatos de cuantización: investigadores que comparan PPL y tamaño entre Q4_K_M, Q3_K_M y NF4DQ sobre el mismo checkpoint pueden reproducir las mediciones con el binario de la bifurcación.
-- Entornos de CI con GPU modesta: la compilación en T4 con `-DCMAKE_CUDA_ARCHITECTURES="75;80;89"` permite levantar un servidor en unos quince minutos para pruebas de integración.
-- Inferencia en CPU como respaldo: aunque lenta (0,81 t/s prefill, 0,72 t/s decode en M1 sin Metal), sirve para validación funcional y comparación de salidas deterministas.
+- Despliegue en GPU de 16 GB: el modelo completo (4,35 GiB) mas contexto cabe en una T4 de 16 GB, segun el propio ejemplo de Colab del autor, lo que permite servir el modelo en GPUs de gama media de cloud sin cuantizaciones de menor calidad.
+- Sustitucion de Q3_K_M en entornos con memoria muy ajustada: al ocupar el mismo tamano con un 9,5 % menos de perplejidad, es la opcion natural cuando Q4_K_M no entra en VRAM o RAM unificada.
+- Asistente local de escritorio en Apple Silicon: CIU detecta la memoria disponible, descarga el motor adecuado y sirve el modelo; util para equipos Mac con memoria unificada limitada.
+- Procesamiento de documentos con imagenes: al incluir torre de vision, permite extraer y describir contenido de capturas, diagramas o formularios junto con texto, con un coste de almacenamiento de 879 MiB adicionales.
+- Prototipado con herramientas existentes: la API compatible con OpenAI en `127.0.0.1:8674` permite apuntar clientes y frameworks ya existentes sin cambiar codigo.
+- Evaluacion de formatos de cuantizacion: sirve como referencia practica para medir el compromiso tamano/perplejidad de NF4DQ frente a los tipos K-quant estandar en un mismo modelo y binario.
+- Inferencia en CPU como fallback: en un M1 de 8 GB sin Metal se obtienen 0,81 t/s de prefill y 0,72 t/s de decode, suficiente para pruebas funcionales o generacion por lotes no interactiva.
 
 ## Benchmarks y rendimiento
 
-Perplejidad en wikitext-2, contexto 512, A100-80GB, archivo de test completo, mismos pesos de origen, mismo binario:
+Perplejidad en wikitext-2, contexto 512, A100-80GB, fichero de test completo, mismos pesos fuente y mismo binario:
 
-| Build | Tamaño | PPL @512 |
+| Build | Tamano | PPL @512 |
 |---|---|---|
 | Q4_K_M | 5,280 GiB | 8,2055 |
 | NF4DQ | 4,346 GiB | 8,4181 |
 | Q3_K_M | 4,342 GiB | 9,2978 |
 
-Throughput en Apple M1 de 8 GB con Metal:
+Throughput con `llama-bench` (prefill de 512 tokens, decode de 128 tokens):
 
-| Configuración | Prefill | Decode |
+| Maquina | Prefill | Decode |
 |---|---|---|
-| Metal | 13,19 t/s | 10,28 t/s |
-| Solo CPU | 0,81 t/s | 0,72 t/s |
+| A40, CUDA | 1724 t/s | 116,5 t/s |
+| Apple M1 8GB, Metal | 13,19 t/s | 10,28 t/s |
+| Apple M1 8GB, solo CPU | 0,81 t/s | 0,72 t/s |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de capacidad en la información disponible.
+El autor advierte que las cifras de perplejidad no son comparables entre modelos con tokenizadores distintos; solo la comparacion interna de la tabla es valida. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de capacidad en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4,346 GiB para los pesos; con contexto de 8k y `-np 1` hay que sumar la caché KV correspondiente.
-- GPU recomendadas: A100-80GB para las mediciones de referencia; T4 de 16 GB validada en el ejemplo de Colab; cualquier GPU NVIDIA con soporte CUDA y suficiente VRAM.
-- Consumer GPU: cabe en tarjetas de 8 GB o más; en un M1 de 8 GB funciona con Metal.
-- Backends: CUDA y Metal en la bifurcación `nf4dq`; no hay backend Vulkan. No funciona con llama.cpp, Ollama ni LM Studio de serie.
-- Opciones de despliegue: CIU (macOS Apple Silicon y Windows 10/11 x64; Intel Mac y Linux no soportados aún) o compilación manual de la bifurcación con `cmake -B build -DCMAKE_BUILD_TYPE=Release` y `-DGGML_CUDA=ON` para NVIDIA.
-- Aviso de contexto: `llama-server` usa 4 slots por defecto y `-c` es por slot; sin `-np 1`, una petición de 8k asigna 32k tokens de caché.
-- Latencia y throughput: ver tabla de benchmarks; el M1 representa el suelo de ancho de banda de memoria de la gama Apple Silicon, no una cifra representativa.
+- VRAM estimada: 4,35 GiB para los pesos en NF4DQ; 879 MiB adicionales si se activa vision; el resto depende del contexto solicitado.
+- GPU recomendadas: A40 y A100-80GB son las plataformas de medida del autor; T4 de 16 GB validada en el ejemplo de Colab (arquitectura CUDA 75).
+- Consumer GPU: cabe en GPUs de 8 GB o mas, incluida una RTX 3060/4060 de 8 GB con contexto moderado; en Apple Silicon, un M1 de 8 GB lo ejecuta por Metal.
+- Opciones de despliegue: CIU (macOS Apple Silicon y Windows 10/11 x64) o compilacion manual del fork `nf4dq-rebase` de llama.cpp con `llama-server` / `llama-completion`. No funciona en llama.cpp upstream, Ollama ni LM Studio. Sin backend Vulkan.
+- Ajuste importante: `llama-server` usa 4 slots de secuencia por defecto y `-c` es por slot, por lo que hay que pasar `-np 1` para no cuadruplicar la cache de contexto.
+- Latencia y throughput: ver tabla de benchmarks (116,5 t/s de decode en A40; 10,28 t/s en M1 con Metal).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tamaño | PPL @512 (wikitext-2) | Licencia | Disponibilidad |
+| Modelo | Parametros | Tamano en disco | PPL @512 (wikitext-2) | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Qwen3.5-9B-NF4DQ | 8.953.803.264 | no disponible | 4,346 GiB | 8,4181 | Apache 2.0 | Requiere CIU o bifurcación nf4dq |
-| Qwen3.5-9B Q4_K_M | 8.953.803.264 | no disponible | 5,280 GiB | 8,2055 | Apache 2.0 | llama.cpp estándar |
-| Qwen3.5-9B Q3_K_M | 8.953.803.264 | no disponible | 4,342 GiB | 9,2978 | Apache 2.0 | llama.cpp estándar |
+| Qwen3.5-9B-NF4DQ | 8.953.803.264 | 4,346 GiB | 8,4181 | no disponible | Apache 2.0 | requiere CIU o fork de llama.cpp |
+| Qwen3.5-9B Q4_K_M | 8.953.803.264 | 5,280 GiB | 8,2055 | no disponible | Apache 2.0 | llama.cpp, Ollama, LM Studio |
+| Qwen3.5-9B Q3_K_M | 8.953.803.264 | 4,342 GiB | 9,2978 | no disponible | Apache 2.0 | llama.cpp, Ollama, LM Studio |
 
-La comparativa se limita a las cuantizaciones del mismo modelo base documentadas por el autor; no se dispone de datos de modelos alternativos de tamaño similar en la información proporcionada.
+La comparacion se limita a las tres builds del mismo modelo base publicadas por el autor, ya que no se aportan datos de modelos alternativos de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Incompatibilidad con herramientas estándar: el archivo no carga en llama.cpp, Ollama ni LM Studio sin la bifurcación o CIU; descargarlo sin ellas deja un archivo de 4,35 GiB que ninguna herramienta abre.
-- Colisión de tipos futura: el tipo 43 es el siguiente hueco libre en upstream; si upstream lo reclama, una compilación estándar leerá estos archivos como ese tipo y decodificará basura en lugar de rechazar la carga. Ante salidas incorrectas, verificar primero qué binario se ejecuta.
-- Plataformas no soportadas: CIU no soporta Intel Mac ni Linux; la vía manual requiere compilar.
-- Backend limitado: no hay soporte Vulkan.
-- Sin decodificación especulativa: el modelo carece de cabeza de predicción multi-token.
-- Pérdida de calidad respecto a Q4_K_M: 2,6 % más de perplejidad a cambio de un 17,7 % menos de tamaño.
-- Sesgos, riesgo de alucinación y limitaciones idiomáticas: no disponible en la información proporcionada.
-- Licencia: Apache 2.0, apta para uso comercial; el autor señala que la cuantización no crea una obra nueva.
-- Builds sin firma de código: el primer arranque de CIU requiere un paso adicional descrito en `FIRST-RUN.txt`.
+- Incompatibilidad de formato: NF4DQ es ggml type 100 y no lo reconoce ningun motor upstream. Sin CIU o el fork `nf4dq-rebase`, el archivo no se abre.
+- Plataformas no soportadas por CIU: Intel Mac y Linux no estan soportados todavia; solo macOS Apple Silicon y Windows 10/11 de 64 bits.
+- Los binarios de CIU no estan firmados digitalmente, lo que exige un paso adicional en el primer arranque (documentado en `FIRST-RUN.txt`).
+- Perplejidad superior a Q4_K_M (8,4181 frente a 8,2055): hay una perdida de calidad medible respecto a la cuantizacion de 4 bits estandar.
+- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
+- Idiomas soportados y limitaciones de contexto: no disponibles.
+- Licencia Apache 2.0, compatible con uso comercial, igual que el modelo base; el autor senala que la cuantizacion no crea una obra nueva.
+- Las cifras de perplejidad no son comparables con las de otros modelos por diferencias de tokenizador.
+- El rendimiento en CPU pura es muy bajo (menos de 1 t/s), no apto para uso interactivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kayceesamuel/Qwen3.5-9B-NF4DQ
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Bifurcación de llama.cpp con soporte NF4DQ: https://github.com/runciu/llama.cpp/tree/nf4dq
-- Binarios precompilados de llama-server: https://github.com/runciu/llama.cpp/releases
-- Documento de diseño de NF4DQ: https://github.com/runciu/llama.cpp/blob/nf4dq/docs/nf4dq-design.md
-- Aplicación CIU (macOS Apple Silicon): https://github.com/runciu/ciu/releases/latest/download/ciu-macos-arm64.zip
-- Aplicación CIU (Windows x64): https://github.com/runciu/ciu/releases/latest/download/ciu-windows-x64.zip
-- Issues de CIU: https://github.com/runciu/ciu/issues
+- Fork de llama.cpp (rama `nf4dq-rebase`): https://github.com/runciu/llama.cpp
+- Documento de diseno de NF4DQ: https://github.com/runciu/llama.cpp/blob/nf4dq-rebase/docs/nf4dq-design.md
+- App CIU (repositorio e issues): https://github.com/runciu/ciu
+- Descarga CIU macOS Apple Silicon: https://github.com/runciu/ciu/releases/latest/download/ciu-macos-arm64.zip
+- Descarga CIU Windows x64: https://github.com/runciu/ciu/releases/latest/download/ciu-windows-x64.zip
 - Contacto del autor: hello@runciu.com

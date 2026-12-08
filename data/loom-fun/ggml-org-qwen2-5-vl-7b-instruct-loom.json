@@ -47,29 +47,29 @@
   "benchmarks": [],
   "sources": [
     {
+      "title": "Log in to Loom | Loom",
+      "url": "https://www.loom.com/login",
+      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
+    },
+    {
       "title": "Free screen recorder for Mac and PC | Loom",
       "url": "https://www.loom.com/",
       "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
     },
     {
-      "title": "ggml-org/Qwen2.5-VL-7B-Instruct-GGUF · Hugging Face",
-      "url": "https://huggingface.co/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Log into Loom | Loom",
-      "url": "https://www.loom.com/login",
-      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
-    },
-    {
-      "title": "Qwen/Qwen2.5-VL-7B-Instruct · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "title": "Moins mais mieux · Loom",
+      "url": "https://www.loom.fr/",
+      "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
     },
     {
       "title": "Vêtements Homme · Loom",
       "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
       "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
+    },
+    {
+      "title": "Loom | Video Messaging for Work | Atlassian",
+      "url": "https://www.atlassian.com/software/loom",
+      "snippet": "Loom video messaging helps you communicate complex work with a simple visual recording experience."
     }
   ]
 }

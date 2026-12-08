@@ -2,51 +2,49 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Bolt-E2B es un modelo de lenguaje desarrollado por NVIDIA, distribuido originalmente en precision BF16 y cuantizado a formato GGUF por el usuario mradermacher. El identificador "E2B" sugiere una variante de la familia Nemotron orientada a eficiencia, con aproximadamente 4.650 millones de parametros totales segun los pesos en safetensors del modelo base. El modelo esta disenado para conversacion multi-turno y cubre 33 idiomas, incluido el castellano.
+NVIDIA-Nemotron-3.5-Bolt-E2B es un modelo de lenguaje desarrollado por NVIDIA, publicado originalmente en formato BF16 bajo el identificador `nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16`. Esta ficha describe la version cuantizada a GGUF realizada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El modelo cuenta con aproximadamente 4.647 millones de parametros totales (4,6 B) y esta disenado para tareas conversacionales y de generacion de texto multilingue.
 
-Esta ficha documenta la version GGUF, que incluye cuantizaciones estaticas desde Q2_K hasta Q8_0 y F16, ademas de ficheros mmproj (multi-modal supplement) que apuntan a capacidades de vision. La licencia es OpenMDW 1.1, una licencia abierta especifica para modelos de IA. El modelo se publico en diciembre de 2026 y esta pensado para despliegue local en entornos con recursos limitados gracias a su tamano contenido.
+La nomenclatura "E2B" sugiere una variante de eficiencia dentro de la familia Nemotron 3.5, orientada a un equilibrio entre capacidad y coste computacional. El modelo se entrena sobre los datasets propios de NVIDIA (`nemotron-pre-training-datasets` y `nemotron-post-training-datasets`) y declara soporte para 33 idiomas, incluido el castellano. La disponibilidad de cuantizaciones estaticas en formato GGUF (desde Q2_K hasta f16) lo hace accesible para despliegues en GPU de consumo y en CPU.
 
-La relevancia de esta version radica en que permite ejecutar un modelo de la familia Nemotron en hardware de consumo mediante llama.cpp u otros motores compatibles con GGUF, manteniendo el soporte multilingue amplio y las capacidades conversacionales del modelo original. Al tratarse de una cuantizacion de un modelo de NVIDIA, conviene verificar la model card del modelo base para detalles completos de entrenamiento y evaluacion.
+La relevancia actual de esta ficha radica en que permite evaluar rapidamente la viabilidad de desplegar un modelo de la familia Nemotron en entornos con recursos limitados, con licencia OpenMDW-1.1 y un ecosistema de cuantizaciones ya preparado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalle especifico no disponible en la informacion proporcionada) |
-| Parametros totales | 4.647.450.147 (~4,65 B) |
+| Arquitectura | no disponible (transformer, segun la familia Nemotron; no confirmado en la informacion) |
+| Parametros totales | 4.647.450.147 (aprox. 4,6 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; mmproj en Q8_0 y f16 |
-| Idiomas soportados | 33 idiomas: en, ar, bg, cs, da, de, el, es, et, fi, fr, hi, hr, hu, id, it, ja, ko, lt, lv, nl, no, pl, pt, ro, ru, sk, sl, sv, th, tr, uk, vi, zh |
-| Licencia | openmdw-1.1 (OpenMDW 1.1) |
-| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en BF16 safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
+| Idiomas soportados | en, ar, bg, cs, da, de, el, es, et, fi, fr, hi, hr, hu, id, it, ja, ko, lt, lv, nl, no, pl, pt, ro, ru, sk, sl, sv, th, tr, uk, vi, zh (33 idiomas) |
+| Licencia | openmdw-1.1 (Open Model Development Workgroup) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en BF16/safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base mas alla de que se distribuye mediante la libreria transformers y que la familia se denomina Nemotron-3.5. Los parametros totales ascienden a 4.647.450.147 segun los pesos en safetensors del modelo base. No se especifica si emplea atencion lineal, mezcla de expertos (MoE) u otras innovaciones, ni el numero de tokens de entrenamiento.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su pertenencia a la familia Nemotron 3.5 de NVIDIA. El dato de parametros totales (4.647.450.147) proviene de los safetensors del modelo original, lo que confirma un tamano de aproximadamente 4,6 B. No se especifica si emplea atencion estandar, atencion lineal, arquitectura MoE o hibrida, ni el numero de capas, dimensiones ocultas o cabezas de atencion.
 
-Los datasets referenciados en las etiquetas son nvidia/nemotron-post-training-datasets y nvidia/nemotron-pre-training-datasets, lo que indica que el modelo paso por fases de preentrenamiento y postentrenamiento (probablemente con RLHF o DPO, aunque el detalle no se confirma). La presencia de ficheros mmproj en la cuantizacion sugiere que el modelo base incorpora un componente multimodal (vision). No se dispone de informacion sobre la composicion exacta del dataset ni sobre tecnicas de decodificacion especulativa.
+En cuanto al entrenamiento, la model card referencia los datasets `nvidia/nemotron-pre-training-datasets` y `nvidia/nemotron-post-training-datasets`, lo que indica un pipeline de preentrenamiento seguido de postentrenamiento (posiblemente con RLHF/DPO, aunque no se confirma). No se dispone del numero de tokens de entrenamiento, la composicion del dataset ni detalles sobre innovaciones tecnicas como decodificacion especulativa. La presencia de ficheros `mmproj` en la publicacion GGUF sugiere capacidades multimodales (vision), aunque no se detalla su alcance.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline etiquetado como conversational).
-- Soporte multilingue en 33 idiomas, incluidos castellano, aleman, frances, portugues, chino, japones, arabe y hindi, entre otros.
-- Capacidades multimodales: la presencia de ficheros mmproj (multi-modal supplement) indica soporte de vision en el modelo base, aunque el detalle de las tareas visuales no esta disponible.
-- Integracion con transformers y con el ecosistema GGUF (llama.cpp y derivados).
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no confirmadas en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno, segun los tags `conversational` del repositorio.
+- Soporte multilingue para 33 idiomas, incluidos castellano, ingles, aleman, frances, portugues, chino, japones, arabe y hindi.
+- Capacidad multimodal probable (vision) por la presencia de ficheros `mmproj` en el repositorio GGUF; el alcance exacto no esta confirmado.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags), lo que facilita su integracion en APIs.
+- No se documenta explicitamente soporte de tool calling, function calling ni razonamiento multi-paso en la informacion disponible.
+- No se documenta modo de razonamiento (thinking mode) ni capacidades de audio.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede gestionar dialogos multi-turno en castellano y otros 32 idiomas, desplegado en estaciones de trabajo con GPU de consumo mediante las cuantizaciones Q4_K_M o Q5_K_M, que reducen el uso de memoria manteniendo calidad aceptable.
-- Traduccion y atencion al cliente multilingue: con soporte para 33 idiomas, es adecuado para sistemas de soporte que atiendan usuarios en varias lenguas desde un unico modelo desplegado en local, evitando dependencias de API externas.
-- Procesamiento de documentos con imagenes: los ficheros mmproj permiten combinar el modelo con un proyector multimodal para tareas de descripcion de imagenes o extraccion de informacion de capturas y documentos escaneados, aunque conviene validar la calidad real del componente visual.
-- Prototipado e investigacion: al ser un modelo de ~4,65 B parametros con cuantizaciones desde Q2_K, permite experimentar en portatiles y equipos sin GPU dedicada, facilitando pruebas de prompts y evaluaciones rapidas.
-- Generacion de texto en entornos con restricciones de privacidad: el despliegue local con llama.cpp u Ollama mantiene los datos dentro de la infraestructura del usuario, adecuado para sectores con requisitos de confidencialidad.
-- Educacion y tutoria automatizada: el modelo puede mantener conversaciones explicativas en varios idiomas con un coste de inferencia bajo, apropiado para plataformas educativas que necesiten desplegar muchos nodos de inferencia.
-- Generacion de codigo y tareas tecnicas: aunque no se confirma un entrenamiento especifico en codigo, un modelo de este tamano puede asistir en tareas basicas de programacion; conviene validar su rendimiento antes de usarlo en produccion.
+- Atencion al cliente multilingue: el modelo puede gestionar conversaciones en castellano y otros 32 idiomas, adecuado para entornos de soporte con usuarios internacionales, aunque la longitud de contexto no esta confirmada.
+- Generacion de contenido editorial: redaccion y resumen de textos en varios idiomas, aprovechando su naturaleza conversacional y su tamano reducido para despliegues economicos.
+- Prototipado rapido en local: gracias a las cuantizaciones Q4_K_S y Q4_K_M (3,5 GB), se puede ejecutar en portatiles con GPU de consumo para pruebas de concepto sin infraestructura cloud.
+- Traduccion asistida: el soporte de 33 idiomas permite usarlo como motor de traduccion en pipelines internos, con la cautela de validar calidad por idioma.
+- Procesamiento de documentos con vision (si se confirma la multimodalidad): los ficheros mmproj permiten potencialmente el analisis de imagenes junto con texto, util para extraccion de informacion de capturas o formularios.
+- Despliegue en entornos con recursos limitados: al caber en 3-5 GB de VRAM en cuantizaciones bajas, es viable en GPUs de gama media y en CPU mediante llama.cpp.
+- Chatbot embebido en aplicaciones de escritorio o moviles: el formato GGUF y el tamano reducido facilitan la integracion en aplicaciones locales sin conexion.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +52,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, para ~4,65 B parametros): Q4_K_M ~3 GB, Q5_K_M ~3,5 GB, Q6_K ~4 GB, Q8_0 ~5 GB, F16 ~9,3 GB. Los ficheros mmproj anaden entre 0,7 GB (Q8_0) y 1,1 GB (f16) si se usa el componente multimodal.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para cuantizaciones Q4-Q5; RTX 3060, RTX 4060, RTX 4070 y superiores son suficientes. Para F16 se recomienda 12 GB o mas (RTX 4070 Ti, RTX 4080, RTX 4090, A100, H100).
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas modernas con 8 GB o mas usando cuantizaciones Q4_K_M o Q5_K_M. Tambien puede ejecutarse en CPU con llama.cpp, aunque con mayor latencia.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y otros motores compatibles con GGUF. Para el modelo base en BF16, vLLM o TGI con transformers.
+- VRAM estimada para inferencia: aproximadamente 3,1-3,5 GB en Q2_K/Q4_K, 3,9 GB en Q6_K, 5,1 GB en Q8_0 y 9,4 GB en f16 (tamanos de fichero GGUF; la VRAM real depende del contexto y del backend).
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para cuantizaciones Q4/Q5; 8-12 GB para Q8_0 o f16. Para el modelo base BF16 se requeriria aproximadamente 9-10 GB.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 y superiores con cuantizaciones Q4_K_M o Q5_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el modelo base es compatible con transformers. No se confirma soporte de vLLM o TGI para la version GGUF.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| NVIDIA-Nemotron-3.5-Bolt-E2B (esta ficha) | ~4,65 B | no disponible | openmdw-1.1 | GGUF / BF16 | 33 idiomas, multimodal (mmproj) |
-| Qwen2.5-3B | ~3,1 B | 32k (tipico) | Apache 2.0 | safetensors / GGUF | Referencia de tamano similar; datos de contexto segun model card publica |
-| Llama-3.2-3B | ~3,2 B | 128k | Llama 3.2 Community | safetensors / GGUF | Multilingue limitado oficialmente |
-| Phi-3.5-mini | ~3,8 B | 128k | MIT | safetensors / GGUF | Enfocado en razonamiento y codigo |
+No se dispone de datos de benchmarks ni de especificaciones completas (contexto, arquitectura) que permitan una comparativa rigurosa con alternativas de la misma categoria. La siguiente tabla recoge solo los datos confirmados de este modelo; las celdas de alternativas se marcan como no disponibles al no contar con informacion verificada en esta ficha.
 
-Nota: los datos de los modelos comparables provienen de conocimiento general y deben verificarse en sus model cards oficiales; no se dispone de benchmarks del modelo Nemotron para una comparacion cuantitativa directa.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| NVIDIA-Nemotron-3.5-Bolt-E2B (esta ficha) | 4,6 B | no disponible | openmdw-1.1 | GGUF, BF16 |
+| Alternativa de ~4-5 B (generica) | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks en la informacion disponible; el rendimiento real en tareas concretas debe evaluarse empiricamente antes de usarlo en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano; conviene aplicar verificacion y filtros en aplicaciones criticas.
-- La licencia OpenMDW 1.1 debe revisarse con detalle antes de uso comercial; no es una licencia permisiva estandar como Apache 2.0 o MIT y puede incluir condiciones especificas.
-- Esta ficha documenta una cuantizacion de terceros (mradermacher); la calidad puede diferir del modelo base BF16. Para maxima fidelidad, usar el modelo original de NVIDIA.
-- El soporte multimodal depende de los ficheros mmproj y de que el motor de inferencia los soporte correctamente; no se detalla la calidad del componente visual.
-- No se confirma soporte de tool calling ni de razonamiento multi-paso; verificar en la model card del modelo base.
-- La longitud de contexto no esta disponible; asumir un contexto limitado hasta confirmarlo.
-- El modelo se publico en diciembre de 2026 y cuenta con 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es practicamente inexistente.
-- Los sesgos conocidos no estan documentados en la informacion proporcionada.
+- No se documentan sesgos conocidos, pero al ser un modelo entrenado sobre datasets de NVIDIA sin detalle publico, el riesgo de sesgos idiomaticos y culturales es plausible y debe evaluarse por caso de uso.
+- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de factualidad.
+- La longitud de contexto no esta confirmada, lo que limita la planificacion de aplicaciones con documentos largos.
+- La calidad por idioma puede variar; el soporte declarado de 33 idiomas no garantiza un rendimiento homogeneo, especialmente en idiomas de bajos recursos.
+- Licencia OpenMDW-1.1: es una licencia de tipo "other"; antes de uso comercial es imprescindible revisar sus terminos en el enlace oficial, ya que puede imponer condiciones adicionales.
+- Esta ficha corresponde a una cuantizacion de terceros (mradermacher); la calidad puede diferir del modelo original en BF16, especialmente en cuantizaciones Q2_K y Q3.
+- No se confirma soporte de tool calling ni de agentes, por lo que no debe asumirse en produccion sin validacion previa.
+- El repositorio tiene 0 likes y 2217 descargas en el momento de la consulta; es una publicacion reciente (diciembre de 2026) sin validacion comunitaria extensa.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16-GGUF
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#NVIDIA-Nemotron-3.5-Bolt-E2B-BF16-GGUF
-- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16-i1-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#NVIDIA-Nemotron-3.5-Bolt-E2B-BF16-GGUF
+- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests

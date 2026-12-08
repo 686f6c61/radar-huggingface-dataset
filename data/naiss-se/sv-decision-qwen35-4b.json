@@ -5,7 +5,7 @@
   "author": "naiss-se",
   "url": "https://huggingface.co/naiss-se/sv-decision-qwen35-4b",
   "created_at": "2026-12-06T12:47:31.000Z",
-  "updated_at": "2026-12-06T22:56:55.000Z",
+  "updated_at": "2026-12-07T12:08:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

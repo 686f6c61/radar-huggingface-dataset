@@ -2,100 +2,110 @@
 
 ## Resumen
 
-Amjad-Hamidi/whisper-tiny-5accents-Amjad es un checkpoint de reconocimiento automático del habla (ASR) publicado en Hugging Face, construido sobre openai/whisper-tiny y etiquetado con el pipeline automatic-speech-recognition. El nombre sugiere un ajuste fino para cinco acentos, pero la model card es una plantilla automática sin datos de entrenamiento, evaluación, idiomas ni licencia. El repositorio contiene 37.760.640 parámetros en safetensors y ocupa 0,3 GB, lo que lo sitúa en la gama ultraligera de Whisper, con ventana de audio de 30 s según la arquitectura del modelo base.
+Whisper-tiny-5accents-Amjad es un modelo de reconocimiento automatico del habla (ASR) obtenido mediante ajuste fino de `openai/whisper-tiny` sobre un corpus unificado de ingles con cinco acentos distintos. Lo desarrolla Amjad Hamidi en el marco de la asignatura EE5C04 (Foreign Accent English ASR) del Trinity College Dublin, y su proposito es mitigar el desajuste acustico y los fallos de deteccion automatica de idioma que los sistemas ASR preentrenados muestran ante habla con acento marcado.
 
-Su relevancia potencial está en desplegar transcripción de voz en CPU, dispositivos edge o GPUs de consumo con un coste computacional muy bajo. Sin embargo, al no haber benchmarks ni documentación, no se puede afirmar que mejore la robustez acentual frente al modelo base ni que sea apto para producción. Es un artefacto útil para experimentación y para evaluar la hipótesis de los cinco acentos, no una versión validada.
+El modelo emplea la arquitectura original de Whisper: un transformer encoder-decoder de tipo seq2seq con 37,7 millones de parametros, disenado para transcribir audio de 16 kHz en fragmentos de 30 segundos. El ajuste fino se realizo durante 2.000 pasos sobre 9.806 muestras de entrenamiento y 2.484 de test, cubriendo acentos nativos (canadiense, indio) y no nativos (espanol, portugues, ruso) del ingles.
 
-## Especificaciones técnicas
+Su relevancia practica radica en la mejora medida del WER: el modelo base pasa de errores superiores al 40 % en la mayoria de acentos (y del 126 % en el caso hispanohablante) a valores entre el 9,91 % y el 17,13 % tras el ajuste. Es, por tanto, una pieza util para prototipos de transcripcion de bajo coste en entornos con diversidad acentual, aunque su tamano reducido limita la calidad frente a variantes mayores de la familia Whisper.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder de Whisper para ASR |
-| Parámetros totales | 37.760.640 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la model card; la arquitectura Whisper usa ventanas de audio de 30 s |
-| Tipos de cuantización | No disponible; solo se declaran pesos safetensors |
-| Idiomas soportados | No disponible; no se puede asumir multilingüismo |
-| Licencia | No disponible |
-| Formato de pesos | safetensors |
-| Pipeline | automatic-speech-recognition |
-| Tamaño del repositorio | 0,3 GB |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer seq2seq encoder-decoder (Whisper) |
+| Parametros totales | 37.760.640 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | Ventana de audio de 30 segundos por fragmento (arquitectura Whisper); longitud de texto de salida no disponible |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | Ingles (con acentos canadiense, indio, espanol, portugues y ruso) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-Whisper es un transformer encoder-decoder con entrada de espectrograma log-Mel y dos capas convolucionales. El modelo base whisper-tiny tiene 37,8 M de parámetros y se entrenó con 680.000 horas de audio débilmente supervisado, según el paper de Radford et al. (2022) referenciado en las etiquetas del repositorio. Este checkpoint parece un ajuste fino de openai/whisper-tiny, probablemente sobre cinco acentos según el identificador, pero la model card no documenta el conjunto de datos, el número de horas, los hiperparámetros ni si se congelaron capas.
+El modelo conserva la arquitectura de `openai/whisper-tiny`: un encoder que procesa espectrogramas mel de 80 canales sobre ventanas de 30 segundos y un decoder autorregresivo que genera tokens de transcripcion, con atencion cruzada entre ambos bloques. No se introducen modificaciones estructurales; el trabajo es exclusivamente de ajuste fino supervisado sobre el checkpoint preentrenado.
 
-No hay información sobre RLHF, DPO ni técnicas de alineación; en ASR no es el mecanismo habitual. Tampoco se especifica si el ajuste se hizo con audio multilingüe, inglés o español, ni si se aplicaron aumentos de datos para robustez acentual. La única evidencia de la especialización es el nombre del repositorio.
+El entrenamiento se realizo durante 2.000 pasos con learning rate 1e-5, batch size 2 por dispositivo, acumulacion de gradiente de 1 paso, 500 pasos de warmup, optimizador AdamW y FP16 con gradient checkpointing. El dataset combina cinco subconjuntos de `naharte`: `canadian_english`, `indian_english`, `spanish_english`, `portuguese_english` y `russian_english`, sumando 9.806 muestras de entrenamiento y 2.484 de test. No se documenta el numero total de tokens de audio ni el uso de RLHF o DPO; se trata de aprendizaje supervisado clasico con etiquetas de transcripcion.
 
 ## Capacidades
 
-- Transcripción de voz a texto mediante el pipeline automatic-speech-recognition; el modelo base Whisper acepta audio mono a 16 kHz y ventanas de 30 s.
-- Posible especialización en cinco acentos: el identificador lo sugiere, pero no se especifica qué acentos ni en qué idioma.
-- El modelo base Whisper permite detección de idioma y traducción al inglés; este checkpoint no declara esas capacidades y el pipeline es solo ASR.
-- Salida de texto con puntuación y mayúsculas: habitual en Whisper, no verificado en este checkpoint.
-- No hay soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio más allá de ASR ni modo thinking.
-- Multilingüismo no confirmado; no se debe asumir que transcribe correctamente idiomas distintos de los usados en el ajuste.
-- No es un modelo de lenguaje generativo: no mantiene conversaciones ni genera texto libre.
+- Transcripcion de voz a texto en ingles para habla con acento nativo y no nativo.
+- Reconocimiento robusto en acentos que el modelo base fallaba gravemente (especialmente ingles con acento espanol).
+- Generacion de transcripciones en formato texto plano mediante el pipeline `automatic-speech-recognition` de transformers.
+- Procesamiento de audio en fragmentos de hasta 30 segundos por inferencia.
+- Capacidad multilingue limitada: el ajuste se ha realizado solo sobre ingles acentuado; el resto de idiomas del modelo base no se ha validado.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio de entrada mas alla del ASR ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción de notas de voz y reuniones en español con acentos diversos: se puede ejecutar con transformers en CPU y segmentar el audio en ventanas de 30 s; es adecuado por su tamaño de 37,8 M de parámetros, aunque la especialización acentual no está validada.
-- Subtitulado de vídeos cortos en local: el modelo puede generar texto por segmentos y unirlos con marcas de tiempo; su bajo coste permite procesar lotes en un portátil sin GPU.
-- Accesibilidad y dictado por voz: integrado en una aplicación de escritorio, transcribe comandos o texto dictado en tiempo casi real; la ventana de 30 s obliga a cortar el audio con detección de actividad de voz.
-- Preprocesamiento de audio para pipelines de NLP: convertir llamadas o entrevistas a texto antes de aplicar análisis de sentimiento, resumen o búsqueda; requiere revisar errores en nombres propios y cifras.
-- Investigación sobre sesgo acentual: comparar la tasa de error de palabras por acento con un conjunto etiquetado y frente a openai/whisper-tiny; el checkpoint es útil como hipótesis, no como resultado.
-- Atención al cliente en centros de llamadas: transcribir conversaciones para auditoría y análisis de calidad; antes hay que aclarar la licencia y validar el rendimiento en los acentos objetivo.
-- Despliegue en dispositivos edge: convertir los pesos a ONNX o whisper.cpp para ejecutarlos en una CPU ARM o NPU; Qualcomm AI Hub ya ofrece whisper-tiny optimizado, aunque no este checkpoint.
-- Generación de pseudo-etiquetas para datasets de voz: transcribir audios no etiquetados y filtrar por confianza; conviene aplicar detección de alucinaciones y revisión humana.
+- Transcripcion de reuniones y entrevistas con participantes de distintos origenes: el ajuste reduce el WER en acentos no nativos del 126 % al 11,59 % en el caso hispanohablante, lo que permite usar el modelo en entornos laborales multiculturales donde el modelo base resultaba inutilizable.
+- Subtitulado automatico de contenido audiovisual con hablantes de ingles indio o canadiense: el WER baja a 9,91 % y 17,13 % respectivamente, suficiente para generar subtitulos revisables en produccion de bajo coste.
+- Prototipado rapido de asistentes de voz en dispositivos con recursos limitados: con 37,7 millones de parametros y pesos en safetensors de aproximadamente 0,6 GB, cabe en GPUs de consumo y en CPU para inferencia por lotes.
+- Evaluacion academica de tecnicas de adaptacion de dominio en ASR: sirve como referencia reproducible de ajuste fino sobre corpus acentuados con hiperparametros documentados.
+- Preprocesado de corpus de audio para entrenamiento de modelos mayores: transcripcion automatica de grabaciones con acentos diversos para generar pseudoetiquetas.
+- Sistemas de atencion al cliente con hablantes no nativos: transcripcion de llamadas de soporte donde el acento del usuario degradaba el reconocimiento del modelo original.
+- Investigacion sobre sesgo acentual en ASR: comparacion directa entre el modelo base y el ajustado con las mismas particiones de test.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| WER en los cinco acentos | No disponible | La model card no incluye evaluación. |
-| Comparación con openai/whisper-tiny | No disponible | No hay datos publicados. |
-| MMLU, HumanEval, GSM8K | No aplica | Es un modelo ASR, no un LLM generativo. |
+| Acento | Grupo | WER base (preentrenado) | WER ajustado (2.000 pasos) |
+|---|---|---|---|
+| Ingles canadiense | Nativo | 41,04 % | 17,13 % |
+| Ingles indio | Nativo | 41,82 % | 9,91 % |
+| Ingles espanol | No nativo | 126,27 % | 11,59 % |
+| Ingles portugues | No nativo | 38,81 % | 11,97 % |
+| Ingles ruso | No nativo | 41,29 % | 10,42 % |
+| Agregado AESRC | — | no disponible | 11,90 % |
+
+Evolucion del entrenamiento:
+
+| Paso | Training loss | Validation loss | WER |
+|---|---|---|---|
+| 1.000 | 0,3542 | 0,2788 | 13,31 % |
+| 2.000 | 0,3213 | 0,2493 | 11,90 % |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K y similares no aplican a un modelo ASR) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 151 MB en FP32, 76 MB en FP16 y 38 MB en INT8 solo para los pesos; con overhead de runtime, menos de 1 GB.
-- GPU recomendadas: no requiere GPU dedicada; una GTX 1650, RTX 3060 o RTX 4090 es más que suficiente. A100 o H100 son innecesarias.
-- Cabe en cualquier GPU de consumo y en CPU; para Raspberry Pi u otros dispositivos edge haría falta convertir el checkpoint a ONNX o whisper.cpp, algo no confirmado en el repositorio.
-- Opciones de despliegue: pipeline de transformers, Hugging Face Inference Endpoints —el repositorio tiene la etiqueta endpoints_compatible—, ONNX Runtime o whisper.cpp tras conversión. vLLM y TGI no son las vías habituales para Whisper y no están confirmadas.
-- Latencia y throughput: no disponibles. No se han publicado mediciones para este checkpoint.
+- VRAM estimada para inferencia en FP16: en torno a 100-150 MB para los pesos (37,7 M de parametros), mas overhead de activaciones y del procesador de audio; el repo completo ocupa 0,6 GB.
+- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para inferencia por lotes de baja latencia.
+- GPU recomendadas para produccion: T4, L4 o A10 para throughput moderado; A100/H100 solo si se agrupan muchas peticiones concurrentes.
+- Opciones de despliegue: transformers con `WhisperForConditionalGeneration`, pipeline `automatic-speech-recognition`, y potencialmente llama.cpp u Ollama si se generan pesos GGUF (no se proporcionan en el repo); vLLM no soporta ASR de Whisper de forma nativa.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera inferencia en decenas de milisegundos por fragmento de 30 segundos en GPU moderna, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Rendimiento |
+| Modelo | Parametros | Contexto de audio | WER (ingles acentuado) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint | 37.760.640 | 30 s de audio | No disponible | No disponible | No disponible |
-| openai/whisper-tiny | 37,8 M | 30 s de audio | Multilingüe | MIT | No disponible en la información proporcionada |
-| openai/whisper-base | 74 M | 30 s de audio | Multilingüe | MIT | No disponible en la información proporcionada |
-| hamna11/whisper-tiny-en-asian-accent | 37,76 M | 30 s de audio | Inglés, por el nombre | No disponible | WER 16,4164 en su conjunto de evaluación |
+| Amjad-Hamidi/whisper-tiny-5accents-Amjad | 37,7 M | 30 s | 11,90 % (AESRC, declarado) | Apache 2.0 | Hugging Face |
+| openai/whisper-tiny | 37,7 M | 30 s | 38,81-126,27 % segun acento (linea base del autor) | Apache 2.0 | Hugging Face |
+| openai/whisper-base | 74 M | 30 s | no disponible en la informacion | Apache 2.0 | Hugging Face |
+| openai/whisper-small | 244 M | 30 s | no disponible en la informacion | Apache 2.0 | Hugging Face |
+
+La comparacion con `whisper-base` y `whisper-small` no puede cuantificarse con los datos disponibles; en terminos de arquitectura y licencia son alternativas directas, pero no hay mediciones de WER sobre AESRC publicadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla automática: no hay información sobre desarrollador, datos, licencia, idiomas ni evaluación.
-- La licencia no está declarada; no se puede asumir uso comercial sin aclararlo con el autor.
-- El nombre sugiere cinco acentos, pero no se especifica cuáles ni en qué idioma; no hay evidencia de que la especialización funcione.
-- No hay benchmarks ni comparación con openai/whisper-tiny; no se puede afirmar mejora de precisión.
-- Modelo tiny: mayor tasa de error que whisper-small, whisper-medium o whisper-large en audio ruidoso, con solapamiento de hablantes o con acentos no vistos.
-- Riesgo de alucinación de Whisper: puede inventar frases en silencios, ruido o música.
-- Ventana de 30 s: necesita segmentación; los cortes pueden perder contexto y generar errores en los límites.
-- Idiomas no declarados: no asumir multilingüismo ni traducción.
-- Sesgos posibles por acento, género, edad y calidad del micrófono; no están documentados.
-- 0 descargas y 0 likes: no hay validación comunitaria.
-- No apto para transcripción legal, médica o financiera sin revisión humana.
+- Modelo de estudiante desarrollado para una asignatura; no ha pasado por un proceso de validacion industrial ni de red teaming.
+- Los WER declarados no estan verificados de forma independiente (`verified: false` en el model-index).
+- El ajuste cubre solo cinco acentos concretos del ingles; el rendimiento en otros acentos o en habla espontanea no esta documentado y puede degradarse.
+- El modelo base `whisper-tiny` tiene una tasa de alucinacion conocida en audio con ruido o silencios largos; el ajuste fino no corrige este comportamiento.
+- Riesgo de sesgo acentual residual: los acentos nativos (canadiense, indio) presentan WER mas alto que algunos no nativos, lo que sugiere un ajuste desigual entre subconjuntos.
+- No se documentan limitaciones de contexto mas alla de la ventana de 30 segundos propia de Whisper; audios mas largos requieren segmentacion manual.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar el modelo con datos propios antes de desplegarlo en produccion.
+- El corpus de entrenamiento (9.806 muestras) es pequeno, lo que aumenta el riesgo de sobreajuste a las condiciones acusticas de `naharte`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Amjad-Hamidi/whisper-tiny-5accents-Amjad
-- Modelo base openai/whisper-tiny: https://huggingface.co/openai/whisper-tiny
-- Paper de Whisper: https://arxiv.org/abs/1910.09700
-- Paquete openai-whisper: https://pypi.org/project/openai-whisper/
-- Qualcomm AI Hub, whisper-tiny para edge: https://aihub.qualcomm.com/mobile/models/whisper_tiny
-- Modelo comparable con acento asiático: https://huggingface.co/hamna11/whisper-tiny-en-asian-accent
-- Repositorio oficial de OpenAI Whisper: https://github.com/openai/whisper
+- Hugging Face: https://huggingface.co/Amjad-Hamidi/whisper-tiny-5accents-Amjad
+- Modelo base: https://huggingface.co/openai/whisper-tiny
+- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
+- Repositorio de transformers: https://github.com/huggingface/transformers
+- Dataset canadiense: https://huggingface.co/datasets/naharte/canadian_english
+- Dataset indio: https://huggingface.co/datasets/naharte/indian_english
+- Dataset espanol: https://huggingface.co/datasets/naharte/spanish_english
+- Dataset portugues: https://huggingface.co/datasets/naharte/portuguese_english
+- Dataset ruso: https://huggingface.co/datasets/naharte/russian_english

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "PreTrainBench/minimax-m4-seed2",
+  "slug": "pretrainbench-minimax-m4-seed2",
+  "author": "PreTrainBench",
+  "url": "https://huggingface.co/PreTrainBench/minimax-m4-seed2",
+  "created_at": "2026-12-08T12:02:21.000Z",
+  "updated_at": "2026-12-08T12:03:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "mylm",
+    "text-generation",
+    "from-scratch",
+    "custom_code",
+    "en",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1269897216,
+  "parameters_human": "1.27B",
+  "storage_bytes": 2539815128,
+  "storage_human": "2.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

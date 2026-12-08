@@ -2,87 +2,106 @@
 
 ## Resumen
 
-Lyric-voice-v1-hi es un modelo de síntesis de voz (text-to-speech) especializado en hindi, desarrollado por 10X-Technologies como un ajuste fino (finetune) del modelo base kyutai/pocket-tts. Con 336 millones de parámetros, está diseñado para inferencia en dispositivo (on-device), lo que lo posiciona como una opción orientada a despliegues ligeros donde el tamaño y la latencia importan más que la expresividad máxima. Su propósito es convertir texto en hindi en audio inteligible con un coste computacional reducido.
+Lyric Voice — Hindi es un modelo de síntesis de voz (text-to-speech) monolingüe en hindi, desarrollado por 10X Technologies y publicado en Hugging Face. Convierte texto en Devanagari en audio de 24 kHz con una única voz predefinida llamada "Ahana". El modelo está pensado explícitamente para inferencia en dispositivo (on-device), es decir, ejecución en CPU sin necesidad de GPU, lo que lo hace adecuado para aplicaciones móviles y entornos con recursos limitados.
 
-El modelo se distribuye en formato safetensors dentro de un repositorio de 1,3 GB y está etiquetado con el pipeline `text-to-speech`. La arquitectura subyacente proviene de pocket-tts, un modelo de voz compacto de Kyutai pensado para ejecución local; este ajuste añade la capacidad específica de síntesis en hindi, un idioma con relativamente pocos modelos TTS abiertos de calidad y tamaño contenido.
+Técnicamente se apoya en la arquitectura Kyutai Pocket TTS: un transformer causal que genera el habla fotograma a fotograma (frames de 80 ms), con una cabeza de muestreo por flujo (flow sampling head) y el códec de audio Mimi. El modelo total suma 336,1 millones de parámetros, de los cuales 316,0 M corresponden a la parte entrenada y 20,1 M al códec Mimi. El backbone tiene 24 capas, anchura 1024 y 16 cabezas de atención (302,1 M de parámetros), más una cabeza de flujo de 9,8 M y un embedding de texto de 4,1 M.
 
-Su relevancia actual radica en dos factores: por un lado, la escasez de modelos TTS abiertos centrados en hindi con un tamaño manejable para dispositivos de gama baja o entornos embebidos; por otro, su licencia comunitaria y el acceso restringido (gated) en Hugging Face, que condicionan su uso comercial y requieren aceptar términos antes de la descarga. No se han publicado datos de benchmarks ni métricas de calidad en la información disponible.
+Es relevante ahora porque cubre un hueco poco atendido: TTS de calidad para hindi que funciona sin GPU y con un peso de repositorio de solo 1,3 GB. El autor indica que fue entrenado con más de 5.000 horas de audio de habla en los idiomas de la familia Lyric Voice, y que existe una variante más pequeña (Lyric Lite, 418 MB) con mayor velocidad. La licencia es la Lyric Community License, que conviene revisar antes de cualquier uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de kyutai/pocket-tts) |
-| Parametros totales | 336.068.290 |
-| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
+| Arquitectura | Kyutai Pocket TTS: transformer causal con generación por frames de 80 ms, flow sampling head y códec Mimi |
+| Parámetros totales | 336.068.290 (316,0 M entrenados + 20,1 M del códec Mimi) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | hindi (hi) |
-| Licencia | lyric-community-license (licencia comunitaria, acceso gated) |
+| Tipos de cuantización | no disponible (pesos en safetensors; el modelo corre en CPU sin cuantización declarada) |
+| Idiomas soportados | hindi (monolingüe) |
+| Licencia | Lyric Community License (license_name: lyric-community-license) |
 | Formato de pesos | safetensors |
+| Frecuencia de salida | 24 kHz |
+| Voces | una sola voz, "Ahana" |
+| Modelo base | kyutai/pocket-tts |
+| Desglose de parámetros | Backbone 302,1 M (24 capas, width 1024, 16 cabezas); flow head 9,8 M; text embedding 4,1 M |
+| Tamaño del repositorio | 1,3 GB |
+| Requisitos de ejecución | Python 3.10+ y la librería Pocket TTS (instalada desde GitHub) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de que deriva de kyutai/pocket-tts, un modelo de síntesis de voz compacto. El número de parámetros (336 millones) y el tamaño del repositorio (1,3 GB) son coherentes con un modelo TTS de tamaño pequeño-medio, orientado a inferencia en dispositivo. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
+El modelo sigue la arquitectura Kyutai Pocket TTS, un diseño orientado a la eficiencia en inferencia. Se trata de un transformer causal que genera el audio de forma autorregresiva, un frame de 80 ms cada vez, en lugar de predecir la forma de onda completa de golpe. La salida del transformer se convierte en audio mediante una flow sampling head de 9,8 M de parámetros y el códec neuronal Mimi, que aporta 20,1 M de parámetros y comprime la señal de audio en tokens discretos. El backbone de 24 capas con anchura 1024 y 16 cabezas de atención concentra la mayor parte de la capacidad (302,1 M), y el texto se proyecta con un embedding de 4,1 M de parámetros.
 
-El modelo es un ajuste fino del checkpoint base pocket-tts sobre datos de voz en hindi. No se dispone de información sobre la metodología de ajuste (fine-tuning supervisado, adaptación de hablante, etc.), la duración o calidad del corpus de audio empleado, ni innovaciones técnicas destacables como decodificación especulativa o atención lineal. Cualquier afirmación adicional sobre el entrenamiento sería especulativa.
+Según la model card, el entrenamiento se realizó sobre más de 5.000 horas de datos de habla repartidos entre los idiomas de la familia Lyric Voice, aunque no se detalla la composición exacta del corpus ni el reparto por idioma. No se documenta el uso de RLHF, DPO ni otras etapas de alineación, ni el número de tokens de texto empleados. Tampoco se especifican innovaciones adicionales como decodificación especulativa o atención lineal; la innovación principal declarada es el propio diseño compacto de Pocket TTS, que permite ejecutar el modelo en CPU y en dispositivos de gama baja.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en hindi a partir de texto de entrada.
-- Diseñado para inferencia en dispositivo (on-device), lo que sugiere un perfil de recursos contenido.
-- Generación de audio orientada a aplicaciones de voz ligeras.
-- No se ha documentado soporte de tool calling ni function calling.
-- No se ha documentado soporte de agentes ni razonamiento multi-paso.
-- No se ha documentado capacidad multilingüe más allá del hindi.
-- No se ha documentado clonación de voz, control de emoción ni capacidades multimodales adicionales.
+- Síntesis de voz en hindi a partir de texto en escritura Devanagari, con salida de audio a 24 kHz.
+- Generación de habla natural y clara con una única voz femenina predefinida ("Ahana"), incluida en el repositorio como `voices/ahana.wav`.
+- Manejo de palabras inglesas cuando se escriben en Devanagari (code-switching limitado a la transliteración).
+- Adecuado para frases cortas, conversación cotidiana y narración de formato largo, según los ejemplos de la model card (5 s, 15 s y 45 s).
+- Inferencia en CPU sin GPU, con carga inicial de aproximadamente 1,3 GB de pesos.
+- No soporta clonación de voz: el modelo ignora otras indicaciones de hablante.
+- No soporta números en dígitos ni inglés en alfabeto latino.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente; es un modelo exclusivamente de TTS.
 
 ## Casos de uso
 
-- Lectura de notificaciones y alertas en hindi: el modelo puede convertir mensajes cortos del sistema en audio en dispositivos con recursos limitados, aprovechando su tamaño reducido para ejecutarse localmente sin conexión.
-- Interfaces de voz para aplicaciones móviles en hindi: integración en apps Android o iOS para locutar respuestas de asistentes o formularios, con la ventaja de que la inferencia on-device evita enviar texto a servidores externos.
-- Accesibilidad para personas con discapacidad visual: lectura de contenido textual en hindi (artículos, mensajes, menús) en dispositivos de gama baja, donde modelos TTS más grandes no caben.
-- Dispositivos IoT y asistentes embebidos: altavoces inteligentes o terminales de información en hindi que requieren síntesis local con latencia baja y sin dependencia de la nube.
-- Audiolibros y contenido educativo ligero: generación de locuciones para material didáctico o narraciones cortas en hindi, siempre que la licencia comunitaria lo permita.
-- Prototipado de productos de voz para el mercado hindi: evaluación rápida de la calidad de síntesis antes de invertir en modelos comerciales o en un corpus propio, dado el bajo coste de despliegue del modelo.
+- Lectura de contenidos en hindi para aplicaciones móviles: el modelo corre en CPU y pesa 1,3 GB, por lo que puede integrarse en apps Android o de escritorio para leer noticias, artículos o mensajes sin depender de la nube.
+- Asistentes de voz para usuarios hindi: dado que genera audio a 24 kHz con prosodia de lectura clara, sirve para respuestas habladas de asistentes, siempre que el texto se normalice a Devanagari y los números se escriban como palabras.
+- Accesibilidad para personas con discapacidad visual: conversión de texto en hindi a audio para lectores de pantalla, con la ventaja de que la inferencia local evita enviar contenido a servidores externos.
+- Audiolibros y narración de formato largo: los ejemplos de la model card incluyen un fragmento de 45 s de narración; el modelo puede encadenar fragmentos de texto con pausas naturales, aunque conviene dividir frases largas por comas.
+- Aprendizaje de hindi: generación de pronunciación de referencia para estudiantes, con la limitación de que solo hay una voz y no admite ajuste de estilo.
+- Prototipado de productos de voz sin infraestructura GPU: al ejecutarse en CPU, permite validar flujos de TTS en entornos de desarrollo modestos antes de escalar a modelos mayores.
+- Sistemas de anuncios o avisos automatizados en hindi: lectura de mensajes cortos (recordatorios, alertas) en dispositivos empotrados, donde el coste de una GPU es inviable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card no incluye métricas objetivas como MOS, WER de transcripción inversa ni comparaciones numéricas con otros modelos. Solo menciona que la variante Lyric Lite (418 MB) "iguala o supera la precisión de Lyric Voice en nuestras pruebas" y que corre 3,2 veces más rápido que tiempo real en un smartphone Android de gama baja, sin aportar cifras concretas de Lyric Voice.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 336 millones de parámetros en safetensors, los pesos ocupan aproximadamente 0,65 GB en fp16 y unos 1,3 GB en fp32; la VRAM total dependerá del runtime y de los buffers de audio, pero debería mantenerse por debajo de 2-3 GB en la mayoría de configuraciones.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer moderna (RTX 3060 en adelante) debería ser suficiente, y el modelo está pensado para ejecución en CPU o dispositivos embebidos.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM; también es candidato a ejecución en CPU.
-- Opciones de despliegue: no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI; al ser un modelo TTS, requeriría el runtime compatible con pocket-tts.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no aplica para inferencia en CPU; el modelo está diseñado para ejecutarse sin GPU. En caso de cargarlo en GPU, los 336 M de parámetros en fp32 ocuparían aproximadamente 1,3 GB de VRAM, aunque no se documenta soporte GPU explícito.
+- GPU recomendadas: no disponibles; la model card indica ejecución en CPU.
+- ¿Cabe en GPU de consumo? Sí, por tamaño (1,3 GB de pesos), pero el flujo oficial es CPU.
+- Opciones de despliegue: script `inference.py` incluido en el repositorio, con la librería Pocket TTS instalada desde GitHub; requiere Python 3.10 o superior y `huggingface_hub` para la descarga.
+- Latencia y throughput: no disponibles para Lyric Voice. La model card solo aporta el dato de Lyric Lite (3,2× más rápido que tiempo real en un Android de gama baja).
+- Almacenamiento: 1,3 GB de pesos más dependencias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Idioma | Contexto | Licencia | Ejecución |
 |---|---|---|---|---|---|
-| lyric-voice-v1-hi | 336 M | no disponible | hindi | lyric-community-license (gated) | Hugging Face |
-| kyutai/pocket-tts (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Voice.ai (servicio comercial) | no disponible (API) | no disponible | 32 idiomas | propietaria | servicio en la nube |
-| Alternativas TTS abiertas para hindi | no disponible | no disponible | hindi | variable | no disponible |
+| Lyric Voice — Hindi (este) | 336,1 M | Hindi | no disponible | Lyric Community License | CPU, on-device |
+| Lyric Lite — Hindi (mismo autor) | no disponible (418 MB) | Hindi | no disponible | Lyric Community License | CPU, 3,2× tiempo real en Android de gama baja |
+| Kyutai Pocket TTS (modelo base) | no disponible | Multilingüe (según base) | no disponible | no disponible | CPU |
+| Lyric Voice — Telugu/Tamil/Malayalam/Kannada | misma familia | Otros idiomas del sur de la India | no disponible | Lyric Community License | CPU, on-device |
 
-La comparación cuantitativa con alternativas no es posible con la información disponible; los servicios comerciales como Voice.ai operan como API y no publican parámetros ni pesos.
+No se dispone de datos de benchmarks que permitan comparar rendimiento objetivo con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Licencia comunitaria (lyric-community-license): no es una licencia de código abierto estándar; es imprescindible revisar los términos antes de cualquier uso comercial.
-- Cobertura lingüística limitada al hindi; no se ha documentado soporte de otros idiomas ni de code-switching con inglés.
-- Sin datos publicados de calidad (MOS, WER, inteligibilidad) ni de benchmarks, por lo que el rendimiento real es desconocido.
-- Riesgo de artefactos y errores de pronunciación inherente a los modelos TTS pequeños, especialmente en nombres propios, números y texto mixto.
-- Sin documentación sobre sesgos de voz (género, acento, registro) ni sobre el corpus de entrenamiento.
-- No se han documentado capacidades de clonación de voz ni control emocional, lo que limita aplicaciones expresivas.
-- Al ser un ajuste fino de un modelo base, puede heredar limitaciones del checkpoint original de pocket-tts.
+- Una sola voz: no admite clonación ni cambio de hablante; el modelo ignora otras indicaciones de voz distintas de "Ahana".
+- Números en dígitos no soportados: deben escribirse como palabras.
+- Inglés en alfabeto latino no soportado; solo funciona si se translitera a Devanagari.
+- Frases largas sin comas pueden perder palabras; se recomienda dividir en pausas naturales.
+- Errores ocasionales: primer sonido suave, palabras mal pronunciadas o palabras repetidas en pasajes largos.
+- Las preguntas presentan una tasa de error superior a otros tipos de frase.
+- Prosodia de lectura, no conversacional: puede sonar menos natural en diálogos.
+- Licencia Lyric Community License: es una licencia "other", no estándar; hay que revisar sus términos antes de uso comercial o redistribución.
+- Monolingüe: no cubre otros idiomas ni variantes del hindi más allá de lo entrenado.
+- Sin datos de benchmarks publicados: la evaluación de calidad debe hacerse con pruebas propias.
+- Proyecto de equipo pequeño (dos personas) en versión V1: posible menor madurez y soporte limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/10X-Technologies/lyric-voice-v1-hi
+- Variante compacta Lyric Lite — Hindi: https://huggingface.co/10X-Technologies/lyric-lite-tts-hi
+- Lyric Voice — Telugu: https://huggingface.co/10X-Technologies/lyric-voice-tts-te
+- Lyric Voice — Tamil: https://huggingface.co/10X-Technologies/lyric-voice-tts-ta
+- Lyric Voice — Malayalam: https://huggingface.co/10X-Technologies/lyric-voice-tts-ml
+- Lyric Voice — Kannada: https://huggingface.co/10X-Technologies/lyric-voice-tts-kn
 - Modelo base: https://huggingface.co/kyutai/pocket-tts
-- Voice.ai (referencia comparativa): https://i10x.ai/tools/voiceai
-- Artículo comparativo de generadores de voz: https://visme.co/blog/best-ai-voice-generator/
+- Muestras de audio: https://huggingface.co/datasets/10X-Technologies/lyric-voice-samples
+- Licencia: https://huggingface.co/10X-Technologies/lyric-voice-v1-hi/blob/main/LICENSE

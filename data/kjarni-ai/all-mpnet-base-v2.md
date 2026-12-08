@@ -2,88 +2,96 @@
 
 ## Resumen
 
-`kjarni-ai/all-mpnet-base-v2` es un reempaquetado del modelo de embeddings de frases `sentence-transformers/all-mpnet-base-v2`, publicado por el equipo de Kjarni para su uso dentro de la librería nativa homónima. No introduce ningún cambio en los pesos: los ficheros safetensors, la configuración y el tokenizador son idénticos byte a byte a los del modelo original en la revisión `e8c3b32edf5434bc2275fc9bab85f82640a19130`. La única diferencia es que se eliminan las copias en formato PyTorch, ONNX y OpenVINO, y se sustituye la model card por una específica de Kjarni.
+`kjarni-ai/all-mpnet-base-v2` es un reempaquetado del modelo de embeddings `sentence-transformers/all-mpnet-base-v2`, publicado por el equipo de Kjarni para su uso dentro de su propia librería nativa de inferencia. No introduce ningún cambio en los pesos: los ficheros safetensors, la configuración y el tokenizador son idénticos byte a byte a los del modelo original en la revisión `e8c3b32edf5434bc2275fc9bab85f82640a19130`. La única diferencia es que se han eliminado las copias de pesos en PyTorch, ONNX y OpenVINO, y se ha sustituido la model card por una nueva orientada al ecosistema Kjarni.
 
-El modelo resuelve el problema de generar embeddings de texto para búsqueda semántica y similitud de frases sin necesidad de un entorno Python, PyTorch, ONNX Runtime ni un servidor dedicado. Kjarni ofrece bindings nativos en Rust, Python, C#, C++ (C++23) y Go, de modo que el mismo modelo puede ejecutarse embebido en aplicaciones de escritorio, servicios o pipelines sin dependencias pesadas. Con 109.486.978 parámetros y un tamaño de repositorio de 0,4 GB, es un modelo compacto orientado a despliegue local.
+El modelo resuelve el problema de generar embeddings de frases en inglés para búsqueda semántica y similitud textual, con 109.486.978 parámetros y una salida de 768 dimensiones. Su relevancia actual radica en que permite ejecutar el modelo sin runtime de Python, sin PyTorch y sin servidor, a través de una librería nativa con bindings en Python, Rust, C#, C++ y Go, lo que facilita el despliegue en entornos offline y en aplicaciones de escritorio o embebidas.
 
-Es relevante ahora porque cubre un nicho concreto: equipos que quieren búsqueda semántica offline con una API nativa y sin arrastrar el stack de PyTorch. El modelo mapea texto en inglés a vectores de 768 dimensiones y acepta hasta 384 tokens de entrada. La licencia Apache 2.0 y la ausencia de dependencias de runtime lo hacen atractivo para integraciones en producción.
+Arquitectónicamente es un transformer MPNet de 110 millones de parámetros, afinado por el equipo de sentence-transformers sobre más de mil millones de pares de frases. Lee hasta 384 tokens por entrada y el repositorio ocupa aproximadamente 0,4 GB, con descarga en el primer uso.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MPNet (transformer encoder), fine-tuned para sentence embeddings |
-| Parámetros totales | 109.486.978 |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer MPNet (encoder) |
+| Parametros totales | 109.486.978 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 384 tokens |
-| Tipos de cuantización | no disponible (el repo solo incluye safetensors; no se documentan variantes GGUF/ONNX/OpenVINO en este reempaquetado) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors sin cuantizar) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Dimension de embedding | 768 |
+| Tamano del repositorio | ~0,4 GB |
+| Libreria de inferencia | kjarni |
+| Modelo base | sentence-transformers/all-mpnet-base-v2 |
+| Pipeline | sentence-similarity |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MPNet de 110 millones de parámetros, es decir, un transformer encoder con atención completa y enmascaramiento permutado, entrenado originalmente por el equipo de sentence-transformers. La model card de este reempaquetado remite a la model card original para los detalles de entrenamiento, y solo confirma que fue fine-tuned sobre más de mil millones de pares de frases. No se proporcionan en la información disponible el desglose del dataset, el número exacto de tokens ni si hubo etapas de RLHF o DPO; esos datos deben consultarse en la ficha original de `sentence-transformers/all-mpnet-base-v2`.
+El modelo es un encoder MPNet, una variante de transformer que combina ideas de enmascaramiento tipo MLM y de modelado autorregresivo permutado para capturar dependencias bidireccionales. El resultado es un vector denso de 768 dimensiones por texto de entrada, normalizado para permitir similitud coseno directa. El límite de 384 tokens condiciona el tamaño máximo de los fragmentos que se pueden vectorizar de una vez.
 
-No hay innovaciones técnicas propias en este reempaquetado: la contribución de Kjarni es de empaquetado y distribución, no de arquitectura ni de entrenamiento. El modelo produce embeddings normalizados de 768 dimensiones, adecuados para similitud coseno y para construir índices de búsqueda. La ventana de 384 tokens limita la longitud de los fragmentos que se pueden vectorizar de una vez, lo que obliga a trocear documentos largos antes de indexarlos.
+El entrenamiento original, documentado en la model card de sentence-transformers, se realizó sobre más de mil millones de pares de frases en inglés, con el objetivo de producir representaciones útiles para similitud semántica y recuperación. El autor de este reempaquetado no aporta información adicional sobre datos, proceso de RLHF/DPO ni innovaciones técnicas propias; se limita a reproducir el modelo original sin modificaciones y a adaptar la documentación a la librería Kjarni.
 
 ## Capacidades
 
-- Generación de embeddings de frases en inglés con 768 dimensiones, normalizados para similitud coseno.
-- Similitud semántica entre consultas y textos, con puntuaciones interpretables (en los ejemplos de la model card, 0,603 y 0,625 para textos relevantes frente a 0,143 para un texto no relacionado).
-- Búsqueda semántica mediante los componentes `Indexer` y `Searcher` de Kjarni, que construyen un índice a partir de una carpeta de documentos con búsqueda por palabra clave, por significado e híbrida.
-- Ejecución local sin Python, PyTorch, ONNX Runtime ni servidor, a través de bindings nativos en Rust, Python, C#, C++23 y Go.
-- Uso desde línea de comandos mediante el subcomando `similarity` (requiere Kjarni 0.8.8 o superior; la versión 0.8.7 rechaza este modelo en CLI, aunque las librerías sí lo ejecutan).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento: es exclusivamente un modelo de embeddings.
+- Generación de embeddings de frases en inglés con salida de 768 dimensiones, normalizada.
+- Similitud semántica entre pares de textos mediante similitud coseno.
+- Búsqueda semántica sobre índices vectoriales, con soporte de búsqueda por palabra clave, por significado e híbrida a través de los componentes `Indexer` y `Searcher` de Kjarni.
+- Ejecución offline sin Python, sin PyTorch, sin ONNX Runtime y sin servidor.
+- Bindings nativos en Python, Rust, C#, C++ (C++23) y Go, además de interfaz de línea de comandos.
+- Capacidad multilingüe: no disponible; el modelo está entrenado y etiquetado únicamente para inglés.
+- Soporte de tool calling, agentes, visión, audio o modo de razonamiento: no disponible (es un modelo de embeddings, no generativo).
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación técnica: se indexan los fragmentos de una base de conocimiento con `Indexer` y se recuperan los más relevantes para una consulta en lenguaje natural mediante similitud coseno sobre los vectores de 768 dimensiones.
-- Motor de preguntas frecuentes en aplicaciones de escritorio: el modelo se embebe con los bindings de C# o C++ y responde comparando la pregunta del usuario contra una lista de respuestas canónicas, sin conexión a red.
-- Deduplicación y agrupación de tickets de soporte: se vectorizan los asuntos y cuerpos de los tickets y se agrupan por similitud para detectar incidencias repetidas, aprovechando que el modelo distingue claramente textos no relacionados (0,143 en el ejemplo de la model card).
-- Filtrado de contenido y moderación semántica: se comparan mensajes entrantes contra una lista de patrones conocidos y se marca como sospechoso lo que supere un umbral de similitud, con la ventaja de ejecutarse localmente sin enviar datos a terceros.
-- Recomendación de artículos o productos: se generan embeddings de catálogo y de historial de usuario y se ordenan candidatos por similitud, integrándolo en un servicio Rust o Go sin dependencias de Python.
-- Búsqueda híbrida en pipelines de CI/CD de documentación: se combina coincidencia de palabras clave con similitud semántica para validar que los cambios en la documentación mantienen la recuperabilidad de las consultas frecuentes.
-- Enrutamiento de consultas en asistentes: se clasifica la intención del usuario comparando su mensaje contra ejemplos etiquetados de cada categoría, con latencia baja al ser un modelo de 110 millones de parámetros.
+- Búsqueda semántica en documentación técnica: se vectorizan los fragmentos de la documentación con `encode` y se indexan; las consultas de los usuarios se comparan por similitud coseno para devolver los pasajes más relevantes, aprovechando los 768 dimensiones para discriminar matices de significado.
+- Motor de preguntas frecuentes en aplicaciones de escritorio: el modelo se integra mediante la librería nativa sin necesidad de desplegar un servidor Python, lo que permite empaquetar la búsqueda semántica dentro de la propia aplicación.
+- Deduplicación y agrupación de tickets de soporte: se calculan embeddings de los tickets y se agrupan por similitud para detectar incidencias repetidas, con un coste de inferencia bajo gracias al tamaño de 110 millones de parámetros.
+- Filtrado de contenido y coincidencia de plantillas: comparar textos entrantes contra un conjunto de referencias predefinidas para clasificar o enrutar mensajes en función de su cercanía semántica.
+- Sistemas de recomendación de contenido textual: indexar artículos, notas o entradas de blog y recomendar elementos similares a partir del historial de lectura del usuario.
+- Búsqueda híbrida en bases de conocimiento internas: combinar la búsqueda por significado que ofrece este modelo con búsqueda por palabra clave mediante el `Indexer` y `Searcher` de Kjarni para mejorar la recuperación en corpus con terminología específica.
+- Preprocesado para pipelines de RAG en entornos sin Python: generar los embeddings de los fragmentos de un corpus en un servicio nativo en Rust o Go antes de almacenarlos en una base de datos vectorial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card de este reempaquetado remite explícitamente a la ficha original de `sentence-transformers/all-mpnet-base-v2` para benchmarks y datos de entrenamiento, y no reproduce cifras propias.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la model card original de `sentence-transformers/all-mpnet-base-v2` para consultar datos de entrenamiento, benchmarks y uso previsto, pero no reproduce cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo pesa aproximadamente 440 MB en safetensors; en FP32 ocupa alrededor de 0,44 GB de pesos, y en FP16 unos 0,22 GB. Con overhead de activaciones y tokenizador, un presupuesto de 1-2 GB de memoria es suficiente.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria libre sirve; para lotes grandes se recomiendan A100, H100 o RTX 4090, aunque el modelo es lo bastante pequeño para no necesitarlas.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en CPU, que es el modo de despliegue natural de Kjarni al no requerir runtime de PyTorch.
-- Opciones de despliegue: la librería Kjarni con bindings en Rust, Python, C#, C++23 y Go; la CLI `kjarni similarity`; los componentes `Indexer` y `Searcher` para índices de documentos. No se documentan en esta información integraciones con vLLM, llama.cpp, Ollama o TGI, que además no aplican a un modelo de embeddings de este tipo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: al tratarse de un modelo de 110 millones de parámetros en safetensors, los pesos ocupan aproximadamente 0,44 GB en precisión completa (fp32); en fp16 serían unos 0,22 GB. La memoria adicional depende del tamaño de lote y de la longitud de secuencia (máximo 384 tokens).
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre es suficiente; no se requiere una A100 ni una H100. Una RTX 4090 o una RTX 3060 sobran para este modelo.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: la librería nativa Kjarni (Python, Rust, C#, C++, Go y CLI) es la vía documentada. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que están orientadas a modelos generativos y no a este encoder.
+- Latencia y throughput estimados: no disponible. La model card solo muestra puntuaciones de similitud de ejemplo (0,603, 0,625 y 0,143) sin tiempos de ejecución.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Dimensiones | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kjarni-ai/all-mpnet-base-v2 | 109,5 M | 384 tokens | 768 | Apache 2.0 | Hugging Face, vía Kjarni |
-| sentence-transformers/all-mpnet-base-v2 | 109,5 M | 384 tokens | 768 | Apache 2.0 | Hugging Face (original) |
-| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | 256 tokens | 384 | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Dimension de embedding | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| kjarni-ai/all-mpnet-base-v2 | 109,5 M | 384 tokens | 768 | en | Apache 2.0 | Hugging Face, libreria Kjarni |
+| sentence-transformers/all-mpnet-base-v2 | 109,5 M | 384 tokens | 768 | en | Apache 2.0 | Hugging Face, sentence-transformers |
+| sentence-transformers/all-MiniLM-L6-v2 | ~22,7 M | 256 tokens | 384 | en | Apache 2.0 | Hugging Face, sentence-transformers |
+| BAAI/bge-base-en-v1.5 | ~109 M | 512 tokens | 768 | en | MIT | Hugging Face, sentence-transformers |
 
-La comparación con `all-MiniLM-L6-v2` es la que la propia model card establece: all-mpnet-base-v2 es más preciso que MiniLM-L6-v2 a aproximadamente cinco veces el coste computacional. Frente al original de sentence-transformers, este reempaquetado es funcionalmente idéntico en pesos, pero se distribuye sin las copias PyTorch, ONNX y OpenVINO y con una API nativa de Kjarni en lugar del stack de sentence-transformers.
+La comparativa se limita a datos estructurales; no se dispone de resultados de benchmarks en la información proporcionada para establecer diferencias de rendimiento entre ellos. Frente a `all-MiniLM-L6-v2`, la model card original indica que `all-mpnet-base-v2` es más preciso a un coste aproximadamente cinco veces mayor. Frente a `bge-base-en-v1.5`, este último ofrece 512 tokens de contexto y licencia MIT, pero no se aportan cifras comparativas de calidad.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se ha entrenado ni evaluado para otros idiomas.
-- Ventana de contexto de 384 tokens: los documentos largos deben trocearse, lo que puede perder contexto entre fragmentos.
-- Es un modelo de embeddings, no generativo: no produce texto, no razona y no soporta tool calling ni agentes.
-- Riesgo de similitud espuria en textos cortos o ambiguos; los umbrales deben calibrarse por dominio.
-- No se han publicado benchmarks en esta información; el rendimiento debe validarse en el caso de uso concreto antes de producción.
-- El reempaquetado no está afiliado ni respaldado por el equipo de sentence-transformers, según indica la propia model card.
-- La CLI requiere Kjarni 0.8.8 o superior; versiones anteriores (0.8.7) rechazan el modelo en línea de comandos.
-- Licencia Apache 2.0, que permite uso comercial, pero conviene conservar los avisos de atribución correspondientes.
+- Solo admite inglés; el rendimiento en otros idiomas no está garantizado ni documentado.
+- La ventana de 384 tokens obliga a fragmentar documentos largos, lo que puede perder contexto entre fragmentos.
+- Es un modelo de embeddings, no generativo: no produce texto, no razona de forma multi-paso y no soporta tool calling ni agentes.
+- Riesgo de alucinación no aplica en el sentido generativo, pero la similitud coseno puede producir falsos positivos en textos con vocabulario solapado pero significado distinto.
+- No se han publicado evaluaciones de sesgo en esta ficha; se desconoce el comportamiento en dominios especializados o con jerga técnica.
+- La licencia Apache 2.0 permite uso comercial, pero el autor declara que Kjarni y este alojamiento no están afiliados ni respaldados por el equipo de sentence-transformers.
+- La librería Kjarni requiere la versión 0.8.8 o superior para el comando `similarity` con este modelo; la 0.8.7 lo rechaza, aunque las librerías de enlace sí funcionan en 0.8.7.
+- El repositorio no incluye copias en PyTorch, ONNX ni OpenVINO, por lo que no se puede cargar directamente con `sentence-transformers` sin recurrir al modelo original.
+- El número de descargas (74) y de likes (0) es muy bajo, lo que sugiere poca validación comunitaria independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kjarni-ai/all-mpnet-base-v2
-- Modelo original: https://huggingface.co/sentence-transformers/all-mpnet-base-v2
+- Modelo base original: https://huggingface.co/sentence-transformers/all-mpnet-base-v2
 - Documentación de Kjarni: https://kjarni.ai
-- Instalación de Kjarni (Linux/macOS): https://kjarni.ai/install.sh
-- Instalación de Kjarni (Windows): https://kjarni.ai/install.ps1
-- Repositorio Go: https://github.com/kjarni-ai/kjarni-go
+- Repositorio de Kjarni en GitHub: https://github.com/kjarni-ai/kjarni
+- Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
+- Bindings de Go: https://github.com/kjarni-ai/kjarni-go

@@ -2,107 +2,107 @@
 
 ## Resumen
 
-LP-Decision-400M es un motor de decisión tipado ("typed decision engine") de 395 millones de parámetros desarrollado por Listening Post. Se construye mediante una técnica que el autor denomina Weight-Space Programming: una fusión ortogonal de task vectors (sin reentrenamiento) que combina el modelo base ModernBERT-large de Answer.AI con dos derivados del mismo: Oko-Erabu-400M-v0.1 de okonomi-inc (que aporta el runtime de decisión nativo `erabu.py` y la cabeza de decisión) y ModernBERT-large-zeroshot-v2.0 de MoritzLaurer (del que se incorpora un 12% como vector de tarea). El resultado es un modelo que, dado un estado textual y un conjunto de preguntas con opciones, devuelve una decisión estructurada.
+LP-Decision-400M es un modelo derivado del encoder ModernBERT Ettin-400M (395 millones de parámetros) publicado por Listening Post como release de investigación y comunidad. No se trata de un modelo entrenado desde cero, sino de una composición en el espacio de pesos (Weight-Space Programming) que combina vectores de tarea de varios modelos de 400M sobre el checkpoint base fastino/GLiDE-0.4B, sin ningún paso de entrenamiento con gradiente. El objetivo es mejorar la capacidad de decisión de un modelo pequeño en tareas de selección múltiple y juicio, manteniendo intactos el cabezal de lectura de 255 vías y los embeddings del modelo original.
 
-El modelo resuelve el problema de la toma de decisiones automática y auditable en entornos de producción: clasificación y elección de acciones sobre tickets, casos o estados textuales, con latencias muy bajas. Su relevancia radica en tres factores: licencia Apache-2.0 con procedencia declarada 100% estadounidense y comercialmente segura, ausencia de entrenamiento sobre benchmarks (sin contaminación), y una latencia medida de 11,3 ms de mediana en una GPU RTX PRO 6000 con batch size 1.
+El modelo está pensado para el benchmark Decision Index 0.3, un conjunto de 140.620 filas que evalúa conocimiento, lenguaje, recuperación, uso de herramientas y juicio. Según la model card, LP-Decision-400M alcanza 51,75 en el índice público (frente a 51,10 de GLiDE 0.4B) con una latencia de 13,43 ms p50 en una RTX PRO 6000 y 1,85 GiB de VRAM, lo que lo sitúa como una alternativa de muy bajo coste para clasificación y decisión dentro de la franja de hasta 500M parámetros.
 
-La arquitectura subyacente es ModernBERT-large (encoder transformer bidireccional), con 395.881.664 parámetros totales y un repositorio de 0,8 GB en safetensors. El autor reporta un Public Decision Index 0.3 de 31,16 (raw 49,36), una mejora de +0,39 respecto a Oko-Erabu-400M-v0.1.
+Su relevancia actual reside en dos factores: por un lado, demuestra que la composición de vectores de tarea con preservación de norma puede mejorar un modelo sin reentrenar; por otro, su licencia combinada (Fastino Community + CC-BY-NC-4.0) lo restringe estrictamente a investigación y benchmarking no comercial, lo que limita su adopción en producción pese a su eficiencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT-large (encoder transformer bidireccional), con cabeza de decisión Erabu |
-| Parametros totales | 395.881.664 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (ModernBERT-large soporta hasta 8192 tokens, dato no confirmado en la información proporcionada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Arquitectura | ModernBERT (encoder transformer), basado en jhu-clsp/ettin-encoder-400m |
+| Parametros totales | 394.781.696 (395M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors, probablemente fp32/fp16) |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | fastino-community-and-cc-by-nc-4.0 (uso no comercial, investigación y benchmarking) |
 | Formato de pesos | safetensors |
-| Modelo base | answerdotai/ModernBERT-large; okonomi-inc/Oko-Erabu-400M-v0.1; MoritzLaurer/ModernBERT-large-zeroshot-v2.0 |
-| Tamano del repositorio | 0,8 GB |
-| Runtime | `erabu.py` (runtime de decisión nativo de Oko-Erabu) |
-| Metodo de construccion | Weight-Space Programming (fusión ortogonal de task vectors, sin reentrenamiento) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de ModernBERT-large, un encoder transformer bidireccional con atención optimizada para secuencias largas y RoPE. Sobre esa base, Listening Post aplica Weight-Space Programming: en lugar de entrenar, calcula el task vector de MoritzLaurer/ModernBERT-large-zeroshot-v2.0 respecto al base compartido ModernBERT-large y lo fusiona de forma ortogonal (con un peso del 12%) sobre Oko-Erabu-400M-v0.1, que también deriva del mismo base. Esta operación preserva la cabeza de decisión y el runtime `erabu.py` nativos de Oko-Erabu, de modo que el modelo resultante mantiene la interfaz de decisión tipada original.
+El modelo parte de la arquitectura ModernBERT del encoder Ettin-400M (28 capas, 395M parámetros) y hereda el checkpoint fastino/GLiDE-0.4B, que conserva un cabezal de lectura de 255 vías y sus embeddings originales. Sobre esa base se aplica Weight-Space Programming: se calculan vectores de tarea de amber-0.4b-v2, crivo-prumo-400m y crivo-400m relativos a cross-encoder/ettin-reranker-400m-v1 y se combinan sobre las 112 matrices 2D de MLP y atención (112/112) con alpha=0,50, mlp=1,0, attn=0,45, filtro no opuesto y preservación de la norma de Frobenius. No hay entrenamiento con gradiente ni ajuste fino supervisado en ninguna fase.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni sobre fases de RLHF o DPO, ya que el proceso no implica entrenamiento adicional. El autor declara explícitamente "zero benchmark training or contamination", es decir, que el modelo no se ha entrenado sobre los benchmarks que reporta. La innovación técnica destacable es precisamente el método de fusión en el espacio de pesos, que permite mejorar un modelo de decisión sin reentrenamiento y manteniendo la compatibilidad con el runtime original.
+La segunda innovación es el Uncertainty-Gated Option-Order Reversal: en preguntas de selección múltiple con confianza inicial inferior a 0,85, el modelo ejecuta una segunda pasada con el orden de opciones invertido y promedia las probabilidades (tta_orders=2, tta_rev_thresh=0,85). La selección de la variante se hizo sobre DEV-24 y se verificó en 25.000 filas con cero olvido en las cinco áreas y los 37 benchmarks antes de lanzar la suite oficial completa de 140.620 filas. No se especifican datos de entrenamiento adicionales, número de tokens ni composición del dataset, ya que el proceso es de composición de pesos y no de preentrenamiento.
 
 ## Capacidades
 
-- Toma de decisiones tipada: dado un estado textual (`state`) y un conjunto de preguntas con opciones y criterios, devuelve una decisión estructurada (por ejemplo, `refund` o `escalate`).
-- Clasificación y elección de acciones sobre texto: tickets, casos, incidencias, estados de flujo.
-- Interfaz programática mediante el runtime `erabu.py` (`Erabu.from_pretrained(...)` y `engine.decide(...)`).
-- Soporte de preguntas con tipo `choice` y criterios etiquetados; no se documentan otros tipos de pregunta en la información disponible.
-- Ejecución en GPU (parámetro `device="cuda"` en el quickstart) y presumiblemente en CPU, aunque no se detalla.
-- No se documentan capacidades de generación de texto libre, razonamiento multi-paso, tool calling, agentes, visión, audio ni modo thinking.
+- Clasificación y decisión en preguntas de selección múltiple, con énfasis en tareas de juicio y uso de herramientas.
+- Recuperación y ranking dentro de pipelines de retrieval, heredado del encoder Ettin y del reranker de referencia.
+- Evaluación de conocimiento factual y comprensión lingüística en el marco del Decision Index 0.3.
+- Segunda pasada con reversión de opciones para preguntas de baja confianza (umbral 0,85), que actúa como mecanismo interno de calibración.
+- Inferencia de muy baja latencia en GPU (13,43 ms p50, 27,36 ms de media por consulta con la doble pasada).
+- No dispone de generación de texto libre, tool calling explícito, capacidades de agente multi-paso ni multimodalidad; es un encoder de decisión, no un modelo generativo.
 - Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket como `state` y un conjunto de acciones posibles (reembolsar, escalar a fraude, cerrar) y devuelve la acción elegida. La latencia de 11,3 ms de mediana permite integrarlo en la ruta síncrona de un sistema de ticketing.
-- Clasificación de incidencias en producción: dado un estado textual de una alerta o un caso, seleccionar la categoría o el equipo de escalado correspondiente, con criterios definidos por etiqueta.
-- Triaje en atención al cliente: decidir la siguiente acción sobre una conversación o un caso abierto, con opciones acotadas y auditables, aprovechando que el modelo no genera texto libre y por tanto reduce el riesgo de respuestas inventadas.
-- Moderación y decisión de contenido: elegir entre acciones predefinidas (aprobar, revisar, rechazar) sobre un texto de entrada, con criterios explícitos por opción.
-- Automatización de flujos de aprobación: decidir si una solicitud cumple criterios y debe aprobarse o escalarse, integrando el modelo como componente de decisión dentro de un pipeline.
-- Evaluación de casos con criterios múltiples: plantear varias preguntas tipadas sobre el mismo estado (por ejemplo, acción y prioridad) y obtener decisiones estructuradas en una sola llamada.
-- Despliegue en entornos con requisitos de licencia estrictos: al ser Apache-2.0 y con procedencia declarada comercialmente segura, encaja en productos que no pueden usar pesos con licencias restrictivas.
+- Clasificación de tickets de soporte: el modelo puede asignar categorías y prioridades a incidencias en milisegundos gracias a su latencia p50 de 13,43 ms, adecuado para colas de alta concurrencia en las que un LLM generativo resultaría sobredimensionado.
+- Reranking en pipelines de búsqueda: al derivar de Ettin y de un reranker de 400M, puede reordenar candidatos recuperados por un motor BM25 o un bi-encoder, mejorando la precisión de la recuperación con un coste de VRAM de 1,85 GiB.
+- Evaluación automática de respuestas: útil para puntuar opciones en exámenes, encuestas o formularios con selección múltiple, aprovechando la reversión de opciones para reducir el sesgo posicional.
+- Moderación y triaje de contenido: clasificación de textos en categorías predefinidas dentro de un sistema de revisión, con la ventaja de que el modelo es determinista y no genera texto libre.
+- Benchmarking de investigación: reproducción del Decision Index 0.3 con el comando documentado en la model card, útil para comparar técnicas de composición de pesos frente a ajuste fino convencional.
+- Filtrado previo en sistemas RAG: selección de los pasajes más relevantes antes de pasarlos a un LLM generativo, reduciendo el contexto enviado y el coste por consulta.
+- Investigación sobre calibración: el mecanismo de reversión de opciones y el umbral de confianza sirven como caso de estudio para medir sesgos de orden en modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-El autor reporta resultados sobre el Public Decision Index 0.3 con 140.620 peticiones, pero no proporciona comparación con MMLU, HumanEval, GSM8K ni benchmarks estándar de NLP.
+Resultados publicados en la model card sobre el Decision Index 0.3 (140.620 filas, cobertura 100%):
 
-| Metrica | Resultado |
-|---|---|
-| Public Decision Index 0.3 | 31,16 |
-| Raw Index | 49,36 |
-| Mejora sobre Oko-Erabu-400M-v0.1 | +0,39 (30,77 → 31,16) |
-| Dev-24 (validación) | +0,26 |
-| Unseen-13 (held-out) | +0,18 |
-| Latencia p50 (RTX PRO 6000, bs=1, 248 peticiones) | 11,30 ms |
-| Latencia media | 81,93 ms |
-| Latencia p80 | 35,71 ms |
-| Latencia p95 | 259,97 ms |
+| Metrica | LP-Decision-400M | GLiDE 0.4B | Delta |
+|---|---:|---:|---:|
+| Public Decision Index 0.3 | 51,75 | 51,10 | +0,65 |
+| Raw Index | 64,23 | no disponible | — |
+| Knowledge | 25,15 | 24,75 | +0,40 |
+| Language | 57,55 | 57,51 | +0,04 |
+| Retrieval | 58,95 | 58,57 | +0,38 |
+| Tools | 75,14 | 73,07 | +2,07 |
+| Judgment (Arts) | 48,31 | 47,50 | +0,81 |
+| Latencia RTX PRO 6000 (bs=1) | 13,43 ms p50 / 27,36 ms media / 23,23 ms p80 | no disponible | — |
+| VRAM | 1,85 GiB | no disponible | — |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Con 395,9 M de parámetros en fp32 el peso ronda 1,6 GB; en fp16 unos 0,8 GB; en int8 unos 0,4 GB (estimaciones a partir del recuento de parámetros, no confirmadas por el autor).
-- GPU recomendadas: el autor mide latencia en una NVIDIA RTX PRO 6000. Por tamaño, el modelo cabe holgadamente en cualquier GPU consumer moderna (RTX 3060 12 GB en adelante), aunque no se confirma compatibilidad.
-- Cabe en GPU consumer: sí, por tamaño de parámetros; no hay confirmación oficial de despliegue en estas GPU.
-- Opciones de despliegue: el runtime nativo es `erabu.py` (paquete `erabu`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia medida: p50 11,30 ms, media 81,93 ms, p80 35,71 ms, p95 259,97 ms con batch size 1 en RTX PRO 6000. Throughput no disponible.
+- VRAM estimada para inferencia: 1,85 GiB en fp32/fp16 según la medición oficial en RTX PRO 6000 con batch size 1.
+- GPU recomendadas: RTX PRO 6000 (medición oficial), A100, H100 para despliegues con mayor concurrencia; cualquier GPU consumer con al menos 4 GB de VRAM debería poder alojar el modelo.
+- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y equivalentes con 8 GB o más.
+- Opciones de despliegue: al ser un encoder ModernBERT en safetensors, es compatible con Hugging Face Transformers, Text Embeddings Inference (TEI) y ONNX Runtime; no se documenta soporte específico para vLLM, llama.cpp u Ollama en la información proporcionada.
+- Latencia y throughput: 13,43 ms p50 y 27,36 ms de media por consulta con la doble pasada activada; el throughput agregado no está documentado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| LP-Decision-400M | 395,9 M | no disponible | Apache-2.0 | Decision Index 0.3: 31,16; p50 11,3 ms en RTX PRO 6000 |
-| Oko-Erabu-400M-v0.1 | ~400 M | no disponible | no disponible | Modelo de decisión base; Decision Index 0.3: 30,77 |
-| MoritzLaurer/ModernBERT-large-zeroshot-v2.0 | ~395 M | no disponible | no disponible | Modelo de zero-shot classification; aporta el 12% del task vector |
-| answerdotai/ModernBERT-large | ~395 M | 8192 tokens (según documentación pública de ModernBERT) | Apache-2.0 | Encoder base compartido por los tres derivados |
+| Modelo | Parametros | Contexto | Decision Index 0.3 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LP-Decision-400M | 395M | no disponible | 51,75 | Fastino Community + CC-BY-NC-4.0 | Hugging Face |
+| fastino/GLiDE-0.4B | 394,8M | no disponible | 51,10 | Fastino Community | Hugging Face |
+| jhu-clsp/ettin-encoder-400m | 395M | no disponible | no disponible | MIT | Hugging Face |
+| MLukauskas/amber-0.4b-v2 | ~400M | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa con modelos de decisión de otras familias (por ejemplo, clasificadores zero-shot o LLMs pequeños con salida estructurada) no está disponible en la información proporcionada.
+La comparación se limita a los modelos de la misma familia y franja de parámetros, ya que no se dispone de resultados del Decision Index para los checkpoints intermedios. Frente a GLiDE 0.4B, la mejora es de +0,65 puntos globales, con el mayor avance en la categoría Tools (+2,07). Ettin-encoder-400m, con licencia MIT, es la alternativa más permisiva para uso comercial, aunque no se han publicado sus resultados en este índice.
 
 ## Limitaciones y advertencias
 
-- Modelo de decisión tipada, no un generador de texto: no debe esperarse generación libre, razonamiento multi-paso ni conversación abierta.
-- Sin datos publicados sobre sesgos; al derivar de ModernBERT-large, puede heredar sesgos presentes en los datos de preentrenamiento de ese modelo.
-- Riesgo de alucinación: al elegir entre opciones predefinidas, el riesgo se limita a la selección incorrecta, pero no hay evaluación de calibración ni de casos fuera de distribución más allá de Unseen-13.
-- Idiomas soportados no documentados; no se garantiza funcionamiento fuera del inglés.
-- Longitud de contexto no confirmada en la información proporcionada.
-- El índice de evaluación (Public Decision Index 0.3) es una métrica propia del autor; no es un benchmark estándar y no permite comparación directa con otros modelos.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y validación externa muy limitados.
-- Licencia Apache-2.0 permite uso comercial, pero la procedencia declarada ("100% US") es una afirmación del autor que conviene verificar de forma independiente antes de usarla en contextos regulados.
-- Dependencia del runtime `erabu.py` y de la cabeza de decisión de Oko-Erabu: la portabilidad a otros frameworks no está documentada.
+- Licencia estrictamente no comercial: la combinación Fastino Community + CC-BY-NC-4.0 impide el uso en producción comercial, publicidad o servicios de pago.
+- Es un encoder de decisión, no un modelo generativo: no produce texto libre ni admite instrucciones en lenguaje natural fuera del formato de selección múltiple.
+- Riesgo de alucinación bajo en generación (no genera), pero posible sobreconfianza en clasificaciones: el umbral de 0,85 para la doble pasada no garantiza calibración perfecta en dominios alejados del benchmark.
+- Sesgos conocidos: no documentados en la información proporcionada; al derivar de checkpoints comunitarios, puede heredar sesgos de los datasets originales de Ettin y de los modelos de tarea.
+- Idiomas soportados no especificados: no se puede asumir cobertura multilingüe más allá de la del encoder base.
+- Longitud de contexto no documentada: conviene verificar el máximo de tokens del encoder Ettin antes de usarlo con documentos largos.
+- Dependencia del benchmark: las mejoras se han medido exclusivamente en el Decision Index 0.3; el rendimiento en tareas fuera de esa distribución no está validado.
+- Reproducibilidad: requiere el motor decision_index_engine y el comando documentado; no es un pipeline estándar de Transformers sin adaptación.
+- El modelo tiene 46 descargas y 0 likes en el momento de la ficha, lo que indica una validación comunitaria todavía muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/listeningpost/LP-Decision-400M
-- Modelo base: https://huggingface.co/answerdotai/ModernBERT-large
-- Modelo de decisión de origen: https://huggingface.co/okonomi-inc/Oko-Erabu-400M-v0.1
-- Modelo de zero-shot classification: https://huggingface.co/MoritzLaurer/ModernBERT-large-zeroshot-v2.0
+- Resultados del benchmark: https://huggingface.co/datasets/listeningpost/decision-index-results
+- Modelo base GLiDE-0.4B: https://huggingface.co/fastino/GLiDE-0.4B
+- Encoder Ettin-400M: https://huggingface.co/jhu-clsp/ettin-encoder-400m
+- Reranker de referencia: https://huggingface.co/cross-encoder/ettin-reranker-400m-v1
+- Modelo de tarea amber-0.4b-v2: https://huggingface.co/MLukauskas/amber-0.4b-v2
+- Modelo de tarea crivo-400m: https://huggingface.co/tardellirs/crivo-400m
+- Modelo de tarea crivo-prumo-400m: https://huggingface.co/tardellirs/crivo-prumo-400m

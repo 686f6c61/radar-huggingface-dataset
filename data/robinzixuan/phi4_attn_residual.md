@@ -2,107 +2,93 @@
 
 ## Resumen
 
-Phi4_attn_residual es un ajuste fino publicado por el usuario robinzixuan sobre microsoft/Phi-4-mini-instruct, un modelo causal de la familia Phi-4. El repositorio declara 4 138 011 712 parametros (~4,14 mil millones) y un tamano de 16,6 GB, lo que sugiere que los pesos se almacenan en precision de 32 bits. La licencia es MIT y el unico cambio declarado respecto al modelo base es la incorporacion de residuales de atencion (attention residuals).
+Phi4_attn_residual es un checkpoint de investigación publicado por el usuario robinzixuan, construido mediante fine-tuning sobre microsoft/Phi-4-mini-instruct. Se trata de la variante "Vanilla AttnResidual baseline" del paper *Attention Sinks and Outliers in Attention Residuals* (OASIS), y su función es servir como brazo de control en la comparación experimental entre arquitecturas con AttentionResidual, variantes con Softmax1 y el modelo OASIS completo. No es un modelo pensado para uso en producción, sino un artefacto reproducible para estudiar el comportamiento de los attention sinks y los outliers de activación.
 
-La tecnica de attention residual (AttnRes), descrita en el articulo arXiv 2603.15031 y con implementacion de referencia en el repositorio MoonshotAI/Attention-Residuals, sustituye la acumulacion clasica de conexiones residuales (PreNorm con pesos unitarios fijos) por una atencion softmax sobre las salidas de las capas anteriores. De este modo, cada capa agrega de forma selectiva y dependiente de la entrada las representaciones previas, en lugar de sumarlas todas con el mismo peso. El autor etiqueta el modelo como phi3 y causal-lm, y la model card indica que la arquitectura es Phi3ForCausalLM, soportada de forma nativa por transformers.
+El modelo conserva la arquitectura base de Phi-4-mini-instruct (transformer causal de tipo Phi3, 4.138.011.712 parámetros según los pesos en safetensors) y añade módulos AttentionResidual que introducen un canal de normalización en profundidad. En esta variante concreta el routing en profundidad usa AttentionResidual sin null routing, y la atención a nivel de token emplea softmax estándar, sin la componente Softmax1 que caracteriza a OASIS.
 
-La relevancia de esta ficha es limitada pero ilustrativa: se trata de una publicacion sin descargas (0), con un unico "like", sin resultados de evaluacion, sin idiomas declarados y con una model card de apenas unas lineas. Resulta util como ejemplo de aplicacion experimental de AttnRes sobre un modelo pequeno, pero no existen evidencias publicas de que el ajuste haya mejorado el rendimiento del modelo base ni de que la modificacion arquitectonica se haya entrenado correctamente.
+Su relevancia es metodológica: permite aislar el efecto de AttentionResidual frente a OASIS en métricas de perplejidad, estadísticas de activación, sinks de atención y robustez a cuantización (W8A8 y W4A4). El checkpoint requiere código de modelado propio (no basta con transformers estándar) y su licencia es MIT, heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Phi3ForCausalLM (transformer decoder-only causal) con residuales de atencion (AttnRes) |
-| Parametros totales | 4 138 011 712 (~4,14 mil millones) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible. El modelo base microsoft/Phi-4-mini-instruct declara 128 000 tokens, pero el autor no confirma este dato para el ajuste |
-| Tipos de cuantizacion | No disponible. Solo se publican pesos en safetensors; no hay versiones GGUF, AWQ, GPTQ ni bitsandbytes en el repositorio |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer causal (Phi3ForCausalLM) con módulos AttentionResidual adicionales |
+| Parámetros totales | 4.138.011.712 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base Phi-4-mini-instruct soporta 128k tokens; esta ficha no confirma el contexto efectivo del checkpoint) |
+| Tipos de cuantización | Pesos en F32 y BF16 en el repo; el paper evalúa cuantización post-entrenamiento W8A8 y W4A4 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Modelo base | microsoft/Phi-4-mini-instruct |
-| Requiere codigo remoto | El repositorio incluye la etiqueta custom_code, aunque la model card afirma que la arquitectura esta soportada de forma nativa por transformers |
-| Fecha de publicacion | 26 de septiembre de 2026 (segun los metadatos del repositorio) |
+| Formato de pesos | safetensors (junto con config.json; sin GGUF publicado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de microsoft/Phi-4-mini-instruct, un transformer decoder-only de la familia Phi-4 orientado a texto y con soporte declarado de function calling. Sobre esa base, el autor aplica residuales de atencion: en lugar de que cada bloque sume su salida a un estado residual acumulado con peso unitario, AttnRes calcula una atencion softmax sobre las salidas de las capas precedentes. Esto permite que cada capa pondere de forma dependiente de la entrada que representaciones anteriores incorpora, lo que segun el articulo original mitiga el crecimiento descontrolado del estado oculto con la profundidad y la dilucion progresiva de la contribucion de cada capa.
+El modelo parte de Phi-4-mini-instruct y añade un canal de normalización en profundidad mediante AttentionResidual, que incrementa la flexibilidad de routing entre capas. En esta variante "vanilla" no se incorpora null routing: la atención a nivel de token usa softmax estándar y no existe acoplamiento entre evidencia nula y routing en profundidad. Los módulos AttentionResidual (y, en su caso, los de sink) no forman parte de la clase Phi3ForCausalLM de transformers, por lo que es imprescindible construir el modelo con el código de modelado de OASIS y cargar después el state dict con `strict=False`, verificando que no haya claves faltantes ni inesperadas.
 
-No se dispone de informacion sobre el procedimiento de entrenamiento: el autor no indica el numero de tokens utilizados, la composicion del dataset, si hubo ajuste supervisado, RLHF o DPO, ni la configuracion de hiperparametros. Tampoco se especifica si se reentrenaron todas las capas o solo el mecanismo de residuales, ni si los pesos del modelo base se congelaron. La model card se limita a un ejemplo de uso con AutoModelForCausalLM y AutoTokenizer y a indicar el modelo base y la clase de arquitectura.
+El entrenamiento consiste en un fine-tuning desde Phi-4-mini-instruct; la model card remite al paper para la configuración exacta (datos, número de tokens, hiperparámetros y posible RLHF/DPO). El repositorio incluye `all_results.json` con la perplejidad de evaluación y estadísticas de activación por módulo generadas por el script de entrenamiento y evaluación. La innovación técnica del linaje OASIS es el estudio de cómo AttentionResidual amplifica los attention sinks y los outliers de activación, degradando la estabilidad de inferencia y la robustez a cuantización; este checkpoint es el control sin las mitigaciones de OASIS.
 
 ## Capacidades
 
-Las capacidades que se enumeran a continuacion son las que cabria esperar por herencia del modelo base microsoft/Phi-4-mini-instruct. El autor no ha publicado ninguna evaluacion de este ajuste concreto, por lo que no hay evidencia de que se mantengan intactas tras la modificacion arquitectonica.
-
-- Generacion de texto causal en modo decoder-only.
-- Razonamiento de proposito general y resolucion de problemas de nivel medio, capacidad caracteristica de la familia Phi-4.
-- Generacion y comprension de codigo, dado el enfasis del modelo base en datos de programacion.
-- Razonamiento matematico basico e intermedio, heredado del entrenamiento del modelo base.
-- Soporte de function calling y tool calling, segun las capacidades declaradas del modelo base.
-- Flujos de agente y razonamiento en varios pasos, apoyados en la ventana de contexto del modelo base (128 000 tokens segun su documentacion, no confirmada aqui).
-- Capacidad multilingue limitada, propia de la familia Phi-4-mini.
-- Modo de pensamiento explicito (thinking): no disponible en la informacion publicada.
-- Vision o audio: no soportados; el modelo es exclusivamente de texto.
+- Generación de texto autoregresiva con causal LM, heredada del modelo base Phi-4-mini-instruct.
+- Razonamiento y matemáticas: capacidades del modelo base, no re-evaluadas de forma específica en esta ficha.
+- Generación de código: capacidades del modelo base, sin benchmarks publicados en la información disponible para este checkpoint.
+- Tool calling y function calling: no documentado en la información disponible para este checkpoint.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la información disponible.
+- Capacidades multilingües: no disponibles; la model card no declara idiomas.
+- Capacidad especial: módulos AttentionResidual para experimentación con routing en profundidad; no incluye modo thinking, visión ni audio.
+- Uso principal: servir como baseline de comparación en experimentos de sinks, outliers y cuantización.
 
 ## Casos de uso
 
-- Experimentacion en investigacion sobre residuales: el modelo sirve como banco de pruebas para reproducir AttnRes sobre un transformer pequeno y comparar curvas de perdida y generacion frente al Phi-4-mini original.
-- Prototipado local de asistentes conversacionales: con ~4,14 mil millones de parametros, el modelo puede ejecutarse en una GPU de consumo y usarse para iterar rapidamente en dialogos multi-turno antes de pasar a modelos mayores.
-- Generacion de codigo en entornos de desarrollo: al heredar el sesgo de Phi-4-mini hacia datos de programacion, puede emplearse para autocompletar funciones, explicar fragmentos o generar pruebas unitarias en un IDE.
-- Analisis de documentos extensos: si se confirma la ventana de 128 000 tokens del modelo base, permitiria resumir y consultar informes, contratos o articulos largos en una sola pasada.
-- Clasificacion y extraccion de informacion: tareas de etiquetado zero-shot o few-shot sobre texto (categorizacion de tickets, extraccion de entidades) mediante prompts con ejemplos.
-- Base para ajustes posteriores: al estar bajo licencia MIT y con pesos en safetensors, puede reutilizarse como punto de partida para fine-tuning especifico de dominio sin restricciones de uso comercial.
-- Educacion y demostraciones: por su tamano contenido, es adecuado para talleres y cursos donde se explique como se modifica la conectividad residual de un transformer.
-- Evaluacion comparativa de tecnicas de residuales: puede integrarse en experimentos que midan el efecto de AttnRes frente a conexiones residuales estandar con el mismo presupuesto de computo.
+- Investigación sobre attention sinks: el checkpoint permite medir la distribución de atención por capa y comparar con las variantes OASIS y AoS del mismo autor, aislando el efecto del null routing.
+- Análisis de outliers de activación: con `all_results.json` y las métricas del paper (norma infinito y curtosis) se pueden reproducir los perfiles de activación por módulo y contrastarlos con el modelo base.
+- Evaluación de robustez a cuantización: sirve como referencia para comparar perplejidad y degradación bajo W8A8 y W4A4 frente a OASIS, que busca reducir la dominancia de sinks.
+- Reproducibilidad de experimentos: al ser un brazo de control del paper, permite replicar las comparaciones entre las 13 variantes de la colección OASIS con el mismo pipeline de evaluación.
+- Estudio de routing en profundidad: útil para analizar cómo un canal de normalización en profundidad afecta a la estabilidad del entrenamiento y a la inferencia en modelos de 4B.
+- Formación y docencia: como ejemplo práctico de modificación arquitectónica sobre un transformer estándar y de los problemas de compatibilidad con transformers al introducir módulos personalizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni comparaciones con el modelo base u otros modelos de tamano similar.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye `all_results.json` con perplejidad de evaluación y estadísticas de activación por módulo, y la model card remite al paper para las comparaciones completas de attention sinks, outliers (norma infinito, curtosis) y cuantización post-entrenamiento (W8A8 / W4A4) entre variantes.
 
 ## Requisitos de hardware
 
-- Peso de los pesos segun precision: en FP32 unos 16,6 GB (coincide con el tamano del repositorio), en BF16/FP16 unos 8,3 GB, en INT8 unos 4,2 GB y en 4 bits aproximadamente 2,2-2,6 GB de forma orientativa.
-- VRAM total: a los pesos hay que sumar la cache KV y las activaciones, por lo que conviene reservar un margen adicional del 20-40 por ciento segun la longitud de contexto y el tamano de lote.
-- GPU de centro de datos: A100 (40/80 GB), H100 (80 GB), L40S (48 GB) o A6000 (48 GB) permiten FP32, FP16 y lotes grandes sin problemas.
-- GPU de consumo de gama alta: RTX 4090 o RTX 3090 (24 GB) ejecutan el modelo en FP16 y en INT8 con holgura, y en FP32 con contexto moderado.
-- GPU de consumo de gama media: RTX 4080 (16 GB) o RTX 4070 Ti (12 GB) funcionan bien en FP16 con contexto reducido y en INT8 sin dificultad.
-- GPU de 8-12 GB: RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 3070 (8 GB) requieren cuantizacion INT8 o 4 bits.
-- Opciones de despliegue: transformers (soporte nativo de Phi3ForCausalLM), text-generation-inference (el repositorio incluye la etiqueta text-generation-inference y endpoints_compatible), vLLM y SGLang. Para llama.cpp u Ollama seria necesario convertir previamente los pesos a GGUF, ya que no se publica ninguna version en ese formato.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo ni de tiempo hasta el primer token.
+- VRAM estimada para inferencia: en BF16, aproximadamente 8,3 GB solo para pesos (4,14B parámetros), más overhead de activaciones y caché KV; en FP32, unos 16,6 GB.
+- GPU recomendadas: A100 40 GB o H100 para experimentación cómoda con lotes grandes; L40S o RTX A6000 como alternativas de 48 GB.
+- GPU de consumo: cabe en RTX 4090 (24 GB) y RTX 3090 (24 GB) en BF16 con margen; en GPUs de 16 GB requeriría cuantización, no publicada en el repo.
+- Opciones de despliegue: no es compatible con vLLM, TGI o llama.cpp de forma directa, porque los módulos AttentionResidual no existen en transformers estándar; requiere el código de modelado de OASIS y carga manual del state dict con safetensors.
+- Latencia y throughput: no disponibles; al no haber kernels optimizados para los módulos adicionales, se espera un rendimiento inferior al de Phi-4-mini-instruct en implementaciones estándar.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos alternativos proceden de su documentacion publica y no de la informacion aportada sobre este modelo; se incluyen solo como referencia de categoria.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Base | Variante | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| robinzixuan/Phi4_attn_residual | 4,14 B (~16,6 GB en FP32) | No disponible | MIT | 0 descargas, 1 like | Ajuste experimental con AttnRes, sin benchmarks |
-| microsoft/Phi-4-mini-instruct | 3,8 B | 128 000 tokens | MIT | Ampliamente distribuido | Modelo base; no se han publicado comparativas frente al ajuste |
-| Qwen2.5-3B-Instruct | 3,09 B | 32 000 tokens (ampliable con YaRN) | Apache 2.0 | Muy extendido | Alternativa de tamano similar con fuerte soporte de tool calling |
-| Llama-3.2-3B-Instruct | 3,21 B | 128 000 tokens | Licencia comunitaria de Llama 3.2 | Muy extendido | Alternativa de tamano similar con licencia con condiciones de uso |
+| Phi4_attn_residual (este) | Phi-4-mini-instruct | Vanilla AttnResidual baseline | estándar | MIT | Hugging Face |
+| Phi4_attn_OASIS | Phi-4-mini-instruct | OASIS (Softmax1 + null routing acoplado) | estándar | MIT | Hugging Face |
+| Phi4_attn_AoS | Phi-4-mini-instruct | AoS (Softmax1 solo en atención) | estándar | MIT | Hugging Face |
+| microsoft/Phi-4-mini-instruct | — | Modelo base sin modificaciones | 128k (según modelo base) | MIT | Hugging Face |
 
-No hay datos de rendimiento que permitan comparar estos modelos con Phi4_attn_residual en tareas concretas.
+Las tres variantes derivadas comparten tamaño (4,14B) y base, y difieren únicamente en el mecanismo de routing y en el tratamiento de sinks; la comparación de rendimiento entre ellas debe consultarse en el paper, no en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no se publican benchmarks, curvas de entrenamiento ni comparaciones con el modelo base, por lo que no puede afirmarse que la modificacion mejore el rendimiento.
-- Adopcion practicamente nula: 0 descargas y 1 "like" en el momento de redactar esta ficha implican que no existe validacion por parte de la comunidad.
-- Documentacion minima: la model card no describe el dataset de entrenamiento, los hiperparametros, la semilla ni el procedimiento de ajuste.
-- Codigo personalizado: la etiqueta custom_code sugiere que puede ser necesario trust_remote_code para cargar el modelo, lo que implica ejecutar codigo de un tercero y requiere revision previa.
-- Riesgo de degradacion silenciosa: modificar el mecanismo de residuales altera la propagacion de senales en profundidad; sin evaluacion, es posible que el ajuste haya dañado capacidades del modelo base.
-- Contexto sin confirmar: aunque el modelo base declara 128 000 tokens de ventana, el autor no lo verifica y no se ha probado la estabilidad de la generacion en contextos largos tras el ajuste.
-- Idiomas no declarados: se desconoce el soporte real de idiomas distintos del ingles y su calidad.
-- Sesgos y alucinaciones: al no documentarse el dataset, no es posible acotar los sesgos; como cualquier modelo generativo, puede producir contenido falso con apariencia de veracidad, especialmente en dominios especializados.
-- Restricciones de licencia: la licencia MIT del ajuste es permisiva, pero conviene verificar la licencia del modelo base y de cualquier dato de entrenamiento empleado antes de un uso comercial.
-- Estado del repositorio: los metadatos indican una fecha de publicacion de septiembre de 2026 y un tamano de repositorio de 16,6 GB coherente con pesos en FP32, lo que sugiere que no se publicaron variantes optimizadas.
-- Inadecuado para produccion critica: sin evaluacion, sin soporte y con un unico autor, no se recomienda su uso en sistemas en produccion sin una validacion exhaustiva propia.
+- No es un modelo listo para producción: es un checkpoint de investigación con fines de comparación experimental.
+- Los pesos no cargan correctamente con `AutoModelForCausalLM`: transformers descarta silenciosamente los parámetros AttentionResidual y ejecuta atención estándar, por lo que las salidas no reflejan la variante.
+- `trust_remote_code=True` falla actualmente porque `config.json` referencia `configuration_phi3.py` y `modeling_phi3.py`, que no están incluidos en el repositorio.
+- Sesgos conocidos: no documentados en la información disponible; al heredar el modelo base, es razonable esperar sus sesgos, pero no hay confirmación explícita.
+- Riesgo de alucinación: no evaluado para este checkpoint; se desconoce el impacto del fine-tuning sobre la fidelidad factual.
+- Idiomas soportados: no declarados; no se puede asumir cobertura multilingüe más allá de la del modelo base.
+- Restricciones de licencia: MIT permite uso comercial, pero la ausencia de código de modelado publicado en el repo limita la reproducibilidad práctica.
+- Contexto efectivo: no confirmado para este checkpoint; la tabla de la colección indica "standard" sin cifra concreta.
+- Advertencia técnica: el paper asocia AttentionResidual con una amplificación de attention sinks y outliers, lo que puede traducirse en menor estabilidad de inferencia y peor robustez a cuantización frente a OASIS.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/robinzixuan/Phi4_attn_residual
+- Paper: https://arxiv.org/abs/2605.17887
+- Colección OASIS: https://huggingface.co/collections/robinzixuan/oasis
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
-- Phi-4 en Hugging Face: https://huggingface.co/microsoft/phi-4
-- Articulo de Attention Residuals (AttnRes): https://arxiv.org/abs/2603.15031
-- Repositorio oficial de Attention Residuals: https://github.com/MoonshotAI/Attention-Residuals
-- Informe tecnico de Phi-4: https://arxiv.org/html/2412.08905v1
-- Ficha de Phi-4 en Microsoft Research: https://www.microsoft.com/en-us/research/publication/phi-4-technical-report/
+- Variante OASIS: https://huggingface.co/robinzixuan/Phi4_attn_OASIS
+- Variante AoS: https://huggingface.co/robinzixuan/Phi4_attn_AoS
+- Baseline vanilla sobre Qwen3-0.6B: https://huggingface.co/robinzixuan/qwen3-0.6b-vanilla
+- Baseline vanilla sobre Llama-3.2-1B: https://huggingface.co/robinzixuan/llama-3.2-1b-vanilla

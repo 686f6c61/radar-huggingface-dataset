@@ -5,7 +5,7 @@
   "author": "cipherxsnier",
   "url": "https://huggingface.co/cipherxsnier/ocean-blue-blue20",
   "created_at": "2026-11-28T15:15:24.000Z",
-  "updated_at": "2026-11-28T22:17:57.000Z",
+  "updated_at": "2026-12-07T14:28:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 385,
+  "downloads_30d": 387,
   "trending_score": 0,
   "parameters": 32763876352,
   "parameters_human": "32.76B",

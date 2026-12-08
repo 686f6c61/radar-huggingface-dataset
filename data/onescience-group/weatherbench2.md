@@ -2,109 +2,96 @@
 
 ## Resumen
 
-WeatherBench2 es, pese a su publicación en Hugging Face, un banco de pruebas (benchmark) de evaluación y no un modelo de pesos. El repositorio `OneScience-Group/WeatherBench2` es una reproducción de ingeniería independiente de las especificaciones públicas de WeatherBench 2, el estándar propuesto conjuntamente por Google Research, Google DeepMind y ECMWF para evaluar la nueva generación de modelos meteorológicos globales basados en datos.
+WeatherBench2 no es un modelo de lenguaje ni un modelo meteorológico entrenado, sino un *benchmark* de evaluación para modelos globales de predicción meteorológica basados en datos. Lo proponen equipos de Google Research, Google DeepMind y ECMWF, y se describe en el artículo arXiv:2308.15560. El repositorio de Hugging Face `OneScience-Group/WeatherBench2` es una reproducción de ingeniería independiente de las especificaciones públicas del benchmark, empaquetada con scripts de datos sintéticos, entrenamiento, inferencia, evaluación y visualización para poder validar el pipeline completo.
 
-El benchmark cubre cuatro familias de diagnóstico sobre pronósticos globales de uno a catorce días: evaluación determinista, evaluación probabilística de ensembles, análisis de sesgo y diagnóstico espectral. Trabaja sobre pronósticos de 2020 de ERA5, IFS y varios sistemas data-driven, remuestreados a una rejilla común de 1,5 grados, lo que permite comparar modelos muy dispares bajo las mismas métricas.
+El benchmark evalúa pronósticos globales de uno a catorce días sobre una rejilla común de 1,5 grados, empleando pronósticos de 2020 procedentes de ERA5, IFS y varios sistemas data-driven. Cubre cuatro familias de diagnóstico: determinista (RMSE, ACC, sesgo, SEEPS), probabilístico de conjunto (CRPS y ratio spread-skill), diagnóstico de sesgo y diagnóstico espectral por escalas espaciales.
 
-Su relevancia actual deriva de la proliferación de modelos meteorológicos neuronales (GraphCast, Pangu-Weather, FuXi y similares) que necesitan una vara de medir común y reproducible. Este repositorio concreto añade una capa de ingeniería práctica: scripts de datos sintéticos, entrenamiento monoproceso y multiproceso, inferencia, evaluación y visualización, con soporte explícito para GPU y para aceleradores DCU.
+Su relevancia actual es que estandariza la comparación entre modelos meteorológicos neuronales y los sistemas físicos operativos del ECMWF, algo imprescindible para que la comunidad pueda medir avances de forma reproducible. El repositorio no incluye pesos preentrenados: es un benchmark, no un modelo único, y por tanto no existe un artefacto oficial de pesos unificado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No aplica: es un benchmark de evaluación, no un modelo neuronal. La model card no especifica arquitectura para el baseline de entrenamiento incluido |
-| Parametros totales | No disponible (no se publica un artefacto de pesos; `weight/` está vacío por diseño) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No disponible (no se distribuyen pesos cuantizados; el checkpoint de entrenamiento se guarda en `result/checkpoints/weatherbench2.pt`) |
-| Idiomas soportados | Inglés (documentación y código) |
-| Licencia | Apache 2.0 para el repositorio. Los datos ERA5, IFS y los pronósticos de los sistemas participantes quedan sujetos a las licencias y condiciones de uso de sus proyectos de origen |
-| Formato de pesos | No aplica como modelo; el checkpoint de entrenamiento se guarda en formato PyTorch (`.pt`) |
-
-Datos adicionales: autor `OneScience-Group`, framework PyTorch, pipeline no declarado, 0 descargas y 0 likes, región `us`, creado y actualizado el 17 de septiembre de 2026.
+| Arquitectura | No disponible (benchmark de evaluación; el repositorio incluye un baseline compacto entrenable, sin arquitectura especificada) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | en (documentación y model card) |
+| Licencia | Apache 2.0 (repositorio); los datos ERA5, IFS y de los sistemas participantes quedan sujetos a sus propias licencias y términos de uso |
+| Formato de pesos | No disponible; no se incluyen pesos en `weight/`. Los checkpoints de entrenamiento se guardan como `.pt` (PyTorch) y las predicciones como `.npz` |
 
 ## Arquitectura y entrenamiento
 
-Al tratarse de un benchmark, no existe una arquitectura de red definida en la información disponible. Lo que el repositorio sí implementa es un flujo completo de evaluación y un baseline compacto de entrenamiento. El benchmark original compara pronósticos globales de ERA5, IFS y múltiples sistemas data-driven correspondientes a 2020, interpolados a una rejilla común de 1,5 grados, con horizontes de pronóstico de uno a catorce días.
+El repositorio no documenta una arquitectura de red concreta. Se trata de una reproducción de ingeniería del benchmark WeatherBench2, con un baseline compacto que puede entrenarse mediante `scripts/train.py` en modo monoproceso o con `torchrun --standalone --nproc_per_node=2` en modo multiproceso. El framework declarado es PyTorch. Los resultados de entrenamiento se escriben en `result/checkpoints/weatherbench2.pt` y `result/training/metrics.json`.
 
-Los datos de entrenamiento del baseline son sintéticos por defecto: `scripts/fake_data.py` genera un conjunto que conserva ocho variables principales y la dimensión de ensemble, reduciendo el número de pasos temporales y el tamaño de la rejilla. El entrenamiento se lanza con `python scripts/train.py` en un solo proceso, o con `torchrun --standalone --nproc_per_node=2 scripts/train.py` para validar el escalado multiproceso. Los resultados se escriben en `result/checkpoints/weatherbench2.pt` y `result/training/metrics.json`. No se documenta en la información disponible el uso de RLHF, DPO ni ninguna innovación de atención o decodificación especulativa.
+Los datos de evaluación son pronósticos globales de 2020 de ERA5, IFS y varios sistemas data-driven, remuestreados a una rejilla común de 1,5 grados. Para validación rápida, el repositorio genera datos sintéticos con `scripts/fake_data.py`, que conservan las ocho variables principales y la dimensión de conjunto, reduciendo el número de pasos temporales y el tamaño de la rejilla. La inferencia produce un conjunto con forma `[8,8,8,24,48]`, guardado en `result/output/predictions.npz`. No se especifican en la información disponible el volumen de tokens, la composición detallada del dataset ni si hubo RLHF o DPO, algo que no aplica a un benchmark de este tipo.
 
 ## Capacidades
 
-- Evaluación determinista de pronósticos globales mediante RMSE, ACC, bias y SEEPS.
-- Evaluación probabilística de ensembles mediante CRPS y ratio spread-skill.
-- Diagnóstico de ensembles: comparación de medias de ensemble, dispersión y habilidad predictiva.
-- Análisis de sesgo sobre la rejilla común de 1,5 grados.
-- Diagnóstico espectral, es decir, evaluación del error en función de la escala espacial.
-- Cobertura temporal de pronóstico de uno a catorce días.
-- Inferencia de ensembles: `scripts/inference.py` genera una salida con forma `[8,8,8,24,48]` guardada en `result/output/predictions.npz`.
-- Evaluación y visualización integradas: `scripts/result.py` produce `result/evaluation/metrics.json` y un mapa espacial de error en `result/evaluation/comparison.png`.
-- Entrenamiento distribuido validado con `torchrun` sobre dos procesos.
-- Ejecución sobre GPU, aceleradores DCU o CPU (esta última solo para validación de conectividad con la configuración de muestra pequeña).
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento explícito: no es un modelo generativo de propósito general.
+- Evaluación determinista de pronósticos globales: RMSE, ACC, sesgo y SEEPS.
+- Evaluación probabilística de conjuntos: CRPS y ratio spread-skill.
+- Diagnóstico de conjuntos: comparación de medias de conjunto, dispersión y habilidad predictiva.
+- Diagnóstico de sesgo por variable y región.
+- Diagnóstico espectral para evaluar la calidad del pronóstico según la escala espacial.
+- Evaluación de horizontes de pronóstico de uno a catorce días.
+- Generación de mapas espaciales de error y gráficos comparativos (`result/evaluation/comparison.png`).
+- Ejecución validada en el ecosistema ModelScope/OneCode para datos, entrenamiento, inferencia, evaluación y visualización.
+- Entrenamiento multi-GPU mediante `torchrun` para validar el baseline.
+- Soporte de GPU y de aceleradores DCU (requiere DTK 25.04.2 o versión compatible).
+- No incluye tool calling, agentes, capacidades multimodales ni modo de razonamiento; no es un modelo generativo de propósito general.
 
 ## Casos de uso
 
-- Validación de modelos meteorológicos data-driven: un equipo que entrena su propio modelo global puede usar este benchmark para calcular RMSE, ACC y bias frente a ERA5 e IFS bajo la misma rejilla de 1,5 grados, evitando comparaciones sesgadas por resoluciones distintas.
-- Evaluación probabilística de ensembles: si el modelo produce un ensemble, el cálculo de CRPS y del ratio spread-skill permite detectar si el sistema está infravalorando o sobrevalorando la incertidumbre, algo crítico en predicción a medio plazo.
-- Diagnóstico de sesgo por variable y región: el análisis de bias sobre las ocho variables principales permite identificar sesgos sistemáticos (por ejemplo, en temperatura a dos metros o en geopotencial) antes de desplegar un modelo en un servicio operativo.
-- Análisis espectral de errores: el diagnóstico por escala espacial ayuda a determinar si un modelo falla en estructuras sinópticas de gran escala o en fenómenos de escala menor, guiando decisiones de arquitectura y de datos de entrenamiento.
-- Integración en CI/CD de equipos de modelización: `scripts/fake_data.py` permite generar un conjunto sintético reducido y ejecutar el ciclo completo de entrenamiento, inferencia y evaluación como prueba de humo en cada commit, sin necesidad de descargar ERA5 completo.
-- Validación de infraestructura multi-GPU: la ejecución con `torchrun --standalone --nproc_per_node=2` sirve para verificar que el entorno distribuido, las dependencias y el almacenamiento funcionan antes de lanzar entrenamientos largos y costosos.
-- Verificación de entornos sobre aceleradores DCU: el repositorio documenta una instalación específica con DTK 25.04.2 y el extra `onescience[earth-dcu]`, lo que lo convierte en una prueba útil de compatibilidad en clústeres con hardware nacional o no-NVIDIA.
-- Generación de material visual para informes: `comparison.png` produce un mapa espacial de error directamente utilizable en documentación técnica o publicaciones internas sobre el rendimiento de un modelo.
+- Evaluación determinista de un modelo meteorológico neuronal: se calculan RMSE, ACC, sesgo y SEEPS sobre la rejilla de 1,5 grados y se comparan con IFS y ERA5 para horizontes de 1 a 14 días, lo que permite situar el modelo frente a la referencia operativa.
+- Evaluación probabilística de pronósticos de conjunto: el cálculo de CRPS y del ratio spread-skill permite detectar si un ensemble está infra o sobredisperso, un diagnóstico clave antes de desplegar un sistema probabilístico.
+- Diagnóstico espectral de modelos data-driven: el análisis por escalas espaciales revela si el modelo suaviza en exceso las estructuras de mesoescala, un problema habitual en modelos neuronales entrenados con pérdidas MSE.
+- Validación de pipelines de investigación: los scripts de datos sintéticos, entrenamiento, inferencia y evaluación permiten verificar de extremo a extremo una implementación antes de lanzar experimentos costosos con datos reales.
+- Reproducción de resultados publicados: al ser una reproducción de las especificaciones públicas, sirve para contrastar implementaciones propias contra una referencia reproducible con licencia Apache 2.0.
+- Formación y docencia en ciencias de la Tierra computacionales: el baseline compacto y la configuración de muestra pequeña permiten ejecutar el ciclo completo en CPU para validación de conectividad y en GPU/DCU para experimentos reales.
+- Integración en entornos con aceleradores nacionales: la variante `onescience[earth-dcu]` facilita desplegar la evaluación en clústeres DCU con DTK 25.04.2, habituales en ciertos centros de cálculo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas numéricas de ningún modelo concreto: su función es precisamente calcularlas. Las métricas que implementa son RMSE, ACC, bias, SEEPS, CRPS y ratio spread-skill.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio genera sus propias métricas de evaluación (RMSE, CRPS y ratio spread-skill) en `result/evaluation/metrics.json`, pero no se proporcionan valores numéricos de referencia en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se publica un artefacto de pesos ni se indican requisitos de memoria.
-- GPU o acelerador DCU recomendado para entrenamiento e inferencia, según la model card.
-- CPU admitida únicamente para validación de conectividad con la configuración de muestra pequeña por defecto (datos sintéticos con rejilla y pasos temporales reducidos).
-- Modelos de GPU concretos (A100, H100, RTX 4090, etc.): no disponibles en la información proporcionada.
-- Aceleradores DCU: requieren DTK 25.04.2 o una versión compatible recomendada por OneScience, instalada previamente.
-- Entorno GPU: Python 3.11 con `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12`, más el extra `onescience[earth-gpu]`.
-- Entorno DCU: Python 3.11 más el extra `onescience[earth-dcu]`, instalado desde el mirror `http://mirrors.onescience.ai:3141/pypi/simple/`.
-- Escalado multiproceso: soportado mediante `torchrun`; el ejemplo documentado usa dos procesos.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplican, ya que no se trata de un modelo de lenguaje.
+- GPU o DCU recomendadas para entrenamiento e inferencia; la CPU solo se contempla para validación de conectividad con la configuración de muestra pequeña por defecto.
+- VRAM estimada: no disponible. Depende del tamaño de la rejilla, del número de variables y de la profundidad del baseline, parámetros que no se detallan.
+- GPU recomendadas: no disponible. No se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: no disponible.
+- Aceleradores DCU: requieren DTK 25.04.2 o una versión compatible recomendada por OneScience.
+- Despliegue: scripts propios de PyTorch (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`), con soporte de `torchrun` para multi-GPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de carga.
 - Latencia y throughput: no disponibles.
+- Entorno: Python 3.11 vía Conda; en GPU se recomienda instalar `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12`.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no publica comparativas numéricas frente a otros bancos de prueba, y una comparación entre benchmarks exige datos de cobertura, resolución y métricas que no figuran en la información proporcionada. Como referencia cualitativa, el propio benchmark declara basarse en las especificaciones públicas de WeatherBench 2, propuesto por Google Research, Google DeepMind y ECMWF, y este repositorio se presenta explícitamente como una reproducción de ingeniería independiente, no como el benchmark oficial.
+| Benchmark | Entidad proponente | Cobertura | Rejilla | Licencia del repositorio | Pesos incluidos |
+|---|---|---|---|---|---|
+| WeatherBench2 (este repositorio) | Reproducción de OneScience-Group sobre especificación de Google Research, Google DeepMind y ECMWF | Determinista, probabilística, sesgo y espectral; 1 a 14 días | 1,5 grados | Apache 2.0 | No |
+| WeatherBench (versión original) | Comunidad académica | Principalmente determinista | Resoluciones varias | No disponible en la información | No |
+| Evaluaciones ad hoc de modelos data-driven | Cada grupo publicador | Variable según el artículo | Variable | Variable | Depende del modelo |
 
-| Criterio | OneScience-Group/WeatherBench2 | Benchmark oficial WeatherBench 2 | Otros frameworks de evaluación meteorológica |
-|---|---|---|---|
-| Naturaleza | Reproducción de ingeniería independiente | Benchmark de referencia | No disponible |
-| Entidad responsable | OneScience-Group | Google Research, Google DeepMind y ECMWF | No disponible |
-| Licencia | Apache 2.0 (datos de origen con sus propias licencias) | No disponible en la información proporcionada | No disponible |
-| Entrenamiento multi-GPU documentado | Sí, mediante `torchrun` | No disponible | No disponible |
-| Datos sintéticos para CI | Sí, `scripts/fake_data.py` | No disponible | No disponible |
-| Soporte DCU | Sí, documentado con DTK 25.04.2 | No disponible | No disponible |
+No se dispone de datos comparativos de rendimiento numérico entre benchmarks en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo predictivo listo para usar: es un banco de pruebas. No debe evaluarse con criterios de MMLU, HumanEval o GSM8K.
-- No se distribuyen pesos. El directorio `weight/` está vacío de forma intencionada y la model card lo justifica indicando que WeatherBench2 es un benchmark y no un modelo preentrenado único.
-- El baseline incluido se entrena por defecto con datos sintéticos que reducen pasos temporales y tamaño de rejilla; sus resultados no son representativos del rendimiento en datos reales de ERA5 o IFS.
-- La salida de inferencia documentada tiene forma `[8,8,8,24,48]`, coherente con la configuración de muestra pequeña, no con una evaluación global completa.
-- Licencia del repositorio Apache 2.0, pero los datos ERA5, IFS y los pronósticos de los sistemas participantes mantienen las licencias y condiciones de uso de sus proyectos de origen. Cualquier uso comercial debe verificar esas condiciones por separado.
-- Idiomas soportados limitados al inglés en la documentación; no hay soporte multilingüe.
-- No se han publicado resultados de benchmarks, métricas de referencia ni comparativas de rendimiento en la información disponible.
-- Repositorio con 0 descargas y 0 likes, creado y actualizado el mismo día, sin pipeline declarado: no hay evidencia de uso en producción ni de mantenimiento continuado.
-- Los resultados de la búsqueda web proporcionada no contienen información relevante sobre este repositorio: devolvieron exclusivamente páginas corporativas de Microsoft, por lo que no aportan datos verificables.
-- Riesgo de sesgo: el benchmark se apoya en ERA5 como referencia, que arrastra los sesgos propios del sistema de reanálisis; las comparaciones deben interpretarse con esa cautela.
+- No es un modelo predictivo listo para usar: no incluye pesos en `weight/` ni un artefacto oficial unificado, por lo que no puede desplegarse como sistema de pronóstico sin entrenar o aportar un modelo propio.
+- Los datos ERA5, IFS y de los sistemas participantes están sujetos a sus propias licencias y términos de uso, que pueden restringir la redistribución y el uso comercial aunque el código del repositorio sea Apache 2.0.
+- La rejilla de evaluación de 1,5 grados limita la resolución espacial analizable; fenómenos de escala fina no quedan bien representados.
+- El rango de evaluación documentado cubre de 1 a 14 días y pronósticos de 2020; no se garantiza su validez para otras ventanas temporales o regímenes climáticos.
+- Los datos sintéticos de `scripts/fake_data.py` solo sirven para validación de pipeline: conservan ocho variables y la dimensión de conjunto, pero reducen tiempos y rejilla, por lo que sus métricas no son comparables con las de datos reales.
+- La documentación está mayoritariamente en inglés y chino; el soporte declarado de idiomas es únicamente `en`.
+- El repositorio es una reproducción independiente, no la implementación oficial de Google Research, Google DeepMind o ECMWF; pueden existir divergencias con la especificación original.
+- No se documentan sesgos, tasas de alucinación ni comportamiento generativo, ya que no es un modelo de lenguaje.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/OneScience-Group/WeatherBench2
-- Artículo de WeatherBench 2: https://arxiv.org/abs/2308.15560
-- Repositorio principal de OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio de skills de OneScience en GitHub: https://github.com/onescience-ai/oneskills
-- Repositorio principal de OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- Repositorio de skills de OneScience en Gitee: https://gitee.com/onescience-ai/oneskills
-- Mirror de paquetes de OneScience: http://mirrors.onescience.ai:3141/pypi/simple/
-
-Las referencias de Microsoft devueltas por la búsqueda web no guardan relación con este repositorio y se han descartado.
+- Artículo WeatherBench 2: https://arxiv.org/abs/2308.15560
+- Repositorio principal en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
+- Repositorio principal en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills

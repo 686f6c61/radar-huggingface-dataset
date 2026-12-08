@@ -2,47 +2,49 @@
 
 ## Resumen
 
-Gemma-4-31B-Heretic-RP-Vore-v1-GGUF es una cuantizacion estatica en formato GGUF del modelo Gemma-4-31B-Heretic-RP-Vore-v1, un ajuste fino (fine-tune) no oficial del modelo base Gemma de Google orientado a roleplay y conversacion. El encargado de generar estas cuantizaciones es el usuario mradermacher, conocido en Hugging Face por publicar versiones GGUF de modelos de terceros para su uso con llama.cpp y herramientas compatibles. El modelo original lo publica el usuario applesauce33.
+Gemma-4-31B-Heretic-RP-Vore-v1-GGUF es la version cuantizada en formato GGUF del modelo applesauce33/Gemma-4-31B-Heretic-RP-Vore-v1, un fine-tune de la familia Gemma 4 orientado a roleplay, escritura creativa y contenido sin censura (uncensored). El trabajo de cuantizacion lo firma mradermacher, un publicador habitual de versiones GGUF de modelos open source, que distribuye tanto cuantizaciones estaticas (este repositorio) como versiones con imatrix en un repositorio hermano.
 
-El modelo cuenta con 30.697.345.596 parametros segun los datos de safetensors, lo que lo situa en la categoria de modelos densos de aproximadamente 31.000 millones de parametros. El repositorio ocupa 17,8 GB en total, lo que refleja el conjunto de cuantizaciones disponibles (desde Q2_K hasta Q8_0 y F16). No hay informacion publicada sobre arquitectura detallada, contexto, licencia ni idiomas en la model card proporcionada.
+El modelo parte de una base Gemma 4 de aproximadamente 30.700 millones de parametros (30.697.345.596 segun los safetensors del modelo base) y ha sido modificado mediante merge de LoRA, segun indican las etiquetas del repositorio, para eliminar los mecanismos de rechazo (abliteration o "heretic") y especializarlo en conversaciones de rol y narrativa para adultos. La licencia declarada es Apache 2.0, aunque conviene contrastarla con los terminos de uso de la familia Gemma original.
 
-La relevancia de esta ficha es limitada y practica: se trata de un artefacto derivado (una cuantizacion) de un fine-tune comunitario sin documentacion tecnica publicada, con cero descargas y cero likes en el momento de la consulta. Es util para quien quiera ejecutar localmente el modelo original en hardware de consumo, pero no debe confundirse con un lanzamiento oficial ni con un modelo evaluado.
+Su relevancia practica esta en que permite ejecutar un modelo de ~31B en hardware de consumo mediante cuantizaciones que van de 12 GB (Q2_K) a 32,7 GB (Q8_0), con la opcion recomendada Q4_K_M en torno a 18,8 GB. El repositorio acumula 6.538 descargas y esta etiquetado como no apto para todas las audiencias (not-for-all-audiences).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer denso, derivado de Gemma) |
-| Parametros totales | 30.697.345.596 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer (familia Gemma 4; detalles de atencion no disponibles) |
+| Parametros totales | 30.697.345.596 (~30,7B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo original) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; versiones imatrix en repositorio separado |
+| Idiomas soportados | en (ingles; el campo language de la model card solo declara ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (modelo base en safetensors/bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo en la documentacion proporcionada. Por el nombre y el linaje (derivado de Gemma), cabe esperar un transformer decoder-only denso, pero esto no esta confirmado en la model card. El repositorio es una cuantizacion del modelo original alojado en `applesauce33/Gemma-4-31B-Heretic-RP-Vore-v1`, y la model card no incluye detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o similar.
+El modelo base es un fine-tune de Gemma 4 de ~31B parametros, segun el campo base_model y el recuento de parametros de los safetensors. Las etiquetas del repositorio indican "lora-merged", es decir, que el ajuste se aplico mediante LoRA y posteriormente se fusiono en los pesos, y "heretic", termino habitual en la comunidad para describir modelos sometidos a tecnicas de abliteration que reducen la tendencia al rechazo de peticiones. La model card original no documenta el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esa informacion no esta disponible.
 
-Los metadatos de la model card indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que sugiere que la conversion se realizo desde pesos en formato Hugging Face con la herramienta estandar de cuantizacion de llama.cpp. No se documenta ninguna innovacion tecnica adicional (atencion lineal, decodificacion especulativa, modos de razonamiento, etc.).
+La model card del repositorio de cuantizacion no aporta detalles sobre innovaciones arquitectonicas (atencion lineal, decodificacion especulativa, etc.) mas alla de la pertenencia a la familia Gemma 4. La cuantizacion se ha generado con la herramienta de mradermacher (quantize_version 2, output_tensor_quantised 1, convert_type hf), sin cuantizacion del proyector multimodal (skip_mmproj vacio). Se ofrecen tanto cuantizaciones estaticas como una variante con imatrix/weighted en el repositorio i1-GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el sufijo "RP" del nombre indica un ajuste orientado a roleplay, aunque no hay documentacion que lo confirme tecnicamente.
-- Conversacion multi-turno: la etiqueta `conversational` del repositorio sugiere soporte para dialogos, sin detalles sobre formato de prompt.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede servirse mediante la infraestructura de inference endpoints de Hugging Face.
-- Capacidades de codigo, matematicas, vision, tool calling, agentes o multilingues: no disponibles en la informacion proporcionada.
-- Modo de razonamiento o thinking: no disponible.
+- Generacion de texto conversacional y narrativo en ingles, con enfasis en roleplay y escritura creativa.
+- Contenido sin censura: el ajuste "heretic" reduce los rechazos, orientado a ficcion para adultos y escenarios NSFW.
+- Integracion con frontends de rol como SillyTavern (etiqueta sillytavern en el repositorio).
+- Formato conversacional (tag conversational) compatible con endpoints de inferencia estandar.
+- Capacidades de tool calling, agentes, matematicas o codigo: no documentadas en la informacion disponible.
+- Capacidades multilingues: solo se declara ingles; no hay evidencia de soporte de otros idiomas.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Roleplay y narrativa interactiva local: el modelo esta ajustado (segun su nombre) para conversacion de personajes; con las cuantizaciones Q4_K_M o Q5_K_M puede ejecutarse en una GPU de consumo y mantener dialogos multi-turno, aunque la ventana de contexto no esta documentada.
-- Experimentacion con fine-tunes comunitarios: util para investigadores que quieran comparar variantes no oficiales de Gemma frente al modelo base, siempre que se validen los resultados empiricamente.
-- Despliegue en entornos con recursos limitados: las cuantizaciones Q2_K e IQ4_XS reducen el peso del modelo y permiten probarlo en hardware modesto, a costa de perdida de calidad.
-- Prototipado de asistentes conversacionales: sirve como base para demos internas de chat, sin garantias de calidad ni de seguridad para produccion.
-- Servicio mediante endpoints compatibles: la etiqueta `endpoints_compatible` permite desplegarlo en infraestructura de inferencia gestionada para pruebas de integracion.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece un rango amplio de niveles (de Q2_K a F16) que permite medir el impacto de la cuantizacion en la calidad de las respuestas para este fine-tune concreto.
+- Roleplay conversacional en local: el modelo esta afinado especificamente para mantener personajes coherentes en dialogos multi-turno, y las cuantizaciones Q4_K_M (18,8 GB) permiten ejecutarlo en una GPU de consumo de 24 GB con contexto moderado.
+- Escritura creativa de ficcion para adultos: el ajuste sin censura y el enfasis en creative-writing lo hacen adecuado para generar narrativa que otros modelos filtrarian; conviene revisar el contenido por las implicaciones legales y eticas.
+- Frontends de rol autoalojados: su compatibilidad con SillyTavern y el formato GGUF permiten desplegarlo en llama.cpp u Ollama detras de una interfaz de chat de personajes.
+- Prototipado de narrativa interactiva: util para desarrolladores que construyen motores de ficcion interactiva y necesitan un modelo que no bloquee tramas oscuras o adultas.
+- Experimentacion con tecnicas de abliteration: sirve como caso de estudio para investigadores que comparan el comportamiento de modelos "heretic" frente a sus bases alineadas.
+- Generacion de dialogos sinteticos para pruebas: puede emplearse para producir corpus de conversacion de rol y validar pipelines de moderacion o clasificacion de contenido.
 
 ## Benchmarks y rendimiento
 
@@ -50,34 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 17,8 GB para el conjunto completo del repositorio; para una sola cuantizacion, orientativamente unos 11-12 GB en Q4_K_M, unos 14-15 GB en Q5_K_M, unos 19-20 GB en Q6_K, unos 24-25 GB en Q8_0 y unos 32-33 GB en F16 (estimaciones por tamano de pesos, sin overhead de contexto).
-- GPU recomendadas: para F16, una A100 40 GB o H100; para Q8_0, una RTX 4090 (24 GB) o A6000; para Q4_K_M, una RTX 3090/4090 o incluso una RTX 4070 Ti Super con contexto reducido.
-- Cabe en GPU de consumo: si, en cuantizaciones Q4_K_M y Q5_K_M en tarjetas de 12-16 GB o superiores, y en Q2_K/IQ4_XS en tarjetas de 8-10 GB con contexto limitado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; tambien endpoints compatibles segun la etiqueta del repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada segun cuantizacion (tamano de archivo, mas overhead de contexto y KV cache): Q2_K ~12 GB, Q3_K_S ~13,9 GB, Q3_K_M ~15,4 GB, Q3_K_L ~16,7 GB, IQ4_XS ~17 GB, Q4_K_S ~17,9 GB, Q4_K_M ~18,8 GB, Q5_K_S ~21,4 GB, Q5_K_M ~21,9 GB, Q6_K ~25,3 GB, Q8_0 ~32,7 GB.
+- GPU recomendadas: Q4_K_M encaja en una RTX 4090 (24 GB) o RTX 3090; Q6_K y Q8_0 requieren 32 GB o mas (A100 40 GB, H100, o reparto entre varias GPU).
+- GPU de consumo: si, desde tarjetas de 16 GB con cuantizaciones Q3 y contexto corto, hasta 24 GB para Q4/Q5.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI si se dispone de VRAM suficiente en bfloat16 (unos 61 GB).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Gemma-4-31B-Heretic-RP-Vore-v1-GGUF (este) | 30,7 B | no disponible | no disponible | GGUF | Fine-tune comunitario sin documentacion |
-| Gemma-2-27B-it (Google) | 27 B | 8K (segun version) | Gemma Terms of Use | safetensors, GGUF | Modelo oficial con model card completa |
-| Qwen2.5-32B-Instruct | 32,5 B | 32K (128K con RoPE) | Apache 2.0 | safetensors, GGUF | Alternativa abierta con licencia permisiva |
+| Gemma-4-31B-Heretic-RP-Vore-v1-GGUF (este) | ~30,7B | no disponible | GGUF | apache-2.0 | Roleplay NSFW sin censura |
+| applesauce33/Gemma-4-31B-Heretic-RP-Vore-v1 (base) | ~30,7B | no disponible | safetensors (bfloat16) | apache-2.0 | Mismo fine-tune sin cuantizar |
+| mradermacher/Gemma-4-31B-Heretic-RP-Vore-v1-i1-GGUF | ~30,7B | no disponible | GGUF (imatrix) | apache-2.0 | Misma familia con cuantizacion ponderada |
 
-La comparativa es orientativa: no hay datos de rendimiento del modelo evaluado, por lo que no puede establecerse una comparacion cuantitativa con las alternativas.
+No se dispone de datos de benchmarks ni de modelos comparables de otros autores en la informacion proporcionada; la comparativa se limita a las variantes del mismo fine-tune.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se publican arquitectura, contexto, datos de entrenamiento ni evaluaciones.
-- Licencia no disponible: no puede confirmarse si el uso comercial esta permitido; el modelo base Gemma tiene sus propios terminos que probablemente se heredan, pero no estan declarados aqui.
-- Riesgo de alucinacion: al ser un fine-tune orientado a roleplay sin evaluacion publicada, la fiabilidad factual no esta garantizada.
-- Sesgos desconocidos: no hay informacion sobre la composicion del dataset de ajuste ni sobre filtros de seguridad aplicados.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validacion por terceros.
-- El nombre incluye terminos ("Heretic", "Vore") que sugieren contenido potencialmente no apto para todos los publicos; conviene revisar el modelo original antes de desplegarlo en entornos sensibles.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan notablemente la calidad en modelos de este tamano.
-- No apto para produccion sin una evaluacion independiente previa.
+- Contenido para adultos: el modelo esta afinado para NSFW y puede generar material sexual explicito, incluido contenido fetichista (etiqueta vore); no es apto para todas las audiencias ni para entornos sin moderacion.
+- Sesgos: al derivar de Gemma 4 y de un fine-tune de rol, hereda los sesgos del corpus original; la abliteration puede amplificar respuestas sesgadas o inapropiadas al eliminar los rechazos.
+- Alucinacion: como todo modelo generativo, puede inventar hechos; el ajuste hacia ficcion agrava la tendencia a priorizar coherencia narrativa sobre veracidad.
+- Idioma: solo se declara ingles; el rendimiento en castellano no esta garantizado.
+- Licencia: se declara Apache 2.0, pero al derivar de Gemma conviene verificar los terminos de uso de Google para la familia Gemma antes de un uso comercial.
+- Produccion: no hay benchmarks publicados, por lo que no se recomienda su uso en tareas que requieran fiabilidad medible sin evaluacion previa; el contexto maximo no esta documentado.
+- Riesgo legal: el contenido generado puede infringir normativas sobre material sexual explicito o representaciones de menores; es responsabilidad del desplegador aplicar filtros.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Gemma-4-31B-Heretic-RP-Vore-v1-GGUF
-- Modelo original: https://huggingface.co/applesauce33/Gemma-4-31B-Heretic-RP-Vore-v1
+- Modelo base: https://huggingface.co/applesauce33/Gemma-4-31B-Heretic-RP-Vore-v1
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Gemma-4-31B-Heretic-RP-Vore-v1-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Gemma-4-31B-Heretic-RP-Vore-v1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
